@@ -1321,19 +1321,32 @@ _AGE_BABY = re.compile(r"\b\d{1,2}\s*(?:meses|mois|monate|días|dias|jours|tage)
 DEATH_AGE_TOLERANCE = 1  # years; acts often give the age loosely or count the running year of life
 
 
-def _stated_age(T: dict, e: dict) -> int | None:
-    """The age a death event states, in whole years (a baby aged months or days reads as 0), or None."""
+def _age_attribute(e: dict) -> int | None:
+    """The age an attribute that names it (such as «Edad») carries, or None."""
     for a in e.get("attribute_list", []):
         kind_ = norm(str(a.get("type") or ""))
         value = str(a.get("value") or "").strip()
         if re.fullmatch(r"\d{1,3}", value) and any(w in kind_.split() for w in ("edad", "age", "alter")):
             return int(value)
+    return None
+
+
+def _age_texts(T: dict, e: dict) -> str:
+    """Description, attribute values and notes of the event, one blob."""
     texts = [str(e.get("description") or "")]
     texts += [str(a.get("value") or "") for a in e.get("attribute_list", [])]
     for h in e.get("note_list", []):
         t = (T["notes"].get(h) or {}).get("text")
         texts.append(t.get("string", "") if isinstance(t, dict) else str(t or ""))
-    blob = "\n".join(texts)
+    return "\n".join(texts)
+
+
+def _stated_age(T: dict, e: dict) -> int | None:
+    """The age a death event states, in whole years (a baby aged months or days reads as 0), or None."""
+    attribute = _age_attribute(e)
+    if attribute is not None:
+        return attribute
+    blob = _age_texts(T, e)
     for pat in (_AGE_YEARS, _AGE_AGED):
         m = pat.search(blob)
         if m:

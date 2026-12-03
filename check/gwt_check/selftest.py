@@ -718,7 +718,7 @@ def _selftest(verbose: bool) -> int:
     say = print if verbose else (lambda *a, **k: None)
     failed = 0
 
-    got, report = _run(copy.deepcopy(clean), clean)
+    got, _ = _run(copy.deepcopy(clean), clean)
     if got:
         failed += 1
         say(f"FAIL positive control: the clean tree gave {sorted(got)}")
