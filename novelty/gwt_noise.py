@@ -35,7 +35,7 @@ def phrase_in(phrase, text_words, text_folded):
 
 def load_rules(path):
     try:
-        with open(path, encoding='utf-8') as f:
+        with open(path, encoding='utf-8') as f:  # skipcq: PTC-W6004 - a command line tool reads the file its user names
             data = json.load(f)
     except (OSError, ValueError) as e:
         raise ValueError(f'{path}: {e}') from None
@@ -67,7 +67,7 @@ def doubtful(surname):
     return re.compile(''.join('.' if c == '_' else '.*' if c == '*' else re.escape(c) for c in text)), True
 
 
-def _doubtful_verdict(rules, pattern, surname, ctx_w, ctx_f):
+def _doubtful_verdict(rules, pattern, ctx_w, ctx_f):
     for fam in rules['families']:
         names = [fam['name']] + list(fam.get('noise', []))
         if any(pattern.fullmatch(fold(n)) for n in names):
@@ -85,7 +85,7 @@ def classify(rules, surname, context=''):
     ctx_w = words(context)
     pattern, unsure = doubtful(surname)
     if unsure:
-        got = _doubtful_verdict(rules, pattern, surname, ctx_w, ctx_f)
+        got = _doubtful_verdict(rules, pattern, ctx_w, ctx_f)
         return got or ('unknown', 'a doubtful reading that fits no family of the rules')
     s = fold(surname)
     for fam in rules['families']:
