@@ -27,6 +27,10 @@ One row per act, tab-separated, with a header. Columns are matched folded (no ca
 
 Extra columns are ignored; a file with no known column, or no rows, exits `2`. The year is the first plausible year (1500-2099) in the date text, so `folio 1234, 1798` reads as 1798.
 
+### Doubtful readings
+
+A trailing note or question mark (`María Navarro (lectura dudosa)`, `Tevar?`), or an unreadable letter left as `_`, marks a doubtful reading. The mark is stripped for grouping, so `María Navarro (lectura dudosa)` joins `María Navarro`, and the group line lists the marked originals in its last field, so the reader knows which acts to re-read. An unreadable letter stays in the key: `T_var` is not `Tevar` until someone reads it again.
+
 ## sponsors
 
 Groups the acts by sponsor pair, folded, so `Pedro Roldán`, `pedro roldán` and `Pedro Roldan` are one pair with `Lucía Sandoval`. A godparent who stands alone is a pair with an empty half, and godfather and godmother are never swapped: each keeps their own column. Pairs with at least `--min` acts (default 2) print one TSV line each: count, names, then every act as `child (date; book image)`, most frequent first. A repeated pair is kin or close neighbours of every family they sponsor: worth a search of their own, and a strong hint the families are related.
@@ -39,4 +43,4 @@ Both subcommands exit `1` when they report a group and `0` when they report none
 
 ## What it is not
 
-The groups are reading aids, not proof: two couples can share a pair of names, and a repeated sponsor can be a friend of the family. The output goes into the research queue or the clue register, and a human (or [gwt-lint](lint.md) on a change list) checks it before anything reaches the tree. For clues about one person or couple across books, use [gwt-clues](clues.md); for surname hits that may be misreadings, use [gwt-noise](noise.md).
+The groups are reading aids, not proof: two couples can share a pair of names, and a repeated sponsor can be a friend of the family. The output goes into the research queue or the clue register, and a human (or [gwt-lint](lint.md) on a change list) checks it before anything reaches the tree. For clues about one person or couple across books, use [gwt-clues](clues.md); for surname hits that may be misreadings, use `gwt-noise`.

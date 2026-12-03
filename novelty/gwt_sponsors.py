@@ -37,6 +37,29 @@ COLUMNS = {
     'ark': ('ark',),
 }
 YEAR = re.compile(r'\b(1[5-9]\d\d|20\d\d)\b')
+DOUBT_TAIL = re.compile(r'\s*(\([^)]*\)|\?)\s*$')
+
+
+def split_doubt(name):
+    """(clean, doubtful): a trailing (note) or ?, or an unreadable letter _, marks a doubtful
+    reading. The mark is not part of the name for grouping; an unreadable letter stays in the
+    key (T_var is not Tevar)."""
+    doubtful = False
+    n = (name or '').strip()
+    while True:
+        m = DOUBT_TAIL.search(n)
+        if not m:
+            break
+        doubtful = True
+        n = n[:m.start()].strip()
+    if '_' in n:
+        doubtful = True
+    return n, doubtful
+
+
+def _note_doubt(g, original, doubtful):
+    if doubtful and original and original not in g['doubt']:
+        g['doubt'].append(original)
 
 
 def year_of(text):
@@ -79,29 +102,46 @@ def _appear(row):
 
 
 def sponsors(rows):
-    """Sponsor pairs (a single sponsor is a pair with an empty half), keyed folded."""
+    """Sponsor pairs (a single sponsor is a pair with an empty half), keyed folded on the clean
+    name. `doubt` lists the marked originals the group absorbed."""
     groups = {}
     for r in rows:
-        gf, gm = fold(r['godfather']), fold(r['godmother'])
+        gf, gd = split_doubt(r['godfather'])
+        gm, md = split_doubt(r['godmother'])
         if not gf and not gm:
             continue
-        key = (gf, gm)
-        g = groups.setdefault(key, {'godfather': r['godfather'], 'godmother': r['godmother'], 'acts': []})
+        key = (fold(gf), fold(gm))
+        g = groups.setdefault(key, {'godfather': '', 'godmother': '', 'acts': [], 'doubt': []})
+        if gf and not g['godfather']:
+            g['godfather'] = gf
+        if gm and not g['godmother']:
+            g['godmother'] = gm
+        _note_doubt(g, r['godfather'], gd)
+        _note_doubt(g, r['godmother'], md)
         g['acts'].append(_appear(r))
     return groups
 
 
 def siblings(rows):
-    """Groups of children with the same two parents, keyed folded, oldest first."""
+    """Groups of children with the same two parents, keyed folded on the clean name, oldest
+    first. `doubt` lists the marked originals the group absorbed."""
     groups = {}
     for r in rows:
         if not r['child']:
             continue
-        f_, m_ = fold(r['father']), fold(r['mother'])
+        fa, fd = split_doubt(r['father'])
+        mo, md = split_doubt(r['mother'])
+        f_, m_ = fold(fa), fold(mo)
         if not f_ and not m_:
             continue
         key = (f_, m_)
-        g = groups.setdefault(key, {'father': r['father'], 'mother': r['mother'], 'children': []})
+        g = groups.setdefault(key, {'father': '', 'mother': '', 'children': [], 'doubt': []})
+        if fa and not g['father']:
+            g['father'] = fa
+        if mo and not g['mother']:
+            g['mother'] = mo
+        _note_doubt(g, r['father'], fd)
+        _note_doubt(g, r['mother'], md)
         g['children'].append(_appear(r))
     for g in groups.values():
         g['children'].sort(key=lambda a: (a['year'] is None, a['year'] or 0, a['child']))
@@ -136,7 +176,8 @@ def _cmd_sponsors(a, rows):
     else:
         for g in got:
             acts = '; '.join(_fmt_act(x) for x in g['acts'])
-            print('\t'.join((str(len(g['acts'])), _names(g['godfather'], g['godmother']), acts)))
+            print('\t'.join((str(len(g['acts'])), _names(g['godfather'], g['godmother']), acts,
+                              '; '.join(g['doubt']))))
     return 1 if got else 0
 
 
@@ -152,7 +193,8 @@ def _cmd_siblings(a, rows):
             children = '; '.join(_fmt_act(c) for c in g['children'])
             gaps = '; '.join(f"GAP {n} years between {x['child']} ({x['year']}) and {y['child']} ({y['year']})"
                              for x, y, n in year_gaps(g['children'], a.gap))
-            print('\t'.join((str(len(g['children'])), _names(g['father'], g['mother']), children, gaps)))
+            print('\t'.join((str(len(g['children'])), _names(g['father'], g['mother']), children, gaps,
+                              '; '.join(g['doubt']))))
     return 1 if got else 0
 
 

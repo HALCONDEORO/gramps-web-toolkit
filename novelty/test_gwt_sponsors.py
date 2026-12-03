@@ -40,6 +40,7 @@ class Sponsors(unittest.TestCase):
         pair = got[('pedro roldan', 'lucia sandoval')]
         self.assertEqual(len(pair['acts']), 4)
         self.assertEqual(pair['godfather'], 'Pedro Roldán')
+        self.assertEqual(pair['doubt'], [])
 
     def test_a_sponsor_alone_is_a_pair_with_an_empty_half(self):
         got = s.sponsors(s.read_rows(self.rows))
@@ -126,6 +127,49 @@ class Siblings(unittest.TestCase):
         self.assertEqual(data[0]['gaps'][0]['years'], 3)
 
 
+class Doubt(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+
+    def test_a_doubtful_reading_groups_with_the_clean_name_and_is_listed(self):
+        lines = [('A', 'f', 'María Navarro (lectura dudosa)', 'g', 'h', '1873', 'b', '1'),
+                 ('B', 'f', 'María Navarro', 'g', 'h', '1877', 'b', '2')]
+        got = s.siblings(s.read_rows(write(self.d, lines)))
+        grp = got[('f', 'maria navarro')]
+        self.assertEqual(len(grp['children']), 2)
+        self.assertEqual(grp['mother'], 'María Navarro')
+        self.assertEqual(grp['doubt'], ['María Navarro (lectura dudosa)'])
+
+    def test_the_same_marked_name_in_two_acts_is_listed_once(self):
+        lines = [('A', 'f', 'María Navarro (lectura dudosa)', 'g', 'h', '1873', 'b', '1'),
+                 ('B', 'f', 'María Navarro (lectura dudosa)', 'g', 'h', '1877', 'b', '2')]
+        got = s.siblings(s.read_rows(write(self.d, lines)))
+        self.assertEqual(got[('f', 'maria navarro')]['doubt'], ['María Navarro (lectura dudosa)'])
+
+    def test_a_trailing_question_mark_groups_and_flags(self):
+        lines = [('A', 'f', 'm', 'Pedro Roldán?', 'g', '1873', 'b', '1'),
+                 ('B', 'f', 'm', 'Pedro Roldán', 'g', '1877', 'b', '2')]
+        got = s.sponsors(s.read_rows(write(self.d, lines)))
+        grp = got[('pedro roldan', 'g')]
+        self.assertEqual(len(grp['acts']), 2)
+        self.assertEqual(grp['doubt'], ['Pedro Roldán?'])
+
+    def test_an_unreadable_letter_flags_but_does_not_merge(self):
+        lines = [('A', 'f', 'm', 'T_var', 'g', '1873', 'b', '1'),
+                 ('B', 'f', 'm', 'Tevar', 'g', '1877', 'b', '2')]
+        got = s.sponsors(s.read_rows(write(self.d, lines)))
+        self.assertIn(('t_var', 'g'), got)
+        self.assertIn(('tevar', 'g'), got)
+        self.assertEqual(got[('t_var', 'g')]['doubt'], ['T_var'])
+
+    def test_the_cli_prints_the_doubt_field(self):
+        lines = [('A', 'f', 'María Navarro (lectura dudosa)', 'g', 'h', '1873', 'b', '1'),
+                 ('B', 'f', 'María Navarro', 'g', 'h', '1877', 'b', '2')]
+        code, out, _ = run(['siblings', '--rows', write(self.d, lines)])
+        self.assertEqual(code, 1)
+        self.assertIn('María Navarro (lectura dudosa)', out)
+
+
 class Input(unittest.TestCase):
     def test_a_header_with_no_known_column_is_refused(self):
         d = tempfile.mkdtemp()
@@ -138,7 +182,7 @@ class Input(unittest.TestCase):
         d = tempfile.mkdtemp()
         p = os.path.join(d, 'e.tsv')
         open(p, 'w').close()
-        code, _, err = run(['siblings', '--rows', p])
+        code, _, _ = run(['siblings', '--rows', p])
         self.assertEqual(code, 2)
 
 
