@@ -1,6 +1,6 @@
 import io, json, os, tempfile, unittest
 from contextlib import redirect_stderr, redirect_stdout
-import gwt_daily as d
+
 import gwt_report as R
 
 LEDGER_HEAD = 'person_key\tperson_label\tsource\tquery\tdate\tresult\tevidence\tagent\tnext_date\tcontrol\n'
@@ -68,17 +68,17 @@ class Daily(unittest.TestCase):
         self.assertIn('Búsquedas: 3', out)
 
     def test_the_threshold_alert_fires_the_day_it_is_reached(self):
-        code, out, _ = run(['daily', '--date', '2026-12-03', '--clues', self.clues])
+        _, out, _ = run(['daily', '--date', '2026-12-03', '--clues', self.clues])
         self.assertIn('Ana Example x Luis Sample (3 apariciones)', out)
         self.assertIn('Rosa Prueba (marriage)', out)
         self.assertNotIn('Sin Prisa (', out)
 
     def test_an_old_alert_does_not_fire_again(self):
-        code, out, _ = run(['daily', '--date', '2026-12-02', '--clues', self.clues])
+        _, out, _ = run(['daily', '--date', '2026-12-02', '--clues', self.clues])
         self.assertNotIn('Alertas', out)
 
     def test_agent_filter_keeps_one_agent(self):
-        code, out, _ = run(['daily', '--date', '2026-12-03', '--ledger', self.ledger, '--agent', 'A2'])
+        _, out, _ = run(['daily', '--date', '2026-12-03', '--ledger', self.ledger, '--agent', 'A2'])
         self.assertIn('Búsquedas: 1', out)
         self.assertNotIn('Ana Example', out)
 
@@ -89,7 +89,7 @@ class Daily(unittest.TestCase):
         self.assertIn('Sin actividad el 2026-12-04.', out)
 
     def test_english_output(self):
-        code, out, _ = run(['daily', '--date', '2026-12-03', '--coverage', self.coverage, '--lang', 'en'])
+        _, out, _ = run(['daily', '--date', '2026-12-03', '--coverage', self.coverage, '--lang', 'en'])
         self.assertIn('Report for 2026-12-03', out)
         self.assertIn('Readings: 2 images in 1 book', out)
 
@@ -101,15 +101,15 @@ class Daily(unittest.TestCase):
         self.assertEqual(code, 0)
 
     def test_no_log_is_bad_input(self):
-        code, _, err = run(['daily', '--date', '2026-12-03'])
+        code, _, _ = run(['daily', '--date', '2026-12-03'])
         self.assertEqual(code, 2)
 
     def test_a_missing_file_is_bad_input(self):
-        code, _, err = run(['daily', '--date', '2026-12-03', '--ledger', '/nonexistent/x.tsv'])
+        code, _, _ = run(['daily', '--date', '2026-12-03', '--ledger', '/nonexistent/x.tsv'])
         self.assertEqual(code, 2)
 
     def test_a_bad_date_is_bad_input(self):
-        code, _, err = run(['daily', '--date', '03-12-2026', '--ledger', self.ledger])
+        code, _, _ = run(['daily', '--date', '03-12-2026', '--ledger', self.ledger])
         self.assertEqual(code, 2)
 
 
