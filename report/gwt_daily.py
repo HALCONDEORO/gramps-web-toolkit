@@ -14,7 +14,7 @@ At least one log is required. A row belongs to the day when its date column star
 (a datetime belongs to its day). `--agent` keeps one agent's rows. Exit 0 with activity to
 report, 1 when the day shows nothing, 2 on bad input.
 """
-import csv, datetime, json, re, sys
+import csv, datetime, json, re
 from collections import Counter
 
 from gwt_report import fold
@@ -79,12 +79,32 @@ def clue_alerts(all_rows, today_rows, date):
         today_pages.setdefault(key, set()).add((fold(r['book']), r['ark'], r['image']))
     for key, got in today_pages.items():
         total = len(pages[key])
-        if total >= ALERT_PAGES and total - len(got) < ALERT_PAGES:
+        if total - len(got) < ALERT_PAGES <= total:
             alerts.append({'person': display[key], 'appearances': total, 'kind': ''})
     for r in today_rows:
         if fold(r['kind']) in ALERT_KINDS:
             alerts.append({'person': r['person'], 'appearances': 0, 'kind': r['kind']})
     return alerts
+
+
+def collect_ledger(args, date):
+    rows = day_rows(read_tsv(args.ledger), date, args.agent)
+    return {'total': len(rows), 'by_result': dict(Counter(r['result'] for r in rows)),
+            'findings': [{'person': r['person_label'], 'source': r['source'], 'query': r['query']}
+                         for r in rows if r['result'] in POSITIVE]}
+
+
+def collect_coverage(args, date):
+    rows = day_rows(read_tsv(args.coverage), date, args.agent)
+    return {'images': len(rows), 'books': dict(Counter(r['libro'] for r in rows)),
+            'findings': [{'book': r['libro'], 'image': r['vue_imagen'], 'place': r['comuna'],
+                          'years': r['años']} for r in rows if r['hallazgo_o_vacio'] == 'hallazgo']}
+
+
+def collect_clues(args, date):
+    all_rows = read_tsv(args.clues)
+    rows = day_rows(all_rows, date, args.agent)
+    return {'new': len(rows), 'alerts': clue_alerts(all_rows, rows, date)}
 
 
 def run(args):
@@ -95,26 +115,14 @@ def run(args):
     date = args.date or datetime.date.today().isoformat()
     if not DATE_SHAPE.fullmatch(date):
         raise ValueError(f'--date {date}: YYYY-MM-DD')
-    w = WORDS[args.lang]
     out = {'date': date}
-    if args.ledger:
-        rows = day_rows(read_tsv(args.ledger), date, args.agent)
-        out['ledger'] = {'total': len(rows), 'by_result': dict(Counter(r['result'] for r in rows)),
-                         'findings': [{'person': r['person_label'], 'source': r['source'], 'query': r['query']}
-                                      for r in rows if r['result'] in POSITIVE]}
-    if args.coverage:
-        rows = day_rows(read_tsv(args.coverage), date, args.agent)
-        out['coverage'] = {'images': len(rows), 'books': dict(Counter(r['libro'] for r in rows)),
-                           'findings': [{'book': r['libro'], 'image': r['vue_imagen'], 'place': r['comuna'],
-                                         'years': r['años']} for r in rows if r['hallazgo_o_vacio'] == 'hallazgo']}
-    if args.clues:
-        all_rows = read_tsv(args.clues)
-        rows = day_rows(all_rows, date, args.agent)
-        out['clues'] = {'new': len(rows), 'alerts': clue_alerts(all_rows, rows, date)}
+    for name, collect in (('ledger', collect_ledger), ('coverage', collect_coverage), ('clues', collect_clues)):
+        if getattr(args, name):
+            out[name] = collect(args, date)
     if args.json:
         print(json.dumps(out, ensure_ascii=False, indent=1))
     else:
-        print_text(w, out)
+        print_text(WORDS[args.lang], out)
     activity = (out.get('ledger', {}).get('total', 0) + out.get('coverage', {}).get('images', 0)
                 + out.get('clues', {}).get('new', 0))
     return 0 if activity else 1
