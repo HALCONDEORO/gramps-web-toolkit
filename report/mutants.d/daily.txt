@@ -5,3 +5,4 @@ gwt_daily.py | if fold(r['kind']) in ALERT_KINDS: | if False: | a marriage or ch
 gwt_daily.py | if agent and (r.get('agent') or r.get('agente') or '').strip().lower() != agent.lower(): | if False: | --agent keeps only that agent's rows
 gwt_daily.py | r['hallazgo_o_vacio'] == 'hallazgo' | r['hallazgo_o_vacio'] != 'hallazgo' | an image with a finding is listed, one read empty is not
 gwt_daily.py | if (r.get('date') or '')[:10] > date: | if (r.get('date') or '')[:10] >= date: | a clue of the day itself counts toward its own alert
+gwt_daily.py | return f'{n} {one}' if n == 1 else f'{n} {many}' | return f'{n} {one}' if n != 1 else f'{n} {many}' | one book reads "1 libro", not "1 libros"
