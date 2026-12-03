@@ -21,3 +21,5 @@ gwt_noise.py | if s == fold(fam['name']): | if False: | the family's own name is
 gwt_noise.py | return p in text_words | return p in text_folded | an anchor inside a longer word counts as an anchor
 gwt_noise.py | if len(hit) >= 2: | if len(hit) >= 1: | one name of a distinct group alone is reported as mixed
 gwt_noise.py | return ' '.join(''.join(c for c in s if not unicodedata.combining(c)).lower().split()) | return ' '.join(s.lower().split()) | accents make the same name two names
+gwt_noise.py | if near: | if False: | a doubtful reading beside an anchor is not sent to a deep re-read
+gwt_noise.py | return 'doubtful', f'a doubtful reading that fits {fam["name"]}: read it again, do not drop it' | return 'noise', 'x' | a doubtful reading far from an anchor is dropped as noise

@@ -36,6 +36,14 @@ class Noise(unittest.TestCase):
         self.assertEqual(n.classify(RULES, 'Samble', 'at the old  mill')[0], 'deep-read')
         self.assertEqual(n.classify(RULES, 'Sámble', 'Ánchorton')[0], 'deep-read')
 
+    def test_a_doubtful_reading_is_never_noise(self):
+        self.assertEqual(n.classify(RULES, 'S_mple', 'near Anchorton')[0], 'deep-read')
+        self.assertEqual(n.classify(RULES, 'S_mple', 'far away')[0], 'doubtful')
+        self.assertEqual(n.classify(RULES, 'Sample?', 'far away')[0], 'doubtful')
+        self.assertEqual(n.classify(RULES, 'Sam*', 'Old Mill')[0], 'deep-read')
+        self.assertEqual(n.classify(RULES, 'Q_zzz', 'Anchorton')[0], 'unknown')
+        self.assertEqual(n.classify(RULES, 'Zample?', 'x')[0], 'unknown')
+
     def test_mixed_finds_names_declared_different(self):
         self.assertEqual(n.mixed(RULES, 'Foxe and Fox, one finding'), [['Foxe', 'Fox']])
         self.assertEqual(n.mixed(RULES, 'only Foxe here'), [])
