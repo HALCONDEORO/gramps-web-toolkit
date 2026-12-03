@@ -64,7 +64,7 @@ class Explain(unittest.TestCase):
         self.assertNotIn("key:", out)
 
     def test_english_narration(self):
-        code, out = narrate(LIST, "en")
+        _, out = narrate(LIST, "en")
         self.assertIn("The list has 7 changes: merges 1, deletes 1, creates 5", out)
         self.assertIn("Creates Ana Example (female)", out)
         self.assertIn("Creates the family of Luis Sample and Ana Example with 1 child", out)

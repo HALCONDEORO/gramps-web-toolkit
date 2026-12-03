@@ -50,6 +50,10 @@ GENDER = {"F": "woman", "M": "man"}
 SHORT = 70
 
 
+def _fields(op):
+    return ", ".join(sorted((op.get("set") or {}).keys())) or "?"
+
+
 class Ctx:
     def __init__(self, labels, lang):
         self.labels = labels
@@ -77,9 +81,6 @@ class Ctx:
         kind = op.get("type") or "?"
         return EVENT_ES.get(kind, kind) if self.lang == "es" else kind
 
-    def fields(self, op):
-        return ", ".join(sorted((op.get("set") or {}).keys())) or "?"
-
 
 def _name(op):
     return " ".join(p for p in (op.get("first_name") or "", op.get("surname") or "") if p).strip()
@@ -93,28 +94,36 @@ def _alt_name(op):
                                                      for p in parts]).strip()
 
 
+def _label_named(op, labels):
+    kind = op.get("op")
+    if kind == "add_person":
+        labels[op.get("key")] = _name(op) or op.get("key")
+    elif kind == "add_place":
+        labels[op.get("key")] = op.get("name") or op.get("key")
+    elif kind == "add_source":
+        labels[op.get("key")] = op.get("title") or op.get("key")
+
+
+def _label_linked(op, labels, lang):
+    kind = op.get("op")
+    if kind == "add_family":
+        joiner = " y " if lang == "es" else " and "
+        parents = joiner.join(labels.get((op.get(p) or "")[4:], "?") for p in ("father", "mother") if op.get(p))
+        labels[op.get("key")] = parents or op.get("key")
+    elif kind == "add_event":
+        when = f" {op['date']}" if op.get("date") else ""
+        word = EVENT_ES.get(op.get('type'), op.get('type')) if lang == "es" else op.get("type")
+        labels[op.get("key")] = f"{word}{when}"
+
+
 def _labels(ops, lang="es"):
     """key -> readable name, for the objects the list itself creates. Two passes:
     people, places and sources first, then families and events, which name them."""
     labels = {}
     for op in ops:
-        kind = op.get("op")
-        if kind == "add_person":
-            labels[op.get("key")] = _name(op) or op.get("key")
-        elif kind == "add_place":
-            labels[op.get("key")] = op.get("name") or op.get("key")
-        elif kind == "add_source":
-            labels[op.get("key")] = op.get("title") or op.get("key")
+        _label_named(op, labels)
     for op in ops:
-        kind = op.get("op")
-        if kind == "add_family":
-            joiner = " y " if lang == "es" else " and "
-            parents = joiner.join(labels.get((op.get(p) or "")[4:], "?") for p in ("father", "mother") if op.get(p))
-            labels[op.get("key")] = parents or op.get("key")
-        elif kind == "add_event":
-            when = f" {op['date']}" if op.get("date") else ""
-            word = EVENT_ES.get(op.get('type'), op.get('type')) if lang == "es" else op.get("type")
-            labels[op.get("key")] = f"{word}{when}"
+        _label_linked(op, labels, lang)
     return labels
 
 
@@ -138,7 +147,7 @@ def _merge(kind):
 def _update(kind):
     def show(op, c):
         return (f"{'Cambia' if c.lang == 'es' else 'Changes'} {c.w[kind]} "
-                f"{c.ref(op[kind])}: {c.fields(op)}")
+                f"{c.ref(op[kind])}: {_fields(op)}")
     return show
 
 
@@ -217,7 +226,7 @@ DESCRIBERS = {
     "update_family": _update("family"),
     "update_media": _update("media"),
     "update_repository": _update("repository"),
-    "update_child_ref": lambda op, c: f"{'Cambia' if c.lang == 'es' else 'Changes'} {c.w['child_ref']} {c.ref(op['child'])} {c.w['of_family']} {c.ref(op['family'])}: {c.fields(op)}",
+    "update_child_ref": lambda op, c: f"{'Cambia' if c.lang == 'es' else 'Changes'} {c.w['child_ref']} {c.ref(op['child'])} {c.w['of_family']} {c.ref(op['family'])}: {_fields(op)}",
     "set_attribute": lambda op, c: f"{'Pone el atributo' if c.lang == 'es' else 'Sets the attribute'} {op.get('type')}={_short(op.get('value'))} {'a' if c.lang == 'es' else 'on'} {c.tgt(op['target'])}",
     "set_external_id": lambda op, c: f"{'Anota el id' if c.lang == 'es' else 'Records the'} {op.get('system')} {op.get('id')} {'de' if c.lang == 'es' else 'id of'} {c.tgt(op['target'])}",
     "move_event": lambda op, c: f"{'Mueve' if c.lang == 'es' else 'Moves'} {c.w['event']} {c.ref(op['event'])} {'de' if c.lang == 'es' else 'from'} {c.tgt(op['from'])} {'a' if c.lang == 'es' else 'to'} {c.tgt(op['to'])}",
@@ -243,8 +252,7 @@ DESCRIBERS = {
 }
 
 
-def run(ops, lang="es"):
-    c = Ctx(_labels(ops, lang), lang)
+def _counts(ops, lang):
     counts = {es: 0 for es, _, _ in GROUPS}
     for op in ops:
         for es, _, prefixes in GROUPS:
@@ -252,18 +260,29 @@ def run(ops, lang="es"):
                 counts[es] += 1
                 break
     pos = 0 if lang == "es" else 1
-    parts = ", ".join(f"{g[pos]} {counts[g[0]]}" for g in GROUPS if counts[g[0]])
-    lines = [c.w["header"].format(len(ops), parts)]
+    return ", ".join(f"{g[pos]} {counts[g[0]]}" for g in GROUPS if counts[g[0]])
+
+
+def _delicate_line(ops, c):
+    delicate = [op for op in ops if op["op"].startswith(DELICATE)]
+    if not delicate:
+        return None
+    merges = sum(op["op"].startswith("merge_") for op in delicate)
+    deletes = len(delicate) - merges
+    both = ", ".join((p[0] if n == 1 else p[1]).format(n)
+                     for p, n in ((c.w["deletes_n"], deletes), (c.w["merges_n"], merges)) if n)
+    return c.w["delicate"].format(both)
+
+
+def run(ops, lang="es"):
+    c = Ctx(_labels(ops, lang), lang)
+    lines = [c.w["header"].format(len(ops), _counts(ops, lang))]
     for i, op in enumerate(ops, 1):
         describe = DESCRIBERS.get(op["op"])
         line = describe(op, c) if describe else f"{op['op']} {op.get('key')}"
         lines.append(f"{i}. {line}")
-    delicate = [op for op in ops if op["op"].startswith(DELICATE)]
-    if delicate:
-        merges = sum(op["op"].startswith("merge_") for op in delicate)
-        deletes = len(delicate) - merges
-        both = ", ".join((p[0] if n == 1 else p[1]).format(n)
-                          for p, n in ((c.w["deletes_n"], deletes), (c.w["merges_n"], merges)) if n)
-        lines.append(c.w["delicate"].format(both))
+    warning = _delicate_line(ops, c)
+    if warning:
+        lines.append(warning)
     print("\n".join(lines))
     return 0
