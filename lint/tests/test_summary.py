@@ -59,3 +59,8 @@ def test_a_list_gwt_apply_would_refuse_is_not_summarised(tmp_path):
     path.write_text(json.dumps({"op": "add_person", "key": "a"}), encoding="utf-8")
     code, out, err = run(["--summary", str(path)])
     assert code == 2 and not out and "would refuse" in err
+
+
+def test_an_unknown_language_is_refused():
+    code, _, err = run(["--summary", os.path.join(ROOT, "examples", "changes-fixed.jsonl"), "--lang", "fr"])
+    assert code == 2 and "--lang is one of" in err
