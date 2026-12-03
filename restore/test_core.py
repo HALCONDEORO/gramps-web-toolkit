@@ -3,6 +3,8 @@ from unittest.mock import Mock
 from core import *
 A='11111111-1111-4111-8111-111111111111';B='22222222-2222-4222-8222-222222222222'
 class Tests(unittest.TestCase):
+ def test_canonical_ignores_insertion_order(self):
+  self.assertEqual(digest({'b':1,'a':2}),digest({'a':2,'b':1}))
  def test_lost_ack_no_retry(self):
   with tempfile.TemporaryDirectory()as d:
    o=Once(Journal(d),'create-tree');invoke=Mock(return_value=B)
