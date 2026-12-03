@@ -40,6 +40,10 @@ def read(path):
     return [dict(zip(COLS, (r + [''] * len(COLS))[:len(COLS)])) for r in rows]
 
 
+def _key(r):
+    return (fold(r['person']), fold(r['kind']), fold(r['book']), r['ark'], r['image'], r['state'])
+
+
 def add(path, row):
     state = _ALIAS.get(str(row.get('state', '')).lower(), str(row.get('state', '')).lower())
     if state not in STATES:
@@ -51,13 +55,12 @@ def add(path, row):
         raise ValueError('a clue needs the book and the image it was read on')
     row['state'] = state
     row['date'] = row['date'] or datetime.date.today().isoformat()
-    key = lambda r: (fold(r['person']), fold(r['kind']), fold(r['book']), r['ark'], r['image'], r['state'])
     with open(path, 'a+', encoding='utf-8', newline='') as f:
         fcntl.flock(f, fcntl.LOCK_EX)
         try:
             f.seek(0)
             rows = [dict(zip(COLS, r)) for r in csv.reader(f, delimiter='\t') if r and r[0] != COLS[0]]
-            if any(key(r) == key(row) for r in rows):
+            if any(_key(r) == _key(row) for r in rows):
                 return False
             f.seek(0, 2)
             if f.tell() == 0:
@@ -110,25 +113,32 @@ def main(argv=None):
     ls.add_argument('--file', required=True)
     ls.add_argument('--person', default='')
     args = ap.parse_args(argv)
-    if args.cmd == 'add':
-        try:
-            wrote = add(args.file, {c: getattr(args, c, '') for c in COLS})
-        except ValueError as e:
-            print(f'gwt-clues: {e}', file=sys.stderr)
-            return 2
-        print('added' if wrote else 'already logged')
-        return 0
-    rows = read(args.file)
-    if args.cmd == 'list':
-        want = fold(args.person)
-        for r in rows:
-            if want in fold(r['person']):
-                print('\t'.join(r[c] for c in COLS))
-        return 0
+    return {'add': _cmd_add, 'list': _cmd_list, 'tally': _cmd_tally}[args.cmd](args)
+
+
+def _cmd_add(args):
+    try:
+        wrote = add(args.file, {c: getattr(args, c, '') for c in COLS})
+    except ValueError as e:
+        print(f'gwt-clues: {e}', file=sys.stderr)
+        return 2
+    print('added' if wrote else 'already logged')
+    return 0
+
+
+def _cmd_list(args):
+    want = fold(args.person)
+    for r in read(args.file):
+        if want in fold(r['person']):
+            print('\t'.join(r[c] for c in COLS))
+    return 0
+
+
+def _cmd_tally(args):
     if args.threshold < 1:
         print('gwt-clues: the threshold is at least 1', file=sys.stderr)
         return 2
-    res = tally(rows, args.threshold)
+    res = tally(read(args.file), args.threshold)
     if args.json:
         print(json.dumps(res, ensure_ascii=False, indent=1))
         return 0
