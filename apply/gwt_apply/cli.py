@@ -306,7 +306,7 @@ def _at_least_one(text: str) -> int:
     return n
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None) -> int:  # skipcq: PY-R1000 - one guard per flag combo of the argument parser
     ap = argparse.ArgumentParser(
         prog="gwt-apply",
         description="Apply a change list to a Gramps Web tree. Dry-run unless --apply.",
