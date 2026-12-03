@@ -58,7 +58,7 @@ class Daily(unittest.TestCase):
         self.assertIn('Búsquedas: 3 (1 hit, 1 none, 1 blocked)', out)
         self.assertIn('Ana Example — familysearch (Santomera bautismos)', out)
         self.assertNotIn('Old Person', out)
-        self.assertIn('Lecturas: 2 imágenes en 1 libros', out)
+        self.assertIn('Lecturas: 2 imágenes en 1 libro', out)
         self.assertIn('Bautismos Villaejemplo 1788-1799 13 (Villaejemplo 1790)', out)
         self.assertIn('Indicios nuevos: 3', out)
 
@@ -91,7 +91,7 @@ class Daily(unittest.TestCase):
     def test_english_output(self):
         code, out, _ = run(['daily', '--date', '2026-12-03', '--coverage', self.coverage, '--lang', 'en'])
         self.assertIn('Report for 2026-12-03', out)
-        self.assertIn('Readings: 2 images in 1 books', out)
+        self.assertIn('Readings: 2 images in 1 book', out)
 
     def test_json_output(self):
         code, out, _ = run(['daily', '--date', '2026-12-03', '--clues', self.clues, '--json'])

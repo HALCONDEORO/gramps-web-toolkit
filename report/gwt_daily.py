@@ -26,12 +26,19 @@ DATE_SHAPE = re.compile(r'\d{4}-\d{2}-\d{2}$')
 
 WORDS = {
     'es': {'title': 'Informe del {}', 'searches': 'Búsquedas', 'readings': 'Lecturas',
-           'clues': 'Indicios nuevos', 'alerts': 'Alertas', 'images_in': '{} imágenes en {} libros',
+           'clues': 'Indicios nuevos', 'alerts': 'Alertas', 'images_in': '{0} en {1}',
+           'image': ('imagen', 'imágenes'), 'book': ('libro', 'libros'),
            'appearances': '{} apariciones', 'none': 'Sin actividad el {}.'},
     'en': {'title': 'Report for {}', 'searches': 'Searches', 'readings': 'Readings',
-           'clues': 'New clues', 'alerts': 'Alerts', 'images_in': '{} images in {} books',
+           'clues': 'New clues', 'alerts': 'Alerts', 'images_in': '{0} in {1}',
+           'image': ('image', 'images'), 'book': ('book', 'books'),
            'appearances': '{} appearances', 'none': 'No activity on {}.'},
 }
+
+
+def plural(w, n, what):
+    one, many = w[what]
+    return f'{n} {one}' if n == 1 else f'{n} {many}'
 
 
 def read_tsv(path):
@@ -123,7 +130,8 @@ def print_text(w, out):
             lines.append(f"  {f['person']} — {f['source']} ({f['query']})")
     if 'coverage' in out and out['coverage']['images']:
         c = out['coverage']
-        lines.append(f"{w['readings']}: " + w['images_in'].format(c['images'], len(c['books'])))
+        lines.append(f"{w['readings']}: " + w['images_in'].format(
+            plural(w, c['images'], 'image'), plural(w, len(c['books']), 'book')))
         for b, n in sorted(c['books'].items()):
             lines.append(f'  {b}: {n}')
         for f in c['findings']:
