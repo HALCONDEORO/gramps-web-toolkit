@@ -36,7 +36,10 @@ gwt-noise classify --rules rules.json --surname Samble --context "godmother Mary
 | `keep` | The surname is a family's own name. Handle it as an ordinary hit. |
 | `noise` | A listed misreading, with no anchor in the context. Probably another family. |
 | `deep-read` | A listed misreading with an anchor in the context. Worth a deep re-read. |
+| `doubtful` | A reading the reader marked as uncertain that fits a family, with no anchor near. Read it again; never drop it. |
 | `unknown` | In no family of the rules. |
+
+A reading you are not sure of is written with `_` for a letter you could not read (`T_var`), `*` for several, or a closing `?` (`Tevar?`). It is never `noise`: if it fits a family's name or one of its listed spellings it is `deep-read` when an anchor stands near it and `doubtful` otherwise; if it fits nothing it is `unknown`.
 
 Names are compared without case or accents, as whole words (an anchor inside a longer word does not count). An anchor of several words matches as a phrase.
 
