@@ -417,6 +417,43 @@ def frontier(dump, root, max_gen=12, this_year=None, dead_from_gen=None):
     return tasks
 
 
+def book_tasks(path, kind='sweep'):
+    """One task per book that still has views without their acts recorded, from a gwt-books log
+    (tab-separated: book, image, date, note, seen, acts, priest; the latest row of an image wins).
+    The least recorded book claims first: priority is the share of views still without acts, in
+    percent (100 = nothing recorded, 1 = one view short). A fully recorded book gets no task.
+    Returns dicts for read_jsonl."""
+    try:
+        with open(path, encoding='utf-8') as fh:
+            lines = fh.read().splitlines()
+    except OSError as e:
+        raise ValueError('cannot read the books log: %s' % e)
+    books = {}
+    for n, line in enumerate(lines[1:], 2):
+        if not line.strip():
+            continue
+        cells = (line.split('\t') + [''] * 7)[:7]
+        book, image, acts = cells[0].strip(), cells[1].strip(), cells[5].strip()
+        if not book:
+            raise ValueError('line %d: no book' % n)
+        try:
+            books.setdefault(book, {})[int(image)] = acts
+        except ValueError:
+            raise ValueError('line %d: image %r is not a number' % (n, image))
+    tasks = []
+    for book in sorted(books):
+        views = books[book]
+        done = sum(1 for a in views.values() if a)
+        if done >= len(views):
+            continue
+        span = sorted(views)
+        tasks.append({'person': book, 'label': 'book %s' % book, 'kind': kind,
+                      'priority': max(1, round(100 * (len(views) - done) / len(views))),
+                      'note': '%d/%d views with acts; images %d..%d' % (done, len(views), span[0], span[-1]),
+                      'dedupe_key': 'book:%s' % book})
+    return tasks
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog='gwt-queue', description=__doc__.split('\n')[0])
     p.add_argument('--queue', default=os.environ.get('GWT_QUEUE', 'cola.tsv'))
@@ -447,6 +484,10 @@ def main(argv=None):
     sd.add_argument('dump', help='gwt-check dump (JSON)'); sd.add_argument('--root', required=True, help='Gramps ID of the person to count from')
     sd.add_argument('--max-gen', type=int, default=12)
     sd.add_argument('--dead-from-gen', type=int, help='treat ancestors from this generation up as dead even with no dates (your decision)')
+
+    sb = sub.add_parser('seed-books', help='queue one task per book that still has unindexed views, least recorded first (from a gwt-books log)')
+    sb.add_argument('--log', required=True, help='the gwt-books log (tab-separated)')
+    sb.add_argument('--kind', default='sweep', choices=KINDS)
 
     c = sub.add_parser('claim', help='take the best due task for a lane; exit 1 if none is due')
     c.add_argument('--lane', required=True, help='lane name; recorded on the row')
@@ -531,6 +572,21 @@ def main(argv=None):
                 print_row(row)
             return rows, 0
         return with_queue(args.queue, seed_fn)
+
+    if args.cmd == 'seed-books':
+        try:
+            batch = [json.dumps(tk, ensure_ascii=False) for tk in book_tasks(args.log, args.kind)]
+        except ValueError as e:
+            p.error('seed-books: %s' % e)
+        if not batch:
+            print('seed-books: every book in the log is fully recorded, nothing to queue')
+            return 1
+
+        def seed_books_fn(rows):
+            for row in add_rows(rows, read_jsonl(batch, rows), True, False):
+                print_row(row)
+            return rows, 0
+        return with_queue(args.queue, seed_books_fn)
 
     if args.cmd == 'claim':
         def claim_fn(rows):
