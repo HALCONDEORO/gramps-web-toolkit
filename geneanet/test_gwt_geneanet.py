@@ -723,6 +723,8 @@ class Quarantine(unittest.TestCase):
         search = tasks[0]['search']
         self.assertIn('karrasco', search)
         self.assertNotIn('carrasco', search)
+
+
 class TwoEvents(unittest.TestCase):
     L7 = 'VEGA SOLANA Martin Archives : Invented Parish Registers Birth 1825 Death 1878 Villa Oscura | https://en.geneanet.org/cercles/view/colinv0001/77'
 
