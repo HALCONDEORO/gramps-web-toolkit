@@ -142,6 +142,12 @@ class AssignedTest(Case, unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(self.check(self.rows(I8=[], I9=[]))[0], 1)
 
+    def test_numbers_deeper_than_max_gen_are_judged_not_called_strangers(self):
+        code, out, _ = self.check(self.rows(), '--max-gen', '1')
+        self.assertEqual((code, out.count('\n')), (0, 1))
+        code, out, _ = self.check(self.rows(I8=[8, 14]), '--max-gen', '1')
+        self.assertEqual((code, self.codes(out)), (1, ['partial-collapse', 'wrong-number']))
+
     def test_the_attribute_source_reads_one_or_several_numbers(self):
         data = copy.deepcopy(COUSINS)
         for person in data['objects']['people']:
