@@ -22,7 +22,7 @@ Agents run `check` before a search and `add` after it, so two lanes never pay fo
   gwt-ledger import-tsv FILE --map COL=FILECOL,... [--control-ok RUN]  append rows from another TSV log
   gwt-ledger scan add|check --source SRC --book ID --start N --end M [--person KEY] [--skip LIST]  images of a
                                                              book read (rows `<book> img N M`); check prints the gaps
-  gwt-ledger request add|update|list|due|check ...           letters and forms sent to archives
+  gwt-ledger request add|update|list|due ...                 letters and forms sent to archives
   gwt-ledger costs [--by payer|archive|person]               what the requests cost, per currency
 
 Sources are canonical ids from ledger/sources.tsv (extend it with --registry or $GWT_LEDGER_SOURCES): `fs` is
@@ -37,7 +37,7 @@ import-tsv stop (exit 2) when that file does not exist yet, so a logger run from
 stray file. An existing ./buscado.tsv is still written; with --ledger-dir they write the lane file as before.
 Standard library only (`coverage` also uses the toolkit's gwt_core).
 """
-import argparse, collections, csv, datetime, decimal, difflib, fcntl, glob, gzip, hashlib, io, json, os, re, stat, sys, tempfile, unicodedata
+import argparse, collections, datetime, decimal, difflib, fcntl, glob, gzip, hashlib, json, os, re, stat, sys, tempfile, unicodedata
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 COLUMNS = ('person_key', 'person_label', 'source', 'query', 'date', 'result', 'evidence', 'agent', 'next_date',
@@ -72,7 +72,7 @@ SHIPPED_REGISTRY = (os.path.join(HERE, 'gwt_ledger_sources.tsv'), os.path.join(H
 NEAR_CUTOFF = 0.8  # an unknown source this close to a known name is a typo or a drift, not a new source
 
 REQUEST_COLUMNS = ('id', 'person_key', 'person_label', 'archive', 'channel', 'thread', 'sent', 'next_date', 'cost',
-                   'currency', 'payer', 'status', 'note', 'date', 'recipient', 'subject')
+                   'currency', 'payer', 'status', 'note', 'date')
 STATUSES = ('planned', 'sent', 'answered', 'paid', 'closed', 'refused')
 CLOSED = ('closed', 'refused')
 
@@ -591,30 +591,6 @@ def read_checks(stream):
     return out
 
 
-def positive_days(value):
-    """A whole number of days, 1 or more; anything else is an argparse error."""
-    if not value.isdigit() or int(value) < 1:
-        raise argparse.ArgumentTypeError('%r is not a whole number of days (1 or more)' % value)
-    return int(value)
-
-
-def run_request_check(args, reqs, err):
-    """`request check`: print what was already sent to the recipient; exit 1 when the same mail was, 0 otherwise."""
-    sent = []
-    if args.sent_json:
-        try:
-            sent = read_sent_mail(args.sent_json)
-        except (OSError, ValueError) as exc:  # an unreadable export is never "nothing sent before"
-            return err('cannot read the sent mail: %s' % exc)
-    found = precheck(reqs, sent, args.recipient, args.subject)
-    for kind, where, when, subject, status in found:
-        print('\t'.join((kind, where, when, status, subject)))
-    if not found:
-        sys.stderr.write('gwt-ledger: nothing sent to %s in the requests file%s\n'
-                         % (args.recipient, ' or the sent mail' if sent else ' (no sent-mail export given)'))
-    return 1 if found and found[0][0] == 'same' else 0
-
-
 def iso_date(value):
     """YYYY-MM-DD or empty; anything else is an argparse error, so `due` never compares a typo as text."""
     return datetime.date.fromisoformat(value).isoformat() if value else ''
@@ -674,84 +650,6 @@ def fold_requests(rows):
     return list(state.values())
 
 
-def upgraded_requests(lines):
-    """The text of an older requests file under the current header: cells go by their old column names."""
-    old = lines[0].split('\t')
-    out = ['\t'.join(REQUEST_COLUMNS)]
-    for line in lines[1:]:
-        cells = dict(zip(old, line.split('\t')))
-        out.append('\t'.join(cells.get(c, '') for c in REQUEST_COLUMNS))
-    return '\n'.join(out) + '\n'
-
-
-SUBJECT_PREFIX = re.compile(r'^(?:(?:re|rv|fw|fwd|enc)\s*:\s*)+', re.I)
-
-
-def mail_subject(text):
-    """A subject as the same mail thread repeats it: «RE: Solicitud  de partida» == «solicitud de partida»."""
-    return normalize(SUBJECT_PREFIX.sub('', clean(text)))
-
-
-def mail_addresses(value):
-    """The lower-case addresses of a To field given as a string or a list; «Name <a@b.es>» keeps a@b.es."""
-    parts = value if isinstance(value, list) else re.split(r'[;,]', str(value or ''))
-    out = set()
-    for part in parts:
-        m = re.search(r'<([^<>]+)>', str(part))
-        addr = (m.group(1) if m else str(part)).strip().casefold()
-        if addr:
-            out.add(addr)
-    return out
-
-
-SENT_COLUMNS = {'destino': 'to', 'asunto': 'subject', 'id_gmail': 'id', 'fecha': 'date',
-                'to': 'to', 'subject': 'subject', 'id': 'id', 'date': 'date'}
-
-
-def sent_table(text):
-    """Sent mail kept as a table (a sheet exported as CSV or TSV): the header names the columns, in Spanish
-    (destino, asunto, id_gmail, fecha) or English (to, subject, id, date); other columns are ignored."""
-    rows = list(csv.reader(io.StringIO(text), delimiter='\t' if text.split('\n', 1)[0].count('\t') else ','))
-    names = [SENT_COLUMNS.get(normalize(c).replace(' ', '_')) for c in rows[0]] if rows else []
-    if 'to' not in names or 'subject' not in names:
-        raise ValueError('the sent-mail table needs a destino (to) and an asunto (subject) column')
-    return [{n: c for n, c in zip(names, row) if n} for row in rows[1:] if any(row)]
-
-
-def read_sent_mail(path):
-    """Sent mail exported from the mailbox or from the sent-mail sheet: a JSON list, one JSON object per line
-    (id, to, subject, date), or a CSV/TSV table. The toolkit never opens the mailbox or the sheet itself: whoever
-    runs it exports them."""
-    with open(path, encoding='utf-8') as f:
-        text = f.read()
-    try:
-        items = json.loads(text)
-    except ValueError:
-        if text.lstrip().startswith('{'):
-            items = [json.loads(l) for l in text.splitlines() if l.strip()]
-        else:
-            items = sent_table(text)
-    if isinstance(items, dict):
-        items = [items]
-    if not all(isinstance(i, dict) for i in items):
-        raise ValueError('the sent-mail file must hold objects with id, to, subject and date')
-    return items
-
-
-def precheck(reqs, sent, to, subject):
-    """What was already sent to this recipient: (kind, where, when, subject) rows, `same` first. `same` is the
-    same recipient and the same subject (Re:/Fwd: ignored); `recipient` is the same recipient with another subject."""
-    want, subj, found = mail_addresses(to), mail_subject(subject), []
-    mails = [('request ' + r['id'], r['recipient'], r['subject'], r['sent'] or r['date'], r['status']) for r in reqs]
-    mails += [('gmail ' + str(m.get('id', '')), m.get('to', ''), m.get('subject', ''), m.get('date', ''), 'sent')
-              for m in sent]
-    for where, rto, rsub, when, status in mails:
-        if want & mail_addresses(rto):
-            kind = 'same' if mail_subject(rsub) == subj else 'recipient'
-            found.append((kind, where, when, clean(rsub), status))
-    return sorted(found, key=lambda f: f[0] != 'same')
-
-
 def add_request(path, row):
     """Append a request under the lock, numbering it rq-N after the highest id in the file. Returns its id."""
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
@@ -760,13 +658,6 @@ def add_request(path, row):
         try:
             f.seek(0)
             lines = f.read().splitlines()
-            if lines and lines[0].startswith('id\t') and lines[0].split('\t') != list(REQUEST_COLUMNS):
-                f.seek(0)
-                f.truncate()
-                f.write(upgraded_requests(lines))  # an older file gains the new columns, its rows kept
-                f.flush()
-                f.seek(0)
-                lines = f.read().splitlines()
             ids = [l.split('\t', 1)[0] for l in lines[1 if lines and lines[0].startswith('id\t') else 0:]]
             if row.get('id'):  # an update: the request must exist
                 if row['id'] not in ids:
@@ -1410,13 +1301,6 @@ def main(argv=None):
         r.add_argument('--payer', default='')
         r.add_argument('--status', choices=STATUSES, default='sent' if name == 'add' else None)
         r.add_argument('--note', default='')
-        r.add_argument('--to', dest='recipient', default='', help='the address the mail went to, for `request check`')
-        r.add_argument('--subject', default='', help='the mail subject, for `request check`')
-        r.add_argument('--remind-in', type=positive_days, default=0,
-                       help='days after --sent (or today) to chase: sets --next-date unless it is given')
-    r = rsub.add_parser('check', help='before sending: was this mail (recipient and subject) already sent?')
-    r.add_argument('--to', required=True, dest='recipient'); r.add_argument('--subject', required=True)
-    r.add_argument('--sent-json', default='', help='sent mail exported from the mailbox (id, to, subject, date)')
     r = rsub.add_parser('list'); r.add_argument('--person'); r.add_argument('--status', choices=STATUSES)
     r = rsub.add_parser('due'); r.add_argument('--on', default='', type=iso_date)
     co = sub.add_parser('costs', help='request costs totalled per payer (or archive, person) and currency')
@@ -1544,14 +1428,9 @@ def main(argv=None):
             for (who, cur), (total, n) in sorted(totals.items()):
                 print('%s\t%s\t%s\t%d' % (who, cur, total, n))  # never summed across currencies
             return 0
-        if args.rcmd == 'check':
-            return run_request_check(args, reqs, err)
         if args.rcmd in ('add', 'update'):
             row = {c: getattr(args, c, '') or '' for c in REQUEST_COLUMNS if c not in ('person_key', 'person_label')}
             row.update(next_date=args.next_date, currency=args.currency.upper(), date=today)
-            if args.remind_in and not args.next_date:
-                start = datetime.date.fromisoformat(args.sent or today)
-                row['next_date'] = (start + datetime.timedelta(days=args.remind_in)).isoformat()
             if args.rcmd == 'add':
                 row.update(id='', person_key=key(args.person), person_label=args.label, archive=args.archive)
             rid = add_request(requests_path, row)

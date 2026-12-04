@@ -233,27 +233,18 @@ gwt-ledger costs --by payer                    # or archive, person; one line pe
 
 Statuses: `planned`, `sent` (the default), `answered`, `paid`, `closed`, `refused`. A `closed` or `refused` request is never due. `update` on an id that does not exist exits 2. The file is plain TSV you may edit by hand: a cost that is not a number (`12,50`) is left out of `costs`, and a date that is not `YYYY-MM-DD` is left out of `due --ics`, each with a note on stderr.
 
-### Before sending: was it already sent?
+## Before sending: gwt-mailcheck
 
-Run `request check` before any email to an archive. It looks for the same recipient and the same subject (`Re:`, `Fwd:`, case and accents ignored) in the requests file and, with `--sent-json`, in the sent mail you export from your mailbox or from your own sent-mail sheet. The toolkit never opens the mailbox or the sheet: export a search of the sent folder (JSON list, one JSON object per line with `id`, `to`, `subject`, `date`) or the sheet as CSV/TSV (columns `destino`, `asunto`, `id_gmail`, `fecha`; or `to`, `subject`, `id`, `date`), and pass the file.
-
-```sh
-gwt-ledger request check --to archivo@example.org --subject "Solicitud de partida" --sent-json sent.json
-# same        request rq-3     2026-12-04   sent   Solicitud de partida     (exit 1: do not send)
-# recipient   gmail m7         2026-11-20   sent   Otra consulta            (same recipient, other subject: read it first; exit 0)
-```
-
-Exit 1 means the same mail was already sent: reply in that thread or wait for the answer. Exit 0 with `recipient` lines means the office has other mail from you: read it before writing. A closed or refused request still counts as sent. An unreadable export exits 2, never "nothing sent". Record each send so the next check finds it, and let `--remind-in DAYS` set the chase date:
+`gwt-mailcheck` answers two questions about email to archives, offline. It never opens a mailbox or a sheet: export them and pass the files. A sent-mail file is a JSON list, one JSON object per line, or a sheet exported as CSV/TSV, with columns `destino`/`to`, `asunto`/`subject`, `id_gmail`/`id`, `fecha`/`date`, `seguimiento`/`followup` and `respuesta`/`reply` (others are ignored).
 
 ```sh
-gwt-ledger request add --person "Ana Zorvalo" --archive "Parish of San Pedro" --channel email \
-  --to archivo@example.org --subject "Solicitud de partida" --thread "gmail 1a2b3c" \
-  --sent 2026-12-04 --remind-in 30
-gwt-ledger request update rq-1 --status answered     # when the reply arrives
-gwt-ledger request due                               # the follow-ups that have come due
+gwt-mailcheck check --to archivo@example.org --subject "Solicitud de partida" --sent sent.json --sent envios.csv
+# same        m7    2026-12-04   Solicitud de partida   (exit 1: do not send, reply in that thread)
+# recipient   m3    2026-11-20   Otra consulta          (same address, other subject: read it first; exit 0)
+gwt-mailcheck due --sent envios.csv [--on 2026-12-14]  # follow-ups that have come and have no reply
 ```
 
-`--to` and `--subject` are stored in two new columns of `requests.tsv`; a file written before them gains the columns the next time a request is added, its rows kept. `--remind-in` is ignored when `--next-date` is given.
+`check` compares the address (`Name <a@b.es>` and a list in To count) and the subject with `Re:`, `Fwd:`, case and accents ignored. A file it cannot read exits 2, never "nothing sent". `due` takes the date as `YYYY-MM-DD` or `DD/MM/YYYY` and lists rows whose `seguimiento` date has come and whose `respuesta` is empty, oldest first. Run `check` before every send and record the send in your sent-mail sheet with its follow-up date. For letters, costs and `request due`, see Requests to archives above.
 
 ### Calendar
 
