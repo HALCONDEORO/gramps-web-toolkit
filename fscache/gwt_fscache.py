@@ -158,7 +158,7 @@ class FSCache:
 def urllib_fetch(method, url, headers, data):
     """Plain stdlib fetcher. HTTP errors come back as their status, never raised."""
     if urllib.parse.urlsplit(url).scheme not in ('http', 'https'):
-        return 0, {}, ('not an http(s) URL: %s' % url).encode()  # never file: or ftp:
+        return 0, {}, f'not an http(s) URL: {url}'.encode()  # never file: or ftp:
     req = urllib.request.Request(url, data=data, headers=headers or {}, method=method)
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
@@ -196,7 +196,7 @@ def main(argv=None, fetcher=urllib_fetch):
         return 0
 
     if urllib.parse.urlsplit(args.url).scheme not in ('http', 'https'):
-        print('not an http(s) URL: %s' % args.url, file=sys.stderr)
+        print(f'not an http(s) URL: {args.url}', file=sys.stderr)
         return 2
     headers = {'accept': 'application/json'}
     for h in args.header:
