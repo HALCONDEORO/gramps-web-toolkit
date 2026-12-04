@@ -162,6 +162,15 @@ def compare(row, person):
     return {k: v for k, v in out.items() if v}
 
 
+def lead_of(r, top, tied, with_compare):
+    """One lead: the row, its best score and the people tied at it (with compare: what it adds to the one person)."""
+    lead = {"score": top, "person": ",".join(p["id"] for _, p in tied), "why": "+".join(tied[0][0][1]),
+            "row": r["raw"], "ref": r["ref"], "ties": len(tied)}
+    if with_compare:
+        lead["compare"] = compare(r, tied[0][1]) if len(tied) == 1 else {}  # a tie compares nothing
+    return lead
+
+
 def cross(rows, people, min_score, with_compare=False):
     """Rows are only scored against people with a surname word that starts with the same sound letter (after the
     phonetic key: v/b, g/j, c/k share a letter): 20,000 rows against 5,000 people stays under a few seconds."""
@@ -177,10 +186,7 @@ def cross(rows, people, min_score, with_compare=False):
         top = max((x[0][0] for x in scored), default=0)
         if top >= min_score:
             tied = [(x, p) for x, p in scored if x[0] == top]  # equal scores: show every person, never pick one by order
-            found.append({"score": top, "person": ",".join(p["id"] for _, p in tied), "why": "+".join(tied[0][0][1]),
-                          "row": r["raw"], "ref": r["ref"], "ties": len(tied)})
-            if with_compare:
-                found[-1]["compare"] = compare(r, tied[0][1]) if len(tied) == 1 else {}  # a tie compares nothing
+            found.append(lead_of(r, top, tied, with_compare))
     return sorted(found, key=lambda f: -f["score"])
 
 
@@ -294,8 +300,8 @@ def main(argv=None):
         print(json.dumps(found, ensure_ascii=False, indent=1))
     else:
         for f in found:
-            tail = "\t" + " ".join("%s=%s" % kv for kv in f["compare"].items()) if a.compare else ""
-            print("%d\t%s\t%s\t%s\t%s%s" % (f["score"], f["person"], f["why"], f["ref"], f["row"], tail))
+            tail = "\t" + " ".join(f"{k}={v}" for k, v in f["compare"].items()) if a.compare else ""
+            print(f'{f["score"]}\t{f["person"]}\t{f["why"]}\t{f["ref"]}\t{f["row"]}{tail}')
     return 0 if found else 1
 
 
