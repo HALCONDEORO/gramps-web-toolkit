@@ -126,7 +126,8 @@ class MailCheckTest(unittest.TestCase):
         sheet = self.write('envios.csv', 'destino;asunto\narchivo@example.org;Solicitud\n')
         self.assertEqual(self.check(TO, 'Solicitud', sheet)[0], 2)
 
-    def row(self, *extra, files=()):
+    @staticmethod
+    def row(*extra, files=()):
         args = ['row', '--to', TO, '--subject', 'Solicitud', '--on', '2026-12-04', *extra]
         for path in files:
             args += ['--sent', path]
