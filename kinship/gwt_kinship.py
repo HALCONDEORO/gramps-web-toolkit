@@ -113,8 +113,8 @@ def label_all(people, families, root):
     return res
 
 
-def marco_lists(labels, data_rows):
-    """Two lists for Marco: only confirmed links AND only data rows 'verificado'.
+def root_lists(labels, data_rows):
+    """Two lists for the root person: only confirmed links AND only data rows 'verificado'.
     data_rows: [{"id","field","value","state"}]. Returns (directos, colaterales)."""
     ok_rows = {}
     for r in data_rows:
