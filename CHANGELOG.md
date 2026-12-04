@@ -8,6 +8,7 @@ Every release has a **Change lists** heading. It names each change that makes a 
 
 ### Added
 
+- `gwt-ledger request check` tells you before an email goes out whether the same mail (recipient and subject) was already sent, from the requests file and an exported sent-mail list or sheet; `request add --to --subject --remind-in` records the send and sets the follow-up date. Offline; the mailbox is never opened.
 - `gwt-geneanet` reads saved Geneanet archival-index pages (Cercles marriage records in English and French; birth, baptism, death and burial records in French) into structured records, compares them with a tree dump (`confirms`, `possible`, `conflict`, `new`), queues people with no parents by a closed surname and place list, and exports CSV rows. Offline and read-only. A person stored under another spelling of the surname is found through the parents (`possible`, never `new`), and a `gwt-apply` snapshot file reads as a dump.
 
 ### CI

@@ -1,0 +1,11 @@
+gwt_ledger.py | kind = 'same' if mail_subject(rsub) == subj else 'recipient' | kind = 'same' | a different subject is not the same mail
+gwt_ledger.py | if want & mail_addresses(rto): | if bool(want) or mail_addresses(rto): | another recipient is never a match
+gwt_ledger.py | (?:re|rv|fw|fwd|enc) | (?:re|rv|fw|enc) | Fwd: is a prefix the thread adds
+gwt_ledger.py | return sorted(found, key=lambda f: f[0] != 'same') | return found | the same mail is reported first
+gwt_ledger.py | return 1 if found and found[0][0] == 'same' else 0 | return 1 if found else 0 | only the same mail blocks
+gwt_ledger.py | .strip().casefold() | .strip() | addresses compare in lower case
+gwt_ledger.py | re.split(r'[;,]', str(value or '')) | re.split(r';', str(value or '')) | a To field may separate addresses with commas
+gwt_ledger.py | if not value.isdigit() or int(value) < 1: | if not value.isdigit() or int(value) < 0: | zero days is refused
+gwt_ledger.py | out.append('\t'.join(cells.get(c, '') for c in REQUEST_COLUMNS)) | out.append('\t'.join(cells.get(c, 'x') for c in REQUEST_COLUMNS)) | an older row gains empty cells
+gwt_ledger.py | (start + datetime.timedelta(days=args.remind_in)) | (start + datetime.timedelta(days=args.remind_in + 1)) | the chase date is exactly N days after sending
+gwt_ledger.py | if args.remind_in and not args.next_date: | if args.remind_in: | a given next-date wins over --remind-in
