@@ -17,7 +17,6 @@ import gzip
 import io
 import json
 import sys
-import unicodedata
 
 MALE, FEMALE = 1, 0
 
@@ -106,7 +105,7 @@ def collapses(found, span=2):
     for number, gid in found:
         by_person[gid].append(number)
     repeated = {gid for gid, numbers in by_person.items() if len(numbers) > 1}
-    at = dict((number, gid) for number, gid in found)
+    at = dict(found)
     rows = []
     for gid in repeated:
         numbers = by_person[gid]

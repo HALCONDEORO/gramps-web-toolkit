@@ -22,12 +22,13 @@ def dump(people, families):
                         'event_ref_list': [{'ref': 'e' + gid}] if born else []})
     events = [{'handle': 'e' + gid, 'date': {'dateval': [1, 1, born, False]}} for gid, _, _, born in people if born]
     fams = []
+    by_id = {p['gramps_id']: p for p in persons}
     for number, (father, mother, children) in enumerate(families):
         fams.append({'handle': f'f{number}', 'father_handle': 'h' + father if father else None,
                      'mother_handle': 'h' + mother if mother else None,
                      'child_ref_list': [{'ref': 'h' + c, 'frel': 'Birth', 'mrel': 'Birth'} for c in children]})
         for child in children:
-            next(p for p in persons if p['gramps_id'] == child)['parent_family_list'].append(f'f{number}')
+            by_id[child]['parent_family_list'].append(f'f{number}')
     return {'objects': {'people': persons, 'families': fams, 'events': events}}
 
 
@@ -59,7 +60,7 @@ FAR = dump([man('I1'), man('I2'), woman('I3'), man('I4'), woman('I5'), man('I6')
 
 
 def positions_of(data, root='I1', **kwargs):
-    people, parents = C.tree(data['objects'])
+    _, parents = C.tree(data['objects'])
     return C.positions(parents, root, **kwargs)
 
 
