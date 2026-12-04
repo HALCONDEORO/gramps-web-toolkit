@@ -51,13 +51,20 @@ def search(client: Client, query: str, limit: int = 10, types: str | None = None
 
 
 def living_diff(client: Client, people: list[dict], events: dict, *, year: int | None = None,
-                workers: int = 8) -> dict:
+                workers: int = 8, answers: dict | None = None, limit: int | None = None,
+                on_batch=None, batch: int = 50) -> dict:
     """Compare the server's `living` answer with `possibly_living` for each person of a dump.
 
     `server_only` are the ones the server calls alive and this toolkit does not, even counting undated people as
-    possibly alive: the cases to look at first. Gramps IDs only."""
+    possibly alive: the cases to look at first. Gramps IDs only.
+
+    `answers`, when given, is a {Gramps ID: answer} cache the caller keeps between runs (a file, say): only
+    people missing from it are asked, at most `limit` of them, and the new answers are merged in, so a big tree
+    can be asked in batches. `asked` is how many the server was asked this run, `pending` how many remain
+    unasked. A person whose request failed is in `unknown` and not cached, so it is asked again."""
     from concurrent.futures import ThreadPoolExecutor
     year = year or datetime.date.today().year
+    cache = answers if answers is not None else {}
 
     def ask(p):
         try:
@@ -66,14 +73,25 @@ def living_diff(client: Client, people: list[dict], events: dict, *, year: int |
         except Exception:  # one failed person must not hide the rest
             return p["gramps_id"], None
 
+    todo = [p for p in people if p["gramps_id"] not in cache]
+    if limit is not None:
+        todo = todo[:limit]
+    failed = []
     with ThreadPoolExecutor(workers) as ex:
-        srv = dict(ex.map(ask, people))
-    out = {"server_only": [], "tool_only": [], "agree": 0, "unknown": []}
+        for i in range(0, len(todo), batch):
+            for gid, ans in ex.map(ask, todo[i:i + batch]):
+                if ans is None:
+                    failed.append(gid)  # not cached: asked again next run
+                else:
+                    cache[gid] = ans
+            if on_batch:
+                on_batch()  # the caller saves here, so an error later keeps what was asked
+    out = {"server_only": [], "tool_only": [], "agree": 0, "unknown": failed,
+           "asked": len(todo), "pending": sum(1 for p in people if p["gramps_id"] not in cache)}
     for p in people:
-        s = srv[p["gramps_id"]]
-        if s is None:
-            out["unknown"].append(p["gramps_id"])
+        if p["gramps_id"] not in cache:
             continue
+        s = cache[p["gramps_id"]]
         t = possibly_living(p, events, year, undated=True)
         if s and not t:
             out["server_only"].append(p["gramps_id"])
