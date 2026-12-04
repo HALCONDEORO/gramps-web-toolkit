@@ -420,14 +420,28 @@ def _event_at(lines, i):
     if m and re.search(r'\d', m.group(2)):
         return _TREE_EVENTS[m.group(1).lower()], m.group(2), i + 1
     m = _BARE_EVENT.match(line)
-    rest = [j for j in range(i + 1, len(lines)) if lines[j].strip()][:2]
-    if not m or not rest or not re.search(r'\d', lines[rest[0]]):
+    return _stacked_event(lines, i, _TREE_EVENTS[m.group(1).lower()]) if m else None
+
+
+def _stops_a_place(line):
+    line = line.strip()
+    return _is_section_line(line) or bool(_EVENT_LINE.match(line) or _BARE_EVENT.match(line))
+
+
+def _stacked_event(lines, i, name):
+    """The event word alone on lines[i]: the next line is the date, then maybe `with <spouse>`, then maybe the
+    place. (name, text in the one-line shape, next index), or None when no date line follows."""
+    idx = [j for j in range(i + 1, len(lines)) if lines[j].strip()][:3]
+    if not idx or not re.search(r'\d', lines[idx[0]]):
         return None
-    text, end = lines[rest[0]].strip(), rest[0] + 1
-    if len(rest) > 1 and not (_is_section_line(lines[rest[1]]) or _EVENT_LINE.match(lines[rest[1]].strip())
-                              or _BARE_EVENT.match(lines[rest[1]].strip())):
-        text, end = text + ' - ' + lines[rest[1]].strip(), rest[1] + 1
-    return _TREE_EVENTS[m.group(1).lower()], text, end
+    text, end, more, spouse = lines[idx[0]].strip(), idx[0] + 1, idx[1:], None
+    if more and re.match(r'with\b', lines[more[0]].strip(), re.I):
+        spouse, end, more = lines[more[0]].strip()[4:].strip(), more[0] + 1, more[1:]
+    if more and not _stops_a_place(lines[more[0]]):
+        text, end = text + ' - ' + lines[more[0]].strip(), more[0] + 1
+    if spouse is not None:
+        text += ', to ' + spouse + ' with'
+    return name, text, end
 
 
 def trim_menu(text):
@@ -487,9 +501,9 @@ def _unknown(text):
 
 def _event(name, text):
     iso, raw, rest, qual = _read_date(text)
-    place, _, spouse = re.sub(r'^[\s,\-]+', '', rest).partition(', to ')
-    spouse = re.sub(r'\s+with$', '', spouse.strip())
-    tail = re.search(r',?\s+with(?:\s+(.*))?$', place) if not spouse else None
+    parts = re.split(r'(?:^|,\s)to\s', re.sub(r'^[\s,\-]+', '', rest), maxsplit=1)
+    place, spouse = parts[0], re.sub(r'\s+with$', '', parts[1].strip()) if len(parts) > 1 else ''
+    tail = re.search(r'(?:^|,?\s+)with(?:\s+(.*))?$', place) if not spouse else None
     if tail and _unknown(tail.group(1) or ''):
         place, spouse = place[:tail.start()], '?'
     ev = {'event': name, 'date': iso, 'date_raw': raw, 'place': place.strip()}
