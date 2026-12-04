@@ -233,6 +233,28 @@ gwt-ledger costs --by payer                    # or archive, person; one line pe
 
 Statuses: `planned`, `sent` (the default), `answered`, `paid`, `closed`, `refused`. A `closed` or `refused` request is never due. `update` on an id that does not exist exits 2. The file is plain TSV you may edit by hand: a cost that is not a number (`12,50`) is left out of `costs`, and a date that is not `YYYY-MM-DD` is left out of `due --ics`, each with a note on stderr.
 
+### Before sending: was it already sent?
+
+Run `request check` before any email to an archive. It looks for the same recipient and the same subject (`Re:`, `Fwd:`, case and accents ignored) in the requests file and, with `--sent-json`, in the sent mail you export from your mailbox or from your own sent-mail sheet. The toolkit never opens the mailbox or the sheet: export a search of the sent folder (JSON list, one JSON object per line with `id`, `to`, `subject`, `date`) or the sheet as CSV/TSV (columns `destino`, `asunto`, `id_gmail`, `fecha`; or `to`, `subject`, `id`, `date`), and pass the file.
+
+```sh
+gwt-ledger request check --to archivo@example.org --subject "Solicitud de partida" --sent-json sent.json
+# same        request rq-3     2026-12-04   sent   Solicitud de partida     (exit 1: do not send)
+# recipient   gmail m7         2026-11-20   sent   Otra consulta            (same recipient, other subject: read it first; exit 0)
+```
+
+Exit 1 means the same mail was already sent: reply in that thread or wait for the answer. Exit 0 with `recipient` lines means the office has other mail from you: read it before writing. A closed or refused request still counts as sent. An unreadable export exits 2, never "nothing sent". Record each send so the next check finds it, and let `--remind-in DAYS` set the chase date:
+
+```sh
+gwt-ledger request add --person "Ana Zorvalo" --archive "Parish of San Pedro" --channel email \
+  --to archivo@example.org --subject "Solicitud de partida" --thread "gmail 1a2b3c" \
+  --sent 2026-12-04 --remind-in 30
+gwt-ledger request update rq-1 --status answered     # when the reply arrives
+gwt-ledger request due                               # the follow-ups that have come due
+```
+
+`--to` and `--subject` are stored in two new columns of `requests.tsv`; a file written before them gains the columns the next time a request is added, its rows kept. `--remind-in` is ignored when `--next-date` is given.
+
 ### Calendar
 
 `due --ics` prints an iCalendar file with one all-day event per pending date: every ledger row with a `next_date`, and every open request with one. Import it into any calendar, or subscribe to a file you regenerate. `--on` limits it to dates up to that day. A request's event keeps the request id as its UID, so importing a newer file updates the event instead of adding a second one.
