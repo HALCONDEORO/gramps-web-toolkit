@@ -11,3 +11,6 @@ gwt_mailcheck.py | key=lambda row: row[0])] | key=lambda row: row[0], reverse=Tr
 gwt_mailcheck.py | for pattern in ('%Y-%m-%d', '%d/%m/%Y'): | for pattern in ('%Y-%m-%d', '%m/%d/%Y'): | a sheet writes day first
 gwt_mailcheck.py | delimiter = '\t' if text.split('\n', 1)[0].count('\t') else ',' | delimiter = ',' | a TSV export is read
 gwt_mailcheck.py | else datetime.date.today() | else datetime.date.max | no --on means today
+gwt_mailcheck.py | if not addresses(args.to): | if False: | an empty recipient is refused
+gwt_mailcheck.py | if day is None and str(mail.get('followup', '')).strip(): | if day is None and False: | an unreadable follow-up date is reported
+gwt_mailcheck.py | if day is None and str(mail.get('followup', '')).strip(): | if day is None: | a blank follow-up is not reported

@@ -106,6 +106,26 @@ class MailCheckTest(unittest.TestCase):
                            f'a@example.org,A,{today.isoformat()}\nb@example.org,B,{(today + datetime.timedelta(days=1)).isoformat()}\n')
         self.assertEqual(run('due', '--sent', sheet)[1].count('\n'), 1)
 
+    def test_an_empty_recipient_is_an_error_never_nothing_sent(self):
+        path = self.sent([{'id': 'm1', 'to': TO, 'subject': 'Solicitud'}])
+        self.assertEqual(self.check('', 'Solicitud', path), (2, ''))
+        self.assertEqual(self.check(' ; ', 'Solicitud', path)[0], 2)
+
+    def test_due_says_which_follow_up_dates_it_could_not_read_and_leaves_blank_ones_alone(self):
+        sheet = self.write('envios.csv', 'destino,asunto,id_gmail,seguimiento\n'
+                           'a@example.org,A,1,pronto\nb@example.org,B,2,12-04\nc@example.org,C,3,\n')
+        err = io.StringIO()
+        with redirect_stderr(err), redirect_stdout(io.StringIO()):
+            self.assertEqual(M.main(['due', '--sent', sheet, '--on', '2026-12-14']), 0)
+        lines = err.getvalue().splitlines()
+        self.assertEqual(len(lines), 2)
+        self.assertIn("1: follow-up date 'pronto'", lines[0])
+        self.assertIn("2: follow-up date '12-04'", lines[1])
+
+    def test_a_semicolon_sheet_is_refused_not_misread(self):
+        sheet = self.write('envios.csv', 'destino;asunto\narchivo@example.org;Solicitud\n')
+        self.assertEqual(self.check(TO, 'Solicitud', sheet)[0], 2)
+
 
 if __name__ == '__main__':
     unittest.main()
