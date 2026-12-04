@@ -68,7 +68,7 @@ def facts(data, a, b):
     finally:
         os.remove(path)
     people, _ = K.C.tree(objects)
-    return K.couple_rows(objects, people, [('', a, b)])[0]
+    return K.couple_rows(objects, [('', a, b)])[0]
 
 
 class RelationTest(unittest.TestCase):
