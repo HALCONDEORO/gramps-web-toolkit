@@ -634,6 +634,10 @@ def gaps(live, surnames, places=(), seen=(), spell=False):
 COLUMNS = ['record_id', 'url', 'tipo', 'fecha', 'lugar', 'fuente', 'esposo', 'padres_esposo', 'esposa', 'padres_esposa', 'veredicto', 'motivo']
 
 
+def _parents(spouse):
+    return ' x '.join(x for x in (spouse.get('father'), spouse.get('mother')) if x)
+
+
 def export_rows(records, verdicts):
     byid = {v['record_id']: v for v in verdicts}
     rows = []
@@ -641,17 +645,16 @@ def export_rows(records, verdicts):
         if not r.get('structured'):
             continue
         v = byid.get(r['record_id'], {})
-        par = lambda s: ' x '.join(x for x in (s.get('father'), s.get('mother')) if x)
         if r.get('person'):
             p = r['person']
             rows.append({'record_id': r['record_id'], 'url': r['url'], 'tipo': r['kind'], 'fecha': r['date'] or r['date_raw'],
-                         'lugar': r['place'], 'fuente': r['source'], 'esposo': p['name'], 'padres_esposo': par(p),
+                         'lugar': r['place'], 'fuente': r['source'], 'esposo': p['name'], 'padres_esposo': _parents(p),
                          'esposa': p.get('spouse', ''), 'padres_esposa': '',
                          'veredicto': v.get('verdict', ''), 'motivo': v.get('why', '')})
             continue
         rows.append({'record_id': r['record_id'], 'url': r['url'], 'tipo': r['kind'], 'fecha': r['date'] or r['date_raw'],
-                     'lugar': r['place'], 'fuente': r['source'], 'esposo': r['husband']['name'], 'padres_esposo': par(r['husband']),
-                     'esposa': r['wife']['name'], 'padres_esposa': par(r['wife']),
+                     'lugar': r['place'], 'fuente': r['source'], 'esposo': r['husband']['name'], 'padres_esposo': _parents(r['husband']),
+                     'esposa': r['wife']['name'], 'padres_esposa': _parents(r['wife']),
                      'veredicto': v.get('verdict', ''), 'motivo': v.get('why', '')})
     return rows
 
