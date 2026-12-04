@@ -155,7 +155,7 @@ def _resume_ids(out_dir):
     """
     done = {}
     try:
-        with open(os.path.join(out_dir, "outcomes.tsv"), encoding="utf-8") as fh:
+        with open(os.path.join(out_dir, "outcomes.tsv"), encoding="utf-8") as fh:  # skipcq: PTC-W6004 - a command line tool reads the file its user names
             rows = list(csv.reader(fh, delimiter="\t"))
     except OSError:
         return set()
@@ -163,13 +163,13 @@ def _resume_ids(out_dir):
         if len(row) >= 4:
             done[row[0]] = row[3]
     return {i for i, res in done.items()
-            if res not in ("", "error") and (res != "ok" or os.path.exists(os.path.join(out_dir, "%s.html" % i)))}
+            if res not in ("", "error") and (res != "ok" or os.path.exists(os.path.join(out_dir, f"{i}.html")))}
 
 
 def _append_rows(path, head, rows):
     """Append rows to a run log, writing the header first when the file is new or empty."""
     fresh = not os.path.exists(path) or os.path.getsize(path) == 0
-    with open(path, "a", encoding="utf-8") as fh:
+    with open(path, "a", encoding="utf-8") as fh:  # skipcq: PTC-W6004 - a command line tool writes the log its user names
         if fresh:
             fh.write(head + "\n")
         fh.write("".join("\t".join(x) + "\n" for x in rows))
@@ -230,9 +230,9 @@ def _fetch_all(a, todo, polite):
     for r, t, url in todo:
         status, body = polite.fetch(url, t["delay"])
         if body:
-            with open(os.path.join(a.out, "%s.html" % r["id"]), "wb") as fh:
+            with open(os.path.join(a.out, f"{r['id']}.html"), "wb") as fh:  # skipcq: PTC-W6004 - a command line tool writes in the directory its user names
                 fh.write(body)
-        print("%s\t%s\t%s\t%d bytes\t%s" % (r["id"], r["source"], status, len(body), url))
+        print(f"{r['id']}\t{r['source']}\t{status}\t{len(body)} bytes\t{url}")
         res = outcome(status)
         _append_rows(out_path, "id\tsource\tstatus\tresult\turl",
                      [(r["id"], r["source"], status, res or ("ok" if body else "error"), url)])
@@ -242,11 +242,11 @@ def _fetch_all(a, todo, polite):
             mrow = (r["id"], r["person_label"], r["source"], res, status, url)
             _append_rows(man_path, "id\tperson\tsource\tresult\tstatus\turl", [mrow])
             manual.append(mrow)
-            marks[r["id"]] = (res, "%s: %s (%s)" % (res, status, url))
+            marks[r["id"]] = (res, f"{res}: {status} ({url})")
     if manual:
-        print("gwt-batch: %d task(s) need a person (captcha, block or robots): see %s" % (len(manual), man_path), file=sys.stderr)
+        print(f"gwt-batch: {len(manual)} task(s) need a person (captcha, block or robots): see {man_path}", file=sys.stderr)
     if failed:
-        print("gwt-batch: %d fetch(es) gave no usable page (error, bad body): they stay open, see %s" % (failed, out_path), file=sys.stderr)
+        print(f"gwt-batch: {failed} fetch(es) gave no usable page (error, bad body): they stay open, see {out_path}", file=sys.stderr)
     return marks
 
 
@@ -294,13 +294,13 @@ def main(argv=None):
         skip = _prepare_out(a)
         if skip:
             todo = [(r, t, url) for r, t, url in todo if r["id"] not in skip]
-            print("gwt-batch: %d task(s) already finished in %s: skipped" % (len(skip), a.out), file=sys.stderr)
+            print(f"gwt-batch: {len(skip)} task(s) already finished in {a.out}: skipped", file=sys.stderr)
         marks = _fetch_all(a, todo, polite)
         if a.mark and marks:
             mark(a.queue, marks)
     else:
         for r, t, url in todo:
-            print("%s\t%s\t%s" % (r["id"], r["source"], url))
+            print(f"{r['id']}\t{r['source']}\t{url}")
     return 0
 
 
