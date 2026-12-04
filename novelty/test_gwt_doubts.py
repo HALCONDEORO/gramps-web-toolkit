@@ -93,10 +93,9 @@ class Doubts(unittest.TestCase):
     def test_a_file_without_both_columns_is_refused(self):
         bad = os.path.join(self.dir, 'bad.tsv')
         open(bad, 'w').write('foo\tbar\n1\t2\n')
-        code, out, err = run(['--rows', bad, '--outdir', self.outdir])
+        code, _, err = run(['--rows', bad, '--outdir', self.outdir])
         self.assertEqual(code, 2)
         self.assertIn('image column and a text column', err)
-        self.assertIn('image column', err)
         code, _, _ = run(['--rows', os.path.join(self.dir, 'missing.tsv'), '--outdir', self.outdir])
         self.assertEqual(code, 2)
 
@@ -117,9 +116,9 @@ class Resolve(unittest.TestCase):
             f.write('0042\talh_ja\talhaja\n')
 
     def test_a_correction_replaces_every_occurrence_and_keeps_the_original(self):
-        code, out, err = run(['resolve', '--rows', self.rows, '--fixes', self.fixes, '--out', self.out])
+        code, out, _ = run(['resolve', '--rows', self.rows, '--fixes', self.fixes, '--out', self.out])
         self.assertEqual(code, 0)
-        self.assertIn('0042\talh_ja\talhaja\t1', out)
+        self.assertIn('0042\talh_ja\talhaja\t2', out)
         resolved = open(self.out, encoding='utf-8').read()
         self.assertIn('bautice a Maria alhaja (antes: alh_ja) tevar hija de alhaja (antes: alh_ja) luis', resolved)
         self.assertIn('sepultura de Pedro Garci? anciano', resolved)   # no correction: still marked
@@ -171,6 +170,25 @@ class Resolve(unittest.TestCase):
         code, _, _ = run(['resolve', '--rows', self.rows, '--fixes', self.fixes, '--out', self.out])
         self.assertEqual(code, 0)
         self.assertIn('hija de Tevar, (antes: T_var) vecina', open(self.out, encoding='utf-8').read())
+
+    def test_a_second_resolve_over_the_resolved_sheet_changes_nothing(self):
+        run(['resolve', '--rows', self.rows, '--fixes', self.fixes, '--out', self.out])
+        second = os.path.join(self.dir, 'second.tsv')
+        code, _, err = run(['resolve', '--rows', self.out, '--fixes', self.fixes, '--out', second])
+        self.assertEqual(code, 2)                     # the correction is already applied: no doubt matches
+        self.assertIn('alh_ja', err)
+        self.assertFalse(os.path.exists(second))
+        resolved = open(self.out, encoding='utf-8').read()
+        self.assertEqual(resolved.count('(antes: alh_ja)'), 2)   # the notes are intact, not nested
+
+    def test_the_spacing_of_the_act_is_kept(self):
+        with open(self.rows, 'w', encoding='utf-8') as f:
+            f.write('vista\ttexto\n0042\thija de  T_var,   vecina\n')
+        with open(self.fixes, 'w', encoding='utf-8') as f:
+            f.write('vista\tpalabra\tcorreccion\n0042\tT_var\tTevar\n')
+        code, _, _ = run(['resolve', '--rows', self.rows, '--fixes', self.fixes, '--out', self.out])
+        self.assertEqual(code, 0)
+        self.assertIn('hija de  Tevar, (antes: T_var)   vecina', open(self.out, encoding='utf-8').read())
 
     def test_an_empty_fixes_file_is_exit_1(self):
         with open(self.fixes, 'w', encoding='utf-8') as f:

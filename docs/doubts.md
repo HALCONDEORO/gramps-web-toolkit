@@ -50,6 +50,8 @@ gwt-doubts resolve --rows acts.tsv --fixes fixes.tsv --out acts-resolved.tsv
 
 The `(antes: ...)` notes are not scanned again when the new sheet goes through `gwt-doubts`: the corrected word is gone from the doubts, the rest stay.
 
+The act keeps its original spacing: only the marked tokens change. And the `(antes: ...)` notes are opaque to `resolve` itself: running it again over an already resolved sheet corrects nothing, so the earlier corrections simply match no doubt and the command exits 2 without writing. A correction is never applied twice, and a note never nests inside another.
+
 A correction that matches no doubtful word in its image is an error, exit code 2, and nothing is written: the reviewer finds out instead of losing a correction in silence. The same holds for a correction aimed at a word nobody doubted, or at an image the sheet does not have.
 
 Stdout is the index of what was applied, tab-separated: image, word, correction, occurrences.

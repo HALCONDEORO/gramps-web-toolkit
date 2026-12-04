@@ -163,26 +163,45 @@ def correct_token(token, word, correction):
     return f'{pre}{correction}{suf} (antes: {core})'
 
 
-def apply_fixes(fieldnames, rows, cols, fixes):
+def fix_run(seg, word, correction):
+    """One stretch of act text with its marked tokens corrected. The whitespace is part of the
+    split, so the act keeps its original spacing."""
+    parts = re.split(r'(\s+)', seg)
+    hits = 0
+    for i, part in enumerate(parts):
+        if not part or part.isspace():
+            continue
+        new = correct_token(part, word, correction)
+        if new is not None:
+            parts[i] = new
+            hits += 1
+    return ''.join(parts), hits
+
+
+def fix_text(text, word, correction):
+    """The act text with every occurrence of the marked word corrected. "(antes: ...)" notes are
+    opaque, so a second run over an already resolved sheet finds nothing to correct in them.
+    Returns (new text, replacements)."""
+    out, hits, pos = [], 0, 0
+    for m in NOTE.finditer(text):
+        seg, n = fix_run(text[pos:m.start()], word, correction)
+        out += [seg, m.group(0)]
+        pos, hits = m.end(), hits + n
+    seg, n = fix_run(text[pos:], word, correction)
+    out.append(seg)
+    return ''.join(out), hits + n
+
+
+def apply_fixes(rows, cols, fixes):
     """The rows with the corrections applied, and the corrections that matched no marked word."""
-    by_image = {}
-    for image, word, correction in fixes:
-        by_image.setdefault(image, []).append((word, correction))
     applied, unmatched = [], []
     for image, word, correction in fixes:
         hits = 0
         for row in rows:
             if (row.get(cols['image']) or '').strip() != image:
                 continue
-            tokens = WORD.findall(row[cols['text']])
-            out, changed = [], False
-            for token in tokens:
-                new = correct_token(token, word, correction)
-                out.append(new if new else token)
-                changed = changed or new is not None
-            if changed:
-                row[cols['text']] = ' '.join(out)
-                hits += 1
+            row[cols['text']], n = fix_text(row[cols['text']], word, correction)
+            hits += n
         if hits:
             applied.append((image, word, correction, hits))
         else:
@@ -213,7 +232,7 @@ def cmd_resolve(args):
     if not {'image', 'text'} <= set(cols):
         print('gwt-doubts: resolve needs a sheet with an image column and a text column', file=sys.stderr)
         return 2
-    applied, unmatched = apply_fixes(fieldnames, rows, cols, fixes)
+    applied, unmatched = apply_fixes(rows, cols, fixes)
     if unmatched:
         print('gwt-doubts: no marked word matches these corrections, nothing was written:', file=sys.stderr)
         for u in unmatched:
