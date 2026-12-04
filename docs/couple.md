@@ -9,9 +9,9 @@ gwt-couple couples tree.json --csv
 gwt-couple couples tree.json --every
 ```
 
-For a pair it prints the closest relation in English and Spanish, the lowest common ancestors with the generations from each person, and the inbreeding coefficient a child of the two would have.
+For a pair it prints the closest relation in Spanish by default, English with `--lang en`, the lowest common ancestors with the generations from each person, and the inbreeding coefficient a child of the two would have.
 
-- Relation: siblings, half siblings, direct line, uncle/niece line, or cousins of degree k with r generations removed (first cousins are degree 1, two generations from the shared grandparents). It is read from the closest common ancestor.
+- Relation: siblings, half siblings (one shared parent), direct line, uncle/niece line, or cousins of degree k with r generations removed (first cousins are degree 1, two generations from the shared grandparents). It is read from the closest common ancestor. Cousins who share only one ancestor at that level (not a couple) are half cousins. A person against themselves is an error, not a couple.
 - Coefficient: the kinship coefficient, an exact fraction and a percent (siblings 1/4, first cousins 1/16, half siblings 1/8). It counts every line, so it includes collapse that the closest ancestor alone would hide.
 - Only birth relations are followed, and each person is read through the first family they are a child of, as in `gwt-collapse`.
 

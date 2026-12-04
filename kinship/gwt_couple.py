@@ -80,21 +80,33 @@ def kinship(parents, rank):
     return phi
 
 
-def relation(a, b):
-    """(cousin degree, generations removed, label es, label en) for the closest common ancestor at a and b generations."""
+def generations(n, lang):
+    if lang == 'es':
+        return f'{n} generación' if n == 1 else f'{n} generaciones'
+    return f'{n} generation' if n == 1 else f'{n} generations'
+
+
+def relation(a, b, half=False):
+    """(cousin degree, generations removed, label es, label en) for the closest common ancestor at a and b generations.
+    half is true when the pair shares one ancestor of that level where two (a couple) would be usual."""
     if a == 0 or b == 0:
         n = max(a, b)
         if n == 0:
-            return None, 0, 'misma persona', 'same person'
-        return None, n, f'linea directa, {n} generaciones', f'direct line, {n} generations'
+            return None, 0, 'la misma persona', 'same person'
+        return None, n, f"línea directa, {generations(n, 'es')}", f"direct line, {generations(n, 'en')}"
     if a == b == 1:
-        return None, 0, 'hermanos', 'siblings'
+        return (None, 0, 'medio hermanos', 'half siblings') if half else (None, 0, 'hermanos', 'siblings')
     low, high = min(a, b), max(a, b)
     if low == 1:
-        return None, high - low, f'tio/sobrino, {high - 1} generaciones', f'uncle/niece line, {high - 1} generations'
+        return None, high - low, f"tío/sobrino, {generations(high - 1, 'es')}", \
+            f"uncle/niece line, {generations(high - 1, 'en')}"
     degree = low - 1
-    return degree, high - low, f'primos de grado {degree}, {high - low} generaciones de diferencia', \
-        f'cousins of degree {degree}, {high - low} generations removed'
+    es = f"primos de grado {degree}, {generations(high - low, 'es')} de diferencia"
+    en = f"cousins of degree {degree}, {generations(high - low, 'en')} removed"
+    if half:
+        es, en = es.replace('primos', 'primos medios', 1) + ' (un solo ancestro común)', \
+            en.replace('cousins', 'half cousins', 1) + ' (one common ancestor)'
+    return degree, high - low, es, en
 
 
 def couple_facts(parents, rank, phi, a, b):
@@ -105,10 +117,9 @@ def couple_facts(parents, rank, phi, a, b):
              'phi': phi(a, b), 'kind': None}
     if lowest:
         best = min(lowest, key=lambda g: (a_depths[g] + b_depths[g], g))
-        degree, removed, es, en = relation(a_depths[best], b_depths[best])
-        if a_depths[best] == b_depths[best] == 1 and len(lowest) == 1:
-            es, en = 'medio hermanos', 'half siblings'
-        facts['kind'] = (degree, removed, es, en)
+        level = (a_depths[best], b_depths[best])
+        same_level = [g for g in lowest if (a_depths[g], b_depths[g]) == level]
+        facts['kind'] = relation(*level, half=len(same_level) == 1)
     return facts
 
 
@@ -134,20 +145,26 @@ def name_of(people, gid):
     return f"{gid} {people[gid]['name']}".strip()
 
 
-def print_text(rows, people):
+TEXT = {'es': ('sin ancestro común en el volcado', 'ancestro común', 'desde el primero',
+               'desde el segundo', 'coeficiente de consanguinidad de un hijo'),
+        'en': ('no common ancestor in the dump', 'common ancestor', 'from the first',
+               'from the second', 'child inbreeding coefficient')}
+
+
+def print_text(rows, people, lang='es'):
+    none, common, first, second, coefficient = TEXT[lang]
     for row in rows:
         head = f"{name_of(people, row['a'])} + {name_of(people, row['b'])}"
         if row.get('family'):
             head = f"{row['family']}  {head}"
         print(head)
         if not row['kind']:
-            print('  no common ancestor in the dump')
+            print(f'  {none}')
             continue
-        _, _, es, en = row['kind']
-        print(f'  {en} ({es})')
+        print(f"  {row['kind'][2 if lang == 'es' else 3]}")
         for gid, up_a, up_b in row['common']:
-            print(f"  common ancestor {name_of(people, gid)}: {up_a} generations from the first, {up_b} from the second")
-        print(f"  child inbreeding coefficient {fraction_text(row['phi'])} = {float(row['phi']) * 100:.4g}%")
+            print(f'  {common} {name_of(people, gid)}: {generations(up_a, lang)} {first}, {up_b} {second}')
+        print(f"  {coefficient} {fraction_text(row['phi'])} = {float(row['phi']) * 100:.4g}%")
 
 
 def print_csv(rows, people):
@@ -173,12 +190,23 @@ def family_pairs(objects):
     return pairs
 
 
+def show(rows, people, args):
+    if args.lang not in TEXT:
+        raise ValueError(f'{args.lang}: the language is es or en')
+    if args.csv:
+        print_csv(rows, people)
+    else:
+        print_text(rows, people, args.lang)
+
+
 def run_couple(args):
     objects = C.load(args.dump)
     people, _ = C.tree(objects)
     check_ids(people, args.a, args.b)
+    if args.a == args.b:
+        raise ValueError(f'{args.a}: the two people are the same, there is no couple to measure')
     rows = couple_rows(objects, people, [('', args.a, args.b)])
-    (print_csv if args.csv else print_text)(rows, people)
+    show(rows, people, args)
     return 0
 
 
@@ -189,7 +217,7 @@ def run_couples(args):
     if not args.every:
         rows = [r for r in rows if r['kind']]
     rows.sort(key=lambda r: (-r['phi'], r['family']))
-    (print_csv if args.csv else print_text)(rows, people)
+    show(rows, people, args)
     sys.stderr.write(f'couples listed: {len(rows)}\n')
     return 0
 
@@ -202,10 +230,12 @@ def main(argv=None):
     cou.add_argument('a')
     cou.add_argument('b')
     cou.add_argument('--csv', action='store_true')
+    cou.add_argument('--lang', default='es', help='language of the text, es or en (es)')
     cps = sub.add_parser('couples', help='kinship between the spouses of every family that has a common ancestor')
     cps.add_argument('dump')
     cps.add_argument('--every', action='store_true', help='also the couples with no common ancestor')
     cps.add_argument('--csv', action='store_true')
+    cps.add_argument('--lang', default='es', help='language of the text, es or en (es)')
     args = parser.parse_args(argv)
     try:
         return run_couple(args) if args.cmd == 'couple' else run_couples(args)
