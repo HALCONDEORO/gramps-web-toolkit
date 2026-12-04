@@ -552,7 +552,8 @@ class CompareResults(unittest.TestCase):
 
 
 class TreeList(unittest.TestCase):
-    def _page_file(self, d, name):
+    @staticmethod
+    def _page_file(d, name):
         path = os.path.join(d, name)
         with open(path, 'w', encoding='utf-8') as f:
             f.write(PAGE)
@@ -594,8 +595,22 @@ class TreeList(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertEqual(len(err.getvalue().splitlines()), 1)
 
-    def test_tree_with_no_pages_and_no_list_is_an_argparse_error(self):
+    def test_tree_with_no_pages_and_no_list_is_one_line_and_exit_2(self):
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
-            with self.assertRaises(SystemExit):
-                g.main(['tree'])
+            code = g.main(['tree'])
+        self.assertEqual(code, 2)
+        self.assertTrue(err.getvalue().startswith('gwt-geneanet: '))
+        self.assertEqual(len(err.getvalue().splitlines()), 1)
+
+    def test_tree_with_pages_and_a_list_is_refused_too(self):
+        d = tempfile.mkdtemp()
+        p1 = self._page_file(d, 'three.txt')
+        lst = os.path.join(d, 'lote.txt')
+        with open(lst, 'w', encoding='utf-8') as f:
+            f.write(p1 + '\n')
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            code = g.main(['tree', p1, '--list', lst])
+        self.assertEqual(code, 2)
+        self.assertIn('not both', err.getvalue())
