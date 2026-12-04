@@ -202,8 +202,8 @@ class MailCheckTest(unittest.TestCase):
         self.assertEqual((code, [(r[0], r[4]) for r in rows]), (0, [('s1', 'ok')]))
 
     def test_replies_reads_an_inbox_sheet_with_de_and_asunto_columns(self):
-        sent = self.write('s.csv', 'destino,asunto,id_gmail,fecha\n%s,Solicitud,s1,2026-12-04\n' % TO)
-        inbox = self.write('i.csv', 'de,asunto,id,fecha\n%s,Re: Solicitud,r1,2026-12-05\n' % TO)
+        sent = self.write('s.csv', f'destino,asunto,id_gmail,fecha\n{TO},Solicitud,s1,2026-12-04\n')
+        inbox = self.write('i.csv', f'de,asunto,id,fecha\n{TO},Re: Solicitud,r1,2026-12-05\n')
         out = io.StringIO()
         with redirect_stdout(out):
             self.assertEqual(M.main(['replies', '--sent', sent, '--inbox', inbox]), 0)
