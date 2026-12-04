@@ -24,7 +24,8 @@ def dump(path, cits=()):
 
 
 class SnapshotAge(unittest.TestCase):
-    def _live(self, started=None, age_s=None):
+    @staticmethod
+    def _live(started=None, age_s=None):
         path = os.path.join(tempfile.mkdtemp(), 'd.json')
         body = {'tree': 't', 'objects': {'people': PEOPLE, 'families': FAMS, 'citations': []}}
         if started is not None:
