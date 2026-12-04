@@ -34,7 +34,8 @@ class MailCheckTest(unittest.TestCase):
             stream.write(text)
         return path
 
-    def check(self, to, subject, *files):
+    @staticmethod
+    def check(to, subject, *files):
         args = ['check', '--to', to, '--subject', subject]
         for path in files:
             args += ['--sent', path]
