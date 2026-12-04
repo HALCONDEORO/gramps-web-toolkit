@@ -314,7 +314,7 @@ def main(argv=None):
     t.add_argument('--book', type=book_name, required=True)
     t.add_argument('--target')
     t.add_argument('--total', type=positive)
-    b = sub.add_parser('books', help='every book in the log, one line each: how much of it is indexed')
+    sub.add_parser('books', help='every book in the log, one line each: how much of it is indexed')
 
     e = sub.add_parser('export', help='the landmarks as CSV')
     e.add_argument('--book', type=book_name, required=True)
