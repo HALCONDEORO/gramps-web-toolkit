@@ -211,7 +211,7 @@ _CITED = re.compile(r'cercles/view/([a-z0-9]+)/(\d+)')
 class Live:
     """The live tree plus the Geneanet record ids its citations, notes and events already name."""
 
-    def __init__(self, dump_path):
+    def __init__(self, dump_path, quarantine=None):
         d = nov.load(dump_path)
         objs = d.get('objects') if isinstance(d, dict) else None
         if not isinstance(objs, dict) or not (objs.get('people') or objs.get('Person')):
@@ -226,11 +226,32 @@ class Live:
             for r in g(kind):
                 for m in _CITED.finditer(json.dumps(r, ensure_ascii=False)):
                     self.cited.setdefault(f'{m.group(1)}/{m.group(2)}', (kind[:-1], r.get('gramps_id', '')))
+        self.quarantine = load_quarantine(quarantine) if quarantine else []
+
+
+def load_quarantine(path):
+    """Surname groups a near spelling must not join: one group per line, surnames split by commas or spaces,
+    `#` starts a comment, case and accents folded. Two surnames in one group are not one family by themselves."""
+    groups = []
+    with open(path, encoding='utf-8') as f:  # skipcq: PTC-W6004 - a file the user named
+        for line in f:
+            line = line.split('#', 1)[0]
+            group = {nov.name_key(w) for w in re.split(r'[,\s]+', line) if nov.name_key(w)}
+            if len(group) > 1:
+                groups.append(group)
+    return groups
+
+
+def _quarantined(groups, a, b):
+    """Two surnames are quarantined when they fold to different keys and share a group."""
+    ka, kb = nov.name_key(a), nov.name_key(b)
+    return bool(ka and kb and ka != kb and any(ka in g and kb in g for g in groups))
 
 
 def via_parents(live, cand):
     """People stored under another spelling of the name, found through their parents: a child of a family whose
-    father or mother matches the candidate's, with the candidate's first given name. Returns (id, parents matched)."""
+    father or mother matches the candidate's, with the candidate's first given name. Returns (id, parents
+    matched, the child's surnames)."""
     first = (cand['name'].split() or [''])[0]
     fk = nov.name_key(first)
     out = []
@@ -244,19 +265,26 @@ def via_parents(live, cand):
         for c in f.get('child_ref_list', []) or []:
             q = live.tree.by_handle.get(c.get('ref'))
             if q and any(fk in {nov.name_key(w) for w in re.split(r'[\s-]+', giv)} for giv, _ in nov._person_names(q)):
-                out.append((q['gramps_id'], sum(hit)))
+                out.append((q['gramps_id'], sum(hit), [sur for _, sur in nov._person_names(q) if sur]))
     return out
 
 
-def _relax(live, cand, res):
-    """A `new` from gwt-novelty becomes `possible` when a child of the same parents carries the first given name."""
+def _relax(live, cand, res, surname=''):
+    """A `new` from gwt-novelty becomes `possible` when a child of the same parents carries the first given
+    name, or `different_surname` when every such child is under a surname the quarantine list keeps apart."""
     if res['verdict'] != 'new':
         return res
     found = via_parents(live, cand)
     if not found:
         return res
-    ids = [i for i, _ in found]
-    both = any(n == 2 for _, n in found)
+    ok = [(i, n) for i, n, surs in found if not any(_quarantined(live.quarantine, surname, s) for s in surs)]
+    if not ok:
+        ids = [i for i, _, _ in found]
+        bad = sorted({s for _, _, surs in found for s in surs})
+        return dict(res, verdict='different_surname', refs=ids,
+                    why=f"{surname} is quarantined against {', '.join(bad)}: near spellings the list keeps apart, not one family without a person reading")
+    ids = [i for i, _ in ok]
+    both = any(n == 2 for _, n in ok)
     return dict(res, verdict='possible', refs=ids,
                 why=f"{', '.join(ids)} is a child of {'the same parents' if both else 'one of the same parents'} under another spelling of the name")
 
@@ -279,7 +307,7 @@ def _judge_person(live, rec):
             cand[k] = per[k]
     if year and rec['event'] in ('birth', 'baptism'):
         cand['year'] = year
-    v = _relax(live, cand, nov.judge(live.tree, cand))
+    v = _relax(live, cand, nov.judge(live.tree, cand), per.get('surname', ''))
     verdict, why = {'present': 'confirms'}.get(v['verdict'], v['verdict']), v['why']
     if year and rec['event'] in ('death', 'burial') and verdict in ('confirms', 'possible'):
         for ref in v.get('refs', []):
@@ -310,7 +338,7 @@ def judge_record(live, rec):
             cand['father'] = s['father']
         if s.get('mother'):
             cand['mother'] = s['mother']
-        people[role] = _relax(live, dict(cand), nov.judge(live.tree, cand))
+        people[role] = _relax(live, dict(cand), nov.judge(live.tree, cand), s.get('surname', ''))
         keys = nov._cand_keys(s['name'])
         hits[role] = [p for p in live.tree.people if keys & nov._full_keys(p)]
     vs = {r: people[r]['verdict'] for r in people}
@@ -321,6 +349,8 @@ def judge_record(live, rec):
             verdict, why = 'conflict', f'the couple is family {fam} but a spouse has other parents or dates'
     elif 'conflict' in vs.values():
         verdict, why = 'conflict', 'a spouse is in the tree and something disagrees'
+    elif 'different_surname' in vs.values():
+        verdict, why = 'different_surname', 'a spouse is in the tree only under a surname the quarantine list keeps apart'
     elif set(vs.values()) == {'new'}:
         verdict, why = 'new', 'neither spouse is in the tree'
     elif 'present' in vs.values():
@@ -612,8 +642,9 @@ def _birth_place(p):
 def gaps(live, surnames, places=(), seen=(), spell=False):
     """Closed queue: people with no parents in the tree whose surname is on the list. A place on the list also
     has to match the person's birth place when the dump gives one. Ids in `seen` are left out. With `spell`, every
-    spelling `variants` gives for a listed surname counts, and a task carries them as `search`."""
-    names = [v for s in surnames for v in variants(s)] if spell else surnames
+    spelling `variants` gives for a listed surname counts, and a task carries them as `search` — except the
+    spellings the tree's quarantine list keeps apart: those are another family, not a search task."""
+    names = [v for s in surnames for v in variants(s) if not _quarantined(live.quarantine, s, v)] if spell else surnames
     want = {nov.name_key(s) for s in names}
     wplaces = {nov.name_key(p) for p in places}
     seen = set(seen)
@@ -627,7 +658,8 @@ def gaps(live, surnames, places=(), seen=(), spell=False):
         task = {'id': f"gap-{p['gramps_id']}", 'gramps_id': p['gramps_id'], 'name': f'{giv} {sur}'.strip(),
                 'need': 'parents', 'surname': sur, 'place': place, 'private': bool(p.get('private'))}
         if spell:
-            task['search'] = variants(sur.split()[-1] if sur else '')
+            last = sur.split()[-1] if sur else ''
+            task['search'] = [v for v in variants(last) if not _quarantined(live.quarantine, last, v)]
         tasks.append(task)
     return tasks
 
@@ -783,7 +815,7 @@ def _print_tree_list(list_path):
 
 
 def _print_match(a):
-    live = Live(a.dump)
+    live = Live(a.dump, a.quarantine)
     res = [judge_record(live, r) for r in _jsonl(a.records)]
     json.dump({'visibility': {'people_seen': len(live.tree.people), 'private_flagged_seen': live.tree.private,
                               'warning': 'a dump holds only what the downloading account can see; "new" is not proof the writer tree lacks it'},
@@ -792,7 +824,7 @@ def _print_match(a):
 
 
 def _print_gaps(a):
-    live = Live(a.dump)
+    live = Live(a.dump, a.quarantine)
     seen = [t.get('id') for t in _jsonl(a.seen)] if a.seen else []
     for t in gaps(live, [x for x in a.surnames.split(',') if x.strip()], [x for x in a.places.split(',') if x.strip()], seen, a.spellings):
         print(json.dumps(t, ensure_ascii=False))
@@ -818,12 +850,14 @@ def _main(argv):
     s = sub.add_parser('match', help='records + tree dump -> verdicts')
     s.add_argument('--dump', required=True)
     s.add_argument('--records', required=True, help='JSON Lines from parse')
+    s.add_argument('--quarantine', help='surname groups kept apart: one group per line, comma or space separated; a near spelling in the same group lowers the verdict to different_surname')
     s = sub.add_parser('gaps', help='tree dump -> closed queue')
     s.add_argument('--dump', required=True)
     s.add_argument('--surnames', required=True, help='comma list; only these surnames are queued')
     s.add_argument('--places', default='', help='comma list; limits by birth place when the dump has one')
     s.add_argument('--seen', help='JSON Lines of tasks already done (their id)')
     s.add_argument('--spellings', action='store_true', help='also match the spelling variants of each surname; tasks list them in `search`')
+    s.add_argument('--quarantine', help='surname groups kept apart: with --spellings, a variant in the same group is not searched')
     s = sub.add_parser('variants', help='surname -> the spellings worth searching')
     s.add_argument('surnames', nargs='+')
     s = sub.add_parser('compare', help='saved search-results pages -> one row per result, `found_by` the files that found it')
