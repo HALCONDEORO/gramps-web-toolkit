@@ -146,11 +146,11 @@ class CrossTest(unittest.TestCase):
         self.assertEqual(C.compare({"year": None, "place": "paris"}, dict(p, places=set())), {"place": "new"})
 
     def test_compare_flag_adds_a_column_and_a_json_key_only_for_one_person(self):
-        code, out, _ = self.run_(self.idx, "--dump", self.dump, "--compare")
+        _, out, _ = self.run_(self.idx, "--dump", self.dump, "--compare")
         self.assertEqual(out.splitlines()[0].split("\t")[-1], "birth=near place=agree")
-        code, out, _ = self.run_(self.idx, "--dump", self.dump, "--compare", "--format", "json")
+        _, out, _ = self.run_(self.idx, "--dump", self.dump, "--compare", "--format", "json")
         self.assertEqual(json.loads(out)[0]["compare"], {"birth": "near", "place": "agree"})
-        code, out, _ = self.run_(self.idx, "--dump", self.dump, "--format", "json")
+        _, out, _ = self.run_(self.idx, "--dump", self.dump, "--format", "json")
         self.assertNotIn("compare", json.loads(out)[0])
         self.assertEqual(len(self.run_(self.idx, "--dump", self.dump)[1].splitlines()[0].split("\t")), 5)
 
@@ -158,7 +158,7 @@ class CrossTest(unittest.TestCase):
         d = json.loads(json.dumps(DUMP))
         d["objects"]["people"].append(dict(d["objects"]["people"][0], handle="c", gramps_id="I3"))
         json.dump(d, open(self.dump, "w"))
-        code, out, _ = self.run_(self.idx, "--dump", self.dump, "--compare", "--format", "json")
+        _, out, _ = self.run_(self.idx, "--dump", self.dump, "--compare", "--format", "json")
         self.assertEqual(json.loads(out)[0]["compare"], {})
         self.assertEqual(json.loads(out)[0]["ties"], 2)
 
