@@ -744,11 +744,12 @@ class LeadsTest(unittest.TestCase):
         T['events']['eb1']['place'] = 'par'
         T['events']['eb1']['citation_list'] = []
         path = self.archives('France\tAD Exemple\t3E\t1793-1902\t' + self.URL)
-        rows = L.leads(T, 'I1', ('uncited',), 1925, archives=L.load_archives(path), online_first=True)[0]
-        root = next(r for r in rows if r['person'] == 'I1' and r['gap'] == 'birth-uncited')
-        self.assertEqual(root['priority'], 100)
-        plain = L.leads(T, 'I1', ('uncited',), 1925, archives=L.load_archives(path))[0]
-        self.assertEqual(next(r for r in plain if r['gap'] == 'birth-uncited' and r['person'] == 'I1')['priority'], 100)
+        boosted = {(r['person'], r['gap']): r['priority'] for r in L.leads(
+            T, 'I1', ('uncited',), 1925, archives=L.load_archives(path), online_first=True)[0]}
+        plain = {(r['person'], r['gap']): r['priority'] for r in L.leads(
+            T, 'I1', ('uncited',), 1925, archives=L.load_archives(path))[0]}
+        self.assertEqual(boosted[('I1', 'birth-uncited')], 100)  # 100 + 3 stays 100
+        self.assertEqual(plain[('I1', 'birth-uncited')], 100)
 
     def test_archives_match_a_country_on_the_whole_place_hierarchy_not_the_two_levels_of_bp(self):
         T = self.archives_tree()
