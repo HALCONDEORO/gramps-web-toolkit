@@ -599,6 +599,13 @@ def _menu_known(line):
     return low in _MENU_EXACT or any(low.startswith(s) for s in _MENU_STARTS)
 
 
+def _menu_skip(rec, section, line):
+    """Skip a menu-looking line: quietly when it is a known menu entry, with a warning otherwise (it may be a
+    person the page shows that way)."""
+    if section and not _menu_known(line):
+        rec['warnings'].append(f"a line in {section} looks like a menu line and was skipped: {line!r}")
+
+
 def _names_before(head):
     """(name, full name, warnings) from the lines before the first event: a name, then maybe `(full name)`. A block
     heading there is never the name, and a line there that starts with an event word may be an event that was
@@ -627,8 +634,7 @@ def _read_body(lines, rec):
         if _section(line) is not None:
             section = _section(line)
         elif _MENU_LINE.match(line):
-            if section and not _menu_known(line):
-                rec['warnings'].append(f"a line in {section} looks like a menu line and was skipped: {line!r}")
+            _menu_skip(rec, section, line)
         elif pm:
             rec['parents'] = [_listed_person(x.strip()) for x in pm.groups() if x and x.strip()]
         elif line and section == 'sources':
