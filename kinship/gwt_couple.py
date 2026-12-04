@@ -109,7 +109,7 @@ def relation(a, b, half=False):
     return degree, high - low, es, en
 
 
-def couple_facts(parents, rank, phi, a, b):
+def couple_facts(parents, phi, a, b):
     """The facts about the pair a, b as a dict."""
     a_depths, b_depths = ancestor_depths(parents, a), ancestor_depths(parents, b)
     lowest = lowest_common(parents, a_depths, b_depths)
@@ -133,12 +133,12 @@ def check_ids(people, *ids):
             raise ValueError(f'{gid}: no such person in the dump')
 
 
-def couple_rows(objects, people, pairs):
+def couple_rows(objects, pairs):
     """Facts for each (family id or '', a, b) of pairs."""
     _, parents = C.tree(objects)
     rank = ranks(parents)
     phi = kinship(parents, rank)
-    return [dict(couple_facts(parents, rank, phi, a, b), family=fam) for fam, a, b in pairs]
+    return [dict(couple_facts(parents, phi, a, b), family=fam) for fam, a, b in pairs]
 
 
 def name_of(people, gid):
@@ -205,7 +205,7 @@ def run_couple(args):
     check_ids(people, args.a, args.b)
     if args.a == args.b:
         raise ValueError(f'{args.a}: the two people are the same, there is no couple to measure')
-    rows = couple_rows(objects, people, [('', args.a, args.b)])
+    rows = couple_rows(objects, [('', args.a, args.b)])
     show(rows, people, args)
     return 0
 
@@ -213,7 +213,7 @@ def run_couple(args):
 def run_couples(args):
     objects = C.load(args.dump)
     people, _ = C.tree(objects)
-    rows = couple_rows(objects, people, family_pairs(objects))
+    rows = couple_rows(objects, family_pairs(objects))
     if not args.every:
         rows = [r for r in rows if r['kind']]
     rows.sort(key=lambda r: (-r['phi'], r['family']))
