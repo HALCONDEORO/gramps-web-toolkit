@@ -839,13 +839,15 @@ def _main(argv):
         _print_match(a)
     elif a.cmd == 'tree':
         if a.list and a.pages:
-            ap.error('tree takes pages or --list, not both')
+            print('gwt-geneanet: tree takes pages or --list, not both', file=sys.stderr)
+            return 2
         if a.list:
             _print_tree_list(a.list)
         elif a.pages:
             _print_trees(a.pages)
         else:
-            ap.error('tree takes pages or --list')
+            print('gwt-geneanet: tree takes pages or --list', file=sys.stderr)
+            return 2
     elif a.cmd == 'gaps':
         _print_gaps(a)
     elif a.cmd == 'variants':
