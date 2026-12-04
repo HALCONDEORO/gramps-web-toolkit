@@ -549,3 +549,53 @@ class CompareResults(unittest.TestCase):
         self.assertEqual(len(rows), 2)
         self.assertFalse(rows[0]['structured'])
         self.assertTrue(rows[1]['structured'])
+
+
+class TreeList(unittest.TestCase):
+    def _page_file(self, d, name):
+        path = os.path.join(d, name)
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write(PAGE)
+        return path
+
+    def test_a_list_line_with_a_url_puts_the_url_in_the_record(self):
+        d = tempfile.mkdtemp()
+        p1 = self._page_file(d, 'one.txt')
+        lst = os.path.join(d, 'lote.txt')
+        with open(lst, 'w', encoding='utf-8') as f:
+            f.write('# pages saved 1820\n\nhttps://gw.geneanet.org/arbolito42?p=ana ' + p1 + '\n')
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = g.main(['tree', '--list', lst])
+        self.assertEqual(code, 0)
+        rec = json.loads(out.getvalue())
+        self.assertEqual(rec['url'], 'https://gw.geneanet.org/arbolito42?p=ana')
+        self.assertEqual(rec['file'], 'one.txt')
+        self.assertTrue(rec['structured'])
+
+    def test_a_list_line_without_a_url_leaves_the_record_without_one(self):
+        d = tempfile.mkdtemp()
+        p1 = self._page_file(d, 'two.txt')
+        lst = os.path.join(d, 'lote.txt')
+        with open(lst, 'w', encoding='utf-8') as f:
+            f.write(p1 + '\n')
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = g.main(['tree', '--list', lst])
+        self.assertEqual(code, 0)
+        rec = json.loads(out.getvalue())
+        self.assertEqual(rec['url'], '')
+        self.assertEqual(rec['file'], 'two.txt')
+
+    def test_a_missing_list_is_one_line_and_exit_2(self):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            code = g.main(['tree', '--list', os.path.join(tempfile.mkdtemp(), 'no.txt')])
+        self.assertEqual(code, 2)
+        self.assertEqual(len(err.getvalue().splitlines()), 1)
+
+    def test_tree_with_no_pages_and_no_list_is_an_argparse_error(self):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            with self.assertRaises(SystemExit):
+                g.main(['tree'])
