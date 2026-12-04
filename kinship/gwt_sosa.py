@@ -15,6 +15,7 @@ from collections import defaultdict
 
 import gwt_collapse as C
 
+MAX_READ = 25  # numbers deeper than --max-gen are still judged against the ancestry this deep
 SEPARATORS = re.compile(r'[\s,;]+')
 
 
@@ -84,10 +85,8 @@ def check_assigned(found, people, assigned, max_gen):
     """Deviations of the assigned numbers from the computed ones."""
     out = []
     computed = defaultdict(set)
-    owner = {}
     for number, gid in found:
         computed[gid].add(number)
-        owner[number] = gid
     holders = defaultdict(set)
     for gid, numbers in assigned.items():
         for number in numbers:
@@ -141,7 +140,8 @@ def run_check(args):
         raise ValueError('use --sosa or --sosa-attribute, not both')
     if args.sosa or args.sosa_attribute:
         assigned = read_csv(args.sosa) if args.sosa else read_attribute(objects, args.sosa_attribute)
-        out.extend(check_assigned(found, people, assigned, args.max_gen))
+        whole, _ = C.positions(parents, args.root, max(args.max_gen, MAX_READ))
+        out.extend(check_assigned(whole, people, assigned, args.max_gen))
     out.sort(key=lambda f: ({'error': 0, 'warn': 1, 'info': 2}[f['severity']], f['sosa'] or 0, f['id']))
     return report(out, args)
 

@@ -9,3 +9,4 @@ gwt_sosa.py | return 1 if errors else 0 | return 0 | errors make the exit code 1
 gwt_sosa.py | out.sort(key=lambda f: ({'error': 0, 'warn': 1, 'info': 2}[f['severity']], f['sosa'] or 0, f['id'])) | out.sort(key=lambda f: (f['sosa'] or 0, f['id'])) | errors come first
 gwt_sosa.py | if args.sosa and args.sosa_attribute: | if False: | two number sources at once is an error
 gwt_sosa.py | if kind == name: | if True: | only the named attribute holds numbers
+gwt_sosa.py | whole, _ = C.positions(parents, args.root, max(args.max_gen, MAX_READ)) | whole, _ = C.positions(parents, args.root, args.max_gen) | numbers deeper than max-gen are not strangers
