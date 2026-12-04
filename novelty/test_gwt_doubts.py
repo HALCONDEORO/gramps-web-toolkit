@@ -79,6 +79,7 @@ class Doubts(unittest.TestCase):
         open(bad, 'w').write('foo\tbar\n1\t2\n')
         code, out, err = run(['--rows', bad, '--outdir', self.outdir])
         self.assertEqual(code, 2)
+        self.assertEqual(out, '')
         self.assertIn('image column', err)
         code, _, _ = run(['--rows', os.path.join(self.dir, 'missing.tsv'), '--outdir', self.outdir])
         self.assertEqual(code, 2)
