@@ -12,7 +12,8 @@ sent". Nothing is printed and nothing is sent when no file matches.
 `due` lists the rows of a sent-mail sheet whose follow-up date (`seguimiento` / `followup`) has come and that have
 no reply yet (`respuesta` / `reply` empty).
 
-A sent-mail file is a JSON list, one JSON object per line, or a CSV/TSV table (a sheet exported as CSV). Columns,
+A sent-mail file is a JSON list, one JSON object per line, or a table with commas or tabs (a sheet exported as
+CSV or TSV; a semicolon-separated file is refused, exit 2). Columns,
 in Spanish or English: destino/to, asunto/subject, id_gmail/id, fecha/date, seguimiento/followup,
 respuesta/reply. Other columns are ignored. The tool never opens a mailbox or a sheet itself: whoever runs it
 exports them. Python standard library only.
@@ -112,6 +113,9 @@ def due(sent, on):
     rows = []
     for mail in sent:
         day = parse_day(mail.get('followup'))
+        if day is None and str(mail.get('followup', '')).strip():  # never skipped without a word
+            sys.stderr.write(f"gwt-mailcheck: {mail.get('id', '') or mail.get('to', '')}: follow-up date "
+                             f"{mail['followup']!r} is not YYYY-MM-DD or DD/MM/YYYY, left out\n")
         if day and day <= on and not str(mail.get('reply', '')).strip():
             rows.append((day, mail))
     return [mail for _, mail in sorted(rows, key=lambda row: row[0])]
@@ -125,6 +129,8 @@ def load(paths):
 
 
 def run_check(args):
+    if not addresses(args.to):
+        raise ValueError('--to has no address')
     found = precheck(load(args.sent), args.to, args.subject)
     for kind, mail_id, date, subject in found:
         print('\t'.join((kind, mail_id, date, subject)))
