@@ -209,6 +209,22 @@ class MailCheckTest(unittest.TestCase):
             self.assertEqual(M.main(['replies', '--sent', sent, '--inbox', inbox]), 0)
         self.assertEqual(out.getvalue().split('\t')[0::4], ['s1', 'r1\n'])
 
+    def test_an_inbox_file_passed_as_sent_mail_is_refused_not_read_as_nothing_sent(self):
+        inbox = self.write('i.csv', f'de,asunto\n{TO},hola\n')
+        self.assertEqual(self.check(TO, 'hola', inbox)[0], 2)
+        self.assertEqual(run('due', '--sent', inbox)[0], 2)
+        self.assertEqual(self.row(files=[inbox])[0], 2)
+        sent = self.write('s.csv', f'destino,asunto\n{TO},hola\n')
+        code, _ = run('replies', '--sent', sent, '--inbox', sent)
+        self.assertEqual(code, 2)  # a sent-mail sheet is not an inbox either
+
+    def test_replies_does_not_match_two_mails_that_both_have_no_subject(self):
+        sent = [{'id': 's1', 'to': TO, 'subject': '', 'date': '2026-12-04'}]
+        inbox = [{'id': 'r1', 'from': TO, 'subject': 'Re:', 'date': '2026-12-05'},
+                 {'id': 'r2', 'from': TO, 'subject': '', 'date': '2026-12-05', 'thread': 's1'}]
+        code, rows = self.replies(sent, inbox)
+        self.assertEqual((code, [(r[0], r[4]) for r in rows]), (0, [('s1', 'r2')]))  # only the thread matches
+
 
 if __name__ == '__main__':
     unittest.main()
