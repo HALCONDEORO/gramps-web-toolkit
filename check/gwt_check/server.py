@@ -50,6 +50,40 @@ def search(client: Client, query: str, limit: int = 10, types: str | None = None
              "gramps_id": r.get("object", {}).get("gramps_id"), "score": r.get("score")} for r in rows[:limit]]
 
 
+def _ask_in_batches(client: Client, todo: list[dict], cache: dict, workers: int, batch: int, on_batch) -> list[str]:
+    """Ask the server about each person of `todo`, `batch` at a time, merging answers into `cache`. Returns the Gramps
+    IDs whose request failed: they are not cached, so the next run asks again."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def ask(p):
+        try:
+            _, res = client.get(f"/living/{p['handle']}", {})
+            return p["gramps_id"], bool(res.get("living")) if isinstance(res, dict) else None
+        except Exception:  # one failed person must not hide the rest
+            return p["gramps_id"], None
+
+    failed = []
+    with ThreadPoolExecutor(workers) as ex:
+        for i in range(0, len(todo), batch):
+            for gid, ans in ex.map(ask, todo[i:i + batch]):
+                if ans is None:
+                    failed.append(gid)
+                else:
+                    cache[gid] = ans
+            if on_batch:
+                on_batch()  # the caller saves here, so an error later keeps what was asked
+    return failed
+
+
+def _tally(out: dict, p: dict, server_says: bool, tool_says: bool) -> None:
+    if server_says and not tool_says:
+        out["server_only"].append(p["gramps_id"])
+    elif tool_says and not server_says:
+        out["tool_only"].append(p["gramps_id"])
+    else:
+        out["agree"] += 1
+
+
 def living_diff(client: Client, people: list[dict], events: dict, *, year: int | None = None,
                 workers: int = 8, answers: dict | None = None, limit: int | None = None,
                 on_batch=None, batch: int = 50) -> dict:
@@ -62,41 +96,15 @@ def living_diff(client: Client, people: list[dict], events: dict, *, year: int |
     people missing from it are asked, at most `limit` of them, and the new answers are merged in, so a big tree
     can be asked in batches. `asked` is how many the server was asked this run, `pending` how many remain
     unasked. A person whose request failed is in `unknown` and not cached, so it is asked again."""
-    from concurrent.futures import ThreadPoolExecutor
     year = year or datetime.date.today().year
     cache = answers if answers is not None else {}
-
-    def ask(p):
-        try:
-            _, res = client.get(f"/living/{p['handle']}", {})
-            return p["gramps_id"], bool(res.get("living")) if isinstance(res, dict) else None
-        except Exception:  # one failed person must not hide the rest
-            return p["gramps_id"], None
-
     todo = [p for p in people if p["gramps_id"] not in cache]
     if limit is not None:
         todo = todo[:limit]
-    failed = []
-    with ThreadPoolExecutor(workers) as ex:
-        for i in range(0, len(todo), batch):
-            for gid, ans in ex.map(ask, todo[i:i + batch]):
-                if ans is None:
-                    failed.append(gid)  # not cached: asked again next run
-                else:
-                    cache[gid] = ans
-            if on_batch:
-                on_batch()  # the caller saves here, so an error later keeps what was asked
+    failed = _ask_in_batches(client, todo, cache, workers, batch, on_batch)
     out = {"server_only": [], "tool_only": [], "agree": 0, "unknown": failed,
            "asked": len(todo), "pending": sum(1 for p in people if p["gramps_id"] not in cache)}
     for p in people:
-        if p["gramps_id"] not in cache:
-            continue
-        s = cache[p["gramps_id"]]
-        t = possibly_living(p, events, year, undated=True)
-        if s and not t:
-            out["server_only"].append(p["gramps_id"])
-        elif t and not s:
-            out["tool_only"].append(p["gramps_id"])
-        else:
-            out["agree"] += 1
+        if p["gramps_id"] in cache:
+            _tally(out, p, cache[p["gramps_id"]], possibly_living(p, events, year, undated=True))
     return out
