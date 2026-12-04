@@ -71,7 +71,7 @@ def check_positions(found, people):
         want = C.MALE if number % 2 == 0 else C.FEMALE
         if gender == want:
             continue
-        if gender == C.MALE or gender == C.FEMALE:
+        if gender in (C.MALE, C.FEMALE):
             out.append(find('error', 'sex-parity', number, gid, people,
                             f"{'even' if number % 2 == 0 else 'odd'} number but the person is "
                             f"{'a man' if gender == C.MALE else 'a woman'}"))
