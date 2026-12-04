@@ -67,7 +67,6 @@ def facts(data, a, b):
         objects = K.C.load(path)
     finally:
         os.remove(path)
-    people, _ = K.C.tree(objects)
     return K.couple_rows(objects, [('', a, b)])[0]
 
 
