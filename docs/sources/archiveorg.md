@@ -30,7 +30,7 @@ gwt-corpus update FOLDER_WITH_book.txt
 gwt-corpus search 'Surname' --near 6
 ```
 
-One request per book, one file, cached: asking again costs nothing. Checked on 04/12 with a public Spanish book about Chiloé (678,567 bytes, 22,248 lines, the end intact). A book's own index sits near the end of the file: read it from there, then search the names you need in `gwt-corpus`. The OCR is a lead for reading the scan, never the act itself.
+One request per book, one file, cached: asking again costs nothing. Checked on 04/12 with a long public Spanish book (the whole file came down, the end intact). A book's own index sits near the end of the file: read it from there, then search the names you need in `gwt-corpus`. The OCR is a lead for reading the scan, never the act itself.
 
 ## Privacy
 
