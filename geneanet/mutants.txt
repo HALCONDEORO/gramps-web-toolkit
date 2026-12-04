@@ -14,3 +14,7 @@ gwt_geneanet.py | if year and rec['event'] in ('birth', 'baptism'): | if False: 
 gwt_geneanet.py | if res['verdict'] != 'new': | if False: | only a new is relaxed, never a present or a conflict
 gwt_geneanet.py | if not any(hit): | if False: | a family where neither parent matches finds nobody
 gwt_geneanet.py | both = any(n == 2 for _, n in found) | both = True | one matching parent is said to be one
+gwt_geneanet.py | if base[-1] in 'sx' and len(base) > 3: | if False: | a trailing s or x is dropped as a variant
+gwt_geneanet.py | out = [base] | out = [] | the surname itself is always the first spelling
+gwt_geneanet.py | want = {nov.name_key(v) for s in surnames for v in variants(s)} | want = want | a spelling variant of a listed surname is matched when asked
+gwt_geneanet.py | task['search'] = variants(sur.split()[-1] if sur else '') | pass | a task lists the spellings to search
