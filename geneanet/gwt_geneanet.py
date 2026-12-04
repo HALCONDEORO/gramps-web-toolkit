@@ -570,6 +570,14 @@ def _jsonl(path):
     return [json.loads(l) for l in open(path, encoding='utf-8') if l.strip()]
 
 
+def _print_trees(paths):
+    for path in paths:
+        with open(path, encoding='utf-8') as f:  # skipcq: PTC-W6004 - a page the user saved and named
+            rec = parse_tree(f.read())
+        rec['file'] = os.path.basename(path)
+        print(json.dumps(rec, ensure_ascii=False))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog='gwt-geneanet', description=__doc__.split('\n\n')[0])
     sub = ap.add_subparsers(dest='cmd', required=True)
@@ -603,19 +611,14 @@ def main(argv=None):
                    'results': res}, sys.stdout, ensure_ascii=False, indent=1)
         print()
     elif a.cmd == 'tree':
-        for path in a.pages:
-            with open(path, encoding='utf-8') as f:  # skipcq: PTC-W6004 - a page the user saved and named
-                rec = parse_tree(f.read())
-            rec['file'] = os.path.basename(path)
-            print(json.dumps(rec, ensure_ascii=False))
+        _print_trees(a.pages)
     elif a.cmd == 'gaps':
         live = Live(a.dump)
         seen = [t.get('id') for t in _jsonl(a.seen)] if a.seen else []
         for t in gaps(live, [x for x in a.surnames.split(',') if x.strip()], [x for x in a.places.split(',') if x.strip()], seen, a.spellings):
             print(json.dumps(t, ensure_ascii=False))
     elif a.cmd == 'variants':
-        for name in a.surnames:
-            print(json.dumps({'surname': name, 'search': variants(name)}, ensure_ascii=False))
+        print('\n'.join(json.dumps({'surname': n, 'search': variants(n)}, ensure_ascii=False) for n in a.surnames))
     else:
         v = json.load(open(a.verdicts, encoding='utf-8'))
         w = csv.DictWriter(sys.stdout, COLUMNS, lineterminator='\n')
