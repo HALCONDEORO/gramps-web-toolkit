@@ -589,6 +589,14 @@ def _section(line):
 
 
 _MENU_LINE = re.compile(r'^(edit individual|edit|browse using|contact the member|print|printable family tree|ancestry chart|descendancy chart|share|add a|modifier|editar)\b', re.I)
+_MENU_EXACT = {'edit individual', 'edit', 'print', 'printable family tree', 'ancestry chart', 'descendancy chart', 'share', 'modifier', 'editar'}
+_MENU_STARTS = ('add a ', 'browse using ', 'contact the member')
+
+
+def _menu_known(line):
+    """A menu entry the real pages show, skipped quietly; anything else that only looks like one is warned."""
+    low = line.strip().lower()
+    return low in _MENU_EXACT or any(low.startswith(s) for s in _MENU_STARTS)
 
 
 def _names_before(head):
@@ -619,7 +627,8 @@ def _read_body(lines, rec):
         if _section(line) is not None:
             section = _section(line)
         elif _MENU_LINE.match(line):
-            pass
+            if section and not _menu_known(line):
+                rec['warnings'].append(f"a line in {section} looks like a menu line and was skipped: {line!r}")
         elif pm:
             rec['parents'] = [_listed_person(x.strip()) for x in pm.groups() if x and x.strip()]
         elif line and section == 'sources':
