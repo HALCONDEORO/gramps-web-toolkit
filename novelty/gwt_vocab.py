@@ -152,15 +152,18 @@ def window_vocab(acts):
 
 def boundaries(acts, window, min_dist, show):
     """The image where a book's vocabulary shifts the most, per run of suspicious boundaries: sliding
-    a window of consecutive images, the distance between the habits before and after each image is
-    1 - |shared| / |all|; boundaries over min_dist come in runs around one real change, and only the
-    peak of each run is reported: (first image of the new window, distance, lost words, gained words)."""
+    a window of consecutive acts, the distance between the habits before and after each boundary is
+    1 - |shared| / |all|, and a boundary with no habits on either side is skipped (no evidence of a
+    change); boundaries over min_dist come in runs around one real change, and only the peak of each
+    run is reported: (first image of the new window, distance, lost words, gained words)."""
     flagged = []
     for i in range(window, len(acts) - window + 1):
         before = window_vocab(acts[i - window:i])
         after = window_vocab(acts[i:i + window])
         both = set(before) | set(after)
-        dist = 1 - len(set(before) & set(after)) / max(1, len(both))
+        if not both:
+            continue  # no habits on either side: no evidence of a change of hand
+        dist = 1 - len(set(before) & set(after)) / len(both)
         if dist >= min_dist:
             lost = [w for w, _ in before.most_common() if w not in after][:show]
             gained = [w for w, _ in after.most_common() if w not in before][:show]

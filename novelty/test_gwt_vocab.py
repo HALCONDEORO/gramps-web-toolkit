@@ -91,6 +91,14 @@ class Scribes(unittest.TestCase):
                 for image, words in acts:
                     f.write(f'{book}\t{image}\t' + ' '.join(w + ' ' + w for w in words) + '\n')
 
+    def write_texts(self, books):
+        # books: {book: [(image, text), ...]}; the text of each act, verbatim
+        with open(self.rows, 'w', encoding='utf-8') as f:
+            f.write('libro\tvista\ttexto\n')
+            for book, acts in books.items():
+                for image, text in acts:
+                    f.write(f'{book}\t{image}\t{text}\n')
+
     def test_a_change_of_hand_is_flagged_at_the_first_new_image(self):
         old_hand = [('bautice', 'hija', 'legitima', 'padrinos')] * 6
         new_hand = [('sepulte', 'cuerpo', 'difunta', 'velacion')] * 6
@@ -132,12 +140,30 @@ class Scribes(unittest.TestCase):
         code, _, _ = run(['scribes', '--rows', self.rows, '--window', '3'])
         self.assertEqual(code, 1)   # '10' must not sort before '2'
 
-    def test_a_word_used_once_is_not_a_habit(self):
-        acts = [(str(i + 1), ['bautice', 'hija']) for i in range(6)] + \
-               [(str(i + 7), ['bautice', 'hija', 'apellidoraro']) for i in range(6)]
-        self.write({'Libro A': acts})
-        code, _, _ = run(['scribes', '--rows', self.rows, '--window', '3'])
-        self.assertEqual(code, 1)   # one occurrence of apellidoraro per act is not a shift
+    def test_a_word_used_once_in_the_whole_window_is_not_a_habit(self):
+        base = 'bautice bautice hija hija'
+        acts = [(str(i + 1), base) for i in range(9)]
+        acts[4] = ('5', base + ' apellidoraro')
+        self.write_texts({'Libro A': acts})
+        code, out, _ = run(['scribes', '--rows', self.rows, '--window', '3'])
+        self.assertEqual(code, 1)   # apellidoraro appears once in every window: not a habit
+        self.assertEqual(out.strip(), '')
+
+    def test_a_word_used_twice_in_the_window_is_a_habit(self):
+        before = 'bautice bautice hija hija padrinos'
+        plain = 'bautice bautice hija hija'
+        acts = [('1', before), ('2', before), ('3', plain), ('4', plain), ('5', plain), ('6', plain)]
+        self.write_texts({'Libro A': acts})
+        code, out, _ = run(['scribes', '--rows', self.rows, '--window', '3', '--min-dist', '0.3'])
+        self.assertEqual(code, 0)
+        self.assertIn('padrinos', out)   # two occurrences in the window make a habit
+
+    def test_a_window_without_habits_flags_nothing(self):
+        acts = [(str(i + 1), f'palabra{i}a palabra{i}b') for i in range(20)]
+        self.write_texts({'Libro A': acts})
+        code, out, _ = run(['scribes', '--rows', self.rows, '--window', '3'])
+        self.assertEqual(code, 1)   # every word unique: no habits, no evidence of a change
+        self.assertEqual(out.strip(), '')
 
     def test_a_sheet_without_an_image_column_is_refused(self):
         with open(self.rows, 'w', encoding='utf-8') as f:

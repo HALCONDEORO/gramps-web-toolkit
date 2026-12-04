@@ -53,3 +53,4 @@ gwt_doubts.py | if new is not None: | if False: | only the exact marked token is
 gwt_vocab.py | if dist >= min_dist: | if False: | only a vocabulary shift over the threshold flags a boundary
 gwt_vocab.py | Counter({w: n for w, n in counts.items() if n >= MIN_IN_WINDOW}) | Counter({w: n for w, n in counts.items() if n > MIN_IN_WINDOW}) | a word is a habit from two occurrences, not three
 gwt_vocab.py | if cand[2] > peaks[-1][2]: | if False: | a run of boundaries reports its peak, not its first rise
+gwt_vocab.py | if not both: | if False: | a boundary with no habits on either side is skipped, not flagged
