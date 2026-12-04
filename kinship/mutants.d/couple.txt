@@ -1,0 +1,12 @@
+gwt_couple.py | out[gid] = 1 + max(mine) if mine else 0 | out[gid] = max(mine) if mine else 0 | a rank is one above the highest parent
+gwt_couple.py | if state.get(gid) == 'open': | if False: | a person who is their own ancestor must be reported
+gwt_couple.py | value = (1 + phi(father, mother)) / 2 | value = phi(father, mother) / 2 | a person's self kinship is (1+F)/2
+gwt_couple.py | value = (phi(father, y) + phi(mother, y)) / 2 | value = (phi(father, y) + phi(father, y)) / 2 | the kinship expands over both parents
+gwt_couple.py | if rank[x] < rank[y]: | if rank[x] > rank[y]: | the younger of the two is expanded first
+gwt_couple.py | if parent and parent in parents and parent not in depths: | if parent and parent in parents: | each ancestor keeps its fewest generations
+gwt_couple.py | return sorted(common - above) | return sorted(common) | only the lowest common ancestors are listed
+gwt_couple.py | if a_depths[best] == b_depths[best] == 1 and len(lowest) == 1: | if a_depths[best] == b_depths[best] == 1: | half siblings need a single shared parent
+gwt_couple.py | degree = low - 1 | degree = low | first cousins are degree 1 from two generations
+gwt_couple.py | return None, high - low, f'tio/sobrino, {high - 1} generaciones', f'uncle/niece line, {high - 1} generations' | return None, high - low, f'tio/sobrino, {high} generaciones', f'uncle/niece line, {high} generations' | an uncle is one generation above the niece
+gwt_couple.py | rows = [r for r in rows if r['kind']] | rows = list(rows) | couples with no common ancestor are left out unless asked
+gwt_couple.py | rows.sort(key=lambda r: (-r['phi'], r['family'])) | rows.sort(key=lambda r: r['family']) | the closest kin come first
