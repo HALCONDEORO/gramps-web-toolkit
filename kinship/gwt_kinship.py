@@ -174,7 +174,7 @@ def crosscheck(people, families, rows):
                 if have and not any(_same_name(a, b) for a in have for b in r.get("names", [])):
                     add(i, "abuelos_cruzados", f"abuelos {side}s en el acta {r.get('names')} no coinciden con el arbol {sorted(have)}")
     # structural rules on the whole tree
-    for fid, fam in families.items():
+    for fam in families.values():
         for c in fam.get("children", []):
             cb = people.get(c, {}).get("birth")
             for role, lo, hi in (("father", 13, 80), ("mother", 12, 55)):
