@@ -97,9 +97,8 @@ class CatalogueCheckTest(unittest.TestCase):
             'missing cell': GOOD.rsplit('\t', 1)[0],
         }
         for what, line in bad.items():
-            with self.subTest(what):
-                with self.assertRaisesRegex(L.BadInput, 'line 2'):
-                    L.read_catalogue(self.write(line))
+            with self.subTest(what), self.assertRaisesRegex(L.BadInput, 'line 2'):
+                L.read_catalogue(self.write(line))
         with self.assertRaisesRegex(L.BadInput, 'header'):
             L.read_catalogue(self.write(GOOD, header=HEAD.replace('robots', 'robot')))
         with self.assertRaisesRegex(L.BadInput, 'header'):
