@@ -393,6 +393,21 @@ class TreePage(unittest.TestCase):
     def test_sources_that_start_with_an_event_word_are_not_events(self):
         self.assertEqual(len(g.parse_tree(SITE_PAGE)['events']), 2)
 
+    def test_a_menu_line_between_the_name_and_the_events_is_not_the_name(self):
+        r = g.parse_tree('Tomas ZORVALO BALMORA\nEdit individual\nBorn about 1711 - Villazul\n')
+        self.assertEqual(r['name'], 'Tomas ZORVALO BALMORA')
+        r = g.parse_tree('Tomas ZORVALO\n(Tomas Luis ZORVALO)\nEdit individual\nBorn 1711 - Villazul\n')
+        self.assertEqual((r['name'], r['full_name']), ('Tomas ZORVALO', 'Tomas Luis ZORVALO'))
+
+    def test_a_marriage_with_an_unknown_spouse_keeps_its_place_clean(self):
+        for tail in (', with ? ?', ', to ? ? with', ' with ? ?'):
+            e = g.parse_tree(f'Born 1711 - Villazul\nMarried January 30, 1741 (Monday), Villazul, Valmora{tail}\n')['events'][1]
+            self.assertEqual((e['place'], e.get('spouse'), e.get('spouse_unknown')), ('Villazul, Valmora', None, True), tail)
+
+    def test_a_known_spouse_is_not_marked_unknown(self):
+        e = g.parse_tree('Married 3 May 1700, Villazul, to Eva LENOIR with\n')['events'][0]
+        self.assertEqual((e['place'], e['spouse'], 'spouse_unknown' in e), ('Villazul', 'Eva LENOIR', False))
+
     def test_the_tree_command_prints_one_line_per_page(self):
         d = tempfile.mkdtemp()
         path = os.path.join(d, 'p1.txt')
