@@ -130,12 +130,12 @@ def birth_candidates(T, person):
     kids = born_years(T, children(T, person))
     every = [y for _, y in own_events(T, person) if y]
     marriages = family_events(T, person, 'Marriage')
-    values = dict([('baptism', min(own) if own else None), ('age-in-act', birth_age_in_act(T, person)),
-                   ('siblings', round(statistics.median(sib)) if sib else None),
-                   ('marriage-25', min(marriages) - MARRIAGE_AGE if marriages else None),
-                   ('child-25', min(kids) - CHILDBIRTH_AGE if kids else None),
-                   ('parents-30', birth_parents(T, person)),
-                   ('event-25', min(every) - MARRIAGE_AGE if every else None)])
+    values = {'baptism': min(own) if own else None, 'age-in-act': birth_age_in_act(T, person),
+              'siblings': round(statistics.median(sib)) if sib else None,
+              'marriage-25': min(marriages) - MARRIAGE_AGE if marriages else None,
+              'child-25': min(kids) - CHILDBIRTH_AGE if kids else None,
+              'parents-30': birth_parents(T, person),
+              'event-25': min(every) - MARRIAGE_AGE if every else None}
     for rule in BIRTH_RULES:
         if values[rule]:
             out[rule] = values[rule]
@@ -147,8 +147,8 @@ def death_candidates(T, person):
     burial = dated(T, person, BURIAL_TYPES)
     every = [y for _, y in own_events(T, person) if y] + family_events(T, person, 'Marriage')
     kids = born_years(T, children(T, person))
-    values = dict([('burial', min(burial) if burial else None), ('last-event', max(every) if every else None),
-                   ('children-born', max(kids) if kids else None)])
+    values = {'burial': min(burial) if burial else None, 'last-event': max(every) if every else None,
+              'children-born': max(kids) if kids else None}
     for rule in DEATH_RULES:
         if values[rule]:
             out[rule] = values[rule]
