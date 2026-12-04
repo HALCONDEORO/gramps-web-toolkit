@@ -21,6 +21,7 @@ import sys
 
 from gwt_apply import snapshot as snapshots
 
+from . import counts as counts_mod
 from . import audit as audit_mod
 from . import split as split_mod
 from . import export as export_mod
@@ -177,6 +178,29 @@ def run_audit(argv: list[str]) -> int:
     return 0
 
 
+def run_count(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(prog="gwt-import-gedcom count", description=counts_mod.__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("file")
+    ap.add_argument("--compare", help="a second GEDCOM file, counted the same way and shown beside the first")
+    ap.add_argument("--born-after", type=int, default=1922, help="count people born after this year (default 1922)")
+    ap.add_argument("--this-year", type=int, help="the year the privacy rule counts from (default: this year)")
+    ap.add_argument("--json", action="store_true", help="the counts as JSON")
+    a = ap.parse_args(argv)
+    try:
+        first = counts_mod.count(read(a.file), a.born_after, a.this_year)
+        second = counts_mod.count(read(a.compare), a.born_after, a.this_year) if a.compare else None
+    except (GedcomError, OSError) as e:
+        print(f"gwt-import-gedcom: {e}", file=sys.stderr)
+        return 2
+    if second is None:
+        print(json.dumps(first, indent=1) if a.json else counts_mod.summary(first, a.born_after))
+        return 0
+    rows = counts_mod.compare(first, second)
+    print(json.dumps({"before": first, "after": second}, indent=1) if a.json else counts_mod.summary_compare(rows, a.born_after))
+    return int(counts_mod.differs(rows))
+
+
 def run_split(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="gwt-import-gedcom split", description=split_mod.__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -240,6 +264,8 @@ def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else list(argv)
     if argv and argv[0] == "audit":
         return run_audit(argv[1:])
+    if argv and argv[0] == "count":
+        return run_count(argv[1:])
     if argv and argv[0] == "split":
         return run_split(argv[1:])
     if argv and argv[0] == "export":
