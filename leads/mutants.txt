@@ -86,4 +86,4 @@ gwt_leads.py | if hold_reason(father): | if False: | a father who may be living 
 gwt_leads.py | out.sort(key=lambda c: (c['gap'], id_order(c['family']))) | out.sort(key=lambda c: id_order(c['family'])) | the family whose father is nearest 30 years older comes first
 gwt_leads.py | if father['handle'] == p['handle'] or any(c.get('ref') == p['handle'] for c in f.get('child_ref_list', [])): | if father['handle'] == p['handle']: | a family that already lists the person as a child is not offered as new
 gwt_leads.py | if self.fathers is not None: | if True: | without --parent-hints a branch-end row is unchanged
-gwt_leads.py | for f, father in fathers.get(first_surname(p), []) if sn else []: | for f, father in [x for v in fathers.values() for x in v]: | only fathers with the person's own first surname are named
+gwt_leads.py | (fathers.get(sn, []) if sn else []) | [x for v in fathers.values() for x in v] | only fathers with the person's own first surname are named
