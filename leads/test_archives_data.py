@@ -19,11 +19,10 @@ class ShippedCatalogueTest(unittest.TestCase):
             rows = L.read_catalogue(os.path.join(DIR, name))  # columns, enums, years, placeholders: BadInput if not
             self.assertTrue(rows, name)
             for row in rows:
-                self.assertTrue(row['url'] or row['notes'], '%s line %d: no url and no note' % (name, row['line']))
+                self.assertTrue(row['url'] or row['notes'], f"{name} line {row['line']}: no url and no note")
                 if row['access'] == 'online':  # online tells a lane it may search there: it needs an address and leave
-                    self.assertTrue(row['url'], '%s line %d: online with no url' % (name, row['line']))
-                    self.assertNotEqual(row['robots'], 'disallow', '%s line %d: online but robots.txt forbids scripts'
-                                        % (name, row['line']))
+                    self.assertTrue(row['url'], f"{name} line {row['line']}: online with no url")
+                    self.assertNotEqual(row['robots'], 'disallow', f"{name} line {row['line']}: online but robots.txt forbids scripts")
                 if row['tested']:
                     self.assertLessEqual(row['tested'], datetime.date.today().isoformat())
 
