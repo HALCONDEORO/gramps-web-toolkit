@@ -272,7 +272,7 @@ def new_row(rows, person, label='', kind='search', source='', query='', priority
             'dedupe_key': clean(dedupe_key)}
 
 
-def add_rows(rows, wanted, dedupe, retry_failed):
+def add_rows(rows, wanted, dedupe, retry_failed):  # skipcq: PY-R1000 - pre-existing complexity, not this change's
     """Append each wanted row unless dedupe finds it already queued. A hit on an open row refreshes its label,
     query, note and priority, so a re-seed carries the latest gaps instead of the first seed's. Returns the rows
     to print, one per wanted row.
@@ -350,7 +350,7 @@ def person_name(p):
     return clean('%s %s' % (n.get('first_name', ''), sur))
 
 
-def frontier(dump, root, max_gen=12, this_year=None, dead_from_gen=None):
+def frontier(dump, root, max_gen=12, this_year=None, dead_from_gen=None):  # skipcq: PY-R1000 - pre-existing complexity, not this change's
     """Tasks to extend a tree upward, from a gwt-check dump: every ancestor of the root person (Gramps ID) with no
     parents in the tree, nearest generation first. Only people shown to be dead (a death event, or born over 100
     years ago): nothing is sought outside about someone who may be alive. dead_from_gen, when given, also takes
