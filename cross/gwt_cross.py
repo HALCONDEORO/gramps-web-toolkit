@@ -49,6 +49,12 @@ def phon(text):
     return t
 
 
+def stem(text):
+    """The sound key of a surname without its ie and its last vowel: Sierpe, Serpe and Serpa all give serp."""
+    t = phon(text).replace("ie", "e").replace("ye", "e")
+    return t[:-1] if len(t) >= 5 and t[-1] in "aeo" else t
+
+
 def close(a, b):
     return bool(a and b) and difflib.SequenceMatcher(None, a, b).ratio() >= 0.85
 
@@ -109,8 +115,8 @@ def score(row, person):
         s += 3; why.append("apellido(partes)")  # "de la Fontaine" against "Fontaine"
     elif any(any(a == b for a in phon(sur).split() for b in phon(x).split()) for x in person["surnames"]):
         s += 3; why.append("apellido(fonetico)")
-    elif any(close(sur, x) for x in person["surnames"]):
-        s += 2; why.append("apellido~")
+    elif any(close(sur, x) or stem(sur) == stem(x) for x in person["surnames"]):
+        s += 2; why.append("apellido~")  # close spelling, or the same stem with another ending (Sierpe, Serpa)
     else:
         return 0, []
     g, pg = row["given"], person["given"]
