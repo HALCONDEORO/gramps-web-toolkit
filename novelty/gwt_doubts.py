@@ -242,7 +242,7 @@ def cmd_resolve(args):
         w = csv.DictWriter(f, fieldnames=fieldnames, delimiter='\t', lineterminator='\n')
         w.writeheader()
         w.writerows(rows)
-    print('image\tword\tcorrection\tacts')
+    print('image\tword\tcorrection\toccurrences')
     for image, word, correction, hits in applied:
         print(f'{image}\t{word}\t{correction}\t{hits}')
     return 0

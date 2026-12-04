@@ -128,7 +128,7 @@ class Resolve(unittest.TestCase):
 
     def test_a_corrected_word_is_no_longer_a_doubt_but_the_rest_stay(self):
         run(['resolve', '--rows', self.rows, '--fixes', self.fixes, '--out', self.out])
-        code, out, _ = run(['--rows', self.out, '--outdir', os.path.join(self.dir, 'review')])
+        code, _, _ = run(['--rows', self.out, '--outdir', os.path.join(self.dir, 'review')])
         self.assertEqual(code, 0)
         sheet = open(os.path.join(self.dir, 'review', '0042.txt'), encoding='utf-8').read()
         self.assertNotIn('alh_ja\t', sheet)
