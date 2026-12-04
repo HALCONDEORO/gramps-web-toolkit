@@ -248,6 +248,19 @@ def _quarantined(groups, a, b):
     return bool(ka and kb and ka != kb and any(ka in g and kb in g for g in groups))
 
 
+def _children_by_first_name(live, f, fk, hit):
+    """Children of a family whose given names carry the folded first name: (id, parents matched, surnames)."""
+    out = []
+    for c in f.get('child_ref_list', []) or []:
+        q = live.tree.by_handle.get(c.get('ref'))
+        if not q:
+            continue
+        names = nov._person_names(q)  # skipcq: PYL-W0212 - gwt-novelty's own row shape, it has no public reader
+        if any(fk in {nov.name_key(w) for w in re.split(r'[\s-]+', giv)} for giv, _ in names):
+            out.append((q['gramps_id'], sum(hit), [sur for _, sur in names if sur]))
+    return out
+
+
 def via_parents(live, cand):
     """People stored under another spelling of the name, found through their parents: a child of a family whose
     father or mother matches the candidate's, with the candidate's first given name. Returns (id, parents
@@ -262,10 +275,7 @@ def via_parents(live, cand):
         hit = [bool(q and cand.get(role) and nov._parent_match(cand[role], q)) for role, q in zip(('father', 'mother'), pars)]
         if not any(hit):
             continue
-        for c in f.get('child_ref_list', []) or []:
-            q = live.tree.by_handle.get(c.get('ref'))
-            if q and any(fk in {nov.name_key(w) for w in re.split(r'[\s-]+', giv)} for giv, _ in nov._person_names(q)):
-                out.append((q['gramps_id'], sum(hit), [sur for _, sur in nov._person_names(q) if sur]))
+        out += _children_by_first_name(live, f, fk, hit)
     return out
 
 
@@ -318,18 +328,9 @@ def _judge_person(live, rec):
     return {'verdict': verdict, 'why': why, 'refs': v.get('refs', []), 'people': {rec['event']: v['verdict']}}
 
 
-def judge_record(live, rec):
-    """confirms / conflict / possible / new, per record; the per-person verdicts come from gwt-novelty."""
-    out = {'record_id': rec.get('record_id', ''), 'url': rec.get('url', '')}
-    if rec.get('masked'):
-        return dict(out, verdict='masked', why='index is masked, nothing to compare', people={})
-    if not rec.get('structured'):
-        return dict(out, verdict='unread', why='; '.join(rec.get('warnings', [])) or 'not structured', people={})
-    cited = live.cited.get(rec['record_id'])
-    if cited:
-        return dict(out, verdict='confirms', why=f'record already cited ({cited[0]} {cited[1]})', refs=[cited[1]], people={})
-    if rec.get('person'):
-        return dict(out, **_judge_person(live, rec))
+def _judge_marriage(live, rec):
+    """A marriage record: each spouse judged by gwt-novelty plus the relax, then the couple verdict,
+    (verdict, why, per-spouse verdicts, refs)."""
     people, hits = {}, {}
     for role in ('husband', 'wife'):
         s = rec[role]
@@ -357,7 +358,24 @@ def judge_record(live, rec):
         verdict, why = 'confirms', 'a spouse is in the tree with the same parents; the marriage is not a family yet'
     else:
         verdict, why = 'possible', 'a spouse has the same name in the tree but nothing proves it is the same person'
-    return dict(out, verdict=verdict, why=why, people=vs, refs=sorted({r for p in people.values() for r in p.get('refs', [])}))
+    refs = sorted({r for p in people.values() for r in p.get('refs', [])})
+    return verdict, why, vs, refs
+
+
+def judge_record(live, rec):
+    """confirms / conflict / possible / new, per record; the per-person verdicts come from gwt-novelty."""
+    out = {'record_id': rec.get('record_id', ''), 'url': rec.get('url', '')}
+    if rec.get('masked'):
+        return dict(out, verdict='masked', why='index is masked, nothing to compare', people={})
+    if not rec.get('structured'):
+        return dict(out, verdict='unread', why='; '.join(rec.get('warnings', [])) or 'not structured', people={})
+    cited = live.cited.get(rec['record_id'])
+    if cited:
+        return dict(out, verdict='confirms', why=f'record already cited ({cited[0]} {cited[1]})', refs=[cited[1]], people={})
+    if rec.get('person'):
+        return dict(out, **_judge_person(live, rec))
+    verdict, why, vs, refs = _judge_marriage(live, rec)
+    return dict(out, verdict=verdict, why=why, people=vs, refs=refs)
 
 
 # ---------- spelling variants ----------
@@ -639,12 +657,17 @@ def _birth_place(p):
     return (birth.get('place') or '') if isinstance(birth, dict) else ''
 
 
+def _spellings_for(live, surname):
+    """The spellings worth searching for a surname, minus the ones the quarantine list keeps apart."""
+    return [v for v in variants(surname) if not _quarantined(live.quarantine, surname, v)]
+
+
 def gaps(live, surnames, places=(), seen=(), spell=False):
     """Closed queue: people with no parents in the tree whose surname is on the list. A place on the list also
     has to match the person's birth place when the dump gives one. Ids in `seen` are left out. With `spell`, every
     spelling `variants` gives for a listed surname counts, and a task carries them as `search` — except the
     spellings the tree's quarantine list keeps apart: those are another family, not a search task."""
-    names = [v for s in surnames for v in variants(s) if not _quarantined(live.quarantine, s, v)] if spell else surnames
+    names = [v for s in surnames for v in _spellings_for(live, s)] if spell else surnames
     want = {nov.name_key(s) for s in names}
     wplaces = {nov.name_key(p) for p in places}
     seen = set(seen)
@@ -659,7 +682,7 @@ def gaps(live, surnames, places=(), seen=(), spell=False):
                 'need': 'parents', 'surname': sur, 'place': place, 'private': bool(p.get('private'))}
         if spell:
             last = sur.split()[-1] if sur else ''
-            task['search'] = [v for v in variants(last) if not _quarantined(live.quarantine, last, v)]
+            task['search'] = _spellings_for(live, last)
         tasks.append(task)
     return tasks
 
