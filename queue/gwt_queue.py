@@ -427,7 +427,7 @@ def book_tasks(path, kind='sweep'):
         with open(path, encoding='utf-8') as fh:
             lines = fh.read().splitlines()
     except OSError as e:
-        raise ValueError('cannot read the books log: %s' % e)
+        raise ValueError(f'cannot read the books log: {e}') from e
     books = {}
     for n, line in enumerate(lines[1:], 2):
         if not line.strip():
@@ -435,11 +435,11 @@ def book_tasks(path, kind='sweep'):
         cells = (line.split('\t') + [''] * 7)[:7]
         book, image, acts = cells[0].strip(), cells[1].strip(), cells[5].strip()
         if not book:
-            raise ValueError('line %d: no book' % n)
+            raise ValueError(f'line {n}: no book')
         try:
             books.setdefault(book, {})[int(image)] = acts
         except ValueError:
-            raise ValueError('line %d: image %r is not a number' % (n, image))
+            raise ValueError(f'line {n}: image {image!r} is not a number') from None
     tasks = []
     for book in sorted(books):
         views = books[book]
@@ -447,10 +447,10 @@ def book_tasks(path, kind='sweep'):
         if done >= len(views):
             continue
         span = sorted(views)
-        tasks.append({'person': book, 'label': 'book %s' % book, 'kind': kind,
+        tasks.append({'person': book, 'label': f'book {book}', 'kind': kind,
                       'priority': max(1, round(100 * (len(views) - done) / len(views))),
-                      'note': '%d/%d views with acts; images %d..%d' % (done, len(views), span[0], span[-1]),
-                      'dedupe_key': 'book:%s' % book})
+                      'note': f'{done}/{len(views)} views with acts; images {span[0]}..{span[-1]}',
+                      'dedupe_key': f'book:{book}'})
     return tasks
 
 
@@ -577,7 +577,7 @@ def main(argv=None):
         try:
             batch = [json.dumps(tk, ensure_ascii=False) for tk in book_tasks(args.log, args.kind)]
         except ValueError as e:
-            p.error('seed-books: %s' % e)
+            p.error(f'seed-books: {e}')
         if not batch:
             print('seed-books: every book in the log is fully recorded, nothing to queue')
             return 1
