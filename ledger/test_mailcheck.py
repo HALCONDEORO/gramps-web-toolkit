@@ -162,6 +162,45 @@ class MailCheckTest(unittest.TestCase):
         with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             M.main(['row', '--to', TO, '--subject', 'x', '--sent', path, '--days', '0'])
 
+    def replies(self, sent_items, inbox_items):
+        sent = self.write('s.json', json.dumps(sent_items))
+        inbox = self.write('i.json', json.dumps(inbox_items))
+        code, out = run('replies', '--sent', sent, '--inbox', inbox)
+        return code, [line.split('\t') for line in out.splitlines()]
+
+    def test_replies_matches_the_same_thread_or_the_recipient_writing_back_on_the_subject(self):
+        sent = [{'id': 's1', 'to': TO, 'subject': 'Solicitud', 'date': '2026-12-04'},
+                {'id': 's2', 'to': 'b@example.org', 'subject': 'Otra', 'date': '2026-12-04', 'thread': 't2'},
+                {'id': 's3', 'to': 'c@example.org', 'subject': 'Tercera', 'date': '2026-12-04'}]
+        inbox = [{'id': 'r1', 'from': 'Archivo <ARCHIVO@example.org>', 'subject': 'RE: solicitud', 'date': '05/12/2026'},
+                 {'id': 'r2', 'from': 'otro@example.org', 'subject': 'Aviso', 'date': '2026-12-06', 'thread': 't2'},
+                 {'id': 'r3', 'from': 'c@example.org', 'subject': 'Otra cosa', 'date': '2026-12-06', 'thread': 's3'}]
+        code, rows = self.replies(sent, inbox)
+        self.assertEqual((code, [(r[0], r[3], r[4]) for r in rows]),
+                         (0, [('s1', '05/12/2026', 'r1'), ('s2', '2026-12-06', 'r2'), ('s3', '2026-12-06', 'r3')]))
+
+    def test_replies_ignores_older_mail_answered_rows_other_subjects_other_senders_and_empty_threads(self):
+        sent = [{'id': 's1', 'to': TO, 'subject': 'Solicitud', 'date': '2026-12-04'},
+                {'id': 's2', 'to': TO, 'subject': 'Solicitud', 'date': '2026-12-04', 'reply': 'Recibida'},
+                {'id': '', 'to': 'z@example.org', 'subject': 'Z', 'date': '2026-12-04'},
+                {'id': 's4', 'to': 'b@example.org', 'subject': 'Otra', 'date': '2026-12-04'},
+                {'id': 's5', 'to': 'd@example.org', 'subject': 'Quinta', 'date': '2026-12-04'}]
+        inbox = [{'id': 'old', 'from': TO, 'subject': 'Solicitud', 'date': '2026-12-01'},
+                 {'id': 'x', 'from': 'q@example.org', 'subject': 'Q', 'date': '2026-12-06', 'thread': ''},
+                 {'id': 'subj', 'from': 'b@example.org', 'subject': 'Distinto', 'date': '2026-12-06'},
+                 {'id': 'who', 'from': 'e@example.org', 'subject': 'Quinta', 'date': '2026-12-06'},
+                 {'id': 'ok', 'from': TO, 'subject': 'Solicitud', 'date': '2026-12-05'}]
+        code, rows = self.replies(sent, inbox)
+        self.assertEqual((code, [(r[0], r[4]) for r in rows]), (0, [('s1', 'ok')]))
+
+    def test_replies_reads_an_inbox_sheet_with_de_and_asunto_columns(self):
+        sent = self.write('s.csv', 'destino,asunto,id_gmail,fecha\n%s,Solicitud,s1,2026-12-04\n' % TO)
+        inbox = self.write('i.csv', 'de,asunto,id,fecha\n%s,Re: Solicitud,r1,2026-12-05\n' % TO)
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(M.main(['replies', '--sent', sent, '--inbox', inbox]), 0)
+        self.assertEqual(out.getvalue().split('\t')[0::4], ['s1', 'r1\n'])
+
 
 if __name__ == '__main__':
     unittest.main()
