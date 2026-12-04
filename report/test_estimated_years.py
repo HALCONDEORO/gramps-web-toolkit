@@ -50,10 +50,6 @@ def base(dad_events=(), dad_families=('fd',), extra_kids=(), marriage=None, mom_
     return t
 
 
-def row(result, pid):
-    return next(r for r in result['people'] if r['person'] == pid)
-
-
 class Rules(unittest.TestCase):
     def test_the_birth_event_alone_is_acta_and_an_uncited_one_is_not(self):
         t = base(['b'])
