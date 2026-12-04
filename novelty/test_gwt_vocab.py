@@ -136,7 +136,7 @@ class Scribes(unittest.TestCase):
         acts = [(str(i + 1), ['bautice', 'hija']) for i in range(6)] + \
                [(str(i + 7), ['bautice', 'hija', 'apellidoraro']) for i in range(6)]
         self.write({'Libro A': acts})
-        code, out, _ = run(['scribes', '--rows', self.rows, '--window', '3'])
+        code, _, _ = run(['scribes', '--rows', self.rows, '--window', '3'])
         self.assertEqual(code, 1)   # one occurrence of apellidoraro per act is not a shift
 
     def test_a_sheet_without_an_image_column_is_refused(self):
