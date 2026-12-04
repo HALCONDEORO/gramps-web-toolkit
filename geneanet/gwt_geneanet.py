@@ -364,32 +364,36 @@ def variants(surname, limit=MAX_VARIANTS):
 
 # ---------- gaps ----------
 
+def _listed_name(p, want):
+    """The (given, surname) of the first name of `p` whose surname, or last surname word, is in `want`."""
+    for giv, sur in nov._person_names(p):
+        if nov.name_key(sur.split()[-1] if sur else '') in want or nov.name_key(sur) in want:
+            return giv, sur
+    return None
+
+
+def _birth_place(p):
+    birth = p.get('birth')
+    return (birth.get('place') or '') if isinstance(birth, dict) else ''
+
+
 def gaps(live, surnames, places=(), seen=(), spell=False):
     """Closed queue: people with no parents in the tree whose surname is on the list. A place on the list also
     has to match the person's birth place when the dump gives one. Ids in `seen` are left out. With `spell`, every
     spelling `variants` gives for a listed surname counts, and a task carries them as `search`."""
-    want = {nov.name_key(s) for s in surnames}
-    if spell:
-        want = {nov.name_key(v) for s in surnames for v in variants(s)}
+    names = [v for s in surnames for v in variants(s)] if spell else surnames
+    want = {nov.name_key(s) for s in names}
     wplaces = {nov.name_key(p) for p in places}
     seen = set(seen)
     tasks = []
     for p in live.tree.people:
-        if live.tree.parents(p):
+        found = None if live.tree.parents(p) else _listed_name(p, want)
+        place = _birth_place(p)
+        if not found or (wplaces and place and nov.name_key(place) not in wplaces) or f"gap-{p['gramps_id']}" in seen:
             continue
-        for giv, sur in nov._person_names(p):
-            if nov.name_key(sur.split()[-1] if sur else '') in want or nov.name_key(sur) in want:
-                break
-        else:
-            continue
-        place = ((p.get('birth') or {}).get('place') or '') if isinstance(p.get('birth'), dict) else ''
-        if wplaces and place and nov.name_key(place) not in wplaces:
-            continue
-        tid = f"gap-{p['gramps_id']}"
-        if tid in seen:
-            continue
-        task = {'id': tid, 'gramps_id': p['gramps_id'], 'name': f'{giv} {sur}'.strip(), 'need': 'parents',
-                'surname': sur, 'place': place, 'private': bool(p.get('private'))}
+        giv, sur = found
+        task = {'id': f"gap-{p['gramps_id']}", 'gramps_id': p['gramps_id'], 'name': f'{giv} {sur}'.strip(),
+                'need': 'parents', 'surname': sur, 'place': place, 'private': bool(p.get('private'))}
         if spell:
             task['search'] = variants(sur.split()[-1] if sur else '')
         tasks.append(task)
