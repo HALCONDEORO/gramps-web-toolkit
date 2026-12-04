@@ -7,6 +7,7 @@ Standard library only. It never opens Geneanet and never logs in: it reads pages
 | step | command | result |
 |---|---|---|
 | read | `geneanet/gwt-geneanet parse PAGE...` | JSON Lines, one record per page |
+| tree page | `geneanet/gwt-geneanet tree PAGE...` | JSON Lines, one record per saved tree-person page |
 | compare | `gwt-geneanet match --dump DUMP --records RECORDS` | a verdict per record |
 | queue | `gwt-geneanet gaps --dump DUMP --surnames A,B [--places X,Y] [--seen DONE]` | search tasks for people with no parents |
 | spellings | `gwt-geneanet variants SURNAME...` | JSON Lines: the spellings worth searching for each surname |
@@ -45,3 +46,11 @@ The list is closed on purpose: nothing outside it is queued. Ids already in the 
 ## Spelling variants
 
 `variants` gives, for a surname, the spellings worth searching: the name itself first, then one swap at a time (y/i, b/v, c/k, ph/f, ou/u, a silent h, a doubled consonant) and a trailing s or x added or dropped. Case and accents are folded and at most 40 are listed. It is a list of candidates to try, not a claim that they are the same family.
+
+## A saved tree page
+
+`tree` reads the text of a tree-person page that a signed-in browser has already saved. Such a page starts with menu lines and the person's name before the facts. `tree` drops everything before the first event line (an event word followed by a date: `Born`, `Baptized`, `Married`, `Died`, `Buried`, or the French and Spanish words) and says how many characters it dropped (`menu_dropped`). The name above the first event goes to `name`, and a name in brackets under it to `full_name`.
+
+Each event line becomes an entry in `events` with an ISO `date` when the date is a day with a month name (`March 6, 1764 (Tuesday)`, `12 March 1793`, `3 mai 1820`) or a bare year, the date as written in `date_raw`, and the `place`. A marriage line that ends `, to <name> with` gives `spouse`. The blocks `Parents`, `Spouses and children`, `Siblings` and `Sources` are read as lists (`parents`, `children`, `siblings` as `{name, year}`; `sources` as `{for, text, folio}`, the folio taken from text such as `Indexation fol 87`). A `Son of A and B` line (`Fils de`, `Hijo de`) also gives `parents`. A date with a word that is not a month keeps only its text.
+
+A page with no event line is `structured: false`. The layout was checked against one saved page of the site's English layout and is covered by invented fixtures. When a saved page reads wrong, keep it as a local sample (never in the repository) and say which line failed.
