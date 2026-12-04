@@ -70,17 +70,18 @@ def addresses(value):
     return found
 
 
-def table(text):
+def table(text, address='to'):
     """A sheet exported as CSV or TSV: the header names the columns; other columns are ignored."""
     delimiter = '\t' if text.split('\n', 1)[0].count('\t') else ','
     rows = list(csv.reader(io.StringIO(text), delimiter=delimiter))
     names = [COLUMNS.get(fold(c).replace(' ', '_')) for c in rows[0]] if rows else []
-    if 'subject' not in names or not ({'to', 'from'} & set(names)):
-        raise ValueError('a mail table needs an asunto (subject) and a destino (to) or de (from) column')
+    if 'subject' not in names or address not in names:
+        wanted = 'a destino (to)' if address == 'to' else 'a de (from)'
+        raise ValueError(f'a mail table needs an asunto (subject) and {wanted} column')
     return [{n: c for n, c in zip(names, row) if n} for row in rows[1:] if any(row)]
 
 
-def read_sent(path):
+def read_sent(path, address='to'):
     """The sent mail of one file, as a list of dicts. Raises OSError or ValueError when it cannot be read."""
     with open(path, encoding='utf-8') as stream:  # skipcq: PTC-W6004 - a file the user named
         text = stream.read()
@@ -88,7 +89,7 @@ def read_sent(path):
         items = json.loads(text)
     except ValueError:
         items = [json.loads(line) for line in text.splitlines() if line.strip()] if text.lstrip().startswith('{') \
-            else table(text)
+            else table(text, address)
     if isinstance(items, dict):
         items = [items]
     if not all(isinstance(item, dict) for item in items):
@@ -134,10 +135,10 @@ def due(sent, on):
     return [mail for _, mail in sorted(rows, key=lambda row: row[0])]
 
 
-def load(paths):
+def load(paths, address='to'):
     sent = []
     for path in paths:
-        sent += read_sent(path)
+        sent += read_sent(path, address)
     return sent
 
 
@@ -196,7 +197,8 @@ def is_reply(sent, mail):
         return True
     if not addresses(sent.get('to', '')) & addresses(mail.get('from', '')):
         return False
-    if subject_key(mail.get('subject', '')) != subject_key(sent.get('subject', '')):
+    wanted = subject_key(sent.get('subject', ''))
+    if not wanted or subject_key(mail.get('subject', '')) != wanted:  # no subject on both sides is no match
         return False
     sent_day, mail_day = parse_day(sent.get('date')), parse_day(mail.get('date'))
     return not (sent_day and mail_day and mail_day < sent_day)
@@ -216,7 +218,7 @@ def replies(sent, inbox):
 
 
 def run_replies(args):
-    for mail, incoming in replies(load(args.sent), load(args.inbox)):
+    for mail, incoming in replies(load(args.sent), load(args.inbox, 'from')):
         print('\t'.join(cell(v) for v in (mail.get('id', ''), mail.get('to', ''), mail.get('subject', ''),
                                           incoming.get('date', ''), incoming.get('id', ''))))
     return 0
