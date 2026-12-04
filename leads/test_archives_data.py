@@ -115,5 +115,25 @@ class CatalogueCheckTest(unittest.TestCase):
         self.assertIn('examplia', L.load_catalogue('builtin:ZZ', self.td))
 
 
+class ChileRowsTest(unittest.TestCase):
+    """Chiloé: the diocesan archive of Ancud holds 1700-1953, the civil registration starts in 1885."""
+
+    @staticmethod
+    def archives_for(year):
+        T = {'places': {'a': {'handle': 'a', 'name': {'value': 'Ancud'}, 'placeref_list': [{'ref': 'c'}]},
+                        'c': {'handle': 'c', 'name': {'value': 'Chiloé'}, 'placeref_list': [{'ref': 'k'}]},
+                        'k': {'handle': 'k', 'name': {'value': 'Chile'}}}}
+        p = {'primary_name': {'first_name': 'Ana', 'surname_list': [{'surname': 'Test'}]}}
+        ev = {'type': {'string': 'Birth'}, 'date': {'dateval': [0, 0, year, False]}, 'place': 'a'}
+        hints, outside = L.catalogue_hints(T, ev, p, L.load_catalogue('builtin:cl'))
+        return [h['archive'] for h in hints], [o['archive'] for o in outside]
+
+    def test_a_birth_in_ancud_is_asked_where_its_years_are_kept(self):
+        diocese, civil = 'Archivo histórico del Obispado de Ancud', 'Registro Civil e Identificación'
+        self.assertEqual(self.archives_for(1850), ([diocese], [civil]))
+        self.assertEqual(self.archives_for(1900), ([diocese, civil], []))
+        self.assertEqual(self.archives_for(1960), ([civil], [diocese]))
+
+
 if __name__ == '__main__':
     unittest.main()
