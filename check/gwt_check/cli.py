@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import os
 import sys
@@ -257,7 +258,7 @@ _ANSWER_DATES: dict = {}
 def _write_answers(path, answers) -> None:
     doc = {"date": _ANSWER_DATES.setdefault(path, time.strftime("%Y-%m-%d")), "answers": answers}
     try:
-        with open(path, "w", encoding="utf-8") as fh:
+        with open(path, "w", encoding="utf-8") as fh:  # skipcq: PTC-W6004 - a file the user named
             json.dump(doc, fh)
     except OSError as exc:
         raise BadInput(f"--answers {path}: cannot write ({exc})") from exc
@@ -275,12 +276,8 @@ def _ask_server(server, client: Client, args):
     tree = load(args.dump)
     if tree.partial:
         raise BadInput(f"{tree.source}: a .gramps backup has no events; use a dump")
-    answers, save_answers = None, None
-    if args.answers:
-        answers = _read_answers(args.answers)
-
-        def save_answers():
-            _write_answers(args.answers, answers)
+    answers = _read_answers(args.answers) if args.answers else None
+    save_answers = functools.partial(_write_answers, args.answers, answers) if args.answers else None
     res = server.living_diff(client, list(tree.objs["people"].values()), tree.objs["events"],
                              answers=answers, limit=args.limit, on_batch=save_answers)
     if save_answers:
