@@ -724,22 +724,28 @@ def father_index(T):
     return index
 
 
+def candidate_of(T, p, by, f, father, hold_reason):
+    """One candidate family for p, or None: not p's own, not a family that lists p, father not held back, and a
+    fitting age when both years are known."""
+    if father['handle'] == p['handle'] or any(c.get('ref') == p['handle'] for c in f.get('child_ref_list', [])):
+        return None
+    if hold_reason(father):
+        return None
+    fe = birth_dated(T, father)
+    fy = year(fe) if fe and fe.get('private') is not True else None
+    if by and fy and not 15 <= by - fy <= 65:
+        return None
+    return {'family': f.get('gramps_id', f['handle']), 'father': label(father), 'father_year': fy,
+            'gap': abs(by - fy - 30) if by and fy else 999}
+
+
 def parent_candidates(T, p, by, fathers, hold_reason, limit=PARENT_HINTS):
     """Families whose father has p's first surname and an age that fits (15 to 65 years older than p when both
     years are known), that do not already list p as a child, and whose father is not held back. Both years known
     first, then the age nearest 30. Words only: a surname match proves nothing."""
-    sn, out = first_surname(p), []
-    for f, father in fathers.get(first_surname(p), []) if sn else []:
-        if father['handle'] == p['handle'] or any(c.get('ref') == p['handle'] for c in f.get('child_ref_list', [])):
-            continue
-        if hold_reason(father):
-            continue
-        fe = birth_dated(T, father)
-        fy = year(fe) if fe and fe.get('private') is not True else None
-        if by and fy and not 15 <= by - fy <= 65:
-            continue
-        out.append({'family': f.get('gramps_id', f['handle']), 'father': label(father), 'father_year': fy,
-                    'gap': abs(by - fy - 30) if by and fy else 999})
+    sn = first_surname(p)
+    found = [candidate_of(T, p, by, f, father, hold_reason) for f, father in (fathers.get(sn, []) if sn else [])]
+    out = [c for c in found if c]
     out.sort(key=lambda c: (c['gap'], id_order(c['family'])))
     return [{k: v for k, v in c.items() if k != 'gap'} for c in out[:limit]]
 
@@ -1094,8 +1100,8 @@ def build_parser():
                         'birth in YEAR or earlier may be living and is held back from every format '
                         '(default: this year minus 100, %(default)s)')
     p.add_argument('--parent-hints', action='store_true',
-                   help='branch-end rows also name up to %d families whose father has the same first surname and a '
-                        'fitting age (words only: a surname match proves nothing)' % PARENT_HINTS)
+                   help=f'branch-end rows also name up to {PARENT_HINTS} families whose father has the same first surname and a '
+                        'fitting age (words only: a surname match proves nothing)')
     p.add_argument('--held-out', metavar='PATH',
                    help='write the Gramps id and reason of every person held back to PATH, one per line; stderr then '
                         'names at most %d of them' % HELD_SHOWN)

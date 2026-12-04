@@ -965,14 +965,16 @@ def hint_tree():
             'families': {f['handle']: f for f in fams}, 'places': {}}
 
 
+def hint_rows(hints=True):
+    T = hint_tree()
+    T['people']['a']['parent_family_list'] = []
+    return [r for r in L.leads(T, None, ('branch-end',), 1925, parent_hints=hints)[0] if r['person'] == 'I1']
+
+
 class ParentHintsTest(unittest.TestCase):
-    def rows(self, hints=True):
-        T = hint_tree()
-        T['people']['a']['parent_family_list'] = []
-        return [r for r in L.leads(T, None, ('branch-end',), 1925, parent_hints=hints)[0] if r['person'] == 'I1']
 
     def test_names_fitting_fathers_with_the_same_surname_nearest_age_30_first(self):
-        r = self.rows()[0]
+        r = hint_rows()[0]
         self.assertEqual([c['family'] for c in r['candidates']], ['F5', 'F1'])
         self.assertEqual(r['candidates'][1], {'family': 'F1', 'father': 'Pedro Test', 'father_year': 1840})
         self.assertTrue(r['what'].startswith('no parents recorded; could be a child of F5 (Raul Test b.1850), F1 (Pedro Test b.1840)'))
@@ -985,7 +987,7 @@ class ParentHintsTest(unittest.TestCase):
         self.assertEqual([c['family'] for c in r['candidates']], ['F1'])  # F2 too young, F3 other surname, F4 may be living, F5 lists her
 
     def test_without_the_flag_a_row_is_unchanged(self):
-        r = self.rows(False)[0]
+        r = hint_rows(False)[0]
         self.assertNotIn('candidates', r)
         self.assertEqual(r['what'], 'no parents recorded')
 
@@ -1003,7 +1005,7 @@ class ParentHintsTest(unittest.TestCase):
         path = os.path.join(tempfile.mkdtemp(), 'd.json')
         json.dump(as_dump(T), open(path, 'w'))
         out = subprocess.run([sys.executable, CLI, '--kinds', 'branch-end', '--living-after', '1925', '--parent-hints', path],
-                             capture_output=True, text=True).stdout
+                             capture_output=True, text=True, check=False).stdout
         self.assertIn('could be a child of F5 (Raul Test b.1850), F1 (Pedro Test b.1840)', out)
 
 
