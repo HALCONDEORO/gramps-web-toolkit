@@ -578,6 +578,22 @@ def _print_trees(paths):
         print(json.dumps(rec, ensure_ascii=False))
 
 
+def _print_match(a):
+    live = Live(a.dump)
+    res = [judge_record(live, r) for r in _jsonl(a.records)]
+    json.dump({'visibility': {'people_seen': len(live.tree.people), 'private_flagged_seen': live.tree.private,
+                              'warning': 'a dump holds only what the downloading account can see; "new" is not proof the writer tree lacks it'},
+               'results': res}, sys.stdout, ensure_ascii=False, indent=1)
+    print()
+
+
+def _print_gaps(a):
+    live = Live(a.dump)
+    seen = [t.get('id') for t in _jsonl(a.seen)] if a.seen else []
+    for t in gaps(live, [x for x in a.surnames.split(',') if x.strip()], [x for x in a.places.split(',') if x.strip()], seen, a.spellings):
+        print(json.dumps(t, ensure_ascii=False))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog='gwt-geneanet', description=__doc__.split('\n\n')[0])
     sub = ap.add_subparsers(dest='cmd', required=True)
@@ -604,19 +620,11 @@ def main(argv=None):
         for r in _read_pages(a.pages):
             print(json.dumps(r, ensure_ascii=False))
     elif a.cmd == 'match':
-        live = Live(a.dump)
-        res = [judge_record(live, r) for r in _jsonl(a.records)]
-        json.dump({'visibility': {'people_seen': len(live.tree.people), 'private_flagged_seen': live.tree.private,
-                                  'warning': 'a dump holds only what the downloading account can see; "new" is not proof the writer tree lacks it'},
-                   'results': res}, sys.stdout, ensure_ascii=False, indent=1)
-        print()
+        _print_match(a)
     elif a.cmd == 'tree':
         _print_trees(a.pages)
     elif a.cmd == 'gaps':
-        live = Live(a.dump)
-        seen = [t.get('id') for t in _jsonl(a.seen)] if a.seen else []
-        for t in gaps(live, [x for x in a.surnames.split(',') if x.strip()], [x for x in a.places.split(',') if x.strip()], seen, a.spellings):
-            print(json.dumps(t, ensure_ascii=False))
+        _print_gaps(a)
     elif a.cmd == 'variants':
         print('\n'.join(json.dumps({'surname': n, 'search': variants(n)}, ensure_ascii=False) for n in a.surnames))
     else:
