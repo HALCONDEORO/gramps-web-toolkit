@@ -162,12 +162,15 @@ def compare(row, person):
     return {k: v for k, v in out.items() if v}
 
 
-def lead_of(r, top, tied, with_compare):
+def lead_of(r, top, tied, with_compare, counts=None, common=0):
     """One lead: the row, its best score and the people tied at it (with compare: what it adds to the one person)."""
     lead = {"score": top, "person": ",".join(p["id"] for _, p in tied), "why": "+".join(tied[0][0][1]),
             "row": r["raw"], "ref": r["ref"], "ties": len(tied)}
     if with_compare:
         lead["compare"] = compare(r, tied[0][1]) if len(tied) == 1 else {}  # a tie compares nothing
+    if homonym_risk(tied[0][1], tied[0][0][1], counts or {}, common):
+        lead["homonym"] = True
+        lead["why"] += "+homonimo?"
     return lead
 
 
@@ -203,10 +206,7 @@ def cross(rows, people, min_score, with_compare=False, common=0):
         top = max((x[0][0] for x in scored), default=0)
         if top >= min_score:
             tied = [(x, p) for x, p in scored if x[0] == top]  # equal scores: show every person, never pick one by order
-            found.append(lead_of(r, top, tied, with_compare))
-            if homonym_risk(tied[0][1], tied[0][0][1], counts, common):
-                found[-1]["homonym"] = True
-                found[-1]["why"] += "+homonimo?"
+            found.append(lead_of(r, top, tied, with_compare, counts, common))
     return sorted(found, key=lambda f: -f["score"])
 
 
