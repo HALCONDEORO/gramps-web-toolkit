@@ -155,6 +155,14 @@ class MailCheckTest(unittest.TestCase):
         code, out, err = self.row(files=[path])
         self.assertEqual((code, out.count('\n'), err.split('\t')[0]), (0, 1, 'recipient'))
 
+    def test_row_gives_a_clean_error_for_a_follow_up_past_the_last_date_or_too_many_days(self):
+        path = self.sent([])
+        self.assertEqual(self.row('--on', '9999-12-31', files=[path])[0], 2)
+        for days in ('3651', '99999999999'):
+            with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                M.main(['row', '--to', TO, '--subject', 'x', '--sent', path, '--days', days])
+        self.assertEqual(self.row('--days', '3650', files=[path])[0], 0)
+
     def test_row_refuses_an_empty_recipient_a_bad_day_and_zero_days(self):
         path = self.sent([])
         self.assertEqual(M.main(['row', '--to', '', '--subject', 'x', '--sent', path]), 2)

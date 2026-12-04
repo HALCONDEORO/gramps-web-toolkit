@@ -164,9 +164,9 @@ def cell(value):
 
 
 def positive_days(value):
-    """A whole number of days, 1 or more; anything else is an argparse error."""
-    if not value.isdigit() or int(value) < 1:
-        raise argparse.ArgumentTypeError(f'{value!r} is not a whole number of days (1 or more)')
+    """A whole number of days, 1 to 3650; anything else is an argparse error."""
+    if not value.isdigit() or not 1 <= int(value) <= 3650:
+        raise argparse.ArgumentTypeError(f'{value!r} is not a whole number of days (1 to 3650)')
     return int(value)
 
 
@@ -251,7 +251,7 @@ def main(argv=None):
     row.add_argument('--subject', required=True)
     row.add_argument('--sent', action='append', required=True, help='a sent-mail file (repeatable)')
     row.add_argument('--on', default='', help='the day of sending, YYYY-MM-DD (default: today)')
-    row.add_argument('--days', type=positive_days, default=10, help='days until the follow-up (default 10)')
+    row.add_argument('--days', type=positive_days, default=10, help='days until the follow-up (default 10, at most 3650)')
     row.add_argument('--id-gmail', default='', help='the sent message id, when already known')
     row.add_argument('--account', default='', help='the mailbox it was sent from')
     row.add_argument('--note', default='')
@@ -259,7 +259,7 @@ def main(argv=None):
     runners = {'check': run_check, 'due': run_due, 'row': run_row, 'replies': run_replies}
     try:
         return runners[args.cmd](args)
-    except (OSError, ValueError) as exc:  # an unreadable file is never "nothing sent"
+    except (OSError, ValueError, OverflowError) as exc:  # an unreadable file is never "nothing sent"
         sys.stderr.write(f'gwt-mailcheck: {exc}\n')
         return 2
 
