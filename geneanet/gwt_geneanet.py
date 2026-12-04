@@ -364,9 +364,12 @@ def variants(surname, limit=MAX_VARIANTS):
 
 # ---------- gaps ----------
 
+person_names = nov._person_names  # skipcq: PYL-W0212 - the helper gwt_novelty shares with its sibling tools
+
+
 def _listed_name(p, want):
     """The (given, surname) of the first name of `p` whose surname, or last surname word, is in `want`."""
-    for giv, sur in nov._person_names(p):
+    for giv, sur in person_names(p):
         if nov.name_key(sur.split()[-1] if sur else '') in want or nov.name_key(sur) in want:
             return giv, sur
     return None
