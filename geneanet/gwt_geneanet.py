@@ -481,14 +481,24 @@ def _source(line):
     return {'for': kind.strip(), 'text': text.strip(), 'folio': m.group(1) if m else ''}
 
 
+def _unknown(text):
+    return not re.sub(r'[?\s]', '', text)
+
+
 def _event(name, text):
     iso, raw, rest, qual = _read_date(text)
     place, _, spouse = re.sub(r'^[\s,\-]+', '', rest).partition(', to ')
+    spouse = re.sub(r'\s+with$', '', spouse.strip())
+    tail = re.search(r',?\s+with(?:\s+(.*))?$', place) if not spouse else None
+    if tail and _unknown(tail.group(1) or ''):
+        place, spouse = place[:tail.start()], '?'
     ev = {'event': name, 'date': iso, 'date_raw': raw, 'place': place.strip()}
     if qual:
         ev['qualifier'] = qual
-    if spouse:
-        ev['spouse'] = re.sub(r'\s+with$', '', spouse.strip())
+    if spouse and _unknown(spouse):
+        ev['spouse_unknown'] = True
+    elif spouse:
+        ev['spouse'] = spouse
     return ev
 
 
@@ -498,6 +508,9 @@ def _section(line):
         if low == key or (key == 'family tree' and low.startswith(key)):
             return name
     return None
+
+
+_MENU_LINE = re.compile(r'^(edit individual|edit|browse using|contact the member|print|share|add a|modifier|editar)\b', re.I)
 
 
 def _names_before(head):
@@ -510,7 +523,7 @@ def _names_before(head):
         warns.append('a block heading comes before the first event: the name may be wrong')
     if any(_EVENT_LINE.match(l) or _BARE_EVENT.match(l) for l in lines):
         warns.append('a line before the first event starts with an event word: an event may not have been read')
-    lines = [l for l in lines if not _is_section_line(l)]
+    lines = [l for l in lines if not _is_section_line(l) and not _MENU_LINE.match(l)]
     full = lines.pop().strip('()') if lines and lines[-1].startswith('(') else ''
     return (lines[-1] if lines else ''), full, warns
 
