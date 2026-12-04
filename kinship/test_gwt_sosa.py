@@ -39,7 +39,9 @@ def sosa_csv(rows):
     return path
 
 
-class Case(unittest.TestCase):
+class Case:
+    """Shared set-up of the test classes below: the dump file and the CSV runner."""
+
     def setUp(self):
         self.path = write_dump(COUSINS)
         self.addCleanup(os.remove, self.path)
@@ -54,7 +56,7 @@ class Case(unittest.TestCase):
         return sorted(line.split(',')[1] for line in out.splitlines()[1:])
 
 
-class ComputedTest(Case):
+class ComputedTest(Case, unittest.TestCase):
     def test_a_coherent_tree_has_no_findings(self):
         self.assertEqual(run('check', self.path, 'I1'), (0, '', 'findings: 0, errors: 0\n'))
 
@@ -91,8 +93,9 @@ class ComputedTest(Case):
         self.assertEqual(run('check', self.path, 'I1', '--sosa', path, '--sosa-attribute', 'X')[0], 2)
 
 
-class AssignedTest(Case):
-    def rows(self, **changes):
+class AssignedTest(Case, unittest.TestCase):
+    @staticmethod
+    def rows(**changes):
         merged = {**GOOD, **changes}
         return [(gid, ' '.join(map(str, numbers))) for gid, numbers in merged.items() if numbers]
 
