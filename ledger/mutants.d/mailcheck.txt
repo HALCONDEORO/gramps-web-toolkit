@@ -21,3 +21,10 @@ gwt_mailcheck.py | if not value.isdigit() or int(value) < 1: | if not value.isdi
 gwt_mailcheck.py | return ' '.join(str(value or '').split()) | return str(value or '') | tabs and newlines never break the row
 gwt_mailcheck.py | args.to, args.subject, args.id_gmail | args.subject, args.to, args.id_gmail | the row keeps the sheet's column order
 gwt_mailcheck.py | day = parse_day(args.on) if args.on else datetime.date.today() | day = datetime.date.today() | --on sets the sending day
+gwt_mailcheck.py | if str(mail.get('reply', '')).strip(): | if False: | a row with a reply is not matched again
+gwt_mailcheck.py | if str(mail.get('thread', '')).strip() in ids: | if str(mail.get('thread', '')).strip() not in ids: | the same thread is a reply
+gwt_mailcheck.py | for k in ('thread', 'id')} - {''} | for k in ('thread', 'id')} | an empty thread never matches
+gwt_mailcheck.py | for k in ('thread', 'id')} - {''} | for k in ('thread',)} - {''} | a thread equal to the sent id is a reply
+gwt_mailcheck.py | if subject_key(mail.get('subject', '')) != subject_key(sent.get('subject', '')): | if False: | another subject is not a reply
+gwt_mailcheck.py | return not (sent_day and mail_day and mail_day < sent_day) | return True | mail from before sending is not a reply
+gwt_mailcheck.py | if not addresses(sent.get('to', '')) & addresses(mail.get('from', '')): | if False: | another sender is not a reply
