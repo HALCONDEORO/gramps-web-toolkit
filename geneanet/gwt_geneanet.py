@@ -665,7 +665,8 @@ def _read_pages(paths):
 
 
 def _jsonl(path):
-    return [json.loads(l) for l in open(path, encoding='utf-8') if l.strip()]
+    with open(path, encoding='utf-8') as f:  # skipcq: PTC-W6004 - a file the user named
+        return [json.loads(l) for l in f if l.strip()]
 
 
 def _print_trees(paths):
@@ -693,6 +694,15 @@ def _print_gaps(a):
 
 
 def main(argv=None):
+    """Run a command. A file that is missing, unreadable or not JSON is one line on stderr and exit code 2."""
+    try:
+        return _main(argv)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        print(f'gwt-geneanet: {exc}', file=sys.stderr)
+        return 2
+
+
+def _main(argv):
     ap = argparse.ArgumentParser(prog='gwt-geneanet', description=__doc__.split('\n\n')[0])
     sub = ap.add_subparsers(dest='cmd', required=True)
     s = sub.add_parser('parse', help='pages -> JSON Lines')
@@ -726,7 +736,8 @@ def main(argv=None):
     elif a.cmd == 'variants':
         print('\n'.join(json.dumps({'surname': n, 'search': variants(n)}, ensure_ascii=False) for n in a.surnames))
     else:
-        v = json.load(open(a.verdicts, encoding='utf-8'))
+        with open(a.verdicts, encoding='utf-8') as f:  # skipcq: PTC-W6004 - a file the user named
+            v = json.load(f)
         w = csv.DictWriter(sys.stdout, COLUMNS, lineterminator='\n')
         w.writeheader()
         w.writerows(export_rows(_jsonl(a.records), v['results']))
