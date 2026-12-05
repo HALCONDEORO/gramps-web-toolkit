@@ -1,0 +1,120 @@
+"""Offline, read-only batch of estimated birth years for every deceased person without a dated Birth, in the
+tree and not only among the direct ancestors. One row per person: the year, a range, the rule, a confidence and
+the Gramps ids it came from, so whoever writes can apply it as a marked estimate. Nothing here writes to a tree."""
+import json
+import gwt_report as R
+import gwt_estimated_years as E
+
+RULE_CONFIDENCE = {'baptism': ('high', 0, 1), 'age-in-act': ('high', 1, 1), 'siblings': ('medium', 5, 5),
+                   'marriage-25': ('medium', 7, 7), 'child-25': ('low', 7, 7), 'parents-30': ('low', 8, 8),
+                   'event-25': ('low', 10, 10)}
+MIN_PARENT_GAP = 14
+
+
+def gid(item):
+    return item.get('gramps_id') or item.get('handle')
+
+
+def event_ids(T, people, types):
+    return [gid(e) for p in people for e, y in E.own_events(T, p) if y and E._type(e) in types]
+
+
+def marriage_ids(T, person):
+    out = []
+    for fh in person.get('family_list') or []:
+        for ref in (T['families'].get(fh) or {}).get('event_ref_list') or []:
+            event = T['events'].get(ref.get('ref'))
+            if event and E._type(event) == 'Marriage' and R.year_of(event):
+                out.append(gid(event))
+    return out
+
+
+def sources(T, person, rule):
+    """Gramps ids of the events behind the rule: the person's own, or the relatives' birth or baptism events."""
+    born = ('Birth',) + E.BAPTISM_TYPES
+    ids = {'baptism': lambda: event_ids(T, [person], E.BAPTISM_TYPES),
+           'age-in-act': lambda: event_ids(T, [person], ('Death',) + E.BURIAL_TYPES),
+           'siblings': lambda: event_ids(T, E.siblings(T, person), born),
+           'child-25': lambda: event_ids(T, E.children(T, person), born),
+           'parents-30': lambda: event_ids(T, E.parents(T, person), ('Birth',)),
+           'marriage-25': lambda: marriage_ids(T, person)}
+    return sorted(ids.get(rule, lambda: event_ids(T, [person], tuple(E._type(e) for e, y in E.own_events(T, person) if y)))())
+
+
+def conflict(T, person, year):
+    """Why a derived year cannot hold: after an own dated event, or fewer than 14 years after a dated parent."""
+    own = [y for _, y in E.own_events(T, person) if y]
+    if own and year > min(own):
+        return 'after-own-event'
+    for p in E.parents(T, person):
+        born = E.dated(T, p, ('Birth',))
+        if born and year - min(born) < MIN_PARENT_GAP:
+            return 'parent-too-close'
+    return None
+
+
+def person_entry(T, person):
+    if person.get('private') or E.date_class(T, person, 'Birth') != 'none':
+        return None
+    cands = E.birth_candidates(T, person)
+    chosen = E.first_rule(cands, E.BIRTH_RULES)
+    if not chosen or not E.known_deceased(T, person, dict(birth=dict(year=chosen[1]))):
+        return None
+    rule, year = chosen
+    conf, low, high = RULE_CONFIDENCE[rule]
+    why = conflict(T, person, year)
+    return dict(person=gid(person), birth_year=year, range=[year - low, year + high], rule=rule,
+                confidence='conflict' if why else conf, conflict=why, sources=sources(T, person, rule),
+                others={r: y for r, y in cands.items() if r != rule})
+
+
+def report(T):
+    rows = [r for r in (person_entry(T, p) for p in T['people'].values()) if r]
+    rows.sort(key=lambda r: r['person'])
+    by_conf, by_rule = {}, {}
+    for r in rows:
+        by_conf[r['confidence']] = by_conf.get(r['confidence'], 0) + 1
+        by_rule[r['rule']] = by_rule.get(r['rule'], 0) + 1
+    return dict(schema_version=1, scope='estimated birth years, deceased people with no dated Birth; never a fact',
+                total_people=len(T['people']), covered=len(rows), by_confidence=by_conf, by_rule=by_rule,
+                rules={r: E.RULE_TEXT[r] for r in E.BIRTH_RULES}, rows=rows)
+
+
+def death_act_year(T, person):
+    """Year of a dated Death event that carries a citation, or None."""
+    years = [y for e, y in E.own_events(T, person) if y and E._type(e) == 'Death' and e.get('citation_list')]
+    return min(years) if years else None
+
+
+def server_rows(T, rows, max_year=1920):
+    """Rows the writer accepts: a cited Death dated up to max_year, and a source event; conflicts stay out."""
+    by_id = {gid(p): p for p in T['people'].values()}
+    out = []
+    for r in rows:
+        year = death_act_year(T, by_id[r['person']])
+        if year and year <= max_year and r['sources'] and r['confidence'] != 'conflict':
+            out.append(r)
+    return out
+
+
+def csv_batches(rows, size=40):
+    """CSV text per batch of at most size rows: person, field, year, rule, supporting event id."""
+    lines = ['id_persona,campo,anio_estimado,regla,id_evento']
+    out = []
+    for i in range(0, len(rows), size):
+        body = ['%s,Birth,%s,%s,%s' % (r['person'], r['birth_year'], r['rule'], r['sources'][0]) for r in rows[i:i + size]]
+        out.append('\n'.join(lines + body) + '\n')
+    return out
+
+
+def run(args):
+    T = R.load(R.local_path(args.dump))
+    result = report(T)
+    if args.min_confidence == 'medium':
+        result['rows'] = [r for r in result['rows'] if r['confidence'] in ('high', 'medium')]
+    if args.csv_dir:
+        for n, text in enumerate(csv_batches(server_rows(T, result['rows'])), 1):
+            with open('%s/lote-%03d.csv' % (args.csv_dir, n), 'w', encoding='utf-8') as fh:  # skipcq: PTC-W6004
+                fh.write(text)
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0
