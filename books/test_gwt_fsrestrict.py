@@ -125,3 +125,31 @@ def test_a_register_without_the_optional_columns_is_read():
     row = 'Villaverde,San Julian,Bautismos,1700-1750,1,2,restringido,solo microfilm en Salt Lake'
     code, out, _ = run('--registro', write([row], header), '--year', '1720')
     assert code == 1 and 'RESTRICTED' in out
+
+
+def test_a_year_keeps_a_restricted_row_whose_years_cannot_be_read():
+    rows = ROWS + ['Villaverde,San Julian,koha:1,Bautismos,s.f.,117,228,FS Library B1,restringido,solo microfilm,2026-12-05',
+                   'Villaverde,San Julian,koha:1,Bautismos,1790 a 1850,118,229,FS Library B1,restringido,solo microfilm,2026-12-05']
+    p = write(rows)
+    code, out, _ = run('--registro', p, '--pueblo', 'Villaverde', '--tipo', 'Bautismos', '--year', '1795')
+    assert code == 1
+    assert out.count('YEARS-UNREADABLE') == 2
+    assert 'RESTRICTED\tsolo microfilm\tYEARS-UNREADABLE' in out
+
+
+def test_unreadable_years_are_not_marked_without_a_year_filter():
+    p = write(['Villaverde,San Julian,koha:1,Bautismos,s.f.,117,228,FS Library B1,restringido,x,2026-12-05'])
+    code, out, _ = run('--registro', p)
+    assert code == 1 and 'YEARS-UNREADABLE' not in out
+
+
+def test_json_marks_unreadable_years():
+    p = write(['Villaverde,San Julian,koha:1,Bautismos,s.f.,117,228,FS Library B1,restringido,x,2026-12-05'])
+    _, out, _ = run('--registro', p, '--year', '1795', '--json')
+    assert json.loads(out)[0]['years_unreadable'] is True
+
+
+def test_only_unknown_rows_exit_0_with_a_note():
+    code, out, err = run('--registro', write(), '--pueblo', 'Alqueria', '--tipo', 'Defunciones')
+    assert code == 0 and 'UNKNOWN' in out
+    assert '1 unknown row(s)' in err
