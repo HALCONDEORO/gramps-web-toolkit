@@ -134,6 +134,9 @@ class Siblings(unittest.TestCase):
         lines = out.getvalue().splitlines()
         self.assertEqual((code, lines[0]), (0, 'sibling\tneed\tsubject\tyears\tbook\tkind\taccess'))
         self.assertTrue(any(l.startswith('# cannot be read: ') for l in lines))
+        self.assertTrue(any(l.startswith('# not proven open: ') for l in lines))
+        self.assertTrue(any(l.startswith('# cannot be read: ') and '\tMR\t' in l for l in lines))
+        self.assertTrue(any(l.startswith('# not proven open: ') and '\tMU\t' in l for l in lines))
         self.assertIn('2 sibling(s) considered', err.getvalue())
 
     def test_living_means_born_1900_or_later_with_no_death_or_burial(self):
@@ -141,6 +144,38 @@ class Siblings(unittest.TestCase):
         self.assertTrue(t.living(t.people['I4']))
         self.assertFalse(t.living(t.people['I3']))
         self.assertFalse(t.living(t.people['I1']))
+        redacted = {'gramps_id': 'IR', 'handle': 'pr', 'event_ref_list': []}
+        self.assertTrue(t.living(redacted))
+        priv = {'gramps_id': 'IP', 'handle': 'pp', 'event_ref_list': [{'ref': 'ep'}], 'private': True}
+        t.events['ep'] = ev('ep', 'Birth', 1950)
+        self.assertTrue(t.living(priv))
+        t.events['ep'] = ev('ep', 'Birth', 1850)
+        self.assertFalse(t.living(priv))
+        t.events['ep'] = ev('ep', 'Death', 1950)
+        self.assertFalse(t.living(priv))
+        t.events['ep'] = ev('ep', 'Marriage', 1800)  # private, no birth and no death: may be anyone
+        self.assertTrue(t.living(priv))
+        del priv['private']
+        self.assertFalse(t.living(priv))
+
+    def test_a_redacted_or_private_person_is_skipped_as_sibling_and_as_child(self):
+        t = tree()['objects']
+        t['people'].append({'gramps_id': 'I9', 'handle': 'p9', 'event_ref_list': [],
+                            'parent_family_list': ['f1'], 'family_list': []})
+        t['people'].append({'gramps_id': 'I10', 'handle': 'p10', 'event_ref_list': [],
+                            'parent_family_list': ['f3'], 'family_list': []})
+        t['people'].append({'gramps_id': 'I11', 'handle': 'p11', 'event_ref_list': [{'ref': 'e11'}],
+                            'parent_family_list': ['f1'], 'family_list': [], 'private': True})
+        t['events'].append(ev('e11', 'Birth', 1950))
+        t['families'][0]['child_ref_list'] += [{'ref': 'p9'}, {'ref': 'p11'}]
+        t['families'][1]['child_ref_list'].append({'ref': 'p10'})
+        dump = self.write('dump2.json', json.dumps({'objects': t}))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            S.main(['--dump', dump, '--person', 'I1', '--books', self.books, '--json'])
+        d = json.loads(out.getvalue())
+        self.assertEqual(d['siblings'], ['I2', 'I3'])
+        self.assertNotIn('I10', [r['subject'] for r in d['queue']])
 
 
 if __name__ == '__main__':

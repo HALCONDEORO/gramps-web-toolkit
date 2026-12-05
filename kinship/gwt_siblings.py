@@ -89,8 +89,16 @@ class Tree:
         return [self.families[h] for h in person.get('family_list', []) if h in self.families]
 
     def living(self, person):
+        """Possibly alive, so never listed, as a sibling or as a child: no events at all (a redacted
+        person may be anyone, alive included); private with no Death or Burial and no birth before
+        LIVING_FROM; or born LIVING_FROM or later with no Death or Burial."""
+        if not person.get('event_ref_list'):
+            return True
+        deathless = not self.event_years(person, ('Death', 'Burial'))
         birth = self.birth_year(person)
-        return bool(birth and birth >= LIVING_FROM and not self.event_years(person, ('Death', 'Burial')))
+        if person.get('private') and deathless and not (birth and birth < LIVING_FROM):
+            return True
+        return bool(birth and birth >= LIVING_FROM and deathless)
 
     def siblings(self, pid):
         out = []
@@ -203,7 +211,8 @@ def main(argv=None):
         for row in rows:
             print(line(row))
         for row in blocked:
-            print('# cannot be read: ' + line(row))
+            tag = '# cannot be read: ' if row['acceso'] == 'restricted' else '# not proven open: '
+            print(tag + line(row))
         print(f'# {len(siblings)} sibling(s) considered', file=sys.stderr)
     return 0 if rows else 1
 
