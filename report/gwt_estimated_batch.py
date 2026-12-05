@@ -2,6 +2,7 @@
 tree and not only among the direct ancestors. One row per person: the year, a range, the rule, a confidence and
 the Gramps ids it came from, so whoever writes can apply it as a marked estimate. Nothing here writes to a tree."""
 import json
+from pathlib import Path
 import gwt_report as R
 import gwt_estimated_years as E
 
@@ -86,14 +87,21 @@ def person_entry(T, person):
                 others={r: y for r, y in cands.items() if r != rule})
 
 
-def report(T):
+RANKS = {'conflict': 0, 'low': 1, 'medium': 2, 'high': 3}
+
+
+def report(T, min_confidence='low'):
+    """All rows at or above min_confidence (low keeps everything, conflicts included); counts follow the filter."""
+    if min_confidence not in RANKS or min_confidence == 'conflict':
+        raise ValueError('--min-confidence is low, medium or high')
     rows = [r for r in (person_entry(T, p) for p in T['people'].values()) if r]
+    rows = [r for r in rows if min_confidence == 'low' or RANKS[r['confidence']] >= RANKS[min_confidence]]
     rows.sort(key=lambda r: r['person'])
     by_conf, by_rule = {}, {}
     for r in rows:
         by_conf[r['confidence']] = by_conf.get(r['confidence'], 0) + 1
         by_rule[r['rule']] = by_rule.get(r['rule'], 0) + 1
-    return dict(schema_version=1, scope='estimated birth years, deceased people with no dated Birth; never a fact',
+    return dict(schema_version=1, scope='estimated birth years, deceased people with no dated Birth; never a fact', min_confidence=min_confidence,
                 total_people=len(T['people']), covered=len(rows), by_confidence=by_conf, by_rule=by_rule,
                 rules={r: E.RULE_TEXT[r] for r in E.BIRTH_RULES}, rows=rows)
 
@@ -127,10 +135,10 @@ def csv_batches(rows, size=40):
 
 def run(args):
     T = R.load(R.local_path(args.dump))
-    result = report(T)
-    if args.min_confidence == 'medium':
-        result['rows'] = [r for r in result['rows'] if r['confidence'] in ('high', 'medium')]
+    result = report(T, args.min_confidence)
     if args.csv_dir:
+        for old in sorted(Path(args.csv_dir).glob('lote-*.csv')):
+            old.unlink()
         for n, text in enumerate(csv_batches(server_rows(T, result['rows'])), 1):
             with open(f'{args.csv_dir}/lote-{n:03d}.csv', 'w', encoding='utf-8') as fh:  # skipcq: PTC-W6004
                 fh.write(text)

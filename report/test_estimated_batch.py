@@ -105,6 +105,31 @@ class Batch(unittest.TestCase):
         self.assertEqual(len(B.server_rows(t.T, rows)), 1)
         self.assertEqual(B.server_rows(t.T, [dict(rows[0], confidence='conflict')]), [])
 
+    def test_min_confidence_filters_rows_and_counts_and_rejects_other_values(self):
+        t = tree()
+        t.ev('bp', 'Baptism', 1802, True)
+        t.person('y', ['bp', 'd'], families=['f'])
+        t.person('z', ['d'], parents=['f'])
+        t.T['families']['f']['child_ref_list'].append({'ref': 'z', 'frel': 'Birth'})
+        low, med, high = (B.report(t.T, c) for c in ('low', 'medium', 'high'))
+        self.assertEqual((len(low['rows']), len(med['rows']), len(high['rows'])), (3, 2, 1))
+        self.assertEqual((low['covered'], high['covered'], high['by_rule']), (3, 1, {'baptism': 1}))
+        self.assertEqual(high['min_confidence'], 'high')
+        for bad in ('bogus', 'conflict'):
+            with self.assertRaises(ValueError):
+                B.report(t.T, bad)
+
+    def test_old_batch_files_are_removed_before_new_ones_are_written(self):
+        t = tree()
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / 'lote-007.csv').write_text('old')
+            (Path(d) / 'keep.txt').write_text('mine')
+            dump = Path(d) / 'dump.json'
+            dump.write_text(json.dumps({k: list(v.values()) for k, v in t.T.items()}))
+            with redirect_stdout(io.StringIO()):
+                R.main(['estimated-batch', str(dump), '--csv-dir', d])
+            self.assertEqual(sorted(p.name for p in Path(d).iterdir()), ['dump.json', 'keep.txt', 'lote-001.csv'])
+
     def test_the_default_batch_size_is_40(self):
         rows = [dict(person=f'I{n}', birth_year=1800, rule='child-25', sources=['E1']) for n in range(41)]
         self.assertEqual(len(B.csv_batches(rows)), 2)
