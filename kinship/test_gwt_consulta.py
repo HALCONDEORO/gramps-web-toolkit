@@ -28,7 +28,7 @@ DUMP = {'objects': {
         {'handle': 'f0', 'father_handle': 'h4', 'mother_handle': 'h5', 'child_ref_list': [{'ref': 'h1'}],
          'event_ref_list': [{'ref': 'e6'}]},
         {'handle': 'f1', 'father_handle': 'h1', 'mother_handle': 'h2', 'child_ref_list': [{'ref': 'h3'}],
-         'event_ref_list': [{'ref': 'e7'}]},
+         'event_ref_list': [{'ref': 'e7'}, {'ref': 'e10'}]},
     ],
     'events': [
         event('e1', 'Birth', 1780, place='p1'),
@@ -38,6 +38,7 @@ DUMP = {'objects': {
         event('e5', 'Birth', 1995),
         event('e8', 'Birth', 1755),
         event('e9', 'Birth', 1758),
+        event('e10', 'Divorce', 1830),
         event('e6', 'Marriage', 1779),
         event('e7', 'Marriage', 1809, citations=['c2']),
     ],
@@ -76,6 +77,8 @@ class Consulta(unittest.TestCase):
         self.assertIn('\tpareja\tI0002\tMaría Pérez', out)
         self.assertIn('\tboda\t1809\t\tLibro inventado de bautismos / acta 34', out)
         self.assertIn('\thijo/a\tI0003\tPedro García Pérez', out)
+        self.assertNotIn('pareja\tI0001', out)
+        self.assertNotIn('1830', out)
     def test_person_missing(self):
         code, _, err = run(['--dump', self.path, '--persona', 'I9999'])
         self.assertEqual(code, 1)
@@ -85,6 +88,10 @@ class Consulta(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn('I0001\tJuan García López\t1780', out)
         self.assertIn('5 personas', err)
+    def test_surname_partial_does_not_match(self):
+        code, out, _ = run(['--dump', self.path, '--apellido', 'garci'])
+        self.assertEqual(code, 1)
+        self.assertEqual(out, '')
     def test_surname_none(self):
         code, _, err = run(['--dump', self.path, '--apellido', 'Mengano'])
         self.assertEqual(code, 1)
