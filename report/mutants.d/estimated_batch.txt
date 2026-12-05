@@ -11,3 +11,7 @@ gwt_estimated_batch.py | 'baptism': ('high', 0, 1) | 'baptism': ('high', 1, 1) |
 gwt_estimated_batch.py | def csv_batches(rows, size=40): | def csv_batches(rows, size=41): | batches hold at most 40 rows
 gwt_estimated_batch.py | and e.get('citation_list')] | and not e.get('citation_list')] | only a cited death counts
 gwt_estimated_batch.py | mid = {(len(found) - 1) // 2, len(found) // 2} | mid = {len(found) // 2} | an even count uses both middle events
+gwt_estimated_batch.py | RANKS[r['confidence']] >= RANKS[min_confidence]] | RANKS[r['confidence']] > RANKS[min_confidence]] | medium keeps the medium rows
+gwt_estimated_batch.py | if min_confidence not in RANKS or min_confidence == 'conflict': | if min_confidence not in RANKS: | conflict is not a valid minimum
+gwt_estimated_batch.py | old.unlink() | pass | old batch files are removed
+gwt_estimated_batch.py | {'conflict': 0, 'low': 1, 'medium': 2, 'high': 3} | {'conflict': 0, 'low': 1, 'medium': 3, 'high': 3} | medium ranks below high
