@@ -1,6 +1,6 @@
 # Tours, Sainte-Croix parish, 1701-1782: the alphabetical table
 
-Method for finding a person in the parish of Sainte-Croix in Tours when there is no name index. It uses the registers of the Indre-et-Loire archives; how their viewer works, and its limits, are in the gwt-ad37 page. The table is a way to find the page, not a source: a fact needs the act and its crop.
+Method for finding a person in the parish of Sainte-Croix in Tours when there is no name index. It uses the registers of the Indre-et-Loire archives; how their viewer works, and its limits, are in [gwt-ad37](ad37.md). The table is a way to find the page, not a source: a fact needs the act and its crop.
 
 ## The table
 
@@ -12,7 +12,7 @@ The shelf mark is 6NUM7/261/128, 68 images, covering 1701 to 1782. It has three 
 | Marriages | 42 to 54 | 83 to 107 | by groom's surname, then bride's; loose, with supplements; the bride may be under another letter |
 | Burials | 55 to 67 | 108 to 122 | by initial, then surname |
 
-Image numbers are counted as in the viewer list (see the gwt-ad37 page). Check a first and a last image of a section before trusting these ranges: a volume can be re-imaged.
+Image numbers are counted as in the viewer list (see [gwt-ad37](ad37.md)). Check a first and a last image of a section before trusting these ranges: a volume can be re-imaged.
 
 ## Steps for a surname (the example "Dupont" is invented)
 
@@ -35,7 +35,7 @@ The parish register for the same years is 6NUM7/261/124 (1693 to 1710, 263 image
 | 150 | October to November 1702 |
 | 180 | November 1704 |
 
-Open the image nearest the year, read its header strip, and halve again. Keep what you read as an anchor for the next person. Open each image one at a time, as the gwt-ad37 page says.
+Open the image nearest the year, read its header strip, and halve again. Keep what you read as an anchor for the next person. Open each image one at a time, as the [gwt-ad37](ad37.md) page says.
 
 ## Rule
 
