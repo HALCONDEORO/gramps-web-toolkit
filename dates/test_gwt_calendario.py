@@ -70,6 +70,11 @@ class Cli(unittest.TestCase):
     def test_dia_bad_date(self):
         code, _ = run(['dia', 'ayer'])
         self.assertEqual(code, 2)
+    def test_command_folded(self):
+        code, out = run(['Pascua', '1783'])
+        self.assertEqual((code, out), (0, '1783-04-20'))
+        code, out = run(['día', '1783-04-20'])
+        self.assertEqual((code, out), (0, 'pascua de resurreccion'))
     def test_bad_command(self):
         code, _ = run(['volar'])
         self.assertEqual(code, 2)
