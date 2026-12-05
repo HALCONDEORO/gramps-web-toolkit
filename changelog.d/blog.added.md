@@ -1,0 +1,1 @@
+- gwt-blog: from a find sheet to a local draft post marked BORRADOR, with a crop and its ark/image/shelf-mark citation enforced for every reading, and the privacy filter (no dates past 1900, nobody on the living list) before anything is written; never publishes.
