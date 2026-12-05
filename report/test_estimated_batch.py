@@ -83,7 +83,7 @@ class Batch(unittest.TestCase):
         self.assertEqual(len(B.csv_batches(rows)), 2)
 
     def test_the_server_rows_need_a_cited_death_up_to_1920(self):
-        for kw, expect in ((dict(), 1), (dict(cited=False), 0), (dict(death_year=1950, child_year=1920), 0)):
+        for kw, expect in (({}, 1), (dict(cited=False), 0), (dict(death_year=1950, child_year=1920), 0)):
             t = tree(**kw)
             rows = B.report(t.T)['rows']
             self.assertEqual(len(B.server_rows(t.T, rows)), expect, kw)
