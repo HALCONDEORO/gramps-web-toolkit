@@ -5,6 +5,7 @@ gwt_estimated_batch.py | if person.get('private') or E.date_class(T, person, 'Bi
 gwt_estimated_batch.py | if year and year <= max_year and r['sources'] and r['confidence'] != 'conflict': | if year and year < max_year and r['sources'] and r['confidence'] != 'conflict': | a death dated exactly 1920 is accepted
 gwt_estimated_batch.py | if year and year <= max_year and r['sources'] and r['confidence'] != 'conflict': | if r['sources'] and r['confidence'] != 'conflict': | a cited death is required
 gwt_estimated_batch.py | if year and year <= max_year and r['sources'] and r['confidence'] != 'conflict': | if year and year <= max_year and r['sources']: | conflicts stay out of the server batch
+gwt_estimated_batch.py | action='fill-date' if has_undated_birth(T, person) else 'create-event', | action='create-event', | an undated Birth event means fill the date
 gwt_estimated_batch.py | 'child-25': ('low', 7, 7) | 'child-25': ('medium', 7, 7) | the child rule is low confidence
 gwt_estimated_batch.py | 'baptism': ('high', 0, 1) | 'baptism': ('high', 1, 1) | a baptism range starts at the baptism year
 gwt_estimated_batch.py | def csv_batches(rows, size=40): | def csv_batches(rows, size=41): | batches hold at most 40 rows
