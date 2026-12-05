@@ -273,7 +273,7 @@ gwt-mailcheck render ledger/mail-templates/parroquia-bautismo.txt --set persona=
 gwt-ledger due --ics > research/due.ics
 ```
 
-**Not twice on the same topic.** With `--topic` (and `--ref`), `check` and `row` also stop a mail to the same archive about the same topic or reference even when the subject or the address changed: the same address or the same organisation domain counts as one archive (a free mail domain such as gmail.com never does). The line starts with `topic` or `ref` and the exit is 1. Only metadata is compared (address, subject, topic, reference), never the text of a mail, and the topic is a short label you choose, so use the same label each time. `row --topic T --ref R` adds the two columns to the end of the sheet line.
+**Not twice on the same topic.** With `--topic` (and `--ref`), `check` and `row` also stop a mail to the same archive about the same topic or reference even when the subject or the address changed. The same address blocks: the line starts with `topic` or `ref` and the exit is 1. Another address of the same organisation domain is weaker, because one domain may group several archives (carm.es, madrid.org, gob.es): the same topic only warns (kind `topic?`, exit 0, a note on stderr) while the same reference still blocks. A subdomain is another domain: archivo@dip.es and fondos@archivo.dip.es never coincide. A free mail domain such as gmail.com never counts as one archive. Only metadata is compared (address, subject, topic, reference), never the text of a mail, and the topic is a short label you choose, so use the same label each time. `row --topic T --ref R` adds the two columns to the end of the sheet line.
 
 ## Import another log
 

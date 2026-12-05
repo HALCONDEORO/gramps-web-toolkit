@@ -12,9 +12,12 @@ subject too (Re:, Fwd:, case and accents ignored): do not send, reply in that th
 to the same address with another subject: read it first, exit stays 0. An unreadable file exits 2, never "nothing
 sent". Nothing is printed and nothing is sent when no file matches.
 
-With `--topic` (and `--ref`) `check` and `row` also look for mail to the same archive (the same address, or the
-same organisation domain: free mail services such as gmail.com never count as one archive) whose `tema` / `referencia`
-column is the same, even when the subject or the address changed: kind `topic` or `ref`, exit 1 like `same`. Only
+With `--topic` (and `--ref`) `check` and `row` also look for mail to the same archive whose `tema` / `referencia`
+column is the same, even when the subject or the address changed. The same address with the same topic or reference
+blocks: kind `topic` or `ref`, exit 1 like `same`. Another address of the same organisation domain is weaker: one
+domain may group several archives (carm.es, madrid.org, gob.es), so the same topic only warns (kind `topic?`, exit 0,
+a note on stderr) while the same reference still blocks. A subdomain is another domain: archivo@dip.es and
+fondos@archivo.dip.es never coincide. Free mail services such as gmail.com never count as one archive. Only
 metadata is compared: addresses, subjects, topics and references, never the body of a mail. `row` then adds the
 columns tema and referencia at the end of the line.
 
@@ -132,30 +135,39 @@ def archive_domains(value):
 
 
 def same_archive(want, mail_to):
-    """Same address, or the same organisation domain (archivo@x.es and fondos@x.es are one archive)."""
+    """'address' for the same address, 'domain' when only the organisation domain coincides (archivo@x.es and
+    fondos@x.es may be one archive or two: carm.es, madrid.org and gob.es group many), '' elsewhere. A subdomain
+    is another domain: archivo@dip.es and fondos@archivo.dip.es never coincide."""
     mine = addresses(want)
-    return bool(mine & addresses(mail_to)) or bool(archive_domains(want) & archive_domains(mail_to))
+    if mine & addresses(mail_to):
+        return 'address'
+    return 'domain' if archive_domains(want) & archive_domains(mail_to) else ''
 
 
 def precheck_topic(sent, to, subject, topic='', ref=''):
     """precheck, plus mail to the same archive on the same topic or reference, whatever the subject or address.
 
-    Kinds: same (address and subject), ref (same archive and reference), topic (same archive and topic),
-    recipient (same address, other subject). A mail that is both `recipient` and `topic` is listed as `topic`.
+    Kinds: same (address and subject), ref (same archive and reference), topic (same address and topic),
+    topic? (same organisation domain under another address and topic: one domain may group several archives,
+    so it warns and never blocks), recipient (same address, other subject). A mail that is both `recipient`
+    and a topic kind is listed as the topic kind.
     """
     want_topic, want_ref = fold(topic), fold(ref)
     rows = {}
     for kind, mail_id, date, subj in precheck(sent, to, subject):
         rows[(mail_id, date, subj)] = kind
     for mail in sent:
-        if not (want_topic or want_ref) or not same_archive(to, mail.get('to', '')):
+        how = same_archive(to, mail.get('to', ''))
+        if not (want_topic or want_ref) or not how:
             continue
         kind = 'ref' if want_ref and fold(mail.get('ref', '')) == want_ref else \
             'topic' if want_topic and fold(mail.get('topic', '')) == want_topic else ''
+        if kind == 'topic' and how == 'domain':
+            kind = 'topic?'
         key = (str(mail.get('id', '')), str(mail.get('date', '')), str(mail.get('subject', '')))
         if kind and rows.get(key) != 'same':
             rows[key] = kind
-    order = {'same': 0, 'ref': 1, 'topic': 2, 'recipient': 3}
+    order = {'same': 0, 'ref': 1, 'topic': 2, 'topic?': 3, 'recipient': 4}
     return sorted(((kind,) + key for key, kind in rows.items()), key=lambda row: order[row[0]])
 
 
@@ -200,6 +212,12 @@ def need_address(to):
         raise ValueError('--to has no address')
 
 
+def warn_domain_topic(found):
+    if any(kind == 'topic?' for kind, *_ in found):
+        sys.stderr.write("gwt-mailcheck: 'topic?' is mail to another address of the same domain (one domain may "
+                         "group several archives): read it first; it does not block the send\n")
+
+
 def run_check(args):
     need_address(args.to)
     found = precheck_topic(load(args.sent), args.to, args.subject, args.topic, args.ref)
@@ -207,6 +225,7 @@ def run_check(args):
         print('\t'.join((kind, mail_id, date, subject)))
     if not found:
         sys.stderr.write(f'gwt-mailcheck: nothing sent to {args.to} in {len(args.sent)} file(s)\n')
+    warn_domain_topic(found)
     return 1 if blocks(found) else 0
 
 
@@ -233,6 +252,7 @@ def run_row(args):
     found = precheck_topic(load(args.sent), args.to, args.subject, args.topic, args.ref)
     for kind, mail_id, date, subject in found:
         sys.stderr.write('\t'.join((kind, mail_id, date, subject)) + '\n')
+    warn_domain_topic(found)
     if blocks(found):
         sys.stderr.write('gwt-mailcheck: the same mail, reference or topic was already sent, no row\n')
         return 1

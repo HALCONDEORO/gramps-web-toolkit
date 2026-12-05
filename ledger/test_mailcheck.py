@@ -334,14 +334,27 @@ class TopicTest(unittest.TestCase):
     def chk(self, to, subject, *extra, items=None):
         return run('check', '--to', to, '--subject', subject, '--sent', self.sent(items or self.SENT), *extra)
 
+    def chk3(self, to, subject, *extra, items=None):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = M.main(['check', '--to', to, '--subject', subject,
+                           '--sent', self.sent(items or self.SENT), *extra])
+        return code, out.getvalue(), err.getvalue()
+
     def test_same_topic_other_subject_is_blocked(self):
         code, out = self.chk(TO, 'Otra consulta', '--topic', 'padrones  Y quintas')
         self.assertEqual(code, 1)
         self.assertTrue(out.startswith('topic\tm1\t'))
 
-    def test_same_topic_other_address_of_the_same_domain_is_blocked(self):
-        code, out = self.chk('fondos@example.org', 'Otra', '--topic', 'padrones y quintas')
-        self.assertEqual((code, out.split('\t')[0]), (1, 'topic'))
+    def test_same_topic_other_address_of_the_same_domain_only_warns(self):
+        code, out, err = self.chk3('fondos@example.org', 'Otra', '--topic', 'padrones y quintas')
+        self.assertEqual((code, out.split('\t')[0]), (0, 'topic?'))
+        self.assertIn('does not block', err)
+
+    def test_a_subdomain_is_another_domain(self):
+        items = [dict(self.SENT[0], to='archivo@dip.es')]
+        code, out = self.chk('fondos@archivo.dip.es', 'Otra', '--topic', 'padrones y quintas', items=items)
+        self.assertEqual((code, out), (0, ''))
 
     def test_same_topic_other_organisation_is_not_blocked(self):
         code, out = self.chk('archivo@other.org', 'Otra', '--topic', 'padrones y quintas')
@@ -373,6 +386,9 @@ class TopicTest(unittest.TestCase):
                            'archivo@example.org\tPadrones\tTestamentos Beniel\tR-1\t2026-12-05\tm9\n')
         code, out = run('check', '--to', 'fondos@example.org', '--subject', 'Y', '--sent', sheet,
                         '--topic', 'testamentos beniel')
+        self.assertEqual((code, out.split('\t')[0]), (0, 'topic?'))
+        code, out = run('check', '--to', 'archivo@example.org', '--subject', 'Y', '--sent', sheet,
+                        '--topic', 'testamentos beniel')
         self.assertEqual((code, out.split('\t')[0]), (1, 'topic'))
 
     def test_row_refuses_a_repeated_topic_and_adds_the_columns_otherwise(self):
@@ -388,7 +404,7 @@ class TopicTest(unittest.TestCase):
         code, out = self.chk('fondos@example.org', 'Otra', '--ref', 'EXP-99')
         self.assertEqual((code, out), (0, ''))
         code, out = self.chk('fondos@example.org', 'Otra', '--ref', 'EXP-99', '--topic', 'padrones y quintas')
-        self.assertEqual((code, out.split('\t')[0]), (1, 'topic'))
+        self.assertEqual((code, out.split('\t')[0]), (0, 'topic?'))
 
 
 if __name__ == '__main__':
