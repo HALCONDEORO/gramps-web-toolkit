@@ -73,9 +73,9 @@ class ParentDeathTest(unittest.TestCase):
 def dated(data, gid, kind, year, modifier, end=0):
     """The birth or death event of a person given a modifier: 1 before, 2 after, 3 about, 4 range, 5 span."""
     objects = data['objects']
-    person = next(p for p in objects['people'] if p['gramps_id'] == gid)
+    person = [p for p in objects['people'] if p['gramps_id'] == gid][0]
     ref = 'e' + gid if kind == 'birth' else 'd' + gid
-    event = next(e for e in objects['events'] if e['handle'] == ref)
+    event = [e for e in objects['events'] if e['handle'] == ref][0]
     event['date'] = {'dateval': [1, 1, year, False] + ([1, 1, end, False] if end else []), 'modifier': modifier}
     return person
 
