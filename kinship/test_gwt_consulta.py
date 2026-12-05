@@ -97,7 +97,7 @@ class Consulta(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn('0 personas', err)
     def test_living_redacted(self):
-        code, out, _ = run(['--dump', self.path, '--apellido', 'garcia'])
+        _, out, _ = run(['--dump', self.path, '--apellido', 'garcia'])
         self.assertIn('I0006\t(posiblemente vivo)', out)
         self.assertIn('I0007\t(posiblemente vivo)', out)
         self.assertNotIn('Nadie', out)
