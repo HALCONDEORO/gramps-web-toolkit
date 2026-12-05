@@ -108,6 +108,7 @@ dev-mode-dirs = ["apply", "check", "fetch", "core", "ledger", "gate", "fscache",
 "acts/gwt_transcription_review.py" = "gwt_transcription_review.py"
 "ledger/gwt_ledger.py" = "gwt_ledger.py"
 "ledger/gwt_mailcheck.py" = "gwt_mailcheck.py"
+"ledger/gwt_tablon.py" = "gwt_tablon.py"
 "kinship/gwt_sosa.py" = "gwt_sosa.py"
 "kinship/gwt_warn.py" = "gwt_warn.py"
 "kinship/gwt_warn_death.py" = "gwt_warn_death.py"
