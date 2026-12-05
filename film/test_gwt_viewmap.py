@@ -20,6 +20,12 @@ def run(argv):
         code = main(argv)
     return code, out.getvalue()
 
+def run_err(argv):
+    out, err = io.StringIO(), io.StringIO()
+    with redirect_stderr(err), redirect_stdout(out):
+        code = main(argv)
+    return code, out.getvalue(), err.getvalue()
+
 class Viewmap(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.NamedTemporaryFile(suffix='.tsv', delete=False, mode='w')
@@ -69,11 +75,19 @@ class Viewmap(unittest.TestCase):
     def test_siguiente_before_all(self):
         code, out = run(['siguiente', '--lecturas', self.tmp.name, '--libro', 'LIBRO-INVENTADO',
                          '--seccion', 'bautismos', '--ano', '1600'])
-        self.assertEqual((code, out.strip()), (0, '21'))
+        self.assertEqual((code, out.strip()), (1, ''))
+    def test_before_all_says_where_to_extrapolate_from(self):
+        _, _, err = run_err(['siguiente', '--lecturas', self.tmp.name, '--libro', 'LIBRO-INVENTADO',
+                             '--seccion', 'bautismos', '--ano', '1600'])
+        self.assertIn('fuera de lo leido (anos 1646-1663)', err)
+        self.assertIn('extrapola desde vue 21', err)
     def test_siguiente_after_all(self):
         code, out = run(['siguiente', '--lecturas', self.tmp.name, '--libro', 'LIBRO-INVENTADO',
                          '--seccion', 'bautismos', '--ano', '1700'])
-        self.assertEqual((code, out.strip()), (0, '261'))
+        self.assertEqual((code, out.strip()), (1, ''))
+        _, _, err = run_err(['siguiente', '--lecturas', self.tmp.name, '--libro', 'LIBRO-INVENTADO',
+                             '--seccion', 'bautismos', '--ano', '1700'])
+        self.assertIn('extrapola desde vue 261', err)
     def test_siguiente_gap_of_one(self):
         with open(self.tmp.name, 'a') as fh:
             fh.write('LIBRO-INVENTADO\tbautismos\t82\t1652\n')
@@ -88,6 +102,36 @@ class Viewmap(unittest.TestCase):
         code, out = run(['siguiente', '--lecturas', self.tmp.name, '--libro', 'OTRO-LIBRO',
                          '--seccion', 'entierros', '--ano', '1700'])
         self.assertEqual((code, out.strip()), (0, '5'))
+    def test_single_anchor_other_year_is_out_of_range(self):
+        code, out, err = run_err(['siguiente', '--lecturas', self.tmp.name, '--libro', 'OTRO-LIBRO',
+                                  '--seccion', 'entierros', '--ano', '1750'])
+        self.assertEqual((code, out), (1, ''))
+        self.assertIn('extrapola desde vue 5', err)
+    def test_contradictory_anchor_is_not_used(self):
+        with open(self.tmp.name, 'w') as fh:
+            fh.write('libro\tseccion\tvue\tano\n'
+                     'L\tbautismos\t10\t1655\nL\tbautismos\t60\t1650\nL\tbautismos\t100\t1660\n'
+                     'L\tbautismos\t120\t1670\n')
+        code, out, err = run_err(['siguiente', '--lecturas', self.tmp.name, '--libro', 'L',
+                                  '--seccion', 'bautismos', '--ano', '1657'])
+        self.assertEqual((code, out.strip()), (0, '55'))
+        self.assertIn('vue 60 ano 1650 se contradice', err)
+    def test_alta_rejects_bad_vue_and_year(self):
+        for vue, ano in (('0', '1650'), ('5', '1200'), ('5', '2100')):
+            code, _, _ = run_err(['alta', '--lecturas', self.tmp.name, '--libro', 'L',
+                                  '--seccion', 'bautismos', '--vue', vue, '--ano', ano])
+            self.assertEqual(code, 2)
+        with open(self.tmp.name) as fh:
+            self.assertNotIn('\tL\t', fh.read())
+    def test_alta_warns_when_it_contradicts(self):
+        code, _, err = run_err(['alta', '--lecturas', self.tmp.name, '--libro', 'LIBRO-INVENTADO',
+                                '--seccion', 'bautismos', '--vue', '300', '--ano', '1640'])
+        self.assertEqual(code, 0)
+        self.assertIn('contradice la direccion', err)
+    def test_alta_quiet_when_consistent(self):
+        _, _, err = run_err(['alta', '--lecturas', self.tmp.name, '--libro', 'LIBRO-INVENTADO',
+                             '--seccion', 'bautismos', '--vue', '300', '--ano', '1670'])
+        self.assertEqual(err, '')
     def test_alta_appends_with_header(self):
         path = self.tmp.name + '.nuevo'
         try:

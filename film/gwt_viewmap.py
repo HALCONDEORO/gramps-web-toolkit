@@ -13,9 +13,12 @@ anchors), works out each section's direction, and says which view to open next t
 The readings sheet is a TSV with header: libro, seccion, vue, ano (a year alone, or a date whose year is
 taken; a trailing "?" marks a doubtful reading, never used as an anchor). seccion is bautismos, matrimonios
 or entierros. Offline, standard library only. Exit 0 on success, 1 when `siguiente` cannot place the year,
-2 on input it cannot read.
+2 on input it cannot read. A year outside the readings, or beside contradictory anchors that are skipped
+(with a warning), says so and extrapolates nothing.
 """
-import argparse, csv, sys
+import argparse, csv, os, sys
+
+MIN_YEAR, MAX_YEAR = 1400, 1950
 
 SECCIONES = ('bautismos', 'matrimonios', 'entierros')
 
@@ -95,28 +98,40 @@ def bracket(anchors, way, year):
         prev = (vue, ano)
     return prev, None
 
+def usable(anchors, way):
+    """The anchors without the contradictory ones, and those contradictory ones."""
+    bad = set(contradictions(anchors, way)) if way else set()
+    return [a for a in anchors if a not in bad], sorted(bad)
+
+def out_of_range(anchors, year, edge):
+    print(f'ano {year} fuera de lo leido (anos {min(a for _, a in anchors)}-{max(a for _, a in anchors)}): '
+          f'extrapola desde vue {edge}', file=sys.stderr)
+    return 1
+
 def cmd_siguiente(args):
     rows = read_rows(args.lecturas)
     if rows is None:
         return 2
     anchors = sections(rows).get((args.libro, args.seccion), [])
     way = direction(anchors)
-    if way is None:
-        if anchors:
-            print(anchors[0][0])
-            return 0
+    anchors, bad = usable(anchors, way)
+    for vue, ano in bad:
+        print(f'aviso: la lectura vue {vue} ano {ano} se contradice y no se usa como ancla', file=sys.stderr)
+    way = direction(anchors)
+    if not anchors:
         print('sin anclas para ese libro y seccion', file=sys.stderr)
         return 1
+    exact = [vue for vue, ano in anchors if ano == args.ano]
+    if exact:
+        print(exact[0])
+        return 0
+    if way is None:
+        return out_of_range(anchors, args.ano, anchors[0][0])
     low, high = bracket(anchors, way, args.ano)
     if low is None:
-        print(high[0])
-        return 0
+        return out_of_range(anchors, args.ano, high[0])
     if high is None:
-        print(low[0])
-        return 0
-    if low[1] == args.ano or high[1] == args.ano:
-        print(low[0] if low[1] == args.ano else high[0])
-        return 0
+        return out_of_range(anchors, args.ano, low[0])
     if high[0] - low[0] <= 1:
         print('el ano cae entre vistas leidas', file=sys.stderr)
         return 1
@@ -127,13 +142,20 @@ def cmd_alta(args):
     if args.seccion not in SECCIONES:
         print('seccion: bautismos, matrimonios o entierros', file=sys.stderr)
         return 2
+    if args.vue < 1 or not MIN_YEAR <= args.ano <= MAX_YEAR:
+        print(f'vue desde 1 y ano entre {MIN_YEAR} y {MAX_YEAR}', file=sys.stderr)
+        return 2
     mark = '?' if args.dudosa else ''
-    import os
     new = not os.path.exists(args.lecturas)
     with open(args.lecturas, 'a', encoding='utf-8') as fh:  # skipcq: PTC-W6004
         if new:
             fh.write('libro\tseccion\tvue\tano\n')
         fh.write(f'{args.libro}\t{args.seccion}\t{args.vue}\t{args.ano}{mark}\n')
+    rows = read_rows(args.lecturas)
+    anchors = (sections(rows) if rows else {}).get((args.libro, args.seccion), [])
+    if not args.dudosa and (args.vue, args.ano) in contradictions(anchors, direction(anchors)):
+        print(f'aviso: vue {args.vue} ano {args.ano} contradice la direccion de la seccion; '
+              'repite la lectura o marcala --dudosa', file=sys.stderr)
     return 0
 
 def main(argv=None):
