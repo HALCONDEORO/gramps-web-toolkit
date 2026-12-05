@@ -71,20 +71,30 @@ def grant(state, lane, priority, task, now):
                             'until': now + MAX_MINUTES * 60, 'yield': False}
 
 
+def outranked(state, priority, since):
+    """Is another live waiter ahead of this one: a strictly better rank, or the same rank and waiting longer?"""
+    mine = (RANK[priority], since)
+    return any((RANK[w['priority']], w.get('since', w['at'])) < mine
+               for w in state['waiters'].values())
+
+
 def decide(state, lane, priority, task, now):
-    """The request decision: 0 granted, 3 paused, 4 pool full."""
+    """The request decision: 0 granted, 3 paused, 4 wait (pool full, or a waiter ahead is served first)."""
     if paused(state, now):
         return 3
     if lane in state['seats']:
         return 0
-    if len(state['seats']) < SEATS:
+    since = state['waiters'].get(lane, {}).get('since', now)
+    if len(state['seats']) < SEATS and not outranked(state, priority, since):
         grant(state, lane, priority, task, now)
         return 0
-    state['waiters'][lane] = {'priority': priority, 'task': task or '', 'at': now}
-    if priority != 'sweep':
-        lowest = min(state['seats'].items(), key=lambda item: (-RANK[item[1]['priority']], item[1]['at']))
-        if RANK[priority] < RANK[lowest[1]['priority']]:
-            lowest[1]['yield'] = True
+    state['waiters'][lane] = {'priority': priority, 'task': task or '', 'at': now, 'since': since}
+    if len(state['seats']) >= SEATS:
+        open_seats = [item for item in state['seats'].items() if not item[1]['yield']]
+        if open_seats:
+            lowest = min(open_seats, key=lambda item: (-RANK[item[1]['priority']], item[1]['at']))
+            if RANK[priority] < RANK[lowest[1]['priority']]:
+                lowest[1]['yield'] = True
     return 4
 
 
@@ -104,7 +114,7 @@ def cmd_check(args, now):
             code = 5 if seat['yield'] else 0
             hint = {'decision': 'yield' if code else 'keep', 'until': seat['until']}
         elif args.lane in state['waiters']:
-            waiter = state['waiters'].pop(args.lane)
+            waiter = state['waiters'][args.lane]
             code = decide(state, args.lane, waiter['priority'], waiter['task'], now)
             hint = {'decision': {0: 'granted', 3: 'paused', 4: 'wait'}[code], 'retry_after': WAIT_SECONDS}
         else:

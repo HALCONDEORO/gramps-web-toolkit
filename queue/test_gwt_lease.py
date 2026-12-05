@@ -183,3 +183,45 @@ def test_an_equal_priority_never_marks_a_yield():
     fill(folder, ['direct'] * 5)
     assert request(mk(folder, 'request', lane='twin', priority='direct'), NOW) == 4
     assert not any(s['yield'] for s in state_of(mk(folder, 'status'))['seats'].values())
+
+
+def test_a_sweep_never_takes_a_free_seat_ahead_of_a_waiting_direct():
+    folder = tempfile.mkdtemp()
+    fill(folder, ['collateral'] * 5)
+    assert request(mk(folder, 'request', lane='boss'), NOW) == 4
+    # the first seat runs out at NOW + 600 (fill starts at NOW); the direct keeps asking every 150 s
+    for step in (150, 300, 450, 590):
+        assert check(mk(folder, 'check', lane='boss'), NOW + step) == 4
+    later = NOW + 601
+    assert request(mk(folder, 'request', lane='sweeper', priority='sweep'), later) == 4
+    assert check(mk(folder, 'check', lane='boss'), later + 1) == 0
+
+
+def test_the_older_waiter_of_the_same_rank_is_served_first():
+    folder = tempfile.mkdtemp()
+    fill(folder, ['direct'] * 5)
+    assert request(mk(folder, 'request', lane='first'), NOW) == 4
+    assert request(mk(folder, 'request', lane='second'), NOW + 10) == 4
+    run('release', mk(folder, 'release', lane='lane2'), NOW + 20)
+    assert request(mk(folder, 'request', lane='second'), NOW + 21) == 4
+    assert check(mk(folder, 'check', lane='first'), NOW + 22) == 0
+
+
+def test_a_retrying_waiter_keeps_its_place_in_line():
+    folder = tempfile.mkdtemp()
+    fill(folder, ['direct'] * 5)
+    assert request(mk(folder, 'request', lane='first'), NOW) == 4
+    assert request(mk(folder, 'request', lane='second'), NOW + 10) == 4
+    assert request(mk(folder, 'request', lane='first'), NOW + 100) == 4  # asks again: still the oldest
+    run('release', mk(folder, 'release', lane='lane2'), NOW + 110)
+    assert request(mk(folder, 'request', lane='second'), NOW + 111) == 4
+    assert check(mk(folder, 'check', lane='first'), NOW + 112) == 0
+
+
+def test_two_direct_waiters_do_not_mark_the_same_seat_twice():
+    folder = tempfile.mkdtemp()
+    fill(folder, ['collateral'] * 5)
+    request(mk(folder, 'request', lane='d1'), NOW)
+    request(mk(folder, 'request', lane='d2'), NOW + 1)
+    seats = state_of(mk(folder, 'status'))['seats']
+    assert len([lane for lane, s in seats.items() if s['yield']]) == 2
