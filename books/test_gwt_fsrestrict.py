@@ -56,7 +56,7 @@ def test_accents_and_case_do_not_matter_in_the_town():
 
 
 def test_the_kind_matches_its_start_only():
-    code, out, _ = run('--registro', write(), '--tipo', 'Matrimonios', '--pueblo', 'Alqueria')
+    _, out, _ = run('--registro', write(), '--tipo', 'Matrimonios', '--pueblo', 'Alqueria')
     assert 'desordenados' in out
     _, out, _ = run('--registro', write(), '--tipo', 'Bautismos')
     assert 'Matrimonios' not in out
