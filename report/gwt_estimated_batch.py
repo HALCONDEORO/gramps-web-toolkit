@@ -11,12 +11,16 @@ RULE_CONFIDENCE = {'baptism': ('high', 0, 1), 'age-in-act': ('high', 1, 1), 'sib
 MIN_PARENT_GAP = 14
 
 
+def kind_of(event):
+    return R.text_of(event.get('type'))
+
+
 def gid(item):
     return item.get('gramps_id') or item.get('handle')
 
 
 def event_ids(T, people, types):
-    return [gid(e) for p in people for e, y in E.own_events(T, p) if y and E._type(e) in types]
+    return [gid(e) for p in people for e, y in E.own_events(T, p) if y and kind_of(e) in types]
 
 
 def marriage_ids(T, person):
@@ -24,7 +28,7 @@ def marriage_ids(T, person):
     for fh in person.get('family_list') or []:
         for ref in (T['families'].get(fh) or {}).get('event_ref_list') or []:
             event = T['events'].get(ref.get('ref'))
-            if event and E._type(event) == 'Marriage' and R.year_of(event):
+            if event and kind_of(event) == 'Marriage' and R.year_of(event):
                 out.append(gid(event))
     return out
 
@@ -38,7 +42,7 @@ def sources(T, person, rule):
            'child-25': lambda: event_ids(T, E.children(T, person), born),
            'parents-30': lambda: event_ids(T, E.parents(T, person), ('Birth',)),
            'marriage-25': lambda: marriage_ids(T, person)}
-    return sorted(ids.get(rule, lambda: event_ids(T, [person], tuple(E._type(e) for e, y in E.own_events(T, person) if y)))())
+    return sorted(ids.get(rule, lambda: event_ids(T, [person], tuple(kind_of(e) for e, y in E.own_events(T, person) if y)))())
 
 
 def conflict(T, person, year):
@@ -82,7 +86,7 @@ def report(T):
 
 def death_act_year(T, person):
     """Year of a dated Death event that carries a citation, or None."""
-    years = [y for e, y in E.own_events(T, person) if y and E._type(e) == 'Death' and e.get('citation_list')]
+    years = [y for e, y in E.own_events(T, person) if y and kind_of(e) == 'Death' and e.get('citation_list')]
     return min(years) if years else None
 
 
@@ -102,7 +106,7 @@ def csv_batches(rows, size=40):
     lines = ['id_persona,campo,anio_estimado,regla,id_evento']
     out = []
     for i in range(0, len(rows), size):
-        body = ['%s,Birth,%s,%s,%s' % (r['person'], r['birth_year'], r['rule'], r['sources'][0]) for r in rows[i:i + size]]
+        body = [f"{r['person']},Birth,{r['birth_year']},{r['rule']},{r['sources'][0]}" for r in rows[i:i + size]]
         out.append('\n'.join(lines + body) + '\n')
     return out
 
@@ -114,7 +118,7 @@ def run(args):
         result['rows'] = [r for r in result['rows'] if r['confidence'] in ('high', 'medium')]
     if args.csv_dir:
         for n, text in enumerate(csv_batches(server_rows(T, result['rows'])), 1):
-            with open('%s/lote-%03d.csv' % (args.csv_dir, n), 'w', encoding='utf-8') as fh:  # skipcq: PTC-W6004
+            with open(f'{args.csv_dir}/lote-{n:03d}.csv', 'w', encoding='utf-8') as fh:  # skipcq: PTC-W6004
                 fh.write(text)
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0

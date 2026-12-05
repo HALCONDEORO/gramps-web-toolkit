@@ -23,36 +23,37 @@ def tree(death_year=1860, cited=True, child_year=1830, with_baptism=None):
     return t
 
 
-class Batch(unittest.TestCase):
-    def row(self, t):
-        return B.person_entry(t.T, t.T['people']['x'])
+def row_of(t):
+    return B.person_entry(t.T, t.T['people']['x'])
 
+
+class Batch(unittest.TestCase):
     def test_a_child_year_gives_a_low_estimate_with_its_source_event(self):
-        r = self.row(tree())
+        r = row_of(tree())
         self.assertEqual((r['birth_year'], r['rule'], r['confidence']), (1805, 'child-25', 'low'))
         self.assertEqual((r['range'], r['sources']), ([1798, 1812], ['kb']))
 
     def test_a_baptism_beats_the_child_and_is_high(self):
-        r = self.row(tree(with_baptism=1802))
+        r = row_of(tree(with_baptism=1802))
         self.assertEqual((r['rule'], r['birth_year'], r['confidence'], r['range']), ('baptism', 1802, 'high', [1802, 1803]))
 
     def test_a_dated_birth_is_never_replaced(self):
         t = tree()
         t.ev('b', 'Birth', 1800, True)
         t.T['people']['x']['event_ref_list'].append({'ref': 'b', 'role': 'Primary'})
-        self.assertIsNone(self.row(t))
+        self.assertIsNone(row_of(t))
 
     def test_possibly_living_and_private_people_get_nothing(self):
         t = tree(child_year=1990)
         t.T['people']['x']['event_ref_list'] = []
-        self.assertIsNone(self.row(t))
+        self.assertIsNone(row_of(t))
         t = tree()
         t.T['people']['x']['private'] = True
-        self.assertIsNone(self.row(t))
+        self.assertIsNone(row_of(t))
 
     def test_an_estimate_after_an_own_event_is_a_conflict(self):
         t = tree(child_year=1850, death_year=1810)
-        r = self.row(t)
+        r = row_of(t)
         self.assertEqual((r['confidence'], r['conflict']), ('conflict', 'after-own-event'))
 
     def test_a_parent_less_than_14_years_older_is_a_conflict(self):
@@ -61,7 +62,7 @@ class Batch(unittest.TestCase):
         t.person('p', ['pb'])
         t.family('fp', 'p', None, ['x'])
         t.T['people']['x']['parent_family_list'] = ['fp']
-        self.assertEqual(self.row(t)['conflict'], 'parent-too-close')
+        self.assertEqual(row_of(t)['conflict'], 'parent-too-close')
 
     def test_a_parent_exactly_14_years_older_is_allowed(self):
         t = tree()
@@ -69,7 +70,7 @@ class Batch(unittest.TestCase):
         t.person('p', ['pb'])
         t.family('fp', 'p', None, ['x'])
         t.T['people']['x']['parent_family_list'] = ['fp']
-        self.assertIsNone(self.row(t)['conflict'])
+        self.assertIsNone(row_of(t)['conflict'])
 
     def test_a_death_in_1920_counts_and_a_conflict_stays_out(self):
         t = tree(death_year=1920, child_year=1890)
@@ -78,7 +79,7 @@ class Batch(unittest.TestCase):
         self.assertEqual(B.server_rows(t.T, [dict(rows[0], confidence='conflict')]), [])
 
     def test_the_default_batch_size_is_40(self):
-        rows = [dict(person='I%d' % n, birth_year=1800, rule='child-25', sources=['E1']) for n in range(41)]
+        rows = [dict(person=f'I{n}', birth_year=1800, rule='child-25', sources=['E1']) for n in range(41)]
         self.assertEqual(len(B.csv_batches(rows)), 2)
 
     def test_the_server_rows_need_a_cited_death_up_to_1920(self):
@@ -88,7 +89,7 @@ class Batch(unittest.TestCase):
             self.assertEqual(len(B.server_rows(t.T, rows)), expect, kw)
 
     def test_csv_batches_hold_at_most_the_size_and_repeat_the_header(self):
-        rows = [dict(person='I%d' % n, birth_year=1800, rule='child-25', sources=['E1']) for n in range(5)]
+        rows = [dict(person=f'I{n}', birth_year=1800, rule='child-25', sources=['E1']) for n in range(5)]
         parts = B.csv_batches(rows, 2)
         self.assertEqual([p.count('\n') for p in parts], [3, 3, 2])
         self.assertTrue(parts[0].startswith('id_persona,campo,anio_estimado,regla,id_evento\nI0,Birth,1800,child-25,E1\n'))
