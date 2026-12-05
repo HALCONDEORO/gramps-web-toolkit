@@ -23,19 +23,19 @@ class Tablon(unittest.TestCase):
         return run(argv)
 
     def test_apuntar_y_leer(self):
-        code, _ = self.apuntar('tebar-beniel', 'ocupado', nota='leyendo bautismos 1780-90')
+        code, _ = self.apuntar('pueblo-inventado', 'ocupado', nota='leyendo bautismos 1780-90')
         self.assertEqual(code, 0)
         code, out = run(['leer', self.tmp.name])
         self.assertEqual(code, 0)
-        self.assertIn('tebar-beniel\tocupado\tana\t', out)
+        self.assertIn('pueblo-inventado\tocupado\tana\t', out)
         self.assertIn('leyendo bautismos 1780-90', out)
     def test_last_row_wins(self):
-        self.apuntar('tebar-beniel', 'ocupado')
-        self.apuntar('tebar-beniel', 'leido')
+        self.apuntar('pueblo-inventado', 'ocupado')
+        self.apuntar('pueblo-inventado', 'leido')
         code, out = run(['leer', self.tmp.name])
-        self.assertIn('tebar-beniel\tleido\t', out)
-        self.assertNotIn('tebar-beniel\tocupado\t', out)
-        self.assertEqual(out.count('tebar-beniel'), 1)
+        self.assertIn('pueblo-inventado\tleido\t', out)
+        self.assertNotIn('pueblo-inventado\tocupado\t', out)
+        self.assertEqual(out.count('pueblo-inventado'), 1)
     def test_rama_filter(self):
         self.apuntar('a', 'ocupado')
         self.apuntar('b', 'libre')
@@ -63,6 +63,16 @@ class Tablon(unittest.TestCase):
     def test_help(self):
         code, _ = run([])
         self.assertEqual(code, 0)
+    def test_row_without_note_reads(self):
+        with open(self.tmp.name, 'w', encoding='utf-8') as fh:
+            fh.write('2026-01-01T00:00:00Z\tana\tpueblo-inventado\tocupado\n')
+        code, out = run(['leer', self.tmp.name])
+        self.assertEqual(code, 0)
+        self.assertIn('pueblo-inventado\tocupado\tana', out)
+    def test_empty_rama_refused(self):
+        code, _ = run(['apuntar', self.tmp.name, '--agente', 'ana', '--rama', ' ', '--estado', 'libre'])
+        self.assertEqual(code, 2)
+        self.assertFalse(open(self.tmp.name).read() if os.path.exists(self.tmp.name) else False)
     def test_env_var(self):
         self.apuntar('x', 'ocupado')
         old = os.environ.get('GWT_TABLON')
