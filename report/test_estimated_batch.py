@@ -48,6 +48,18 @@ class Batch(unittest.TestCase):
         t.T['people']['x']['event_ref_list'].append({'ref': 'ub', 'role': 'Primary'})
         self.assertEqual(row_of(t)['action'], 'fill-date')
 
+    def test_the_sibling_rule_names_the_events_at_the_median(self):
+        t = Tree()
+        for key, year in (('e1', 1700), ('e2', 1706), ('e3', 1710), ('e4', 1730)):
+            t.ev(key, 'Birth', year, True)
+        t.ev('d', 'Death', 1780, True)
+        t.person('x', ['d'], parents=['f'])
+        for n, key in enumerate(('e1', 'e2', 'e3', 'e4')):
+            t.person(f's{n}', [key], parents=['f'])
+        t.family('f', None, None, ['x', 's0', 's1', 's2', 's3'])
+        r = row_of(t)
+        self.assertEqual((r['rule'], r['birth_year'], r['sources']), ('siblings', 1708, ['e2', 'e3']))
+
     def test_a_baptism_beats_the_child_and_is_high(self):
         r = row_of(tree(with_baptism=1802))
         self.assertEqual((r['rule'], r['birth_year'], r['confidence'], r['range']), ('baptism', 1802, 'high', [1802, 1803]))

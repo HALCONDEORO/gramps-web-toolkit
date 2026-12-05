@@ -34,12 +34,19 @@ def marriage_ids(T, person):
     return [i for _, i in sorted(found)]
 
 
+def median_ids(T, people, types):
+    """Event ids at the middle of the sorted dated events: the one or two that give the median year."""
+    found = sorted((y, gid(e)) for p in people for e, y in E.own_events(T, p) if y and kind_of(e) in types)
+    mid = {(len(found) - 1) // 2, len(found) // 2}
+    return [found[i][1] for i in sorted(mid)] if found else []
+
+
 def sources(T, person, rule):
     """Gramps ids of the events behind the rule: the person's own, or the relatives' birth or baptism events."""
     born = ('Birth',) + E.BAPTISM_TYPES
     ids = {'baptism': lambda: event_ids(T, [person], E.BAPTISM_TYPES),
            'age-in-act': lambda: event_ids(T, [person], ('Death',) + E.BURIAL_TYPES),
-           'siblings': lambda: event_ids(T, E.siblings(T, person), born),
+           'siblings': lambda: median_ids(T, E.siblings(T, person), born),
            'child-25': lambda: event_ids(T, E.children(T, person), born),
            'parents-30': lambda: event_ids(T, E.parents(T, person), ('Birth',)),
            'marriage-25': lambda: marriage_ids(T, person)}
