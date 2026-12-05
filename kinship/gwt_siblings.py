@@ -152,6 +152,12 @@ def windows(tree, pid, books):
     if not tree.has(person, 'Death') and not tree.has(person, 'Burial'):
         first = wedding or birth
         out.append(('defunciones', first if first else span[0], birth + 90 if birth else span[1], pid))
+    return out + child_windows(tree, person, span)
+
+
+def child_windows(tree, person, span):
+    """The (need, first, last, subject) rows for the baptisms of the children the tree does not hold."""
+    out = []
     for family in tree.spouse_families(person):
         for child in family.get('child_ref_list', []):
             cid = tree.by_handle.get(child.get('ref'))
@@ -162,22 +168,35 @@ def windows(tree, pid, books):
     return out
 
 
+def book_rows(sib, need, first, last, subject, wanted):
+    """The (queue rows, blocked rows) one window of years makes against the books."""
+    rows, blocked = [], []
+    for book in wanted:
+        if book['tipo'] != need or book['last_year'] < first or book['first_year'] > last:
+            continue
+        row = dict(sibling=sib, need=need, subject=subject, window=[first, last], book=book['book'],
+                   kind=book.get('kind') or 'imagen', acceso=book['acceso'], width=last - first)
+        (rows if book['acceso'] == 'open' else blocked).append(row)
+    return rows, blocked
+
+
+def row_key(row):
+    """Weddings before deaths before baptisms; the narrowest window first."""
+    return (NEEDS.index(row['need']), row['width'], row['sibling'], row['book'])
+
+
 def queue(tree, pid, books, extra=(), place=''):
     """(rows, restricted_rows, siblings): the places to look, the books that cannot be read, who was considered."""
-    siblings = [s for s in tree.siblings(pid) + [c for c in extra if c in tree.people and c != pid]]
+    siblings = list(tree.siblings(pid) + [c for c in extra if c in tree.people and c != pid])
     siblings = [s for i, s in enumerate(siblings) if s not in siblings[:i] and not tree.living(tree.people[s])]
     wanted = [b for b in books if not place or not b.get('place') or fold(b['place']) == fold(place)]
     rows, blocked = [], []
     for sib in siblings:
         for need, first, last, subject in windows(tree, sib, wanted):
-            for book in wanted:
-                if book['tipo'] != need or book['last_year'] < first or book['first_year'] > last:
-                    continue
-                row = dict(sibling=sib, need=need, subject=subject, window=[first, last], book=book['book'],
-                           kind=book.get('kind') or 'imagen', acceso=book['acceso'], width=last - first)
-                (rows if book['acceso'] == 'open' else blocked).append(row)
-    key = lambda r: (NEEDS.index(r['need']), r['width'], r['sibling'], r['book'])
-    return sorted(rows, key=key), sorted(blocked, key=key), siblings
+            new_rows, new_blocked = book_rows(sib, need, first, last, subject, wanted)
+            rows += new_rows
+            blocked += new_blocked
+    return sorted(rows, key=row_key), sorted(blocked, key=row_key), siblings
 
 
 def line(row):
