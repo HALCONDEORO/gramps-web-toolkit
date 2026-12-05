@@ -68,3 +68,15 @@ gwt-owc chain 'AAAA-BBB:111111111,222222222?cc=999999'
 
 A bad string exits 1 with an error that does not repeat the string. A well-formed reference is not permission
 to open an image: access stays the viewer's.
+
+## gwt-viewmap: a book that is not one chronological series
+
+A viewer book can hold sections that run in different directions: the baptisms from view 1 forward, the marriages from the last view backward. A plain binary search on the views then reads the book backwards. `gwt-viewmap` keeps the dated views already read (a TSV: libro, seccion, vue, ano; a trailing `?` marks a doubtful reading, never an anchor), works out each section's direction, flags the anchors that contradict it, and says which view to open next to reach a year:
+
+```
+gwt-viewmap mapa --lecturas lecturas.tsv
+gwt-viewmap siguiente --lecturas lecturas.tsv --libro LIBRO-INVENTADO --seccion bautismos --ano 1655
+gwt-viewmap alta --lecturas lecturas.tsv --libro LIBRO-INVENTADO --seccion matrimonios --vue 303 --ano 1658 --dudosa
+```
+
+(invented book and views). The next view is the middle of the anchor gap that encloses the year, with the comparison inverted in an inverse section. seccion is bautismos, matrimonios or entierros. Offline.
