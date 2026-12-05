@@ -19,3 +19,4 @@ gwt_warn_death.py | if index is None or not 0 <= index < len(refs): | if index i
 gwt_warn_death.py | if not year: | if False: | a date without a year has no bounds
 gwt_warn.py | out.extend(D.check_deaths(people, parents, lives, args.max_age, find)) | pass | the death checks run in the report
 gwt_warn.py | out.extend(D.check_ages(people, parents, lives, limits, find)) | pass | the age checks run in the report
+gwt_warn_death.py | return later - earlier if later is not None and earlier is not None else None | return 0 | both years are needed to measure an age
