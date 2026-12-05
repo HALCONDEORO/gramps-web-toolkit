@@ -62,3 +62,11 @@ gwt_grandparents.py | if not gf and not gm: | if not gf or not gm: | a couple wi
 gwt_grandparents.py | SIDES = (('paternal', 'pgf', 'pgm', 'father'), ('maternal', 'mgf', 'mgm', 'mother')) | SIDES = (('paternal', 'pgf', 'pgm', 'father'), ('maternal', 'mgf', 'mgm', 'father')) | the maternal grandparents come through the mother
 gwt_grandparents.py | return 1 if got else 0 | return 0 | exit 1 when a couple is listed
 gwt_grandparents.py | g = groups.setdefault((fold(gf), fold(gm)), dict(grandfather=gf, grandmother=gm, grandchildren=[])) | g = groups.setdefault((gf, gm), dict(grandfather=gf, grandmother=gm, grandchildren=[])) | spelling in case or spaces does not split a couple
+gwt_dispensas.py | parentesco(?! espiritual) | parentesco | spiritual kinship is affinity, not consanguinity
+gwt_dispensas.py | (?<!\d)[1-5](?:\.?o\b|\u00ba) | [1-5] | a digit alone, as in a year, is not a degree
+gwt_dispensas.py | second = number(b) if b else None | second = None | a pair of degrees keeps both numbers
+gwt_dispensas.py | for n, row in enumerate(rows, 2): | for n, row in enumerate(rows, 1): | the line number counts the header
+gwt_dispensas.py | start = max(0, (m.start() if m else 0) - 20) | start = 0 | the snippet starts near the kinship word
+gwt_dispensas.py | return 1 if got else 0 | return 0 | exit 1 when a row is listed
+gwt_dispensas.py | if fold(col) in names and row.get(col): | if fold(col) in names: | an empty cell does not identify the act
+gwt_dispensas.py | return ORDINALS.get(key[:1] if key[:1].isdigit() else key) | return ORDINALS.get(key) | 2o and 3o are read as degrees 2 and 3
