@@ -1,0 +1,1 @@
+- gwt-fetch murcia pages: the failed pages get `--page-retries` extra rounds (default 2) with `--retry-wait` seconds between rounds (default 10), because the archive answers 504 at random; pages that never recover are listed and fail the run.
