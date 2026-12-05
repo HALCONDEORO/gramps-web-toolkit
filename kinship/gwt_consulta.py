@@ -3,16 +3,17 @@
 
 Before any search, ask the tree: is this person, couple or act already there? This prints a person's card
 (name, birth and death, parents, spouses, children, and the acts cited on their events), the people who carry
-a surname, or a couple's card, from a `gwt-check` dump. It never touches the server or a site. Possibly
-living people are never listed: only their id, as in gwt-siblings.
+a surname, or two people's cards, from a `gwt-check` dump. It never touches the server or a site. Possibly
+living people are never described: only "ID (posiblemente vivo)", with no events, no year and no relatives,
+as in gwt-siblings.
 
   gwt-consulta --dump dump.json[.gz] --persona I0001 [--json]
   gwt-consulta --dump dump.json[.gz] --apellido Garcia
-  gwt-consulta --dump dump.json[.gz] --pareja I0001 I0002
+  gwt-consulta --dump dump.json[.gz] --pareja I0001 I0002      (the two must share a family in the dump)
 
 Exit 0 when something is found, 1 when nothing matches, 2 on bad input. Standard library only.
 """
-import argparse, json, sys, unicodedata
+import argparse, sys, unicodedata
 from gwt_siblings import Tree, load_dump, year_of
 
 def fold(text):
@@ -66,6 +67,8 @@ class Consulta:
         if person is None:
             return None
         lines = [f'{pid}\t{shown(tree, person)}']
+        if tree.living(person):
+            return lines
         for ref in person.get('event_ref_list', []):
             event = self.events.get(ref.get('ref'))
             if event:
@@ -92,6 +95,16 @@ class Consulta:
                 if other:
                     lines.append(f'\thijo/a\t{other["gramps_id"]}\t{shown(tree, other)}')
         return lines
+
+    def are_spouses(self, one, two):
+        """True when a family of the dump lists both people as its two spouses."""
+        tree = self.tree
+        for family in tree.families.values():
+            spouses = {tree.by_handle.get(family.get('father_handle') or ''),
+                       tree.by_handle.get(family.get('mother_handle') or '')}
+            if {one, two} <= spouses and one != two:
+                return True
+        return False
 
     def by_surname(self, apellido):
         want = fold(apellido)
@@ -120,13 +133,16 @@ def cmd_consulta(args):
     if args.apellido:
         rows = consulta.by_surname(args.apellido)
         for pid, person in rows:
-            birth = tree.birth_year(person) or ''
+            birth = '' if tree.living(person) else (tree.birth_year(person) or '')
             print(f'{pid}\t{shown(tree, person)}\t{birth}')
         print(f'{len(rows)} personas', file=sys.stderr)
         return 0 if rows else 1
     lines1, lines2 = consulta.person_card(args.pareja[0]), consulta.person_card(args.pareja[1])
     if lines1 is None or lines2 is None:
         print('gwt-consulta: uno de los dos no está en el volcado', file=sys.stderr)
+        return 1
+    if not consulta.are_spouses(*args.pareja):
+        print('gwt-consulta: no comparten familia en el volcado; usa --persona con cada uno', file=sys.stderr)
         return 1
     print('\n'.join(lines1))
     print('\n'.join(lines2))
@@ -138,7 +154,6 @@ def main(argv=None):
     ap.add_argument('--persona')
     ap.add_argument('--apellido')
     ap.add_argument('--pareja', nargs=2, metavar=('ID1', 'ID2'))
-    ap.add_argument('--json', action='store_true', help='reserved; prints the same text today')
     args = ap.parse_args(argv)
     chosen = sum(1 for v in (args.persona, args.apellido, args.pareja) if v)
     if chosen != 1:

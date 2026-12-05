@@ -102,6 +102,17 @@ class Consulta(unittest.TestCase):
         self.assertIn('I0007\t(posiblemente vivo)', out)
         self.assertNotIn('Nadie', out)
         self.assertNotIn('Joven', out)
+    def test_living_card_has_no_events_nor_relatives(self):
+        code, out, _ = run(['--dump', self.path, '--persona', 'I0007'])
+        self.assertEqual((code, out), (0, 'I0007\t(posiblemente vivo)\n'))
+    def test_living_surname_row_has_no_year(self):
+        _, out, _ = run(['--dump', self.path, '--apellido', 'garcia'])
+        self.assertIn('I0007\t(posiblemente vivo)\t\n', out)
+        self.assertNotIn('1995', out)
+    def test_pareja_of_strangers_is_refused(self):
+        code, out, err = run(['--dump', self.path, '--pareja', 'I0001', 'I0003'])
+        self.assertEqual((code, out), (1, ''))
+        self.assertIn('no comparten familia', err)
     def test_pareja(self):
         code, out, _ = run(['--dump', self.path, '--pareja', 'I0001', 'I0002'])
         self.assertEqual(code, 0)
