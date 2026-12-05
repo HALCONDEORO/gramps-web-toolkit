@@ -17,12 +17,12 @@ def sheet():
             {'id': 'L1', 'texto': 'El acta nombra a Pedro, hijo de Juan Erbau y de María Sola.',
              'tipo': 'bautismo', 'fecha': '12-03-1711', 'signatura': 'E-depot 999',
              'libro': 'bautismos 1700-1720', 'imagen': 47, 'ark': 'zzzz1111zzzz',
-             'recorte': 'l1.png', 'leyenda': 'Bautismo de Pedro Erbau, 1711',
+             'recorte': 'l1.png', 'leyenda': 'Bautismo de Pedro Erbau, 1711', 'nivel': 'alta',
              'personas': [{'nombre': 'Pedro Erbau', 'fecha': '1711'}]},
             {'id': 'L2', 'texto': 'Tres años después se bautiza una hermana, Ana.',
              'tipo': 'bautismo', 'fecha': '02-07-1714', 'signatura': 'E-depot 999',
              'libro': 'bautismos 1700-1720', 'imagen': 51, 'ark': 'zzzz1111zzzz',
-             'recorte': 'l2.png', 'leyenda': 'Bautismo de Ana Erbau, 1714',
+             'recorte': 'l2.png', 'leyenda': 'Bautismo de Ana Erbau, 1714', 'nivel': 'media',
              'personas': [{'nombre': 'Ana Erbau', 'fecha': '1714'}]},
         ],
     }
@@ -52,7 +52,77 @@ def test_borrador_ok(workdir):
     assert '## Qué se buscaba' in text and '## Qué se leyó' in text and '## Qué se descubrió' in text
     assert '![Bautismo de Pedro Erbau, 1711](recortes/l1.png)' in text
     assert 'imagen 47, ark zzzz1111zzzz. <!-- lectura:L1 -->' in text
+    assert 'Nivel de lectura: alta.' in text
     assert 'E-depot 999, bautismos 1700-1720, imágenes 40-52' in text
+
+
+def test_falta_nivel(workdir):
+    roto = sheet()
+    del roto['descubierto'][0]['nivel']
+    (workdir / 'hallazgo.json').write_text(json.dumps(roto), encoding='utf-8')
+    assert run_borrador(workdir) == 1
+
+
+def test_nivel_invalido(workdir):
+    roto = sheet()
+    roto['descubierto'][0]['nivel'] = 'segura'
+    (workdir / 'hallazgo.json').write_text(json.dumps(roto), encoding='utf-8')
+    assert run_borrador(workdir) == 1
+
+
+def test_texto_libre_con_fecha_tardia(workdir):
+    roto = sheet()
+    roto['descubierto'][0]['texto'] = 'El acta, copiada en 1923, nombra a Pedro.'
+    (workdir / 'hallazgo.json').write_text(json.dumps(roto), encoding='utf-8')
+    assert run_borrador(workdir) == 1
+
+
+def test_buscaba_con_fecha_tardia(workdir):
+    roto = sheet()
+    roto['buscaba'] = 'un tal Pedro Erbau hacia 1910'
+    (workdir / 'hallazgo.json').write_text(json.dumps(roto), encoding='utf-8')
+    assert run_borrador(workdir) == 1
+
+
+def test_indice_ok(workdir):
+    con_indice = sheet()
+    con_indice['indice'] = {'texto': 'El índice del libro lo da como Juan, no como Pedro.',
+                            'leyenda': 'Entrada del índice', 'signatura': 'E-depot 999',
+                            'libro': 'bautismos 1700-1720', 'imagen': 3, 'ark': 'zzzz1111zzzz',
+                            'recorte': 'indice.png'}
+    (workdir / 'recortes' / 'indice.png').write_bytes(b'\x89PNG falso')
+    (workdir / 'hallazgo.json').write_text(json.dumps(con_indice), encoding='utf-8')
+    assert run_borrador(workdir) == 0
+    text = (workdir / 'borrador.md').read_text(encoding='utf-8')
+    assert '## El índice' in text and '![Entrada del índice](recortes/indice.png)' in text
+    assert '<!-- lectura:indice -->' in text
+    assert run_revisar(workdir) == 0
+
+
+def test_indice_sin_recorte(workdir):
+    con_indice = sheet()
+    con_indice['indice'] = {'texto': 'El índice del libro lo da como Juan.',
+                            'leyenda': 'Entrada del índice', 'signatura': 'E-depot 999',
+                            'libro': 'bautismos 1700-1720', 'imagen': 3, 'ark': 'zzzz1111zzzz',
+                            'recorte': 'indice.png'}
+    (workdir / 'hallazgo.json').write_text(json.dumps(con_indice), encoding='utf-8')
+    assert run_borrador(workdir) == 1
+
+
+def test_revisar_indice_sin_imagen(workdir):
+    test_indice_ok(workdir)
+    path = workdir / 'borrador.md'
+    text = path.read_text(encoding='utf-8')
+    path.write_text(text.replace('![Entrada del índice](recortes/indice.png)\n\n', ''),
+                    encoding='utf-8')
+    assert run_revisar(workdir) == 1
+
+
+def test_revisar_texto_editado_con_fecha_tardia(workdir):
+    assert run_borrador(workdir) == 0
+    path = workdir / 'borrador.md'
+    path.write_text(path.read_text(encoding='utf-8') + '\nNota añadida en 1925.\n', encoding='utf-8')
+    assert run_revisar(workdir) == 1
 
 
 def test_falta_recorte(workdir):
