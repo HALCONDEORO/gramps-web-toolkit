@@ -26,7 +26,7 @@ For each sibling it lists what is still to look for and in which open books, wed
 | death, when the sibling has no death or burial | from the wedding (or the birth) to 90 years after the birth |
 | baptism of a child | one year either side of the child's birth |
 
-Restricted and unchecked books that would cover a window are printed apart, as comments (`# cannot be read: ...`), so you can see what the restriction hides. A person born in 1900 or later with no death or burial is taken as living and left out, as is any child like that.
+Restricted books that would cover a window are printed apart (`# cannot be read: ...`), and unchecked ones as `# not proven open: ...`, so you can see what the restriction hides. A person who may be alive is left out, as a sibling and as a child: anyone born in 1900 or later with no death or burial, anyone with no events at all (a redacted person may be anyone, alive included), and anyone marked private with no death or burial and no birth before 1900.
 
 Exit 0 when at least one open book is listed, 1 when no open book can be read for any need, 2 on bad input.
 
