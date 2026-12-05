@@ -49,8 +49,12 @@ gwt_mailcheck.py | if len((current + char).encode('utf-8')) > limit: | if len((c
 gwt_mailcheck.py | f'DTEND;VALUE=DATE:{day + datetime.timedelta(days=1):%Y%m%d}', | f'DTEND;VALUE=DATE:{day:%Y%m%d}', | an all-day event ends the next day
 gwt_mailcheck.py | if args.group and args.ics: | if False: | two output forms at once is an error
 gwt_mailcheck.py | f"{mail.get('to', '')}|{mail.get('subject', '')}|{day}".encode('utf-8')).hexdigest()[:16] | f"{mail.get('to', '')}|{mail.get('subject', '')}|{day}".encode('utf-8')).hexdigest()[:8] | the event id of a mail with no Gmail id is 16 characters
-gwt_mailcheck.py | if not (want_topic or want_ref) or not same_archive(to, mail.get('to', '')): | if not (want_topic or want_ref): | a topic match ignores which archive it was sent to
-gwt_mailcheck.py | return bool(mine & addresses(mail_to)) or bool(archive_domains(want) & archive_domains(mail_to)) | return bool(mine & addresses(mail_to)) | the same organisation domain is not one archive
+gwt_mailcheck.py |         if not (want_topic or want_ref) or not how: |         if not (want_topic or want_ref): | a topic match ignores which archive it was sent to
+gwt_mailcheck.py |     if mine & addresses(mail_to): |     if False: | the same address is the same archive
+gwt_mailcheck.py |     return 'domain' if archive_domains(want) & archive_domains(mail_to) else '' |     return '' | the same organisation domain is one archive
+gwt_mailcheck.py |         if kind == 'topic' and how == 'domain': |         if False and kind == 'topic' and how == 'domain': | the same topic under another address of the domain only warns
+gwt_mailcheck.py |     return bool(found) and found[0][0] in ('same', 'ref', 'topic') |     return bool(found) and found[0][0] in ('same', 'ref', 'topic', 'topic?') | a warned topic never blocks
+gwt_mailcheck.py |     if any(kind == 'topic?' for kind, *_ in found): |     if False: | a warned topic is explained
 gwt_mailcheck.py | for a in addresses(value) if '@' in a} - FREE_MAIL | for a in addresses(value) if '@' in a} | a free mail domain counts as one archive
 gwt_mailcheck.py | 'topic' if want_topic and fold(mail.get('topic', '')) == want_topic else '' | '' | a repeated topic is not reported
 gwt_mailcheck.py | kind = 'ref' if want_ref and fold(mail.get('ref', '')) == want_ref else \ | kind = 'ref' if want_ref else \ | any mail counts as the same reference
