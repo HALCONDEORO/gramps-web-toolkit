@@ -13,6 +13,7 @@ first names with the page where every letter starts. Three commands:
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 import re
 import sys
@@ -65,7 +66,21 @@ def _image(client, url: str):
     return r.content, ctype
 
 
-def _fetch_round(args, client, store, book, pending):
+# The archive also fails without an error status: it serves its "504" notice as an image of exactly this many
+# bytes (field report, 2026-12), an empty body, or a byte-identical copy of the previous page (a permanent gap).
+ERROR_IMAGE_BYTES = 31251
+
+
+def _suspect(data: bytes, prev_md5: str | None) -> str | None:
+    """Why this page body is not a scan, or None when it looks like one."""
+    if len(data) in (0, ERROR_IMAGE_BYTES):
+        return "the archive's error notice or an empty body, not a scan"
+    if prev_md5 is not None and hashlib.md5(data, usedforsecurity=False).hexdigest() == prev_md5:
+        return "byte-identical to the previous page: the archive's way of marking a permanent gap"
+    return None
+
+
+def _fetch_round(args, client, store, book, pending, prev):
     """One pass over the pending pages; the ones that still fail."""
     failed = []
     for n in pending:
@@ -79,6 +94,12 @@ def _fetch_round(args, client, store, book, pending):
             failed.append(n)
             print(f"gwt-fetch: {e}", file=sys.stderr)
             continue
+        why = _suspect(data, prev["md5"])
+        if why:
+            failed.append(n)
+            print(f"gwt-fetch: page {n}: {why}", file=sys.stderr)
+            continue
+        prev["md5"] = hashlib.md5(data, usedforsecurity=False).hexdigest()
         print(store.write(stem, [data], ctype, f"{book} p. {n}", url, url), file=sys.stderr)
     return failed
 
@@ -91,6 +112,7 @@ def run_pages(args, client) -> int:
             print(f"{n}\t{page_url(book, n)}")
         return 0
     store = Store(args.out)
+    prev = {"md5": None}  # the last page this run saved: a byte-identical next page is a gap, not a scan
     wait = getattr(args, "retry_wait", 10.0)
     rounds = 1 + getattr(args, "page_retries", 2)
     pending = list(pages)
@@ -100,7 +122,7 @@ def run_pages(args, client) -> int:
             print(f"gwt-fetch: {len(pending)} page(s) failed; round {round_no + 1} of {rounds} in {wait:.0f}s",
                   file=sys.stderr)
             time.sleep(wait)
-        pending = _fetch_round(args, client, store, book, pending)
+        pending = _fetch_round(args, client, store, book, pending, prev)
         if not pending:
             break
     if pending:
