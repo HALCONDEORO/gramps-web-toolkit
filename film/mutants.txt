@@ -15,3 +15,10 @@ gwt_viewmap.py | if not row['dudosa']: | if row['dudosa']: | a doubtful reading 
 gwt_viewmap.py | year = ano[:4] if ano[:4].isdigit() else '' | year = ano if ano.isdigit() else '' | a date like 1655-03-01 is refused instead of giving its year
 gwt_viewmap.py | mark = '?' if args.dudosa else '' | mark = '' | a doubtful reading is stored as sure
 gwt_viewmap.py | if (way == 'directo' and a2 < a1) or (way == 'inverso' and a2 > a1): | if (way == 'directo' and a2 < a1) or (way == 'inverso' and a2 < a1): | a breaking pair in an inverse section is never flagged
+gwt_viewmap.py | anchors, bad = usable(anchors, way) | bad = [] | a contradictory reading would stay an anchor of siguiente
+gwt_viewmap.py | if args.vue < 1 or not MIN_YEAR <= args.ano <= MAX_YEAR: | if False: | alta would write a vue 0 or an impossible year
+gwt_viewmap.py | MIN_YEAR, MAX_YEAR = 1400, 1950 | MIN_YEAR, MAX_YEAR = 1700, 1950 | alta would reject real 15th and 16th century years
+gwt_viewmap.py | if not args.dudosa and (args.vue, args.ano) in contradictions(anchors, direction(anchors)): | if False: | alta would not warn about a contradicting reading
+gwt_viewmap.py | return out_of_range(anchors, args.ano, low[0]) | return print(low[0]) or 0 | a year after the last reading would give an already-read vue
+gwt_viewmap.py | return out_of_range(anchors, args.ano, high[0]) | return print(high[0]) or 0 | a year before the first reading would give an already-read vue
+gwt_viewmap.py |         return out_of_range(anchors, args.ano, anchors[0][0]) | return print(anchors[0][0]) or 0 | one anchor of another year would give the read vue
