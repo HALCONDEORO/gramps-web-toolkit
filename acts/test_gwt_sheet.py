@@ -44,6 +44,19 @@ class SheetTests(unittest.TestCase):
         _, out, _ = run(HEAD + '5\t9\t1790\tA\tB\t\n6\t2\t1790\tC\tD\t\n')
         self.assertIn('row 3\tact-order', out)
 
+    def test_act_order_new_year_restarts(self):
+        _, out, _ = run(HEAD + '5\t90\t1790\tA\tB\t\n6\t1\t1791\tC\tD\t\n')
+        self.assertNotIn('act-order', out)
+
+    def test_act_order_no_year_not_compared(self):
+        _, out, _ = run(HEAD + '5\t90\t1790\tA\tB\t\n6\t1\t\tC\tD\t\n')
+        self.assertNotIn('act-order', out)
+
+    def test_semicolon_and_comma(self):
+        code, out, _ = run('imagen;acta;fecha;novio;novia\n5;1;1790;A, el mozo;B\n')
+        self.assertEqual((code, out), (0, ''))
+        self.assertEqual(run('imagen,acta,fecha,novio,novia\n5,1,,A,B\n')[0], 1)
+
     def test_act_order_same_image_ok(self):
         _, out, _ = run(HEAD + '5\t9\t1790\tA\tB\t\n5\t2\t1790\tC\tD\t\n')
         self.assertNotIn('act-order', out)
