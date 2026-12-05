@@ -53,7 +53,6 @@ nav = [
       { gwt-ledger = "ledger.md" },
       { gwt-rank = "rank.md" },
       { gwt-fetch = "fetch.md" },
-      { "Rodeos" = "rodeos.md" },
       { gwt-mh = "myheritage.md" },
       { gwt-read = "read.md" },
       { "gwt-read sources" = "sources/index.md" },
