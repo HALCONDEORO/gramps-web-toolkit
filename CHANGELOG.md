@@ -14,6 +14,7 @@ Every release has a **Change lists** heading. It names each change that makes a 
 
 ### Added
 
+- `gwt-mailcheck check|row --topic T [--ref R]` also stops a mail to an archive you already wrote to about the same topic or reference, even when the subject or the address changed (the same address or organisation domain counts as one archive; free mail domains never do). `row` adds tema and referencia columns. Only metadata is compared. Offline.
 - `gwt-dispensas --rows acts.tsv` finds the dispensations and kinship impediments written in a sheet of transcribed acts (consanguinity, affinity, dispensation, impediment) with their degrees ("tercero con cuarto", "2o", "2º") and a snippet, to point at a shared ancestor. Offline.
 - `gwt-report naming-pattern DUMP --root ID` checks the first-son and first-daughter naming custom for the couples of deceased direct ancestors: for each of the four grandparent slots it says match, miss, or the given name to search when the grandparent is not in the tree. A hint for where to look, not evidence. Offline and read-only.
 - `gwt-grandparents --rows acts.tsv` reads baptism rows that name the grandparents and lists each grandparent couple once, with the grandchildren that name it and a window of years in which to look for its marriage (before the earliest grandchild baptism minus 15 years, 45 years wide by default). `gwt-sponsors` rows also accept the four grandparent columns. Offline.
