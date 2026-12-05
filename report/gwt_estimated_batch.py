@@ -20,17 +20,18 @@ def gid(item):
 
 
 def event_ids(T, people, types):
-    return [gid(e) for p in people for e, y in E.own_events(T, p) if y and kind_of(e) in types]
+    found = [(y, gid(e)) for p in people for e, y in E.own_events(T, p) if y and kind_of(e) in types]
+    return [i for _, i in sorted(found)]
 
 
 def marriage_ids(T, person):
-    out = []
+    found = []
     for fh in person.get('family_list') or []:
         for ref in (T['families'].get(fh) or {}).get('event_ref_list') or []:
             event = T['events'].get(ref.get('ref'))
             if event and kind_of(event) == 'Marriage' and R.year_of(event):
-                out.append(gid(event))
-    return out
+                found.append((R.year_of(event), gid(event)))
+    return [i for _, i in sorted(found)]
 
 
 def sources(T, person, rule):
@@ -42,7 +43,8 @@ def sources(T, person, rule):
            'child-25': lambda: event_ids(T, E.children(T, person), born),
            'parents-30': lambda: event_ids(T, E.parents(T, person), ('Birth',)),
            'marriage-25': lambda: marriage_ids(T, person)}
-    return sorted(ids.get(rule, lambda: event_ids(T, [person], tuple(kind_of(e) for e, y in E.own_events(T, person) if y)))())
+    anything = tuple(kind_of(e) for e, y in E.own_events(T, person) if y)
+    return ids.get(rule, lambda: event_ids(T, [person], anything))()
 
 
 def conflict(T, person, year):

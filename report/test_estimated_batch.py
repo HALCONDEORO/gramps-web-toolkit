@@ -33,6 +33,14 @@ class Batch(unittest.TestCase):
         self.assertEqual((r['birth_year'], r['rule'], r['confidence']), (1805, 'child-25', 'low'))
         self.assertEqual((r['range'], r['sources']), ([1798, 1812], ['kb']))
 
+    def test_the_first_source_is_the_earliest_event_that_gave_the_year(self):
+        t = Tree()
+        t.ev('a', 'Residence', 1744, True)
+        t.ev('b', 'Residence', 1740, True)
+        t.person('x', ['a', 'b'])
+        r = row_of(t)
+        self.assertEqual((r['birth_year'], r['sources']), (1715, ['b', 'a']))
+
     def test_a_baptism_beats_the_child_and_is_high(self):
         r = row_of(tree(with_baptism=1802))
         self.assertEqual((r['rule'], r['birth_year'], r['confidence'], r['range']), ('baptism', 1802, 'high', [1802, 1803]))
