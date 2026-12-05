@@ -10,3 +10,4 @@ gwt_estimated_batch.py | 'child-25': ('low', 7, 7) | 'child-25': ('medium', 7, 7
 gwt_estimated_batch.py | 'baptism': ('high', 0, 1) | 'baptism': ('high', 1, 1) | a baptism range starts at the baptism year
 gwt_estimated_batch.py | def csv_batches(rows, size=40): | def csv_batches(rows, size=41): | batches hold at most 40 rows
 gwt_estimated_batch.py | and e.get('citation_list')] | and not e.get('citation_list')] | only a cited death counts
+gwt_estimated_batch.py | mid = {(len(found) - 1) // 2, len(found) // 2} | mid = {len(found) // 2} | an even count uses both middle events
