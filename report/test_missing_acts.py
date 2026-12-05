@@ -19,7 +19,7 @@ def tree(f_events=('fb', 'fd'), g_events=('gb', 'gd'), marriage_cited=True, priv
     t.ev('gd', 'Death', 1900)
     t.ev('mk', 'Marriage', 1895, marriage_cited)
     t.person('r', ['rb'], parents=['fr'])
-    t.person('f', [e for e in f_events], families=['fr'], parents=['fg'])
+    t.person('f', list(f_events), families=['fr'], parents=['fg'])
     t.person('m', ['fd'], families=['fr'])
     t.person('g', list(g_events), families=['fg'])
     t.person('h', ['fd'], families=['fg'])
