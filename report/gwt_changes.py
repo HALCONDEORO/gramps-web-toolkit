@@ -35,13 +35,18 @@ def ids(T, handles):
     return sorted(T['people'][h].get('gramps_id', h) for h in handles)
 
 
+def deceased(T, handles):
+    return [h for h in handles if E.known_deceased(T, T['people'][h], dict(birth={}))]
+
+
 def report(old, new):
     a, b = set(old['people']), set(new['people'])
-    added = [h for h in b - a if E.known_deceased(new, new['people'][h], dict(birth={}))]
-    return dict(schema_version=1, scope='changes between two dumps; ids only, no names, living people only counted',
+    added, removed = deceased(new, b - a), deceased(old, a - b)
+    return dict(schema_version=1, scope='changes between two dumps; ids only, no names, people who could be living only counted',
                 counts={kind: counts(old, new, kind) for kind in R.CLASSES.values()},
                 people_added_deceased=ids(new, added), people_added_other=len(b - a) - len(added),
-                people_removed=ids(old, a - b), year_moves=year_moves(old, new))
+                people_removed=ids(old, removed), people_removed_other=len(a - b) - len(removed),
+                year_moves=year_moves(old, new))
 
 
 def run(args):
