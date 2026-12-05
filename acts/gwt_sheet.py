@@ -2,7 +2,7 @@
 """gwt-sheet: check a marriage transcription sheet offline, before it is used.
 
 A reader of a marriage book fills one row per act. This checks the rows and finds the repeats. It reads a
-CSV or TSV; it never writes a tree and never fetches anything.
+CSV, TSV or semicolon-separated file; it never writes a tree and never fetches anything.
 
   gwt-sheet check SHEET [--json]
 
@@ -16,7 +16,8 @@ Findings, one line each, by row number (the header is row 1):
   confianza    the value is not alta, media or baja
   repeat-act   two rows with the same image and act number
   repeat-pair  two rows with the same groom, bride and year (a repeat of the same act, or a homonym couple)
-  act-order    an act number is lower than the one before it on a later image
+  act-order    an act number is lower than the one before it on a later image, in the same year
+               (numbering restarts each year, so a row with another or no year is not compared)
 
 Exit 0 when there is nothing to report, 1 when there are findings, 2 when the file cannot be read or has
 none of the required columns.
@@ -39,7 +40,7 @@ def read_rows(path):
     with open(path, encoding='utf-8-sig', newline='') as fh:  # skipcq: PTC-W6004
         head = fh.readline()
         fh.seek(0)
-        delim = '\t' if head.count('\t') >= head.count(',') else ','
+        delim = max('\t;,', key=head.count)
         reader = csv.reader(fh, delimiter=delim)
         names = [fold(h).replace(' ', '_') for h in next(reader, [])]
         if not set(REQUIRED) & set(names):
@@ -92,12 +93,13 @@ def repeats(rows):
 def order_findings(rows):
     out, last = [], None
     for n, row in rows:
-        img, act = number_of(row.get('imagen')), number_of(row.get('acta'))
-        if img is None or act is None:
+        img, act, year = number_of(row.get('imagen')), number_of(row.get('acta')), year_of(row.get('fecha'))
+        if img is None or act is None or year is None:
+            last = None
             continue
-        if last and img > last[0] and act < last[1]:
+        if last and year == last[2] and img > last[0] and act < last[1]:
             out.append((n, 'act-order', f'act {act} after act {last[1]} on an earlier image'))
-        last = (img, act)
+        last = (img, act, year)
     return out
 
 
