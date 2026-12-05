@@ -16,8 +16,10 @@ comprobado_fecha may be left out, tipo_restriccion may be empty).
 `anos` holds one or more year ranges ("1781-1863 (con lagunas)", "1767-1866 y 1893-1955"). A row is RESTRICTED
 when its acceso starts with "restringido", open when it starts with "abierto", and unknown otherwise ("sin
 comprobar"): the detail is in tipo_restriccion. --pueblo matches without case or accents, --tipo matches the
-start of the kind, --year keeps the rows whose ranges hold it. Exit 1 when a restricted row matches, 0 when
-none does, 2 on bad input. Standard library only.
+start of the kind, --year keeps the rows whose ranges hold it, and also the rows whose years cannot be read
+("s.f.", "1790 a 1850"), marked YEARS-UNREADABLE: they may hold the year. Exit 1 when a restricted row
+matches, 0 when none does (rows that are only UNKNOWN or open give 0, and a note on stderr counts the unknown
+ones: 0 is "no known restriction", not "open"), 2 on bad input. Standard library only.
 """
 import argparse, csv, json, re, sys, unicodedata
 
@@ -64,7 +66,8 @@ def select(rows, pueblo, tipo, year):
             continue
         if tipo and not fold(row.get('tipo_libro')).startswith(fold(tipo)):
             continue
-        if year and not any(a <= year <= b for a, b in years_of(row)):
+        ranges = years_of(row)
+        if year and ranges and not any(a <= year <= b for a, b in ranges):
             continue
         out.append(row)
     return out
@@ -75,14 +78,15 @@ def ranked(rows):
                                        fold(r.get('tipo_libro')), years_of(r) or [(0, 0)]))
 
 
-def line(row):
+def line(row, year=None):
+    mark = ('YEARS-UNREADABLE',) if year and not years_of(row) else ()
     return '\t'.join((row.get('pueblo', ''), row.get('parroquia', ''), row.get('tipo_libro', ''),
                       row.get('anos', ''), row.get('pelicula', ''), row.get('dgs', ''),
-                      status_of(row).upper(), (row.get('tipo_restriccion') or '').strip()))
+                      status_of(row).upper(), (row.get('tipo_restriccion') or '').strip()) + mark)
 
 
-def entry(row):
-    return dict(pueblo=row.get('pueblo', ''), parroquia=row.get('parroquia', ''), tipo=row.get('tipo_libro', ''),
+def entry(row, year=None):
+    return dict(years_unreadable=bool(year and not years_of(row)), pueblo=row.get('pueblo', ''), parroquia=row.get('parroquia', ''), tipo=row.get('tipo_libro', ''),
                 anos=row.get('anos', ''), pelicula=row.get('pelicula', ''), dgs=row.get('dgs', ''),
                 acceso=row.get('acceso', ''), status=status_of(row),
                 restriccion=(row.get('tipo_restriccion') or '').strip(),
@@ -104,11 +108,16 @@ def main(argv=None):
         return 2
     found = ranked(select(rows, args.pueblo, args.tipo, args.year))
     if args.json:
-        print(json.dumps([entry(r) for r in found], ensure_ascii=False, indent=1))
+        print(json.dumps([entry(r, args.year) for r in found], ensure_ascii=False, indent=1))
     else:
         for row in found:
-            print(line(row))
-    return 1 if any(status_of(r) == 'restricted' for r in found) else 0
+            print(line(row, args.year))
+    if any(status_of(r) == 'restricted' for r in found):
+        return 1
+    unknown = sum(status_of(r) == 'unknown' for r in found)
+    if unknown:
+        print(f'gwt-fsrestrict: {unknown} unknown row(s): not checked, so exit 0 means no known restriction', file=sys.stderr)
+    return 0
 
 
 if __name__ == '__main__':

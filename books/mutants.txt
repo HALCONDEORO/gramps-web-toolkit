@@ -61,5 +61,8 @@ gwt_fsrestrict.py | if int(a) <= int(b) | if int(a) < int(b) | a one-year range 
 gwt_fsrestrict.py | if tipo and not fold(row.get('tipo_libro')).startswith(fold(tipo)): | if tipo and fold(row.get('tipo_libro')).startswith(fold(tipo)): | the kind matches its start
 gwt_fsrestrict.py | a <= year <= b | a < year < b | a year on the edge of a range is inside it
 gwt_fsrestrict.py | if pueblo and fold(row.get('pueblo')) != fold(pueblo): | if pueblo and fold(row.get('pueblo')) == fold(pueblo): | the town filter keeps its own town
-gwt_fsrestrict.py | return 1 if any(status_of(r) == 'restricted' for r in found) else 0 | return 0 | exit 1 when a needed source is restricted
+gwt_fsrestrict.py | if any(status_of(r) == 'restricted' for r in found): | if False: | exit 1 when a restricted row matches
 gwt_fsrestrict.py | STATUS_ORDER[status_of(r)] | STATUS_ORDER['open'] | restricted rows come first
+gwt_fsrestrict.py | if year and ranges and not any(a <= year <= b for a, b in ranges): | if year and not any(a <= year <= b for a, b in ranges): | a row with unreadable years is dropped by --year
+gwt_fsrestrict.py | mark = ('YEARS-UNREADABLE',) if year and not years_of(row) else () | mark = () | an unreadable-years row is not marked
+gwt_fsrestrict.py | if unknown: | if False: | only unknown rows exit 0 without a note
