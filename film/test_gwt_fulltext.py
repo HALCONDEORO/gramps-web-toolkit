@@ -100,7 +100,7 @@ class ScanTest(unittest.TestCase):
         self.assertEqual(hits[0][0], 3)
 
     def test_case_does_not_matter_for_exact(self):
-        self.assertEqual(F.scan(['TEBAR'], ['dobar'], 0.75)[0][1], 'exact')
+        self.assertEqual(F.scan(['DOBAR'], ['dobar'], 0.75)[0][1], 'exact')
 
     def test_accented_names_are_words(self):
         self.assertEqual(F.scan(['Josefa Marlén'], ['Marlén'], 0.75)[0][1], 'exact')
