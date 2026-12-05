@@ -28,7 +28,10 @@ RANK = {'direct': 0, 'blocked': 1, 'collateral': 2, 'sweep': 3}
 
 
 def state_path(args):
-    return os.path.join(args.dir or os.environ.get('GWT_LEASES') or './leases', 'leases.json')
+    folder = args.dir
+    if not folder:
+        folder = os.environ.get('GWT_LEASES', './leases')
+    return os.path.join(folder, 'leases.json')
 
 
 @contextlib.contextmanager
@@ -124,7 +127,7 @@ def cmd_pause(args, now):
     return emit(args, 0, {'decision': 'paused', 'until': until})
 
 
-def cmd_resume(args, now):
+def cmd_resume(args, _now):
     with locked(state_path(args)) as state:
         state['pause_until'] = 0
     return emit(args, 0, {'decision': 'resumed'})
@@ -143,7 +146,7 @@ def cmd_status(args, now):
         print(json.dumps(out, indent=1))
     else:
         print(f"seats {len(out['seats'])}/{SEATS} waiters {len(out['waiters'])}"
-              + (f" PAUSED" if out['paused_until'] else ''))
+              + (' PAUSED' if out['paused_until'] else ''))
         for s in out['seats']:
             print(f"  seat {s['lane']} {s['priority']} {s['left']}s left" + (' YIELD' if s['yield'] else ''))
         for w in out['waiters']:
