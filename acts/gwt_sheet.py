@@ -121,7 +121,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
     try:
         rows = read_rows(args.sheet)
-    except (OSError, ValueError, UnicodeDecodeError) as e:
+    except (OSError, ValueError) as e:  # UnicodeDecodeError is a ValueError
         print(f'gwt-sheet: {e}', file=sys.stderr)
         return 2
     found = check(rows)
