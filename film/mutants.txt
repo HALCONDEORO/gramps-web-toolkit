@@ -7,3 +7,11 @@ gwt_film.py | if not text.isdigit() or int(text) < 1: | if not text.isdigit() or
 gwt_film.py | if side not in SIDES: | if False: | only r and v are taken as a side, so a typo cannot anchor the wrong page order
 gwt_film.py | return 1 if missing else 0 | return 0 | arks exits 1 when an image has no reference in the map
 gwt_film.py | if n < 1: | if n < -999: | an image below 1 is refused
+gwt_viewmap.py | return 'directo' if ups >= downs else 'inverso' | return 'inverso' if ups >= downs else 'directo' | every section's direction is read backwards
+gwt_viewmap.py | ahead = (ano >= year) if way == 'directo' else (ano <= year) | ahead = (ano >= year) if way == 'directo' else (ano >= year) | the bracket of an inverse section is searched as a direct one
+gwt_viewmap.py | print((low[0] + high[0]) // 2) | print((low[0] + high[0]) // 3) | the next view is not the middle of the gap
+gwt_viewmap.py | if high[0] - low[0] <= 1: | if high[0] - low[0] <= 0: | a year between two adjacent views is offered another view
+gwt_viewmap.py | if not row['dudosa']: | if row['dudosa']: | a doubtful reading becomes an anchor and the sure ones are dropped
+gwt_viewmap.py | year = ano[:4] if ano[:4].isdigit() else '' | year = ano if ano.isdigit() else '' | a date like 1655-03-01 is refused instead of giving its year
+gwt_viewmap.py | mark = '?' if args.dudosa else '' | mark = '' | a doubtful reading is stored as sure
+gwt_viewmap.py | if (way == 'directo' and a2 < a1) or (way == 'inverso' and a2 > a1): | if (way == 'directo' and a2 < a1) or (way == 'inverso' and a2 < a1): | a breaking pair in an inverse section is never flagged
