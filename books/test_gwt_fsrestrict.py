@@ -13,7 +13,8 @@ ROWS = [
 ]
 
 
-def write(rows=ROWS, header=HEADER):
+def write(rows=None, header=HEADER):
+    rows = ROWS if rows is None else rows
     p = os.path.join(tempfile.mkdtemp(), 'fs.csv')
     with open(p, 'w', encoding='utf-8') as f:
         f.write(header + '\n'.join(rows) + '\n')
@@ -50,14 +51,14 @@ def test_a_second_range_after_an_y_counts():
 
 
 def test_accents_and_case_do_not_matter_in_the_town():
-    code, out, _ = run('--registro', write(), '--pueblo', 'villaverde', '--tipo', 'bautismos', '--year', '1750')
+    code, _, _ = run('--registro', write(), '--pueblo', 'villaverde', '--tipo', 'bautismos', '--year', '1750')
     assert code == 1
 
 
 def test_the_kind_matches_its_start_only():
     code, out, _ = run('--registro', write(), '--tipo', 'Matrimonios', '--pueblo', 'Alqueria')
     assert 'desordenados' in out
-    code, out, _ = run('--registro', write(), '--tipo', 'Bautismos')
+    _, out, _ = run('--registro', write(), '--tipo', 'Bautismos')
     assert 'Matrimonios' not in out
 
 
