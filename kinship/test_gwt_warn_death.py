@@ -68,21 +68,131 @@ class ParentDeathTest(unittest.TestCase):
         self.assertEqual(codes(rows), [('born-after-parent-death', 'K')])
         self.assertIn('father F died 1828', rows[0][4])
 
+
+
+def dated(data, gid, kind, year, modifier, end=0):
+    """The birth or death event of a person given a modifier: 1 before, 2 after, 3 about, 4 range, 5 span."""
+    objects = data['objects']
+    person = next(p for p in objects['people'] if p['gramps_id'] == gid)
+    ref = 'e' + gid if kind == 'birth' else 'd' + gid
+    event = next(e for e in objects['events'] if e['handle'] == ref)
+    event['date'] = {'dateval': [1, 1, year, False] + ([1, 1, end, False] if end else []), 'modifier': modifier}
+    return person
+
+
+class ModifierTest(unittest.TestCase):
+    def test_a_death_after_a_year_is_only_a_lower_bound_for_a_birth_check(self):
+        data = family({'M': 1800})
+        dated(data, 'M', 'death', 1778, 2)
+        self.assertEqual(codes(run(data)[1]), [])
+
+    def test_a_death_before_a_year_is_an_upper_bound_and_an_error(self):
+        data = family({'M': 1800})
+        dated(data, 'M', 'death', 1820, 1)
+        self.assertEqual(codes(run(data)[1]), [('born-after-parent-death', 'K')])
+        self.assertEqual(run(data)[1][0][0], 'error')
+
+    def test_an_after_death_cannot_show_death_before_birth(self):
+        data = family({'K': 1900})
+        dated(data, 'K', 'death', 1800, 2)
+        self.assertEqual(codes(run(data)[1]), [])
+
+    def test_a_before_death_can_show_death_before_birth(self):
+        data = family({'K': 1900})
+        dated(data, 'K', 'death', 1800, 1)
+        self.assertEqual(codes(run(data)[1]), [('death-before-birth', 'K')])
+
+    def test_an_about_death_makes_a_warning_not_an_error(self):
+        data = family({'M': 1820})
+        dated(data, 'M', 'death', 1820, 3)
+        rows = run(data)[1]
+        self.assertEqual((rows[0][0], rows[0][1]), ('warn', 'born-after-parent-death'))
+
+    def test_a_span_death_makes_a_warning_and_uses_its_end_year(self):
+        data = family({'M': 1820})
+        dated(data, 'M', 'death', 1815, 5, 1820)
+        rows = run(data)[1]
+        self.assertEqual((rows[0][0], rows[0][1]), ('warn', 'born-after-parent-death'))
+        self.assertIn('1815-1820', rows[0][4])
+
+    def test_a_range_death_that_could_still_follow_the_birth_is_quiet(self):
+        data = family({'M': 1820})
+        dated(data, 'M', 'death', 1815, 4, 1835)
+        self.assertEqual(codes(run(data)[1]), [])
+
+    def test_an_about_birth_makes_the_finding_a_warning(self):
+        data = family({'M': 1820})
+        dated(data, 'K', 'birth', 1830, 3)
+        rows = run(data)[1]
+        self.assertEqual((rows[0][0], rows[0][1]), ('warn', 'born-after-parent-death'))
+
+    def test_a_before_birth_is_no_lower_bound(self):
+        data = family({'M': 1820})
+        dated(data, 'K', 'birth', 1830, 1)
+        self.assertEqual(codes(run(data)[1]), [])
+
+    def test_an_after_birth_is_a_lower_bound_so_the_finding_stands(self):
+        data = family({'M': 1820})
+        dated(data, 'K', 'birth', 1830, 2)
+        self.assertEqual(codes(run(data)[1]), [('born-after-parent-death', 'K')])
+
+    def test_a_before_death_is_no_lower_bound_for_a_long_life(self):
+        data = family({'F': 1920})
+        dated(data, 'F', 'death', 1920, 1)
+        self.assertEqual(codes(run(data)[1]), [])
+
+    def test_an_after_death_is_a_lower_bound_for_a_long_life(self):
+        data = family({'F': 1920})
+        dated(data, 'F', 'death', 1920, 2)
+        self.assertEqual(codes(run(data)[1]), [('life-too-long', 'F')])
+
+    def test_a_before_birth_is_an_upper_bound_for_a_long_life(self):
+        data = family({'F': 1920})
+        dated(data, 'F', 'birth', 1800, 1)
+        self.assertEqual(codes(run(data)[1]), [('life-too-long', 'F')])
+
+    def test_an_after_birth_is_no_upper_bound_for_a_long_life(self):
+        data = family({'F': 1920})
+        dated(data, 'F', 'birth', 1800, 2)
+        self.assertEqual(codes(run(data)[1]), [])
+
+    def test_a_birth_before_a_parent_with_an_after_date_is_not_an_error(self):
+        data = family({}, born=(1850, 1805, 1830))
+        dated(data, 'F', 'birth', 1850, 2)
+        self.assertEqual(codes(run(data)[1]), [('born-before-parent', 'K')])
+        self.assertEqual(run(data)[1][0][0], 'error')
+        data = family({}, born=(1850, 1805, 1830))
+        dated(data, 'F', 'birth', 1850, 1)
+        self.assertEqual(codes(run(data)[1]), [])
+
+    def test_an_about_parent_birth_before_the_child_is_a_warning(self):
+        data = family({}, born=(1850, 1805, 1830))
+        dated(data, 'F', 'birth', 1850, 3)
+        rows = run(data)[1]
+        self.assertEqual((rows[0][0], rows[0][1]), ('warn', 'born-before-parent'))
+
+    def test_bounds_of_a_date_without_a_year(self):
+        self.assertEqual(D.bounds({'dateval': [1, 1, 0, False], 'modifier': 0}), (None, None, False))
+        self.assertEqual(D.bounds(None), (None, None, False))
+
+    def test_a_text_only_date_has_no_bounds(self):
+        self.assertEqual(D.bounds({'dateval': [0, 0, 0, False], 'modifier': 6}), (None, None, False))
+
+
+class LivesTest(unittest.TestCase):
+    def test_life_bounds_read_both_events(self):
+        got = D.life_bounds(family({'F': 1870})['objects'])
+        self.assertEqual(got['F'], {'birth': (1800, 1800, False), 'death': (1870, 1870, False)})
+
     def test_a_death_index_outside_the_events_is_ignored(self):
         data = family({})
         data['objects']['people'][0]['death_ref_index'] = 7
-        self.assertEqual(D.death_years(data['objects']), {})
+        self.assertEqual(D.life_bounds(data['objects'])['F']['death'], (None, None, False))
 
-
-class YearsTest(unittest.TestCase):
-    def test_death_years_reads_only_death_events(self):
+    def test_a_negative_index_is_no_event(self):
         data = family({'F': 1870})
-        self.assertEqual(D.death_years(data['objects']), {'F': 1870})
-
-    def test_a_dateval_without_a_year_is_skipped(self):
-        data = family({'F': 1870})
-        data['objects']['events'][-1]['date']['dateval'] = [1, 1, 0, False]
-        self.assertEqual(D.death_years(data['objects']), {})
+        data['objects']['people'][0]['death_ref_index'] = -1
+        self.assertEqual(D.life_bounds(data['objects'])['F']['death'], (None, None, False))
 
 
 if __name__ == '__main__':

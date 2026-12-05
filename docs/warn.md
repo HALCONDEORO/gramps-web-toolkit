@@ -21,4 +21,6 @@ gwt-warn check tree.json --csv --years 3 --max-mother 48
 
 Limits (inclusive, in years): mother 14 to 50, father 14 to 80; change them with `--min-mother`, `--max-mother`, `--min-father`, `--max-father`. `--max-age` (105) is the longest life before a warning. `--years` (2) is the birth-year gap for a duplicate. A person with no birth year is never judged, and a name of one word is never compared. Only birth relations are followed.
 
+Dates are read with their Gramps modifier. "After 1778" is only a lower bound and "before 1778" only an upper bound, so a finding needs the bound that proves it; "about", a range or a span makes the finding a warning, never an error. This applies to every rule that compares years, birth years included.
+
 Output is one line per finding (or CSV: severity, code, id, name, detail) and a count on stderr. Exit code 1 when there are errors, 0 otherwise, 2 for a file that is not a dump.
