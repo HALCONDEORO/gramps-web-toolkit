@@ -161,15 +161,16 @@ def main(argv=None):
         parser.print_help()
         return 0
     commands = {'pascua': cmd_pascua, 'movil': cmd_movil, 'dia': cmd_dia}
-    run = commands.get(fold(args.cmd))
+    key = fold(args.cmd)
+    run = commands.get(key)
     if run is None:
         print('comando desconocido: pascua, movil o dia', file=sys.stderr)
         return 2
-    if args.cmd == 'pascua' and len(args.args) == 1:
+    if key == 'pascua' and len(args.args) == 1:
         args.year = args.args[0]
-    elif args.cmd == 'movil' and len(args.args) == 2:
+    elif key == 'movil' and len(args.args) == 2:
         args.fiesta, args.year = args.args
-    elif args.cmd == 'dia' and len(args.args) == 1:
+    elif key == 'dia' and len(args.args) == 1:
         args.fecha = args.args[0]
     else:
         print('uso: pascua AÑO | movil FIESTA AÑO | dia AAAA-MM-DD', file=sys.stderr)
