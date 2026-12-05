@@ -32,4 +32,6 @@ Exit 0 when at least one open book is listed, 1 when no open book can be read fo
 
 ## Limits
 
+Residual: a person with events but no birth, no death or burial, and no private mark is taken as dead and listed (in the real tree of 2026-12-04 that was 9 people of 4372). If one of them is alive, say so in the tree (a private mark) and they drop out.
+
 A row is a place to look, not a finding: a wedding found there names parents only once the act is read and the person is shown to be the sibling. Other people's trees are clues. A homonym of the sibling in the same book is possible. The windows are ranges, not dates.
