@@ -65,9 +65,9 @@ def cmd_image(args):
 
 def cmd_halves(args):
     got = halves(args.width, args.height, args.target)
-    print('left\t%d %d %d %d' % got['left'])
-    print('right\t%d %d %d %d' % got['right'])
-    print('size\t%d %d' % got['size'])
+    print('left\t' + ' '.join(str(n) for n in got['left']))
+    print('right\t' + ' '.join(str(n) for n in got['right']))
+    print(f"size\t{got['size'][0]} {got['size'][1]}")
     return 0
 
 
