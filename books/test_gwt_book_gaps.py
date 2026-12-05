@@ -12,7 +12,8 @@ ROWS = [
 ]
 
 
-def sheet(rows=ROWS, header=HEADER):
+def sheet(rows=None, header=HEADER):
+    rows = ROWS if rows is None else rows
     p = os.path.join(tempfile.mkdtemp(), 'b.tsv')
     with open(p, 'w', encoding='utf-8') as f:
         f.write(header + ''.join('\t'.join(r) + '\n' for r in rows))
