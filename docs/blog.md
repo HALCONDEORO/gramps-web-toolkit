@@ -16,17 +16,18 @@ One JSON object with four blocks:
 - `titulo`: the draft title.
 - `buscaba`: what was looked for, in a sentence.
 - `leido`: the sources read, each with `signatura` (shelf mark), `libro`, `imagenes` (the image span read) and `ark`.
-- `descubierto`: the readings. Each reading carries `id` (unique in the sheet), `texto`, `tipo` (baptism, marriage, burial...), `fecha`, the citation (`signatura`, `libro`, `imagen`, `ark`), `recorte` (the crop's file name in the crops directory), `leyenda` (the caption) and `personas`: the people it names, each with `nombre` and `fecha`.
+- `descubierto`: the readings. Each reading carries `id` (unique in the sheet), `texto`, `tipo` (baptism, marriage, burial...), `fecha`, `nivel` (the level of reading: `alta`, `media` or `baja`), the citation (`signatura`, `libro`, `imagen`, `ark`), `recorte` (the crop's file name in the crops directory), `leyenda` (the caption) and `personas`: the people it names, each with `nombre` and `fecha`.
+- `indice` (optional): the index entry's crop, for the stories where the index and the act disagree. Same citation rules as a reading: `texto`, `leyenda`, `signatura`, `libro`, `imagen`, `ark`, `recorte`.
 
 ## The rules it enforces
 
 - Every reading has its crop: the file named in `recorte` exists in the crops directory, and the citation carries ark, image and shelf mark. A caption that cites a reading without its crop stops the draft, by design.
-- Privacy filter, the strictest of both: no date past the threshold (default `1900`, set with `--umbral`) on a named person or on a reading, and nobody on the living list (`--vivos`, one name per line; accents and case do not matter). When the filter fires it says which reading and which person, and no draft is written.
+- Privacy filter, the strictest of both: no date past the threshold (default `1900`, set with `--umbral`) anywhere — a named person, a reading's date, or the free text of any block (`buscaba`, `texto`, `leyenda`) — and nobody on the living list (`--vivos`, one name per line; accents and case do not matter). When the filter fires it says which reading and which date, and no draft is written.
 - The draft starts with a **BORRADOR** banner: do not publish without Marco's OK.
-- `revisar` checks the edited draft still carries every reading's crop and its `<!-- lectura:ID -->` marker, and no marker the sheet does not know, plus all the rules above.
+- `revisar` checks the edited draft still carries every reading's crop and its `<!-- lectura:ID -->` marker, no marker the sheet does not know, and no date past the threshold added while editing, plus all the rules above.
 
 ## The draft
 
-Markdown with the three fixed sections ("Qué se buscaba", "Qué se leyó", "Qué se descubrió"), each reading as a paragraph, its crop as an image with its caption, and a citation line ending in the reading marker. Show it to Marco as a private Instinct page marked BORRADOR; the text around the findings is the agent's to write.
+Markdown with the fixed sections ("Qué se buscaba", "Qué se leyó", "Qué se descubrió", and "El índice" when the sheet carries an index entry), each reading as a paragraph, its crop as an image with its caption, and a citation line with its level of reading, ending in the reading marker. Show it to Marco as a private Instinct page marked BORRADOR; the text around the findings is the agent's to write.
 
 Examples in the tests use an invented register and invented people.
