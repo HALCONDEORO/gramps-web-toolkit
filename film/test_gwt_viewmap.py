@@ -41,12 +41,12 @@ class Viewmap(unittest.TestCase):
         self.assertIn('LIBRO-INVENTADO\tmatrimonios\tinverso\t4 anclas', out)
         self.assertIn('OTRO-LIBRO\tentierros\tsin direccion\t1 anclas', out)
     def test_doubtful_is_no_anchor(self):
-        code, out = run(['mapa', '--lecturas', self.tmp.name])
+        _, out = run(['mapa', '--lecturas', self.tmp.name])
         self.assertNotIn('v100=', out)
     def test_contradiction_listed(self):
         with open(self.tmp.name, 'a') as fh:
             fh.write('LIBRO-INVENTADO\tbautismos\t100\t1700\n')
-        code, out = run(['mapa', '--lecturas', self.tmp.name])
+        _, out = run(['mapa', '--lecturas', self.tmp.name])
         self.assertIn('CONTRADICCION vue 100 ano 1700', out)
     def test_full_date_gives_its_year(self):
         with open(self.tmp.name, 'a') as fh:
@@ -58,7 +58,7 @@ class Viewmap(unittest.TestCase):
     def test_contradiction_in_inverse_section(self):
         with open(self.tmp.name, 'a') as fh:
             fh.write('LIBRO-INVENTADO\tmatrimonios\t400\t1700\n')
-        code, out = run(['mapa', '--lecturas', self.tmp.name])
+        _, out = run(['mapa', '--lecturas', self.tmp.name])
         self.assertIn('CONTRADICCION vue 400 ano 1700', out)
     def test_siguiente_direct_section(self):
         code, out = run(['siguiente', '--lecturas', self.tmp.name, '--libro', 'LIBRO-INVENTADO',
