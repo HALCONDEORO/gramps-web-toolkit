@@ -41,6 +41,13 @@ class Batch(unittest.TestCase):
         r = row_of(t)
         self.assertEqual((r['birth_year'], r['sources']), (1715, ['b', 'a']))
 
+    def test_an_undated_birth_event_means_fill_the_date_not_create_one(self):
+        t = tree()
+        self.assertEqual(row_of(t)['action'], 'create-event')
+        t.T['events']['ub'] = {'handle': 'ub', 'type': 'Birth'}
+        t.T['people']['x']['event_ref_list'].append({'ref': 'ub', 'role': 'Primary'})
+        self.assertEqual(row_of(t)['action'], 'fill-date')
+
     def test_a_baptism_beats_the_child_and_is_high(self):
         r = row_of(tree(with_baptism=1802))
         self.assertEqual((r['rule'], r['birth_year'], r['confidence'], r['range']), ('baptism', 1802, 'high', [1802, 1803]))

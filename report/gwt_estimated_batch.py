@@ -59,6 +59,10 @@ def conflict(T, person, year):
     return None
 
 
+def has_undated_birth(T, person):
+    return any(kind_of(e) == 'Birth' and not y for e, y in E.own_events(T, person))
+
+
 def person_entry(T, person):
     if person.get('private') or E.date_class(T, person, 'Birth') != 'none':
         return None
@@ -70,7 +74,8 @@ def person_entry(T, person):
     conf, low, high = RULE_CONFIDENCE[rule]
     why = conflict(T, person, year)
     return dict(person=gid(person), birth_year=year, range=[year - low, year + high], rule=rule,
-                confidence='conflict' if why else conf, conflict=why, sources=sources(T, person, rule),
+                confidence='conflict' if why else conf, conflict=why,
+                action='fill-date' if has_undated_birth(T, person) else 'create-event', sources=sources(T, person, rule),
                 others={r: y for r, y in cands.items() if r != rule})
 
 
