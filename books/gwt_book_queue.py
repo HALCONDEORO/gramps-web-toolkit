@@ -59,8 +59,11 @@ def next_image(log, book, year):
 
 def queue_rows(missing, books, log):
     """One row per (missing person, covering book); people with no year hint come back separately."""
-    rows, no_year = [], []
-    for person in missing.get('people', []):
+    rows, no_year, seen = [], [], set()
+    for person in sorted(missing.get('people', []), key=lambda p: p.get('slot', 0)):
+        if person['person'] in seen:
+            continue
+        seen.add(person['person'])
         year = person['hint']['year']
         if not year:
             no_year.append(person['person'])

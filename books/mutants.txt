@@ -30,3 +30,4 @@ gwt_book_queue.py | target = datetime.date(year, 1, 1) | target = datetime.date(
 gwt_book_queue.py | rows.sort(key=lambda r: (ORDER.get(r['priority'], 9), r['generation'], r['person'], r['book'])) | rows.sort(key=lambda r: (r['generation'], r['person'], r['book'])) | unproven links come first
 gwt_book_queue.py | ORDER = {'link-unproven': 0, 'dead-end': 1, 'other-act': 2} | ORDER = {'link-unproven': 2, 'dead-end': 1, 'other-act': 0} | the order is unproven links, dead ends, other acts
 gwt_book_queue.py | for n, line in enumerate(fh.read().splitlines()[1:], 2): | for n, line in enumerate(fh.read().splitlines()[1:], 1): | the error names the real line
+gwt_book_queue.py | if person['person'] in seen: | if False: | a person listed for two pedigree slots gets one row per book, not two

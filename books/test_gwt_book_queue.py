@@ -33,6 +33,17 @@ class Queue(unittest.TestCase):
         self.assertEqual(got, ['B1', 'B3'])
         self.assertEqual(len(Q.candidates(b, person('P1', 1850, None))), 3)
 
+    def test_a_person_listed_for_two_pedigree_slots_gets_one_row_per_book(self):
+        first, again = person('P1', 1850), person('P1', 1850)
+        first['slot'], again['slot'] = 3045, 2997
+        other = person('P2', 1850)
+        other['slot'] = 5
+        b = books(('B1', '', 1800, 1900, 100), ('B2', '', 1800, 1900, 100))
+        rows, no_year = Q.queue_rows(dict(people=[first, other, again]), b, [])
+        self.assertEqual(sorted((r['person'], r['book']) for r in rows),
+                         [('P1', 'B1'), ('P1', 'B2'), ('P2', 'B1'), ('P2', 'B2')])
+        self.assertEqual(no_year, [])
+
     def test_with_no_landmarks_the_middle_of_the_book_is_suggested(self):
         rows, no_year = Q.queue_rows(dict(people=[person('P1', 1850)]), books(('B1', '', 1800, 1900, 100)), [])
         self.assertEqual((rows[0]['image'], no_year), (50, []))
