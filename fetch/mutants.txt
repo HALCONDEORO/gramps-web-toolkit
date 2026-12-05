@@ -208,3 +208,5 @@ gwt_fetch/store.py | r[0] != "sha256" and "/" | "/" | the header line of rawstor
 gwt_fetch/store.py | and "/" not in r[3]} | } | a rawstore.tsv row for a file in a subfolder does not count as this folder's file
 gwt_fetch/murcia.py | if not r.ok or not ctype.startswith("image/"): | if False: | a login or error page from the portal is saved as a page image
 gwt_fetch/murcia.py | if len(out) > MAX_PAGES: | if False: | one run asks for any number of pages
+gwt_fetch/murcia.py |     rounds = 1 + getattr(args, "page_retries", 2) |     rounds = 1 | a page failing to a random 504 never gets its retry round
+gwt_fetch/murcia.py |     return 1 if pending else 0 |     return 0 | pages that never recover are reported as done
