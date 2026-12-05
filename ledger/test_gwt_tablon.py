@@ -32,14 +32,14 @@ class Tablon(unittest.TestCase):
     def test_last_row_wins(self):
         self.apuntar('pueblo-inventado', 'ocupado')
         self.apuntar('pueblo-inventado', 'leido')
-        code, out = run(['leer', self.tmp.name])
+        _, out = run(['leer', self.tmp.name])
         self.assertIn('pueblo-inventado\tleido\t', out)
         self.assertNotIn('pueblo-inventado\tocupado\t', out)
         self.assertEqual(out.count('pueblo-inventado'), 1)
     def test_rama_filter(self):
         self.apuntar('a', 'ocupado')
         self.apuntar('b', 'libre')
-        code, out = run(['leer', self.tmp.name, '--rama', 'b'])
+        _, out = run(['leer', self.tmp.name, '--rama', 'b'])
         self.assertIn('b\tlibre', out)
         self.assertNotIn('a\tocupado', out)
     def test_bad_estado(self):
@@ -54,7 +54,7 @@ class Tablon(unittest.TestCase):
         self.assertEqual((code, out), (0, ''))
     def test_tabs_and_newlines_cleaned(self):
         self.apuntar('a\tb', 'ocupado', nota='uno\ndos')
-        code, out = run(['leer', self.tmp.name])
+        _, out = run(['leer', self.tmp.name])
         self.assertIn('a b\tocupado', out)
         self.assertIn('uno dos', out)
     def test_unknown_command(self):
@@ -78,7 +78,7 @@ class Tablon(unittest.TestCase):
         old = os.environ.get('GWT_TABLON')
         os.environ['GWT_TABLON'] = self.tmp.name
         try:
-            code, out = run(['leer'])
+            _, out = run(['leer'])
         finally:
             del os.environ['GWT_TABLON']
             if old is not None:
