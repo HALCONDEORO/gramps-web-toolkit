@@ -118,3 +118,10 @@ def test_a_year_on_the_edge_of_a_range_is_inside_it():
 
 def test_a_one_year_range_counts():
     assert F.years_of({'anos': '1800-1800'}) == [(1800, 1800)]
+
+
+def test_a_register_without_the_optional_columns_is_read():
+    header = 'pueblo,parroquia,tipo_libro,anos,pelicula,dgs,acceso,tipo_restriccion\n'
+    row = 'Villaverde,San Julian,Bautismos,1700-1750,1,2,restringido,solo microfilm en Salt Lake'
+    code, out, _ = run('--registro', write([row], header), '--year', '1720')
+    assert code == 1 and 'RESTRICTED' in out

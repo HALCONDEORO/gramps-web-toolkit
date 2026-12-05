@@ -11,7 +11,8 @@ it reads the register and nothing else, never the site.
   gwt-fsrestrict --registro fs.csv --json
 
 The CSV is the shared format: pueblo, parroquia, catalogo_fs, tipo_libro, anos, pelicula, dgs,
-ubicacion_fisica, acceso, tipo_restriccion, comprobado_fecha (a header line; the last four may be empty).
+ubicacion_fisica, acceso, tipo_restriccion, comprobado_fecha (a header line; catalogo_fs, ubicacion_fisica and
+comprobado_fecha may be left out, tipo_restriccion may be empty).
 `anos` holds one or more year ranges ("1781-1863 (con lagunas)", "1767-1866 y 1893-1955"). A row is RESTRICTED
 when its acceso starts with "restringido", open when it starts with "abierto", and unknown otherwise ("sin
 comprobar"): the detail is in tipo_restriccion. --pueblo matches without case or accents, --tipo matches the
