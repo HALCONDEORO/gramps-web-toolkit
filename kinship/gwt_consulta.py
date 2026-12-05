@@ -61,6 +61,45 @@ class Consulta:
         acts = [' / '.join(p for p in act if p) for act in self.acts_of(event)]
         return line + ('\t' + '; '.join(a for a in acts if a) if any(acts) else '')
 
+    def other_of(self, handle):
+        tree = self.tree
+        return tree.people.get(tree.by_handle.get(handle or '') or '')
+
+    def card_row(self, label, other):
+        return f'\t{label}\t{other["gramps_id"]}\t{shown(self.tree, other)}'
+
+    def parent_rows(self, person):
+        rows = []
+        for handle in person.get('parent_family_list', []):
+            family = self.tree.families.get(handle) or {}
+            for role in ('father_handle', 'mother_handle'):
+                other = self.other_of(family.get(role))
+                if other:
+                    rows.append(self.card_row('padre/madre', other))
+        return rows
+
+    def wedding_rows(self, family):
+        rows = []
+        for ref in family.get('event_ref_list', []):
+            event = self.events.get(ref.get('ref'))
+            if event and str(event.get('type')) == 'Marriage':
+                rows.append('\tboda\t' + self.event_line(event).split('\t', 1)[1])
+        return rows
+
+    def family_rows(self, pid, person):
+        rows = []
+        for family in self.tree.spouse_families(person):
+            for role in ('father_handle', 'mother_handle'):
+                other = self.other_of(family.get(role))
+                if other and other['gramps_id'] != pid:
+                    rows.append(self.card_row('pareja', other))
+            rows += self.wedding_rows(family)
+            for child in family.get('child_ref_list', []):
+                other = self.other_of(child.get('ref'))
+                if other:
+                    rows.append(self.card_row('hijo/a', other))
+        return rows
+
     def person_card(self, pid):
         tree = self.tree
         person = tree.people.get(pid)
@@ -73,28 +112,7 @@ class Consulta:
             event = self.events.get(ref.get('ref'))
             if event:
                 lines.append('\t' + self.event_line(event))
-        for handle in person.get('parent_family_list', []):
-            family = tree.families.get(handle) or {}
-            for role in ('father_handle', 'mother_handle'):
-                other = tree.people.get(tree.by_handle.get(family.get(role) or '') or '')
-                if other:
-                    lines.append(f'\tpadre/madre\t{other["gramps_id"]}\t{shown(tree, other)}')
-        for family in tree.spouse_families(person):
-            for role in ('father_handle', 'mother_handle'):
-                if tree.by_handle.get(family.get(role) or '') == pid:
-                    continue
-                other = tree.people.get(tree.by_handle.get(family.get(role) or '') or '')
-                if other:
-                    lines.append(f'\tpareja\t{other["gramps_id"]}\t{shown(tree, other)}')
-            for ref in family.get('event_ref_list', []):
-                event = self.events.get(ref.get('ref'))
-                if event and str(event.get('type')) == 'Marriage':
-                    lines.append('\tboda\t' + self.event_line(event).split('\t', 1)[1])
-            for child in family.get('child_ref_list', []):
-                other = tree.people.get(tree.by_handle.get(child.get('ref')) or '')
-                if other:
-                    lines.append(f'\thijo/a\t{other["gramps_id"]}\t{shown(tree, other)}')
-        return lines
+        return lines + self.parent_rows(person) + self.family_rows(pid, person)
 
     def are_spouses(self, one, two):
         """True when a family of the dump lists both people as its two spouses."""
