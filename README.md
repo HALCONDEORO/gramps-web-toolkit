@@ -18,6 +18,7 @@ The toolkit works for genealogy in any country. One module, `spanish-poller`, is
 
 The package needs Python 3.11 or newer:
 
+<!-- quick-start:begin -->
 ```bash
 git clone https://github.com/HALCONDEORO/gramps-web-toolkit
 cd gramps-web-toolkit
@@ -29,6 +30,7 @@ gwt apply changes-fixed.jsonl --snapshot tree.json.gz --log /tmp/gwt-demo.jsonl 
 gwt check check tree.json.gz      # the whole tree, offline
 gwt leads --root I0001 --limit 10 tree.json.gz   # the gaps to research next, Lucía's ancestors first
 ```
+<!-- quick-start:end -->
 
 The tree in `examples/` is a snapshot of 30 invented people. Nothing above writes to a tree: without `--apply`, `gwt apply` only prints the plan. `./demo.sh` in `examples/` runs the same commands and checks each exit code.
 
@@ -121,7 +123,7 @@ Reading the archives themselves:
 
 This repository is a fork of [GeiserX/gramps-web-toolkit](https://github.com/GeiserX/gramps-web-toolkit), where the project started. The upstream project carries the write path and the core research loop: `gwt-apply`, `gwt-check`, `gwt-lint`, `gwt-run`, the importers, `gwt-queue`, `gwt-ledger`, `gwt-gate`, `gwt-fscache`, `gwt-fetch`, `gwt-read`, `gwt-rank`, `gwt-mh`, `gwt-rawstore`, `gwt-report`, `gwt-geocode`, `gwt-leads`, `gwt-corpus`, `gwt-spanish-poller` and `ocr-bench`.
 
-This fork adds, on top, the offline research layer built while running fourteen research agents in parallel over two trees (488 commits ahead on December 5, 2026, by `gh api .../compare`): the book-knowledge tools (`gwt-books`, `gwt-book-queue`, `gwt-book-gaps`, `gwt-fsrestrict`, `gwt-sweep`, `gwt-film`, `gwt-sheet`), the reading aids (`gwt-vocab`, `gwt-doubts`, `gwt-noise`, `gwt-clues`, `gwt-coverage`, `gwt-surname-clusters`), the ways round restricted records (`gwt-siblings`, `gwt-deaths`, `gwt-grandparents`, `gwt-sponsors`, `gwt-dispensas`, `gwt-fulltext`, `gwt-ad37`), the tree maths (`gwt-sosa`, `gwt-warn`, `gwt-couple`, `gwt-collapse`, `gwt-cross`, `gwt-novelty`), the calendars (`gwt-dates`, `gwt-calendario`) and the multi-agent coordination (`gwt-tablon`, `gwt-mailcheck`, `gwt-lease`, `gwt-batch`, `gwt-access`). The rules are the same in both: nothing is written to a tree without a reviewed change list, and the online readers stay polite and stop on any refusal.
+This fork adds, on top, the offline research layer built while running research agents in parallel over two trees (488 commits ahead on December 5, 2026, by `gh api .../compare`): the book-knowledge tools (`gwt-books`, `gwt-book-queue`, `gwt-book-gaps`, `gwt-fsrestrict`, `gwt-sweep`, `gwt-film`, `gwt-sheet`), the reading aids (`gwt-vocab`, `gwt-doubts`, `gwt-noise`, `gwt-clues`, `gwt-coverage`, `gwt-surname-clusters`), the ways round restricted records (`gwt-siblings`, `gwt-deaths`, `gwt-grandparents`, `gwt-sponsors`, `gwt-dispensas`, `gwt-fulltext`, `gwt-ad37`), the tree maths (`gwt-sosa`, `gwt-warn`, `gwt-couple`, `gwt-collapse`, `gwt-cross`, `gwt-novelty`), the calendars (`gwt-dates`, `gwt-calendario`) and the multi-agent coordination (`gwt-tablon`, `gwt-mailcheck`, `gwt-lease`, `gwt-batch`, `gwt-access`). The rules are the same in both: nothing is written to a tree without a reviewed change list, and the online readers stay polite and stop on any refusal.
 
 ## Documentation
 
