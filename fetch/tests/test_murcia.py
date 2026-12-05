@@ -57,20 +57,56 @@ def test_pages_ranges_dedupe_and_limits():
 def test_pages_downloads_resumes_and_reports_failures(tmp_path):
     ok = murcia.page_url("1417464", 1)
     client = Client({ok: Resp(body=jpeg())})
-    a = argparse.Namespace(id="1417464", pages="1-2", out=str(tmp_path), list=False)
+    a = argparse.Namespace(id="1417464", pages="1-2", out=str(tmp_path), list=False, page_retries=0)
     assert murcia.run_pages(a, client) == 1            # page 2 is a 404
     assert (tmp_path / "0001417464_0001.jpg").exists()
     assert len(rows(tmp_path / "manifest.tsv")) == 1 and rows(tmp_path / "manifest.tsv")[0]["image_url"] == ok
     client.seen.clear()
-    murcia.run_pages(argparse.Namespace(id="1417464", pages="1", out=str(tmp_path), list=False), client)
+    murcia.run_pages(argparse.Namespace(id="1417464", pages="1", out=str(tmp_path), list=False,
+                                        page_retries=0), client)
     assert client.seen == []                           # a finished page is not fetched again
 
 
 def test_a_non_image_answer_is_a_failure_not_a_file(tmp_path):
     url = murcia.page_url("1417464", 1)
     client = Client({url: Resp(200, "text/html", b"<html>login</html>")})
-    a = argparse.Namespace(id="1417464", pages="1", out=str(tmp_path), list=False)
+    a = argparse.Namespace(id="1417464", pages="1", out=str(tmp_path), list=False, page_retries=0)
     assert murcia.run_pages(a, client) == 1
+    assert not list(tmp_path.glob("*.jpg"))
+
+
+class Flaky(Client):
+    """Answers 504 the first `fail_times` times each URL is asked, then serves the table."""
+
+    def __init__(self, table, fail_times=1):
+        super().__init__(table)
+        self.fail_times, self.calls = fail_times, {}
+
+    def get(self, url, **kw):
+        seen = self.calls.get(url, 0)
+        self.calls[url] = seen + 1
+        self.seen.append(url)
+        if seen < self.fail_times:
+            return Resp(504, "text/html")
+        return self.table.get(url, Resp(404, "text/html"))
+
+
+def test_failed_pages_are_retried_and_recover(tmp_path):
+    one, two = murcia.page_url("1417464", 1), murcia.page_url("1417464", 2)
+    client = Flaky({one: Resp(body=jpeg()), two: Resp(body=jpeg())}, fail_times=1)
+    a = argparse.Namespace(id="1417464", pages="1-2", out=str(tmp_path), list=False,
+                           page_retries=2, retry_wait=0)
+    assert murcia.run_pages(a, client) == 0            # both pages recover on the second round
+    assert len(rows(tmp_path / "manifest.tsv")) == 2
+
+
+def test_pages_that_never_recover_fail_after_the_rounds(tmp_path):
+    one = murcia.page_url("1417464", 1)
+    client = Flaky({one: Resp(body=jpeg())}, fail_times=99)
+    a = argparse.Namespace(id="1417464", pages="1", out=str(tmp_path), list=False,
+                           page_retries=2, retry_wait=0)
+    assert murcia.run_pages(a, client) == 1
+    assert client.calls[one] == 3                      # first pass plus two retry rounds
     assert not list(tmp_path.glob("*.jpg"))
 
 

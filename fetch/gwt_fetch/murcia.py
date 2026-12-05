@@ -16,6 +16,7 @@ import csv
 import io
 import re
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import quote
 
@@ -64,27 +65,47 @@ def _image(client, url: str):
     return r.content, ctype
 
 
-def run_pages(args, client) -> int:
-    book = book_id(args.id)
-    pages = pages_of(args.pages)
-    store = None if args.list else Store(args.out)
-    failed = 0
-    for n in pages:
+def _fetch_round(args, client, store, book, pending):
+    """One pass over the pending pages; the ones that still fail."""
+    failed = []
+    for n in pending:
         url = page_url(book, n)
         stem = f"{book}_{n:04d}"
-        if args.list:
-            print(f"{n}\t{url}")
-            continue
         if store.done(stem, f"{book} p. {n}", url, url):
             continue
         try:
             data, ctype = _image(client, url)
         except OSError as e:
-            failed += 1
+            failed.append(n)
             print(f"gwt-fetch: {e}", file=sys.stderr)
             continue
         print(store.write(stem, [data], ctype, f"{book} p. {n}", url, url), file=sys.stderr)
-    return 1 if failed else 0
+    return failed
+
+
+def run_pages(args, client) -> int:
+    book = book_id(args.id)
+    pages = pages_of(args.pages)
+    if args.list:
+        for n in pages:
+            print(f"{n}\t{page_url(book, n)}")
+        return 0
+    store = Store(args.out)
+    wait = getattr(args, "retry_wait", 10.0)
+    rounds = 1 + getattr(args, "page_retries", 2)
+    pending = list(pages)
+    for round_no in range(rounds):
+        if round_no and pending:
+            # the archive answers 504 at random; wait the burst out and try the failed pages again
+            print(f"gwt-fetch: {len(pending)} page(s) failed; round {round_no + 1} of {rounds} in {wait:.0f}s",
+                  file=sys.stderr)
+            time.sleep(wait)
+        pending = _fetch_round(args, client, store, book, pending)
+        if not pending:
+            break
+    if pending:
+        print(f"gwt-fetch: {len(pending)} page(s) still failing after {rounds} rounds: {pending}", file=sys.stderr)
+    return 1 if pending else 0
 
 
 def make_sheet(images: dict, *, top: float = 0.2, width: int = 300, cols: int = 6):
