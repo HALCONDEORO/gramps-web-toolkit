@@ -51,26 +51,6 @@ def cycles(parents):
     return sorted(bad)
 
 
-def check_ages(people, parents, limits):
-    """Child born before a parent, parent too young or too old."""
-    out = []
-    for gid, (father, mother) in sorted(parents.items()):
-        born = people[gid]['birth']
-        for parent, role in ((father, 'father'), (mother, 'mother')):
-            if not parent or parent not in people or not born or not people[parent]['birth']:
-                continue
-            age = born - people[parent]['birth']
-            low, high = limits[role]
-            if age < 0:
-                out.append(find('error', 'born-before-parent', gid, people,
-                                f"born {born}, {role} {parent} born {people[parent]['birth']}"))
-            elif age < low:
-                out.append(find('warn', 'parent-too-young', gid, people, f'{role} {parent} was {age} at the birth'))
-            elif age > high:
-                out.append(find('warn', 'parent-too-old', gid, people, f'{role} {parent} was {age} at the birth'))
-    return out
-
-
 def related_directly(parents, a, b):
     return a in parents.get(b, ()) or b in parents.get(a, ())
 
@@ -98,8 +78,9 @@ def run_check(args):
     people, parents = C.tree(objects)
     limits = {'father': (args.min_father, args.max_father), 'mother': (args.min_mother, args.max_mother)}
     out = [find('error', 'cycle', gid, people, 'a person is their own ancestor') for gid in cycles(parents)]
-    out.extend(check_ages(people, parents, limits))
-    out.extend(D.check_deaths(people, parents, D.death_years(objects), args.max_age, find))
+    lives = D.life_bounds(objects)
+    out.extend(D.check_ages(people, parents, lives, limits, find))
+    out.extend(D.check_deaths(people, parents, lives, args.max_age, find))
     out.extend(check_duplicates(people, parents, args.years))
     out.sort(key=lambda f: (SEVERITY[f['severity']], f['code'], f['id']))
     return report(out, args)
