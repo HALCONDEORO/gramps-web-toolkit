@@ -1,0 +1,9 @@
+gwt_warn_death.py | if died < born: | if died <= born: | a death in the birth year is possible
+gwt_warn_death.py | if died - born > max_age: | if died - born >= max_age: | the oldest age is allowed
+gwt_warn_death.py | for parent, role, grace in ((father, 'father', 1), (mother, 'mother', 0)): | for parent, role, grace in ((father, 'father', 0), (mother, 'mother', 0)): | a child can be born up to a year after the father died
+gwt_warn_death.py | for parent, role, grace in ((father, 'father', 1), (mother, 'mother', 0)): | for parent, role, grace in ((father, 'father', 1), (mother, 'mother', 1)): | a child cannot be born after the mother died
+gwt_warn_death.py | if born and died and born > died + grace: | if born and died and born >= died + grace: | a birth in the year of the death (plus grace) is allowed
+gwt_warn_death.py | if not born or not died: | if not born and not died: | a life needs both years to be judged
+gwt_warn_death.py | if value[2]: | if True: | a date without a year is not a death year
+gwt_warn_death.py | if index is None or not 0 <= index < len(refs): | if index is None or index >= len(refs): | a negative death index means no death
+gwt_warn.py | out.extend(D.check_deaths(people, parents, D.death_years(objects), args.max_age, find)) | pass | the death checks run in the report
