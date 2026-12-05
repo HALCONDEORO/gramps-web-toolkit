@@ -9,7 +9,8 @@ carry them, with the kind, the degree and the snippet. It reads the sheet and no
 
 The TSV has a header. Any column can hold the text; the columns groom/novio, bride/novia, child/hijo, date/fecha,
 book/libro, image/imagen and ark, when present, say which act it is. Kinds: consanguinity, affinity,
-dispensation, impediment (spiritual kinship counts as affinity). Degrees: first to fifth, written as words, as
+dispensation, impediment (spiritual kinship counts as affinity), banns (a dispensation from the banns, which is
+not kinship). Degrees: first to fifth, written as words, as
 "2o", "2.o" or "2\u00ba", alone or as a pair ("tercero con cuarto"). Standard library only. Exit 1 when it lists a
 row, 0 when none, 2 on bad input.
 """
@@ -17,39 +18,49 @@ import argparse, csv, json, re, sys
 
 from gwt_clues import fold
 
-KINDS = (('consanguinity', re.compile(r'consanguinidad|consanguineo|parentesco(?! espiritual)')),
-         ('affinity', re.compile(r'afinidad|parentesco espiritual')),
-         ('dispensation', re.compile(r'dispensa')),
-         ('impediment', re.compile(r'impedimento')))
+KINDS = (('consanguinity', re.compile(r'consanguinidad|consanguineo|consanguinite|parentesco(?! espiritual)|\bparente\b')),
+         ('affinity', re.compile(r'afinidad|affinite|parentesco espiritual')),
+         ('dispensation', re.compile(r'dispensa|dispense')),
+         ('impediment', re.compile(r'impedimento|empechement')))
+BANNS = re.compile(r'amonestacion|proclama|\bbanns?\b|\bbans\b|publications?')
 ORDINALS = {'primer': 1, 'primero': 1, 'segundo': 2, 'tercer': 3, 'tercero': 3, 'cuarto': 4, 'quinto': 5,
-            '1': 1, '2': 2, '3': 3, '4': 4, '5': 5}
-ORD = r'(primer[o]?|segundo|tercer[o]?|cuarto|quinto|(?<!\d)[1-5](?:\.?o\b|\u00ba))'
-DEGREE = re.compile(rf'{ORD}(?:\s+(?:con|y|con el)\s+{ORD})?')
-CONTEXT = re.compile(r'grado|dispensa|consanguinidad|afinidad|parentesco')
+            'premier': 1, 'premiere': 1, 'second': 2, 'seconde': 2, 'deuxieme': 2, 'troisieme': 3, 'quatrieme': 4,
+            'cinquieme': 5}
+ORD = (r'(primer[o]?|segundo|tercer[o]?|cuarto|quinto|premier|premiere|seconde?|deuxieme|troisieme|quatrieme|cinquieme'
+       r'|(?<!\d)[1-5](?:\.?o\b|\u00ba|\.?e\b|\.?eme\b|er\b))')
+LINK = r'(?:\s+(?:con|y|et|avec)\s+' + ORD + r')?'
+AFTER = re.compile(ORD + LINK + r'\s+(?:grados?|degres?)\b')
+LEAD = re.compile(r'(?:dispensa|dispense|consanguinidad|consanguinite|afinidad|affinite|parentesco|parente|impedimento|empechement)'
+                  r'\s+(?:(?:de|en|del|au|du|de la)\s+)*' + ORD + LINK + r'(?!\s+(?:dia|jour|mes|mois)\b)')
+CONTEXT = re.compile(r'grado|degre|dispensa|dispense|consanguinidad|afinidad|parentesco')
 ID_COLUMNS = ('groom', 'bride', 'child', 'date', 'book', 'image', 'ark')
 ALIASES = {'groom': ('groom', 'novio'), 'bride': ('bride', 'novia'), 'child': ('child', 'hijo', 'hija', 'nombre'),
            'date': ('date', 'fecha'), 'book': ('book', 'libro'), 'image': ('image', 'imagen', 'vue'), 'ark': ('ark',)}
 
 
 def kinds_in(folded):
-    return [name for name, rx in KINDS if rx.search(folded)]
+    """The kinds named in a folded cell. A dispensation from banns (amonestaciones, proclamas) is `banns`."""
+    found = [name for name, rx in KINDS if rx.search(folded)]
+    if BANNS.search(folded):
+        found = [k for k in found if k != 'dispensation'] + ['banns']
+    return found
 
 
 def number(word):
     key = re.sub(r'[^0-9a-z]', '', word)
-    return ORDINALS.get(key[:1] if key[:1].isdigit() else key)
+    return int(key[0]) if key[:1].isdigit() else ORDINALS.get(key)
 
 
 def degrees_in(folded):
-    """The degrees named in a cell that has a kinship word: a list of (a, b) pairs, b None when one degree is named."""
+    """The degrees written as an ordinal (or a pair) next to "grado"/"degre", or right after a kinship word:
+    a list of (a, b) pairs, b None when one degree is named. Other ordinals (a day, "primo segundo") are not read."""
     out = []
-    for m in DEGREE.finditer(folded):
-        a, b = m.groups()
-        first = number(a)
-        second = number(b) if b else None
-        if first:
-            out.append((first, second))
-    return out
+    for rx in (AFTER, LEAD):
+        for m in rx.finditer(folded):
+            first = number(m.group(1))
+            if first:
+                out.append((first, number(m.group(2)) if m.group(2) else None))
+    return sorted(set(out), key=lambda d: (d[0], d[1] or 0))
 
 
 def snippet(text, width=80):

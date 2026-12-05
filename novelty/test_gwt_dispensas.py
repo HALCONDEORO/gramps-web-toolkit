@@ -11,6 +11,9 @@ ROWS = [
     ('Pau Mas', 'Eli Gar', '1805', 'M1', '14', 'casaron en 1795 con dispensa, 2 hijos'),
     ('Mar Sol', 'Noe Pin', '1806', 'M1', '15', 'afinidad de 2o con 3.o grado'),
     ('Oto Val', 'Isa Cid', '1807', 'M1', '16', 'impedimento de afinidad en 4\u00ba grado'),
+    ('Ivo Sen', 'Mia Ros', '1808', 'M1', '17', 'el segundo dia de mayo con dispensa de las tres amonestaciones'),
+    ('Leo Fox', 'Zoe Lin', '1809', 'M1', '18', 'primo segundo de la novia'),
+    ('Jean Pierre', 'Marie Roy', '1810', 'M2', '3', 'dispense de parent\u00e9 au 3e degr\u00e9'),
 ]
 
 
@@ -98,3 +101,51 @@ class Dispensas(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def kinds_of(text):
+    return d.kinds_in(d.fold(text))
+
+
+def degrees_of(text):
+    return d.degrees_in(d.fold(text))
+
+
+def test_a_dispensation_from_the_banns_is_not_kinship():
+    assert kinds_of('el segundo dia de mayo con dispensa de las tres amonestaciones') == ['banns']
+    assert kinds_of('dispense de bans') == ['banns']
+    assert kinds_of('dispensa de proclamas') == ['banns']
+    assert kinds_of('dispensa de consanguinidad y de amonestaciones') == ['consanguinity', 'banns']
+
+
+def test_an_ordinal_that_is_a_day_or_a_cousin_is_not_a_degree():
+    assert degrees_of('el segundo dia de mayo con dispensa') == []
+    assert degrees_of('primo segundo, dispensa') == []
+    assert degrees_of('dispensa del segundo dia') == []
+    assert degrees_of('dispensa de 1795') == []
+
+
+def test_degrees_next_to_grado_or_a_kinship_word():
+    assert degrees_of('dispensa en cuarto grado') == [(4, None)]
+    assert degrees_of('parentesco en segundo con cuarto grado') == [(2, 4)]
+    assert degrees_of('dispensa de segundo con tercero') == [(2, 3)]
+    assert degrees_of('primo segundo, dispensa en cuarto grado') == [(4, None)]
+
+
+def test_a_degree_written_before_the_kinship_word_is_read():
+    assert degrees_of('casaron en tercer grado de consanguinidad') == [(3, None)]
+    assert degrees_of('nota del cura: en 4o grado, sin mas') == [(4, None)]
+
+
+def test_french_acts_are_read():
+    assert kinds_of('dispense de parent\u00e9 au 3e degr\u00e9') == ['consanguinity', 'dispensation']
+    assert degrees_of('dispense de parent\u00e9 au 3e degr\u00e9') == [(3, None)]
+    assert degrees_of('affinit\u00e9 au deuxi\u00e8me et troisi\u00e8me degr\u00e9') == [(2, 3)]
+    assert kinds_of('empêchement') == ['impediment']
+
+
+def test_the_sheet_rows_with_banns_and_cousins_are_classified():
+    got = {i['line']: i for i in scan(ROWS)}
+    assert got[9]['kinds'] == ['banns'] and got[9]['degrees'] == []
+    assert 10 not in got
+    assert got[11]['degrees'] == [(3, None)]
