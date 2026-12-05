@@ -176,33 +176,51 @@ def run(args):
     return 0 if activity or out.get('queue', {}).get('total', 0) else 1
 
 
+def ledger_lines(w, out):
+    if 'ledger' not in out or not out['ledger']['total']:
+        return []
+    l = out['ledger']
+    parts = ', '.join(f'{n} {k}' for k, n in sorted(l['by_result'].items(), key=lambda kv: -kv[1]))
+    lines = [f"{w['searches']}: {l['total']} ({parts})"]
+    lines.extend(f"  {f['person']} — {f['source']} ({f['query']})" for f in l['findings'])
+    return lines
+
+
+def coverage_lines(w, out):
+    if 'coverage' not in out or not out['coverage']['images']:
+        return []
+    c = out['coverage']
+    lines = [f"{w['readings']}: " + w['images_in'].format(
+        plural(w, c['images'], 'image'), plural(w, len(c['books']), 'book'))]
+    lines.extend(f'  {b}: {n}' for b, n in sorted(c['books'].items()))
+    lines.extend(f"  {f['book']} {f['image']} ({f['place']} {f['years']})" for f in c['findings'])
+    return lines
+
+
+def queue_lines(w, out):
+    if 'queue' not in out or not out['queue']['total']:
+        return []
+    q = out['queue']
+    parts = ', '.join(f'{n} {k}' for k, n in sorted(q['by_status'].items(), key=lambda kv: -kv[1]))
+    lines = [f"{w['queue']}: {q['total']} ({parts})"]
+    lines.extend(f"  {w['due']}: {f['id']} {f['person']} — {f['source']} ({f['query']})" for f in q['due'][:5])
+    return lines
+
+
+def clue_lines(w, out):
+    if 'clues' not in out or not out['clues']['new']:
+        return []
+    lines = [f"{w['clues']}: {out['clues']['new']}"]
+    for a in out['clues']['alerts']:
+        what = a['kind'] or w['appearances'].format(a['appearances'])
+        lines.append(f"  {w['alerts']}: {a['person']} ({what})")
+    return lines
+
+
 def print_text(w, out):
     lines = [w['title'].format(out['date'])]
-    if 'ledger' in out and out['ledger']['total']:
-        l = out['ledger']
-        parts = ', '.join(f'{n} {k}' for k, n in sorted(l['by_result'].items(), key=lambda kv: -kv[1]))
-        lines.append(f"{w['searches']}: {l['total']} ({parts})")
-        for f in l['findings']:
-            lines.append(f"  {f['person']} — {f['source']} ({f['query']})")
-    if 'coverage' in out and out['coverage']['images']:
-        c = out['coverage']
-        lines.append(f"{w['readings']}: " + w['images_in'].format(
-            plural(w, c['images'], 'image'), plural(w, len(c['books']), 'book')))
-        for b, n in sorted(c['books'].items()):
-            lines.append(f'  {b}: {n}')
-        for f in c['findings']:
-            lines.append(f"  {f['book']} {f['image']} ({f['place']} {f['years']})")
-    if 'queue' in out and out['queue']['total']:
-        q = out['queue']
-        parts = ', '.join(f'{n} {k}' for k, n in sorted(q['by_status'].items(), key=lambda kv: -kv[1]))
-        lines.append(f"{w['queue']}: {q['total']} ({parts})")
-        for f in q['due'][:5]:
-            lines.append(f"  {w['due']}: {f['id']} {f['person']} — {f['source']} ({f['query']})")
-    if 'clues' in out and out['clues']['new']:
-        lines.append(f"{w['clues']}: {out['clues']['new']}")
-        for a in out['clues']['alerts']:
-            what = a['kind'] or w['appearances'].format(a['appearances'])
-            lines.append(f"  {w['alerts']}: {a['person']} ({what})")
+    for part in (ledger_lines, coverage_lines, queue_lines, clue_lines):
+        lines.extend(part(w, out))
     if len(lines) == 1:
         lines.append(w['none'].format(out['date']))
     print('\n'.join(lines))
