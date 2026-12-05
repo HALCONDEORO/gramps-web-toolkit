@@ -316,7 +316,7 @@ def ics_fold(line):
 
 def ics_event(mail, stamp):
     day = parse_day(mail.get('followup'))
-    key = str(mail.get('id', '')).strip() or hashlib.sha1(
+    key = str(mail.get('id', '')).strip() or hashlib.sha256(
         f"{mail.get('to', '')}|{mail.get('subject', '')}|{day}".encode('utf-8')).hexdigest()[:16]
     summary = cell(f"Seguimiento: {mail.get('to', '')} - {mail.get('subject', '')}")
     lines = ['BEGIN:VEVENT', f'UID:{key}-followup@gwt-mailcheck', f'DTSTAMP:{stamp:%Y%m%d}T000000Z',
