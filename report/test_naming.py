@@ -46,12 +46,13 @@ def slots(result):
     return {r['slot']: r for c in result['couples'] if c['family'] == 'fr' for r in c['slots']}
 
 
-class Naming(unittest.TestCase):
-    def kids(self):
-        return [('k1', 1, 1850, True), ('k2', 0, 1852, True), ('k3', 1, 1854, True), ('k4', 0, 1856, True)]
+def kids4():
+    return [('k1', 1, 1850, True), ('k2', 0, 1852, True), ('k3', 1, 1854, True), ('k4', 0, 1856, True)]
 
+
+class Naming(unittest.TestCase):
     def test_first_son_with_the_fathers_fathers_name_is_a_match_and_another_is_a_miss(self):
-        t = tree(self.kids())
+        t = tree(kids4())
         name(t, 'k1', 'Juan')
         name(t, 'k2', 'Rosa')
         got = slots(run(t))
@@ -60,7 +61,7 @@ class Naming(unittest.TestCase):
         self.assertEqual(got['father-mother']['grandparent'], 'H')
 
     def test_a_grandparent_outside_the_tree_gives_the_name_to_search(self):
-        t = tree(self.kids())
+        t = tree(kids4())
         name(t, 'k3', 'Tomas')
         name(t, 'k4', 'Lucia')
         got = slots(run(t))
@@ -68,12 +69,12 @@ class Naming(unittest.TestCase):
         self.assertEqual(got['mother-mother']['given'], 'lucia')
 
     def test_accents_and_case_do_not_make_a_miss(self):
-        t = tree(self.kids())
+        t = tree(kids4())
         name(t, 'k1', 'JUÁN')
         self.assertEqual(slots(run(t))['father-father']['result'], 'match')
 
     def test_a_shared_given_name_word_is_a_match(self):
-        t = tree(self.kids())
+        t = tree(kids4())
         name(t, 'k1', 'Jose Juan')
         name(t, 'g', 'Juan Antonio')
         self.assertEqual(slots(run(t))['father-father']['result'], 'match')
@@ -92,18 +93,18 @@ class Naming(unittest.TestCase):
         self.assertIn('father-mother', got)
 
     def test_one_child_without_a_dated_birth_skips_the_couple_and_counts_it(self):
-        t = tree(self.kids())
+        t = tree(kids4())
         t.T['people']['k2']['event_ref_list'] = [{'ref': 'd', 'role': 'Primary'}]
         result = run(t)
         self.assertEqual((result['couples_checked'], result['couples_children_without_dates']), (1, 1))
 
     def test_a_couple_with_a_living_parent_is_not_read(self):
-        t = tree(self.kids())
+        t = tree(kids4())
         t.T['people']['m']['event_ref_list'] = []
         self.assertEqual([c['family'] for c in run(t)['couples']], ['fg'])
 
     def test_counts(self):
-        t = tree(self.kids())
+        t = tree(kids4())
         name(t, 'k1', 'Juan')
         result = run(t)
         self.assertEqual(result['results'], {'match': 1, 'miss': 1, 'predicted': 3})
