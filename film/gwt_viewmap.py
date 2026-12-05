@@ -51,9 +51,7 @@ def sections(rows):
     for row in rows:
         if not row['dudosa']:
             out.setdefault((row['libro'], row['seccion']), []).append((row['vue'], row['ano']))
-    for key in out:
-        out[key] = sorted(out[key])
-    return out
+    return {key: sorted(anchors) for key, anchors in out.items()}
 
 def direction(anchors):
     """directo when the year grows with the view, inverso when it falls; None if it cannot tell."""
