@@ -333,7 +333,7 @@ Offline and read-only. It covers every deceased person in the dump who has no da
 
 `gwt report changes OLD NEW`
 
-Offline and read-only: it reads two dumps of the same tree and prints JSON. It gives, per kind of object, how many were added, removed and changed; the Gramps ids of deceased people added and of people removed; the count of other new people (who could be living) without listing them; and, for deceased people only, each Birth or Death year that moved (`person`, `field`, `before`, `after`). It never prints names. Use it to see what the server changed between two days.
+Offline and read-only: it reads two dumps of the same tree and prints JSON. It gives, per kind of object, how many were added, removed and changed; the Gramps ids of deceased people added and of deceased people removed; the count of the other added or removed people (who could be living) without listing them; and, for deceased people only, each Birth or Death year that moved (`person`, `field`, `before`, `after`). It never prints names. Use it to see what the server changed between two days.
 
 ### Review correction v5
 

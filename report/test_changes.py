@@ -43,9 +43,9 @@ class Changes(unittest.TestCase):
         self.assertEqual((r['people_added_deceased'], r['people_added_other']), (['N'], 1))
         self.assertEqual(r['counts']['people']['added'], 2)
 
-    def test_removed_people_are_listed_by_id(self):
+    def test_removed_deceased_are_listed_and_other_removed_people_only_counted(self):
         r = C.report(tree(extra=True), tree())
-        self.assertEqual((r['people_removed'], r['counts']['people']['removed']), (['L', 'N'], 2))
+        self.assertEqual((r['people_removed'], r['people_removed_other'], r['counts']['people']['removed']), (['N'], 1, 2))
 
     def test_a_living_person_never_appears_in_the_year_moves(self):
         old, new = tree(extra=True), tree(extra=True)
