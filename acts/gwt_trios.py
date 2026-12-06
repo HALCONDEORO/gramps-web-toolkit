@@ -116,8 +116,16 @@ def main(argv=None):
     args = ap.parse_args(argv)
     entradas = []
     if args.json_in:
-        with open(args.json_in, encoding="utf-8") as fh:
-            entradas += json.load(fh)
+        try:
+            with open(args.json_in, encoding="utf-8") as fh:
+                datos = json.load(fh)
+        except (OSError, ValueError) as exc:
+            print(f"gwt-trios: {args.json_in}: {exc}", file=sys.stderr)
+            return 2
+        if not isinstance(datos, list) or not all(isinstance(e, dict) and isinstance(e.get("win"), str) for e in datos):
+            print("gwt-trios: --json-in must be a JSON list of {ark, date, type, win} objects with a text win", file=sys.stderr)
+            return 2
+        entradas += datos
     for f in args.win or []:
         with open(f, encoding="utf-8") as fh:
             entradas.append({"ark": args.ark, "date": "", "type": "", "win": fh.read()})
