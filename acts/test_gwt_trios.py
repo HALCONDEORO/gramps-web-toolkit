@@ -86,3 +86,17 @@ def test_cli_sin_trios_devuelve_1(tmp_path):
     r = subprocess.run([sys.executable, str(HERE / "gwt_trios.py"), "--win", str(w)],
                        capture_output=True, text=True)
     assert r.returncode == 1
+
+
+def test_cli_json_with_the_wrong_shape_or_broken_returns_2_without_a_traceback(tmp_path):
+    for body in ('{"hits": [{"texto": "x"}]}', '[{"ark": "a"}]', '["texto"]', 'not json'):
+        j = tmp_path / "h.json"
+        j.write_text(body, encoding="utf-8")
+        r = subprocess.run([sys.executable, str(HERE / "gwt_trios.py"), "--json-in", str(j)],
+                           capture_output=True, text=True)
+        assert r.returncode == 2, body
+        assert "Traceback" not in r.stderr, body
+    r = subprocess.run([sys.executable, str(HERE / "gwt_trios.py"), "--json-in", str(tmp_path / "missing.json")],
+                       capture_output=True, text=True)
+    assert r.returncode == 2
+
