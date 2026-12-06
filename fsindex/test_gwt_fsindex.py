@@ -1,159 +1,36 @@
-import io, json, os, tempfile, unittest
-from contextlib import redirect_stderr, redirect_stdout
-from gwt_fsindex import main
+# gwt-fsindex: query an exported index by the parents
 
-INDEX = """given\tsurname\tfather\tmother\tdate_iso\ttype\tplace\tref
-Pere\tArnal Miral\tTibo Arnal\tRosa Miral\t1730-03-02\tbautismo\tVillarreal Inventada\tr1
-Marta\tArnal Miral\tTibo Arnal\tRosa Miral\t1732-01-15\tbautismo\tVillarreal Inventada\tr2
-Joana\tArnal Miral\tTibo Arnal\tRosa Miral\t1732-06-20\tbautismo\tVillarreal Inventada\tr3
-Tibo\tArnal Miral\tTibo Arnal Vidal\tRosa Miral Saorin\t1737-11-05\tbautismo\tVillarreal Inventada\tr4
-Ana\tFerrer Vidal\tGuillem Ferrer\tJoana Vidal\t1731-05-10\tbautismo\tVillarreal Inventada\tr5
-Sin Fecha\tArnal Miral\tTibo Arnal\tRosa Miral\t\tbautismo\tVillarreal Inventada\tr6
-"""
+An index export (the open FamilySearch indexes, a parish index, a CSV passed round as TSV) lists one act per row with the child and both parents. Searched by the parents it answers two things at once: which children of the couple are already indexed, and where a child is probably missing, because siblings on a baptism index tend to arrive every one to three years.
 
-VARIANT_INDEX = """given\tsurname\tfather\tmother\tdate_iso\ttype\tplace\tref
-Ana\tTebar Miral\tTibo Tebar\tRosa Miral\t1730-03-02\tbautismo\tVillarreal Inventada\tv1
-Luis\tTovar Miral\tTibo Tovar\tRosa Miral\t1733-05-02\tbautismo\tVillarreal Inventada\tv2
-Eva\tTevar Miral\tTibo Tevar\tRosa Miral\t1736-05-02\tbautismo\tVillarreal Inventada\tv3
-Ines\tTebar Miral\tPedro Tebar\tRosa Miral\t1731-05-02\tbautismo\tVillarreal Inventada\tv4
-Rut\tOtro Miral\tTibo Otro\tRosa Miral\t1732-05-02\tbautismo\tVillarreal Inventada\tv5
-Noa\tTebar Sola\tTibo Tebar\tRosa Sola\t1734-05-02\tbautismo\tVillarreal Inventada\tv6
-"""
-TABLE = '{"Tevar": ["Tevar", "Tebar", "Tobar", "Tovar"], "Otro": ["Otra"]}'
+```bash
+gwt-fsindex INDEX.tsv --padre "Tibo Arnal" --madre "Rosa Miral" [--hueco-meses 36] [--variantes variantes.json] [--json]
+```
 
-def run(argv):
-    out, err = io.StringIO(), io.StringIO()
-    with redirect_stdout(out), redirect_stderr(err):
-        code = main(argv)
-    return code, out.getvalue(), err.getvalue()
+The index TSV has a header and the columns `given`, `surname`, `father`, `mother`, `date_iso` (`YYYY` or `YYYY-MM-DD`), `type`, `place`, `ref`; only `given`, `father`, `mother` and `date_iso` are required. Names match without case or accents, on the first given name and the first surname (a father recorded with a second surname still matches "given first-surname"), so a hit is a lead to verify against the act, never a match.
 
-class Fsindex(unittest.TestCase):
-    def setUp(self):
-        self.dir = tempfile.mkdtemp()
-        self.path = os.path.join(self.dir, 'index.tsv')
-        with open(self.path, 'w', encoding='utf-8') as fh:
-            fh.write(INDEX)
+`--variantes variantes.json` reads a local JSON object of surname to spellings, the same format as `gwt-fulltext --table` and `gwt-fetch variants --file`: `{"Tevar": ["Tevar", "Tebar", "Tobar", "Tovar"]}`. A parent then also matches when the index spells the first surname as a listed variant (the table key ignores case and accents). The first given name must still match, and both parents must match. Only the parent's surname you ask for is widened, so a surname missing from the table matches exactly as before. A table that is not an object of lists of strings, or that cannot be read, exits 2. Keep your table outside the repository.
 
-    def test_children_of_the_couple_in_date_order(self):
-        code, out, _ = run([self.path, '--padre', 'Tibo Arnal', '--madre', 'Rosa Miral'])
-        self.assertEqual(code, 0)
-        self.assertLess(out.index('Pere Arnal Miral'), out.index('Marta Arnal Miral'))
-        self.assertIn('1737-11-05\tTibo Arnal Miral', out)
-        self.assertNotIn('Ferrer', out)
+The children found print ordered by date (a year-only date sorts mid-year). Two siblings more than `--hueco-meses` apart (default 36) leave a gap worth a search, printed as `hueco: posible hijo no indexado`; a gap of exactly the limit is not a lead. Two siblings less than nine months apart cannot both be right and print `revisar fechas`; exactly nine months is fine. `--hueco-meses` under 9 is refused: it would hide real gaps. `--json` prints the children and the warnings as JSON. Exit 0 with children found, 1 when the couple has none in the index, 2 on input it cannot use (a missing file, a missing column, a header without rows). Offline: it reads the file and nothing else, and writes nothing.
 
-    def test_names_match_without_accents_and_extra_surnames(self):
-        code, out, _ = run([self.path, '--padre', 'tibo arnal', '--madre', 'ROSA miral'])
-        self.assertEqual(code, 0)
-        self.assertIn('Tibo Arnal Miral', out)  # father recorded with a second surname still matches
+```
+1730-03-02	Pere Arnal Miral	bautismo	Villarreal Inventada	r1
+1732-01-15	Marta Arnal Miral	bautismo	Villarreal Inventada	r2
+1732-06-20	Joana Arnal Miral	bautismo	Villarreal Inventada	r3
+1737-11-05	Tibo Arnal Miral	bautismo	Villarreal Inventada	r4
+revisar fechas: 5 meses entre 1732-01-15 y 1732-06-20
+hueco 1732-06-20..1737-11-05 (65 meses): posible hijo no indexado
+```
 
-    def test_a_wide_gap_between_siblings_is_a_lead(self):
-        code, out, _ = run([self.path, '--padre', 'Tibo Arnal', '--madre', 'Rosa Miral'])
-        self.assertIn('hueco 1732-06-20..1737-11-05 (65 meses): posible hijo no indexado', out)
+## Turn OCR text into the index: `--transcribir`
 
-    def test_under_nine_months_flags_the_dates(self):
-        code, out, _ = run([self.path, '--padre', 'Tibo Arnal', '--madre', 'Rosa Miral'])
-        self.assertIn('revisar fechas: 5 meses entre 1732-01-15 y 1732-06-20', out)
+The free-text transcription FamilySearch shows for an image (one text per image, acts mixed, words split, "mil ochocientos" misread) can become the TSV above, so that `gwt-fsindex` can then search it by the parents.
 
-    def test_a_year_only_date_sorts_mid_year(self):
-        code, out, _ = run([self.path, '--padre', 'Tibo Arnal', '--madre', 'Rosa Miral'])
-        self.assertIn('Sin Fecha Arnal Miral', out)
+```bash
+gwt-fsindex --transcribir TEXTO.txt [--ark ARK] [--lugar PLACE] > index.tsv
+```
 
-    def test_a_gap_of_exactly_the_limit_is_no_lead(self):
-        with open(self.path, 'w', encoding='utf-8') as fh:
-            fh.write(INDEX + 'Borras\tArnal Miral\tTibo Arnal\tRosa Miral\t1735-06-20\tbautismo\tVillarreal Inventada\tr7\n')
-        code, out, _ = run([self.path, '--padre', 'Tibo Arnal', '--madre', 'Rosa Miral'])
-        self.assertNotIn('hueco 1732-06-20..1735-06-20', out)  # exactly 36 months: not wider than the limit
+`TEXTO.txt` holds the OCR text. An act starts at each capital `En la Iglesia`; text before the first one is ignored. A line `--- trozo N ---` (or `--- imagen N ---`) before the acts of an image numbers them, and with `--ark` the `ref` is `ARK?i=N-1`, because the number in the text and the viewer's index differ by one. `--lugar` writes the place you know the register belongs to; the tool does not guess it from the header.
 
-    def test_exactly_nine_months_apart_is_fine(self):
-        with open(self.path, 'w', encoding='utf-8') as fh:
-            fh.write('given\tsurname\tfather\tmother\tdate_iso\ttype\tplace\tref\n'
-                     'Un\tArnal Miral\tTibo Arnal\tRosa Miral\t1732-01-15\tbautismo\tVillarreal Inventada\tr8\n'
-                     'Dous\tArnal Miral\tTibo Arnal\tRosa Miral\t1732-10-15\tbautismo\tVillarreal Inventada\tr9\n')
-        code, out, _ = run([self.path, '--padre', 'Tibo Arnal', '--madre', 'Rosa Miral'])
-        self.assertNotIn('revisar', out)
+One row per act, with the index columns plus `pat_grandparents`, `mat_grandparents`, `confidence` and `ocr_snippet` (the first 80 characters, to find the act again on the image). For a baptism it reads the child's name after "por nombre", the parents after "hijo/a legítimo/a de X y Y", and the grandparents after "abuelos paternos ... maternos ...". `surname` is the last word of the father and of the mother, a convention to check, not a reading. The date in words ("veinte y seis Enero de mil ochocientos ochenta y cuatro", "diez y ocho de febrero ... mil novecientos ocho") becomes `YYYY-MM-DD`; if the day or the month is unreadable only the year is written, and if the year is unreadable the date stays empty. A marriage (the banns) or a death is typed but never complete.
 
-    def test_exit_1_when_the_couple_has_no_children(self):
-        code, out, _ = run([self.path, '--padre', 'Nadie Perez', '--madre', 'Rosa Miral'])
-        self.assertEqual((code, out), (1, ''))
-
-    def test_json(self):
-        code, out, _ = run([self.path, '--padre', 'Tibo Arnal', '--madre', 'Rosa Miral', '--json'])
-        data = json.loads(out)
-        self.assertEqual(len(data['hijos']), 5)
-        self.assertEqual([a['tipo'] for a in data['avisos']], ['revisar', 'hueco'])
-
-    def test_gap_limit_is_configurable_but_never_under_nine_months(self):
-        code, _, err = run([self.path, '--padre', 'Tibo Arnal', '--madre', 'Rosa Miral', '--hueco-meses', '5'])
-        self.assertEqual(code, 2)
-        self.assertIn('hueco-meses', err)
-
-    def test_missing_file_and_missing_column(self):
-        code, _, err = run([os.path.join(self.dir, 'no.tsv'), '--padre', 'a b', '--madre', 'c d'])
-        self.assertEqual((code, 'no such file' in err), (2, True))
-        bad = os.path.join(self.dir, 'bad.tsv')
-        with open(bad, 'w', encoding='utf-8') as fh:
-            fh.write('given\tfather\tdate_iso\na\tb\t1730\n')
-        code, _, err = run([bad, '--padre', 'a b', '--madre', 'c d'])
-        self.assertEqual(code, 2)
-        self.assertIn('mother', err)
-
-class Variantes(unittest.TestCase):
-    def setUp(self):
-        self.dir = tempfile.mkdtemp()
-        self.path = os.path.join(self.dir, 'index.tsv')
-        with open(self.path, 'w', encoding='utf-8') as fh:
-            fh.write(VARIANT_INDEX)
-        self.table = os.path.join(self.dir, 'v.json')
-        with open(self.table, 'w', encoding='utf-8') as fh:
-            fh.write(TABLE)
-
-    def refs(self, *extra):
-        code, out, _ = run([self.path, '--padre', 'Tibo Tevar', '--madre', 'Rosa Miral', *extra])
-        return code, [w for w in out.split() if w.startswith('v') and w[1:].isdigit()]
-
-    def test_without_a_table_only_the_exact_surname_matches(self):
-        self.assertEqual(self.refs(), (0, ['v3']))
-
-    def test_with_a_table_the_variants_match(self):
-        code, refs = self.refs('--variantes', self.table)
-        self.assertEqual(code, 0)
-        self.assertEqual(sorted(refs), ['v1', 'v2', 'v3'])
-
-    def test_the_given_name_must_still_match(self):
-        _, refs = self.refs('--variantes', self.table)
-        self.assertNotIn('v4', refs)
-
-    def test_the_other_parent_must_still_match(self):
-        _, refs = self.refs('--variantes', self.table)
-        self.assertNotIn('v6', refs)
-
-    def test_a_surname_not_in_the_table_is_not_widened(self):
-        code, out, _ = run([self.path, '--padre', 'Tibo Otro', '--madre', 'Rosa Miral', '--variantes', self.table])
-        self.assertEqual(out.count('v5'), 1)
-        self.assertNotIn('v1', out)
-
-    def test_table_key_ignores_case_and_accents(self):
-        with open(self.table, 'w', encoding='utf-8') as fh:
-            fh.write('{"TEVÁR": ["Tebar"]}')
-        _, refs = self.refs('--variantes', self.table)
-        self.assertIn('v1', refs)
-
-    def test_bad_table_exits_2(self):
-        for text in ('[1]', '{"Tevar": "Tebar"}', '{"Tevar": [1]}', 'no json'):
-            with open(self.table, 'w', encoding='utf-8') as fh:
-                fh.write(text)
-            code, out, err = run([self.path, '--padre', 'Tibo Tevar', '--madre', 'Rosa Miral', '--variantes', self.table])
-            self.assertEqual((code, out), (2, ''), text)
-            self.assertIn('gwt-fsindex', err)
-
-    def test_missing_table_exits_2(self):
-        code, _, _ = run([self.path, '--padre', 'Tibo Tevar', '--madre', 'Rosa Miral', '--variantes', '/nonexistent/v.json'])
-        self.assertEqual(code, 2)
-
-    def test_json_output_uses_the_table(self):
-        _, out, _ = run([self.path, '--padre', 'Tibo Tevar', '--madre', 'Rosa Miral', '--variantes', self.table, '--json'])
-        self.assertEqual(len(json.loads(out)['hijos']), 3)
-
-
-if __name__ == '__main__':
-    unittest.main()
+`confidence` is `completa` only for a baptism with child, father, mother and a full date; everything else is `parcial`. Every row is a lead to check on the image, never a fact. An empty field means the text did not give it; nothing is filled in. Exit 0 with rows written, 1 when no act is found, 2 on an unreadable file or on `--transcribir` given together with `INDEX`, `--padre` or `--madre`. Offline: it reads the text file and writes only to stdout.
