@@ -6,3 +6,4 @@ gwt_consulta.py | if tree.living(tree.people[args.ancestro]): | if False: | a po
 gwt_consulta.py | if pid not in tree.people: | if False: | an id missing from the dump is refused
 gwt_consulta.py | return f'{i} (posiblemente vivo)' if tree.living(tree.people[i]) else i | return i | a possibly living person in the chain is marked
 gwt_consulta.py | ap.add_argument('--raiz', default='P000001' | ap.add_argument('--raiz', default='P000002' | the root defaults to P000001
+gwt_consulta.py | if label in ('COLATERAL', 'DESCENDIENTE'): | if label == 'COLATERAL': | a descendant's chain names each family and the person
