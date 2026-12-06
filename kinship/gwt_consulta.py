@@ -179,16 +179,12 @@ class Consulta:
         parts = [node(root)]
         for family, parent in up:
             parts += [family, node(parent)]
-        if label == 'COLATERAL':
-            # the down chain runs from the person up to the shared ancestor: print it from the ancestor down
+        if label in ('COLATERAL', 'DESCENDIENTE'):
+            # the down chain runs from the person up; print it from the top down, one family and one person per step
             steps = list(reversed(down))
-            path = [step[1] for step in steps[1:]] + [pid] if len(steps) > 1 else [pid]
-            families = [step[0] for step in steps]
-            for family, below in zip(families, path):
-                parts += [family, node(below)]
-        elif label == 'DESCENDIENTE':
-            for family, parent in reversed(down[:-1]):
-                parts += [family, node(parent)]
+            below = [step[1] for step in steps[1:]] + [pid]
+            for (family, _), person in zip(steps, below):
+                parts += [family, node(person)]
         return ' > '.join(parts)
 
     def by_surname(self, apellido):
