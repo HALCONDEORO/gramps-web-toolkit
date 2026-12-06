@@ -28,8 +28,9 @@ DUMP = {'objects': {
         person('I0008', 'Tio', parents=['F2'], families=['F4']),
         person('I0009', 'Prima', parents=['F4']),
         person('I0010', 'Esposa del tio', families=['F4']),
-        person('I0011', 'Hijo', parents=['F5']),
+        person('I0011', 'Hijo', parents=['F5'], families=['F7']),
         person('I0012', 'Pareja', families=['F5']),
+        person('I0016', 'Nieto', parents=['F7']),
         person('I0013', 'Ajeno'),
         person('I0014', 'Joven', parents=['F1'], events=False),
     ],
@@ -40,6 +41,7 @@ DUMP = {'objects': {
         family('F4', 'I0008', 'I0010', ['I0009']),
         family('F5', 'R0001', 'I0012', ['I0011']),
         family('F6', 'I0015', None, ['I0003']),
+        family('F7', 'I0011', None, ['I0016']),
     ],
     'events': [
         {'handle': 'eb', 'type': 'Birth', 'date': {'year': 1750, 'dateval': [1, 1, 1750, False], 'text': '1750'}},
@@ -85,10 +87,15 @@ class Ancestro(unittest.TestCase):
         self.assertTrue(out.startswith('I0009\tCOLATERAL\t'), out)
         self.assertTrue(out.strip().endswith('I0004 > F2 > I0008 > F4 > I0009'), out)
 
-    def test_a_child_is_a_descendant_not_collateral(self):
+    def test_a_child_is_a_descendant_with_the_full_chain(self):
         code, out, _ = self.ask('I0011')
         self.assertEqual(code, 0)
-        self.assertIn('\tDESCENDIENTE\t', out)
+        self.assertEqual(out.strip(), 'I0011\tDESCENDIENTE\tR0001 > F5 > I0011')
+
+    def test_a_grandchild_is_a_descendant_with_each_family_in_place(self):
+        code, out, _ = self.ask('I0016')
+        self.assertEqual(code, 0)
+        self.assertEqual(out.strip(), 'I0016\tDESCENDIENTE\tR0001 > F5 > I0011 > F7 > I0016')
 
     def test_an_unrelated_person_has_no_connection_and_exits_1(self):
         code, out, _ = self.ask('I0013')
