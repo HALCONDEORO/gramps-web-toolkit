@@ -56,3 +56,10 @@ def test_budget_stops_new_mutants_without_failing(tmp_path, monkeypatch, capsys)
     assert runner.run_mutants(["probe"], budget=-1) == 0
     out = capsys.readouterr().out
     assert "budget of -1s reached" in out and "1 skipped for time" in out
+
+
+def test_an_old_python_is_refused_with_a_clear_line(monkeypatch, capsys):
+    monkeypatch.setattr(runner.sys, "version_info", (3, 10, 12, "final", 0))
+    assert runner.main(["--only", "core"]) == 1
+    out = capsys.readouterr().out
+    assert "Python 3.11 or newer is needed (this is 3.10)" in out
