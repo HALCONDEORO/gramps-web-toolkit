@@ -554,6 +554,17 @@ def _reread(client: Client, args, lock, landed, ops: list[dict]) -> list:
         client.pending, client.deleted, client.dry_run = saved
 
 
+def _confirmed_prefix(results: list) -> int:
+    """How many ops from the start of the list the pass left confirmed (done or skip), up to the first op that is not:
+    a later --until-done pass does not read them again, the final verification still does."""
+    n = 0
+    for r in results:
+        if r.status not in ("done", "skip"):
+            break
+        n += 1
+    return n
+
+
 def _reloop(args, client: Client, ops: list[dict], results: list, lock, landed, verify: bool = True) -> int | None:
     """After --apply: an op that failed only on "readback differs" (the PUT went through, the first reads still showed
     the old object) is read again up to --reloop times. It is never written again: a read that now matches makes it
@@ -668,17 +679,19 @@ def _run(args, argv, client: Client, run_id: str, ops, snap, old, offline: bool,
         # --until-done: the whole pass repeats until one writes nothing. An op a pass could not confirm is not
         # written again in that pass; the next pass plans it on the live tree and only writes what is still missing.
         passes = args.until_done_max if args.until_done else 1
-        results, in_tree = [], None
+        results, in_tree, resume, keymap = [], None, 0, None
         for pass_no in range(1, passes + 1):
             if passes > 1:
                 print(f"pass {pass_no} of at most {passes}")
-            results = Applier(client, retries=args.retries, retry_wait=args.retry_wait, lock=lock, tag=args.tag,
-                              verify=args.verify, private_new=args.private_new, landed=landed).run(ops)
+            applier = Applier(client, retries=args.retries, retry_wait=args.retry_wait, lock=lock, tag=args.tag,
+                              verify=args.verify, private_new=args.private_new, landed=landed, keymap=keymap)
+            results = applier.run(ops, resume=resume)
             if args.reloop:
                 in_tree = _reloop(args, client, ops, results, lock, landed, verify=not args.until_done)
             done = sum(r.status == "done" for r in results)
             if not args.until_done:
                 break
+            resume, keymap = _confirmed_prefix(results), applier.keymap
             client.log(event="until-done", **{"pass": pass_no}, done=done)
             if done == 0:
                 print(f"until-done: pass {pass_no} wrote nothing; the list is as done as it gets")
