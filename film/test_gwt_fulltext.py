@@ -833,3 +833,66 @@ class SlsScanJsTest(unittest.TestCase):
     def test_node_keeps_at_most_eight_hits_per_image(self):
         got = node_scan(self.js(), [[200, scan_answer(*(['Dobar'] * 12))]])
         self.assertEqual(len(got['out'][0]['hits']), 8)
+
+
+class SlsScanGuardsTest(unittest.TestCase):
+    def setUp(self):
+        self.path = arkmap_file([(n, 'AP%d' % n) for n in range(1, 251)])
+        self.addCleanup(os.unlink, self.path)
+
+    def images(self, *extra):
+        code, out, err = run('sls-scan-js', '--arkmap', self.path, '--name', 'Dobar', *extra)
+        self.assertEqual(code, 0, err)
+        return json.loads(out.split('const CFG = ')[1].split(';\n')[0])['images']
+
+    def test_without_a_range_one_batch_of_100_images_is_scanned(self):
+        self.assertEqual(self.images(), list(range(1, 101)))
+        self.assertEqual(self.images('--desde', '101'), list(range(101, 201)))
+
+    def test_an_explicit_range_is_not_capped(self):
+        self.assertEqual(len(self.images('--desde', '1', '--hasta', '250')), 250)
+
+    def test_an_empty_name_is_refused(self):
+        for name in ('', '  '):
+            code, _, err = run('sls-scan-js', '--arkmap', self.path, '--name', name)
+            self.assertEqual(code, 2, repr(name))
+            self.assertIn('--name', err)
+
+    def scan(self, answers, count):
+        path = arkmap_file([(n, 'AP%d' % n) for n in range(1, count + 1)])
+        self.addCleanup(os.unlink, path)
+        code, out, err = run('sls-scan-js', '--arkmap', path, '--name', 'Dobar')
+        self.assertEqual(code, 0, err)
+        return node_scan(out, answers)
+
+    @unittest.skipUnless(NODE, 'node is not installed')
+    def test_node_stops_on_401(self):
+        got = self.scan([[200, scan_answer('Dobar')], [401, '{}'], [200, scan_answer('Dobar')]], 3)
+        self.assertEqual(len(got['out']), 2)
+        self.assertIn('http 401', got['out'][1]['err'])
+        self.assertEqual(len(got['calls']), 2)
+
+    @unittest.skipUnless(NODE, 'node is not installed')
+    def test_node_a_server_error_is_an_error_not_an_empty_result(self):
+        got = self.scan([[500, '{"x": 1}'], [200, scan_answer('Dobar')]], 2)
+        self.assertEqual(got['out'][0]['err'], 'http 500')
+        self.assertEqual(len(got['out'][1]['hits']), 1)
+
+    @unittest.skipUnless(NODE, 'node is not installed')
+    def test_node_an_answer_without_lines_is_an_error(self):
+        got = self.scan([[200, '{}'], [200, scan_answer('Dobar')]], 2)
+        self.assertEqual(got['out'][0]['err'], 'no transcript lines')
+        self.assertEqual(got['out'][0]['nl'], 0)
+
+    @unittest.skipUnless(NODE, 'node is not installed')
+    def test_node_three_errors_in_a_row_stop_the_scan(self):
+        got = self.scan([[500, '{}'], [200, '{}'], [200, '{}'], [200, scan_answer('Dobar')]], 4)
+        self.assertEqual(len(got['calls']), 3)
+        self.assertIn('3 errors in a row', got['out'][-1]['stopped'])
+
+    @unittest.skipUnless(NODE, 'node is not installed')
+    def test_node_a_good_image_resets_the_error_count(self):
+        answers = [[500, '{}'], [500, '{}'], [200, scan_answer('Dobar')], [500, '{}'], [500, '{}'], [200, scan_answer('Dobar')]]
+        got = self.scan(answers, 6)
+        self.assertEqual(len(got['calls']), 6)
+        self.assertNotIn('stopped', json.dumps(got['out']))
