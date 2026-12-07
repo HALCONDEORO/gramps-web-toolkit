@@ -13,7 +13,8 @@ gwt_geneanet.py | if (a.genae_from is None) != (a.genae_to is None): | if False:
 gwt_geneanet.py | if a.genae_from is not None and a.genae_from > a.genae_to: | if False: | a reversed fallback range is refused
 gwt_geneanet.py | if w.casefold() not in PARTICLES: | if True: | a particle is not a surname of its own
 gwt_geneanet.py | if cur: | if False: | a trailing particle is kept
-gwt_geneanet.py | PARTICLES = ('de', 'del', 'la', 'las', 'los', 'y') | PARTICLES = ('de', 'del', 'las', 'los', 'y') | the particle la belongs to the next surname
-gwt_geneanet.py | PARTICLES = ('de', 'del', 'la', 'las', 'los', 'y') | PARTICLES = ('de', 'la', 'las', 'los', 'y') | the particle del belongs to the next surname
+gwt_geneanet.py | PARTICLES = ('de', 'del', 'la', 'las', 'los') | PARTICLES = ('de', 'del', 'las', 'los') | the particle la belongs to the next surname
+gwt_geneanet.py | PARTICLES = ('de', 'del', 'la', 'las', 'los') | PARTICLES = ('de', 'la', 'las', 'los') | the particle del belongs to the next surname
 gwt_geneanet.py | task['death_known'] = live.tree.death_year(p) is not None | task['death_known'] = True | a person with no known death is marked
 gwt_geneanet.py | task['death_known'] = live.tree.death_year(p) is not None | task['death_known'] = False | a person with a known death is marked
+gwt_geneanet.py | if w.casefold() == 'y' and not cur: | if False: | a bare y between two surnames is dropped, not glued to the next one
