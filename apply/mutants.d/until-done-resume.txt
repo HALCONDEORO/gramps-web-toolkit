@@ -1,0 +1,5 @@
+# Mutations the until-done resume tests must catch (see mutants.txt for the format).
+gwt_apply/ops.py | if index < resume: | if False: | a later --until-done pass would read again every op the pass before confirmed
+gwt_apply/cli.py | if r.status not in ("done", "skip"): | if False: | the next pass would start after an op that stopped the pass, so it would never be tried again
+gwt_apply/cli.py | verify=args.verify, private_new=args.private_new, landed=landed, keymap=keymap) | verify=args.verify, private_new=args.private_new, landed=landed) | an op that is not read again would no longer tell later ops which object it ended up as
+gwt_apply/cli.py | resume, keymap = _confirmed_prefix(results), applier.keymap | resume, keymap = 0, applier.keymap | every pass would start at the first op again, as before
