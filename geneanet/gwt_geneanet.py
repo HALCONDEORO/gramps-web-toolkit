@@ -691,14 +691,16 @@ def _spellings_for(live, surname):
 GENAE_PROVINCES = ('mu', 'ab', 'al', 'am', 'gr')
 
 
-PARTICLES = ('de', 'del', 'la', 'las', 'los', 'y')
+PARTICLES = ('de', 'del', 'la', 'las', 'los')
 
 
 def surname_parts(surname):
     """The surnames of a surname field: a particle belongs to the word after it ("de la Rosa Soriano" is
-    "de la Rosa" and "Soriano"), so a particle is never taken for a surname of its own."""
+    "de la Rosa" and "Soriano"), so a particle is never taken for a surname of its own. A bare "y" ("Ruiz y Castillo") only joins two surnames and is dropped."""
     parts, cur = [], []
     for w in (surname or '').split():
+        if w.casefold() == 'y' and not cur:
+            continue
         cur.append(w)
         if w.casefold() not in PARTICLES:
             parts.append(' '.join(cur))
