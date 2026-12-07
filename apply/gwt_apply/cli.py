@@ -559,10 +559,16 @@ def _confirmed_prefix(results: list) -> int:
     a later --until-done pass does not read them again, the final verification still does."""
     n = 0
     for r in results:
-        if r.status not in ("done", "skip"):
-            break
+        if r.status not in ("done", "skip") or (r.status == "skip" and r.reasons):
+            break  # a skip that carries a reason is not a confirmation: it is read again
         n += 1
     return n
+
+
+def _resumable(ops: list[dict]) -> bool:
+    """A list with a merge keeps whole passes: an op before a merge that has landed skips on state the add built while
+    it was read, and a pass that does not read that add would not have it."""
+    return not any("loser" in op for op in ops)
 
 
 def _reloop(args, client: Client, ops: list[dict], results: list, lock, landed, verify: bool = True) -> int | None:
@@ -691,7 +697,7 @@ def _run(args, argv, client: Client, run_id: str, ops, snap, old, offline: bool,
             done = sum(r.status == "done" for r in results)
             if not args.until_done:
                 break
-            resume, keymap = _confirmed_prefix(results), applier.keymap
+            resume, keymap = (_confirmed_prefix(results) if _resumable(ops) else 0), applier.keymap
             client.log(event="until-done", **{"pass": pass_no}, done=done)
             if done == 0:
                 print(f"until-done: pass {pass_no} wrote nothing; the list is as done as it gets")
@@ -732,11 +738,12 @@ def _run(args, argv, client: Client, run_id: str, ops, snap, old, offline: bool,
     lost = sum(r.answer_lost for r in results)
     words = [f"{v} {k}" + (f" (answer lost: {lost})" if k == "done" and lost else "") for k, v in counts.items()]
     print(", ".join(words) + (f", {not_run} not run" if not_run else ""))
-    noop = [r for r in results if r.noop]
+    read = [r for r in results if r.status == "skip" and not r.resumed]  # an op not read again says nothing about the tree
+    noop = [r for r in read if r.noop]
     if counts["skip"]:
         # a first dry run of a list should skip nothing; a no-op skip is the exception a chain can accept: the tree
         # already had that value or tag. The line above keeps its form, so a check that reads it still works
-        print(f"NOOP: {len(noop)} of {counts['skip']} skip(s) found the tree already as the op asks"
+        print(f"NOOP: {len(noop)} of {len(read)} skip(s) found the tree already as the op asks"
               + (" (" + ", ".join(f"{r.key} {r.op}" for r in noop) + ")" if noop else ""))
     _write_json(args.json, ops, results, "not run: an earlier op stopped the list")
     if in_tree is not None:
