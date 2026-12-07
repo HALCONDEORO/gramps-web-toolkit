@@ -284,6 +284,18 @@ class GenaeUrls(unittest.TestCase):
     def test_the_address_names_the_surnames_the_province_and_the_years(self):
         self.assertEqual(g.genae_url('Perez Soriano', 'mu', 1910, 1930), 'https://genae.org/buscar?a1=Perez&a2=Soriano&r=mu&d=1910&h=1930')
 
+    def test_a_particle_stays_with_the_surname_after_it(self):
+        self.assertEqual(g.surname_parts('de la Rosa Soriano'), ['de la Rosa', 'Soriano'])
+        self.assertEqual(g.surname_parts('Perez de los Rios'), ['Perez', 'de los Rios'])
+        self.assertEqual(g.surname_parts('De la Rosa'), ['De la Rosa'])
+        self.assertEqual(g.surname_parts('del Castillo Ruiz'), ['del Castillo', 'Ruiz'])
+        self.assertEqual(g.surname_parts('Ruiz y Castillo'), ['Ruiz', 'y Castillo'])
+        self.assertEqual(g.surname_parts('Perez de'), ['Perez', 'de'])
+        self.assertEqual(g.surname_parts(''), [])
+        self.assertEqual(g.surname_parts('Perez-Soriano'), ['Perez-Soriano'])
+        self.assertEqual(g.genae_url('de la Rosa Soriano', 'mu', 1, 2), 'https://genae.org/buscar?a1=de+la+Rosa&a2=Soriano&r=mu&d=1&h=2')
+        self.assertEqual(g.genae_url('Perez de los Rios', 'mu', 1, 2), 'https://genae.org/buscar?a1=Perez&a2=de+los+Rios&r=mu&d=1&h=2')
+
     def test_one_surname_leaves_the_second_empty(self):
         self.assertEqual(g.genae_url('Perez', 'mu', 1, 2), 'https://genae.org/buscar?a1=Perez&a2=&r=mu&d=1&h=2')
 
@@ -307,8 +319,24 @@ class GenaeUrls(unittest.TestCase):
         self.assertEqual(t['genae_urls'], ['https://genae.org/buscar?a1=Other&a2=&r=mu&d=1850&h=1900'])
         self.assertNotIn('genae_note', t)
 
+    def test_a_person_with_no_known_death_is_marked_possibly_living(self):
+        self.assertFalse(self.task()['death_known'])
+
+    def test_a_person_with_a_death_is_marked_known(self):
+        live = g.Live(self.path_with_death())
+        t = g.gaps(live, ['Duperray'], genae=self.genae)[0]
+        self.assertTrue(t['death_known'])
+
+    def path_with_death(self):
+        people = [dict(p) for p in PEOPLE]
+        people[3]['death'] = {'date': '1950-01-01'}
+        path = os.path.join(tempfile.mkdtemp(), 'dd.json')
+        json.dump({'tree': 't', 'objects': {'people': people, 'families': FAMS, 'citations': []}}, open(path, 'w'))
+        return path
+
     def test_without_the_option_a_task_has_no_genae_field(self):
         self.assertNotIn('genae_urls', g.gaps(self.live, ['Duperray'])[0])
+        self.assertNotIn('death_known', g.gaps(self.live, ['Duperray'])[0])
 
     def test_nothing_is_fetched(self):
         import urllib.request
