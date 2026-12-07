@@ -65,7 +65,7 @@ gwt_book_gaps.py | if year <= hi: | if year < hi: | a gap of one final year is l
 gwt_book_gaps.py | if first > year: | if first >= year: | no empty gap is listed when a span starts right at the cursor
 gwt_book_gaps.py | out.setdefault((Q.fold(b['place']), Q.fold(b['kind'])), []).append(b) | out.setdefault((b['place'], b['kind']), []).append(b) | case and accents do not split a place or kind
 gwt_book_gaps.py | cells = ''.join('#' if y in covered else '.' for y in range(decade, decade + 10) if lo <= y <= hi) | cells = ''.join('#' if y in covered else '.' for y in range(decade, decade + 10)) | the map stays inside the range
-gwt_book_gaps.py | return 1 if any(i['gaps'] for i in got) else 0 | return 0 | exit 1 when a gap is listed
+gwt_book_gaps.py | return 1 if any(i['gaps'] or i.get('status') == 'unknown' for i in got) else 0 | return 0 | exit 1 when a gap is listed
 gwt_book_queue.py | if book['kind'] == 'image': | if True: | an index gets an image to open
 gwt_book_queue.py | KIND_ORDER = {'index': 0, 'transcription': 1, 'image': 2} | KIND_ORDER = {'index': 2, 'transcription': 1, 'image': 0} | the images come before the name index
 gwt_book_queue.py | if kind is None: | if False: | an unknown kind is accepted
