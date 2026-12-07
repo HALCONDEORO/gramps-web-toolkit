@@ -1,5 +1,5 @@
-gwt_geneanet.py | q = [('a1', words[0] if words else ''), ('a2', words[1] if len(words) > 1 else ''), ('r', province), ('d', first), ('h', last)] | q = [('a1', words[0] if words else ''), ('a2', ''), ('r', province), ('d', first), ('h', last)] | the second surname goes into the address
-gwt_geneanet.py | q = [('a1', words[0] if words else ''), ('a2', words[1] if len(words) > 1 else ''), ('r', province), ('d', first), ('h', last)] | q = [('a1', words[0] if words else ''), ('a2', words[1] if len(words) > 1 else ''), ('r', 'mu'), ('d', first), ('h', last)] | the province goes into the address
+gwt_geneanet.py | q = [('a1', parts[0] if parts else ''), ('a2', parts[1] if len(parts) > 1 else ''), ('r', province), ('d', first), ('h', last)] | q = [('a1', parts[0] if parts else ''), ('a2', ''), ('r', province), ('d', first), ('h', last)] | the second surname goes into the address
+gwt_geneanet.py | q = [('a1', parts[0] if parts else ''), ('a2', parts[1] if len(parts) > 1 else ''), ('r', province), ('d', first), ('h', last)] | q = [('a1', parts[0] if parts else ''), ('a2', parts[1] if len(parts) > 1 else ''), ('r', 'mu'), ('d', first), ('h', last)] | the province goes into the address
 gwt_geneanet.py | first, last_year = by - genae['margin'], by + genae['margin'] | first, last_year = by - genae['margin'], by + 0 | the range reaches the margin after the birth year
 gwt_geneanet.py | first, last_year = by - genae['margin'], by + genae['margin'] | first, last_year = by - 0, by + genae['margin'] | the range reaches the margin before the birth year
 gwt_geneanet.py | first, last_year = genae.get('first'), genae.get('last') | first, last_year = None, None | the fallback range serves a person with no birth year
@@ -11,3 +11,9 @@ gwt_geneanet.py | if not 0 <= a.genae_margin <= 50: | if not 0 <= a.genae_margin
 gwt_geneanet.py | if not 0 <= a.genae_margin <= 50: | if not 1 <= a.genae_margin <= 50: | a margin of zero is allowed
 gwt_geneanet.py | if (a.genae_from is None) != (a.genae_to is None): | if False: | the fallback years go together
 gwt_geneanet.py | if a.genae_from is not None and a.genae_from > a.genae_to: | if False: | a reversed fallback range is refused
+gwt_geneanet.py | if w.casefold() not in PARTICLES: | if True: | a particle is not a surname of its own
+gwt_geneanet.py | if cur: | if False: | a trailing particle is kept
+gwt_geneanet.py | PARTICLES = ('de', 'del', 'la', 'las', 'los', 'y') | PARTICLES = ('de', 'del', 'las', 'los', 'y') | the particle la belongs to the next surname
+gwt_geneanet.py | PARTICLES = ('de', 'del', 'la', 'las', 'los', 'y') | PARTICLES = ('de', 'la', 'las', 'los', 'y') | the particle del belongs to the next surname
+gwt_geneanet.py | task['death_known'] = live.tree.death_year(p) is not None | task['death_known'] = True | a person with no known death is marked
+gwt_geneanet.py | task['death_known'] = live.tree.death_year(p) is not None | task['death_known'] = False | a person with a known death is marked
