@@ -110,3 +110,12 @@ def test_a_bad_field_is_refused_before_anything_is_read(bad):
 def test_a_good_op_validates_and_extra_fields_are_refused():
     assert validate([op()]) == []
     assert validate([op(month=3)]) and validate([op(date="1850")])
+
+
+def test_an_existing_vital_pointer_is_kept_when_a_new_event_is_added(fake):
+    fake.add("events", {"handle": "e1", "type": "Birth"})
+    person(fake)["event_ref_list"] = [{"ref": "e1", "role": "Witness"}]
+    person(fake)["birth_ref_index"] = 0
+    assert run(fake, [op()])[0].status == "done"
+    assert len(person(fake)["event_ref_list"]) == 2
+    assert person(fake)["birth_ref_index"] == 0
