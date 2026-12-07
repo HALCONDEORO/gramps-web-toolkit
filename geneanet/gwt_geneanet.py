@@ -691,11 +691,28 @@ def _spellings_for(live, surname):
 GENAE_PROVINCES = ('mu', 'ab', 'al', 'am', 'gr')
 
 
+PARTICLES = ('de', 'del', 'la', 'las', 'los', 'y')
+
+
+def surname_parts(surname):
+    """The surnames of a surname field: a particle belongs to the word after it ("de la Rosa Soriano" is
+    "de la Rosa" and "Soriano"), so a particle is never taken for a surname of its own."""
+    parts, cur = [], []
+    for w in (surname or '').split():
+        cur.append(w)
+        if w.casefold() not in PARTICLES:
+            parts.append(' '.join(cur))
+            cur = []
+    if cur:
+        parts.append(' '.join(cur))
+    return parts
+
+
 def genae_url(surname, province, first, last):
     """The address of a Genae search for a person: first surname, second surname (if any), province, years.
     Only text: nothing here opens it. The person (or a signed-in tab at a person's pace) does."""
-    words = (surname or '').split()
-    q = [('a1', words[0] if words else ''), ('a2', words[1] if len(words) > 1 else ''), ('r', province), ('d', first), ('h', last)]
+    parts = surname_parts(surname)
+    q = [('a1', parts[0] if parts else ''), ('a2', parts[1] if len(parts) > 1 else ''), ('r', province), ('d', first), ('h', last)]
     return 'https://genae.org/buscar?' + urllib.parse.urlencode(q)
 
 
@@ -706,7 +723,8 @@ def gaps(live, surnames, places=(), seen=(), spell=False, genae=None):
     spellings the tree's quarantine list keeps apart: those are another family, not a search task. With `genae`
     (a dict: province, margin, and optionally first and last year for people with no birth year), a task also
     carries `genae_urls`: the Genae search that should show the person's own baptism, whose row names the parents'
-    first names. Text only, nothing is fetched; a person with no birth year and no fallback range gets no address
+    first names, and `death_known`: false when the tree has no death for the person, who may be alive (the tree's
+    living-people rule applies before anyone searches). Text only, nothing is fetched; a person with no birth year and no fallback range gets no address
     and a `genae_note` saying why."""
     names = [v for s in surnames for v in _spellings_for(live, s)] if spell else surnames
     want = {nov.name_key(s) for s in names}
@@ -725,6 +743,7 @@ def gaps(live, surnames, places=(), seen=(), spell=False, genae=None):
             last = sur.split()[-1] if sur else ''
             task['search'] = _spellings_for(live, last)
         if genae:
+            task['death_known'] = live.tree.death_year(p) is not None
             by = live.tree.birth_year(p)
             if by is not None:
                 first, last_year = by - genae['margin'], by + genae['margin']
