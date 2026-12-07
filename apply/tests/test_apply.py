@@ -5109,14 +5109,18 @@ def test_the_final_tally_counts_what_the_run_did_and_says_a_dry_run_is_simulated
     p = _changes(tmp_path, ops)
     assert main([str(p)]) == 0
     dry = capsys.readouterr().out
+    lines = dry.splitlines()
+    summary = next(i for i, ln in enumerate(lines) if "done," in ln and "conflict," in ln)
+    assert lines[summary + 1].startswith("TALLY")  # right after the summary line, before NOOP and VERIFY
     assert "TALLY (dry run, simulated, nothing written): would create 1 Person; update 1 Person" in dry
     assert main([str(p), "--apply"]) == 0
     real = capsys.readouterr().out
+    real_line = next(ln for ln in real.splitlines() if ln.startswith("TALLY"))
     assert "TALLY: create 1 Person; update 1 Person" in real
-    assert "simulated" not in real.split("TALLY")[1].splitlines()[0]
+    assert "simulated" not in real_line
     assert main([str(p), "--apply"]) == 0
     assert "TALLY: nothing" in capsys.readouterr().out  # a rerun writes nothing
-    assert "Tag" not in real.split("TALLY")[1].splitlines()[0]  # the batch tag is made, but it is not a change of the tree
+    assert "Tag" not in real_line  # the batch tag is made, but it is not a change of the tree
     bad = _changes(tmp_path, [{"op": "update_person", "key": "x", "ruling": R, "person": "I0001",
                                "set": {"first_name": "Zed"}, "expect": {"first_name": "Nobody"}}], "bad.jsonl")
     assert main([str(bad), "--apply"]) == 1
