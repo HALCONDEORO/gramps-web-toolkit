@@ -2688,7 +2688,7 @@ class Applier:
         if not mine:
             self._absent(op, f"{cls} {self.label(owner)} does not list {what}")
             return
-        if len(mine) > 1:
+        if len(mine) >= 2:
             raise Conflict(f"{cls} {self.label(owner)} lists {what} {len(mine)} times; dedupe it first")
         carried = [k for k in REF_OWN_LISTS if mine[0].get(k)]
         if carried:
