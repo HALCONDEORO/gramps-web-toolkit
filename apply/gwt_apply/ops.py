@@ -779,6 +779,7 @@ class Result:
     answer_lost: bool = False  # done because an earlier try's write landed, though its answer never came
     reasons: list[str] = field(default_factory=list)  # why a `done` op is not in the tree yet: missing / differs
     noop: bool = False  # a skip because the object the tree has is already as the op asks (an update, a tag)
+    resumed: bool = False  # --until-done: not read in this pass, an earlier one confirmed it
 
 
 
@@ -1157,7 +1158,7 @@ class Applier:
         for index, op in enumerate(ops):
             if index < resume:
                 results.append(Result(op["key"], op["op"], op["ruling"], "skip",
-                                      ["not read again: an earlier pass confirmed it"]))
+                                      ["not read again: an earlier pass confirmed it"], resumed=True))
                 continue
             res = Result(op["key"], op["op"], op["ruling"])
             self._op_tags = list(dict.fromkeys(t for t in [self.run_tag, *_tag_names(op.get("tag"))] if t))
