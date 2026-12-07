@@ -6,7 +6,7 @@ This page records tries made in a browser by a person or an agent a person direc
 
 | site | endpoint | what was tried | result | robots.txt | date | who |
 |---|---|---|---|---|---|---|
-| genae.org | `/buscar` with the fields in the address: `?n=&a1=&a2=&r=mu&l=20&d=&h=&t=` | the search address opened in a browser (config-c) | the fields were applied and the search ran | `/buscar/` is disallowed to robots | 2026-12-07 | two reading agents, BCCB and Taza |
+| genae.org | `/buscar` with the fields in the address: `?n=&a1=&a2=&r=mu&l=20&d=&h=&t=` | the search address opened in a browser | the fields were applied and the search ran | `/buscar/` is disallowed to robots | 2026-12-07 | two reading agents |
 
 ## Rules for a row
 
