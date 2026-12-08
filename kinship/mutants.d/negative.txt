@@ -1,4 +1,12 @@
 gwt_negative.py | if fold(row['actos_leidos']) not in ('si', 'yes'): | if False: | a search that did not read the acts is never firme
-gwt_negative.py | why += [text for col, text in NEEDED if not row[col]] | why += [] | a search with a missing fact is partial
-gwt_negative.py | if row['no_cubierto']: | if False: | a search that left something uncovered is partial
+gwt_negative.py | return fold(value) not in EMPTY | return True | placeholders count as empty
+gwt_negative.py | if real(row['metodo']) and 'ocr' in fold(row['metodo']) and not any(w in fold(row['metodo']) for w in READING): | if False: | OCR alone is not reading
+gwt_negative.py | if real(row['rango']) and total is None: | if False: | a range that cannot be read is not verified
+gwt_negative.py | if not spans or any(int(b) < int(a) for a, b in spans): | if not spans: | a range that runs backwards is not verified
+gwt_negative.py | elif total is not None and int(done) != total: | elif False: | the images read without error must match the range
+gwt_negative.py | if not done.isdigit() or int(done) == 0: | if not done: | a count of 0 or text is not a count
+gwt_negative.py | datetime.date.fromisoformat(row['fecha']) | datetime.date.fromisoformat(row['fecha'] or '2000-01-01') | the date must be a real ISO date
+gwt_negative.py | if real(row['no_cubierto']): | if row['no_cubierto']: | a placeholder in no_cubierto means nothing was left out
+gwt_negative.py | if fold(row['resultado']) not in NOT_FOUND: | if False: | the result must be a not-found value
 gwt_negative.py | return ('PARCIAL' if why else 'firme'), why | return 'firme', why | any missing fact makes the verdict PARCIAL
+gwt_negative.py | why += [text for col, text in (('rango', 'no range of images or pages'), ('metodo', 'no method'), | why += [text for col, text in (('rango', 'no range of images or pages'), | a missing method is partial
