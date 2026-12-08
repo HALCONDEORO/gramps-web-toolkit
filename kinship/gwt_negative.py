@@ -16,7 +16,8 @@ import argparse, csv, datetime, json, re, sys, unicodedata
 COLUMNS = ('registro', 'rango', 'metodo', 'variantes', 'actos_leidos', 'sin_error', 'fecha', 'no_cubierto', 'resultado')
 EMPTY = {'', '-', '--', 'n/a', 'na', '0', 'no', 'ninguno', 'ninguna', 'none', 'nada', '?', 'tbd'}
 NOT_FOUND = {'not found', 'no aparece', 'no consta', 'no encontrado', 'sin hallazgo', 'nothing found'}
-READING = ('lectura', 'leido', 'manual', 'visual', 'reading')
+READING = {'lectura', 'leido', 'manual', 'visual', 'reading', 'read'}
+NOT_READING = ('sin lectura', 'sin leer', 'no lectura', 'no leido', 'not read', 'no reading', 'without reading', 'unread')
 
 
 def fold(text):
@@ -39,11 +40,20 @@ def real(value):
 
 
 def image_count(rango):
-    """How many images or pages the range names ('ims 1-90; 120-130' is 101), or None when it cannot be read."""
-    spans = re.findall(r'(\d+)\s*(?:-|a|to)\s*(\d+)', str(rango))
+    """How many images or pages the range names ('ims 1-90; 120-130' is 101, overlaps counted once), or None when it cannot be read."""
+    text = str(rango)
+    spans = re.findall(r'(\d+)\s*(?:-|a|to)\s*(\d+)', text)
+    rest = re.sub(r'(\d+)\s*(?:-|a|to)\s*(\d+)', ' ', text)
+    spans += [(n, n) for n in re.findall(r'\d+', rest)]
     if not spans or any(int(b) < int(a) for a, b in spans):
         return None
-    return sum(int(b) - int(a) + 1 for a, b in spans)
+    merged = []
+    for a, b in sorted((int(a), int(b)) for a, b in spans):
+        if merged and a <= merged[-1][1] + 1:
+            merged[-1][1] = max(merged[-1][1], b)
+        else:
+            merged.append([a, b])
+    return sum(b - a + 1 for a, b in merged)
 
 
 def judge(row):
@@ -53,7 +63,9 @@ def judge(row):
         why.append('the acts were not read')
     why += [text for col, text in (('rango', 'no range of images or pages'), ('metodo', 'no method'),
                                    ('variantes', 'no surname variants named')) if not real(row[col])]
-    if real(row['metodo']) and 'ocr' in fold(row['metodo']) and not any(w in fold(row['metodo']) for w in READING):
+    words = set(re.findall(r'[a-z]+', fold(row['metodo'])))
+    reads = bool(words & READING) and not any(p in fold(row['metodo']) for p in NOT_READING)
+    if real(row['metodo']) and 'ocr' in words and not reads:
         why.append('the method is OCR only')
     total = image_count(row['rango']) if real(row['rango']) else None
     if real(row['rango']) and total is None:
