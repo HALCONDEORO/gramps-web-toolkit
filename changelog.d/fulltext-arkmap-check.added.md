@@ -1,1 +1,1 @@
-`gwt-fulltext arkmap-check MAPA [--total N]`: revisa el mapa de imagenes antes de un escaneo (huecos, numeros repetidos, referencias repetidas o vacias, numeros fuera de rango) y sale 1 si hay algun problema.
+`gwt-fulltext arkmap-check MAPA [--total N]`: revisa el mapa de imagenes antes de un escaneo (huecos, numeros repetidos, referencias repetidas, vacias o con espacios, numeros con espacios u otros digitos que el escaner se saltaria, numeros fuera de rango) y sale 1 si hay algun problema.
