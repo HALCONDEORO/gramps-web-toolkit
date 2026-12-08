@@ -62,22 +62,33 @@ class Independent(unittest.TestCase):
         assert '3 clues, 1 acts' in out
 
     def test_two_spellings_of_one_folio_are_one_act_and_do_not_corroborate(self):
-        _, out = run('H1\tA\tExampletown\t1805-05-02\tmarriage\tf. 12 recto\tacta\n'
-                     + 'H1\tB\tExampletown\t1805-05-02\tmarriage\t12r\tacta\n')
-        assert 'hipotesis\t2 clues, 1 acts' in out
-        for same in ('fol. 12 r', 'F.12R', '12 recto.', 'folio 012 r'):
-            assert I.folio_key(same) == '12r', same
+        for one, other in (('f. 12 recto', '12r'), ('f. 12', '12'), ('12 vto', '12v'), ('12', '12r'), ('12v', '12'),
+                           ('f\u00ba 12 r', '12 r\u00ba'), ('12\u00ba r', 'fol. 12 ro'), ('folio 012 vuelto', '12 v\u00ba')):
+            _, out = run('H1\tA\tExampletown\t1805-05-02\tmarriage\t%s\tacta\n' % one
+                         + 'H1\tB\tExampletown\t1805-05-02\tmarriage\t%s\tacta\n' % other)
+            assert 'hipotesis\t2 clues, 1 acts' in out, (one, other)
+
+    def test_every_written_form_of_a_side_is_read(self):
+        for text in ('12r', '12 R.', 'f. 12 recto', 'fol. 12 r', 'F.12R', '12 ro', '12 r\u00ba', 'f\u00ba 12 r', '12\u00ba r', 'folio 012 r'):
+            assert I.folio_ref(text) == (12, 'r'), text
+        for text in ('12v', '12 verso', '12 vto', '12 vto.', '12 vuelto', '12 v\u00ba', '12 vo', 'f. 12 v'):
+            assert I.folio_ref(text) == (12, 'v'), text
+        assert I.folio_ref('f. 12') == I.folio_ref('12') == (12, None)
 
     def test_recto_and_verso_are_two_folios_and_two_acts_corroborate(self):
-        assert I.folio_key('12 verso') == I.folio_key('f. 12 v') == '12v' != I.folio_key('12r')
+        assert not I.same_folio('12 verso', '12r') and not I.same_folio('12 vto', '12 recto')
         _, out = run('H1\tA\tExampletown\t1805-05-02\tmarriage\t12r\tacta\n'
                      'H1\tB\tExampletown\t1805-05-02\tmarriage\t12v\tacta\n')
         assert 'corroborada' in out
+        _, out = run('H1\tA\tExampletown\t1805-05-02\tmarriage\t12\tacta\n'
+                     'H1\tB\tExampletown\t1805-05-02\tmarriage\t13\tacta\n')
+        assert 'corroborada' in out
 
     def test_a_book_or_act_prefix_is_never_cut_off(self):
-        for text in ('libro 2 f. 12 r', 'acta 7', '12r bis', '12 rv', 'f. 12 recto verso'):
-            assert I.folio_key(text) == I.fold(text), text
-        assert I.folio_key('libro 2 f. 12 r') != I.folio_key('libro 3 f. 12 r') != I.folio_key('12r')
+        for text in ('libro 2 f. 12 r', 'acta 7', '12r bis', '12 rv', 'f. 12 recto verso', '12 r 14', 'libro 2'):
+            assert I.folio_ref(text) is None, text
+        assert not I.same_folio('libro 2 f. 12 r', 'libro 3 f. 12 r') and not I.same_folio('libro 2 f. 12 r', '12r')
+        assert I.same_folio('Libro 2 f. 12 r', 'libro 2 f. 12 R')  # the same words, compared folded
 
     def test_a_day_that_never_existed_is_not_read(self):
         for text in ('1805-02-31', '31/02/1805', '31 February 1805', '1805-02-29', '1805-04-31', '1805-05-00'):
