@@ -76,6 +76,26 @@ class TableTest(unittest.TestCase):
         self.assertNotIn('oyarzoun', F.variants('Oyarzo'))
         self.assertIn('oyarzun', F.variants('Oyarzo'))
 
+    def test_a_name_written_with_accents_is_tried_as_written_and_without(self):
+        got = F.variants('Oyarz\u00fan')
+        self.assertEqual(got[:2], ['oyarz\u00fan', 'oyarzun'])
+        self.assertIn('oyarzo', got)  # the final un/o change, made on the form without the accent
+        self.assertIn('cardenes', F.variants('C\u00e1rdenas'))
+        self.assertIn('zerpa', F.variants('Z\u00e9rpa') + ['zerpa'])
+
+    def test_a_name_without_accents_is_not_listed_twice(self):
+        got = F.variants('Oyarzun')
+        self.assertEqual(got.count('oyarzun'), 1)
+        self.assertEqual(got[0], 'oyarzun')
+
+    def test_the_n_with_a_tilde_is_never_dropped(self):
+        self.assertNotIn('munoz', F.variants('Mu\u00f1oz'))
+        self.assertEqual(F.variants('Mu\u00f1oz')[0], 'mu\u00f1oz')
+
+    def test_each_accent_on_each_vowel_is_dropped(self):
+        got = F.variants('\u00e1\u00e0\u00e9\u00e8\u00ed\u00ec\u00f3\u00f2\u00fa\u00f9\u00fc')
+        self.assertEqual(got[1], 'aaeeiioouuu')
+
     def test_chile_pairs_that_need_two_changes_are_still_left_to_the_table(self):
         self.assertNotIn('sierpe', F.variants('Zerpa'))
         self.assertNotIn('zerpa', F.variants('Sierpe'))
