@@ -1,0 +1,10 @@
+# Guards of `gwt-fulltext cruzar`.
+gwt_fulltext.py | if word in spellings: | if any(w in word for w in spellings): | a word matches a spelling whole, not a part of a word
+gwt_fulltext.py | via = via or ('exacto' if word == own else 'variante ' + word) | via = via or 'exacto' | a spelling variant says which spelling it was
+gwt_fulltext.py | key = pair if all(pair) else ('familia', row.get('familia_id') or '') | key = pair | families without parent IDs are not merged
+gwt_fulltext.py | if entry[0] != 'exacto' and via == 'exacto': | if entry[0] != 'exacto' and via == 'exacto' and False: | the exact name wins over a spelling in a group
+gwt_fulltext.py | full = any(r.get('padre_id') and r.get('madre_id') and r.get('boda_evento_id') for r in rows_) | full = any(r.get('padre_id') and r.get('boda_evento_id') for r in rows_) | con IDs needs both parents and a wedding event
+gwt_fulltext.py | out.sort(key=lambda g: (CRUZAR_STATES.index(g[0]), g[2][0].get('familia_id') or '')) | out.sort(key=lambda g: g[2][0].get('familia_id') or '') | the families with IDs and an event come first
+gwt_fulltext.py | with open(args.index, encoding='utf-8-sig', newline='') as fh: | with open(args.index, encoding='utf-8', newline='') as fh: | a file saved with a byte order mark is read
+gwt_fulltext.py | if missing: | if False: | a file without the index columns is refused
+gwt_fulltext.py | if not groups: | if False: | no match prints no consta and exits 1
