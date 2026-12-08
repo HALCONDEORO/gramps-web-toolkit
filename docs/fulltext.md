@@ -66,11 +66,11 @@ gwt-fulltext arkmap-check arkmap.tsv
 gwt-fulltext arkmap-check arkmap.tsv --total 1000
 ```
 
-Check the image map before a scan. `sls-scan-js` reads the arkmap and quietly skips a line it cannot read, so a gap or a bad line only shows up as images that were never scanned. `arkmap-check` reads the same file (image number and reference, one pair per line, a header on the first line is skipped; a JSON object of image number to reference is read too, a file saved with a byte order mark is fine) and prints one line per problem:
+Check the image map before a scan. `sls-scan-js` reads the arkmap and quietly skips a line it cannot read, so a gap or a bad line only shows up as images that were never scanned. `arkmap-check` reads the same file (image number and reference, one pair per line; a file saved with a byte order mark is fine). The first line is a header only when its first column is a column name (`image`, `imagen`, `im`, `n`, `num`, `number` or `numero`, any case); any other first line is a row. A JSON object of image number to reference is read too, to check a map kept in that form; the scan itself reads only the TSV, and a JSON list is refused and prints one line per problem:
 
-- an image number that is not a whole number (a header is only skipped on the first line), or below 1;
+- an image number that is not a whole number, or below 1. The scan skips a line whose first column is not made of the digits 0 to 9 alone, so a number with a space around it or a digit such as a superscript two is reported here, not passed;
 - an image number above `--total`, the number of images of the film;
-- an image without a reference;
+- an image without a reference, or whose reference has spaces around it;
 - an image number that appears twice, with the line of its first appearance;
 - a reference that belongs to two different images;
 - the numbers missing from 1 up to `--total` (or up to the highest number when there is no `--total`), as ranges: `images missing: 3-4, 6`.
