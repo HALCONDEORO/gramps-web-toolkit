@@ -799,14 +799,41 @@ class ArkmapCheckTest(unittest.TestCase):
 
     def test_an_image_number_that_is_not_a_whole_number_is_reported_and_skipped(self):
         got = check('1\tA', 'x\tB', '1.5\tC', '2\tD')
-        self.assertEqual(got, ['line 3: the image number is not a whole number: x',
-                               'line 4: the image number is not a whole number: 1.5'])
+        self.assertEqual(got, ["line 3: the image number is not a whole number: 'x'",
+                               "line 4: the image number is not a whole number: '1.5'"])
 
     def test_a_map_with_only_bad_rows_is_not_also_empty(self):
-        self.assertEqual(check('x\tA'), ['line 2: the image number is not a whole number: x'])
+        self.assertEqual(check('x\tA'), ["line 2: the image number is not a whole number: 'x'"])
+
+    def test_a_number_with_spaces_or_a_superscript_digit_is_refused_as_the_scanner_would_skip_it(self):
+        got = check('1\tA', ' 2\tB', '3\tC')
+        self.assertEqual(got, ["line 3: the image number is not a whole number: ' 2'", 'images missing: 2'])
+        self.assertEqual(check('1\tA', '2 \tB')[0], "line 3: the image number is not a whole number: '2 '")
+        self.assertEqual(check('1\tA', '\u00b2\tB')[0], "line 3: the image number is not a whole number: '\u00b2'")
+
+    def test_a_first_line_that_is_not_a_column_name_is_a_row_not_a_header(self):
+        got = check('abc\tref', '1\tA', '2\tB', header=None)
+        self.assertEqual(got, ["line 1: the image number is not a whole number: 'abc'"])
+        self.assertEqual(check('2\tB', header=' 1\tA'), ["line 1: the image number is not a whole number: ' 1'", 'images missing: 1'])
+
+    def test_the_known_column_names_are_headers_in_any_case_or_spacing(self):
+        for name in ('image', 'Image', ' IMAGEN ', 'n', 'num', 'number', 'numero', 'im'):
+            self.assertEqual(check('1\tA', header=name + '\tref'), [])
+
+    def test_a_reference_with_spaces_around_it_is_reported(self):
+        self.assertEqual(check('1\t A'), ['line 2: the reference of image 1 has spaces around it'])
+        self.assertEqual(check('1\tA '), ['line 2: the reference of image 1 has spaces around it'])
+
+    def test_a_reference_of_only_spaces_is_no_reference_and_two_of_them_do_not_share_one(self):
+        got = check('1\t ', '2\t ')
+        self.assertEqual(got, ['line 2: image 1 has no reference', 'line 3: image 2 has no reference'])
+
+    def test_a_json_list_is_refused(self):
+        with self.assertRaises(ValueError):
+            F.arkmap_entries(table_file('[1, 2]'))
 
     def test_a_negative_number_is_not_a_whole_number(self):
-        self.assertEqual(check('-1\tA', '1\tB'), ['line 2: the image number is not a whole number: -1'])
+        self.assertEqual(check('-1\tA', '1\tB'), ["line 2: the image number is not a whole number: '-1'"])
 
     def test_the_header_is_skipped_and_a_map_without_one_is_read(self):
         self.assertEqual(check('1\tA', header=None), [])
@@ -814,7 +841,7 @@ class ArkmapCheckTest(unittest.TestCase):
 
     def test_a_non_number_after_the_first_line_is_a_problem_not_a_header(self):
         got = check('1\tA', 'image\tref')
-        self.assertEqual(got, ['line 3: the image number is not a whole number: image'])
+        self.assertEqual(got, ["line 3: the image number is not a whole number: 'image'"])
 
     def test_blank_lines_are_ignored_and_line_numbers_stay_true(self):
         got = check('1\tA', '', '1\tB')
