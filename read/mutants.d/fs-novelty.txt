@@ -5,3 +5,5 @@ gwt_read.py | 'father': rel.get('father', ''), | 'father': rel.get('mother', '')
 gwt_read.py | 'year': birth.get('year'), | 'year': death.get('year'), | the year is the birth or baptism year
 gwt_read.py | hits = [w for w in words if ' ' + w + ' ' in hay] | hits = [w for w in words if w in hay] | a word matches whole words only, never part of one
 gwt_read.py | note += '' if c.get('name') else | note += '' if True else | a row without a name says its verdict means nothing
+gwt_read.py | typed = ' / '.join(str(t) for t in typed if t) | typed = '' | the typed places are joined into one string, never left as a list
+gwt_read.py | gwt_reader.norm_words(' '.join([place, typed])) | gwt_reader.norm_words(place) | the places the index typed are searched too
