@@ -266,6 +266,49 @@ class Stops(Base):
         self.assertEqual((len(net.requests), self.out_files(), gate.hits), (2, [], []))
 
 
+class Novelty(Base):
+    """The search also writes a JSON Lines file in the fields gwt-novelty reads."""
+
+    def rows(self, *extra):
+        gate = FakeGate()
+        net = FakeNet(gate, (200, json.dumps(SEARCH).encode()))
+        code, lines, _ = self.search(net, gate, *extra)
+        self.assertEqual(code, 0)
+        with open(lines['novelty'], encoding='ascii') as f:
+            return [json.loads(l) for l in f], lines
+
+    def test_one_row_per_candidate_with_the_novelty_fields(self):
+        rows, lines = self.rows()
+        self.assertTrue(lines['novelty'].endswith('.novelty.jsonl'))
+        self.assertEqual([r['ark'] for r in rows], ['QZZ1-AAA', 'QZZ2-BBB'])
+        first = rows[0]
+        self.assertEqual((first['name'], first['father'], first['mother'], first['year']),
+                         ('Ana Zorvalo Quirell', 'Luis Zorvalo', 'Rosa Quirell', 1851))
+        self.assertIn('Villazul', first['place'])
+        self.assertEqual(first['note'], 'role Principal')
+
+    def test_near_marks_the_row_and_never_drops_one(self):
+        rows, _ = self.rows('--near', 'VILLAZUL', '--near', 'otra')
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0]['note'], 'role Principal; near villazul')
+        self.assertEqual(rows[1]['note'], 'role Principal; near none')
+
+    def test_accents_and_case_do_not_hide_a_place(self):
+        rows, _ = self.rows('--near', 'MONTEFRIO')
+        self.assertEqual([r['note'].split('; ')[1] for r in rows], ['near none', 'near montefrio'])
+
+    def test_a_blank_near_word_marks_nothing(self):
+        rows, _ = self.rows('--near', ' ')
+        self.assertEqual(rows[0]['note'], 'role Principal')
+
+    def test_the_file_is_ascii_and_holds_no_token(self):
+        rows, lines = self.rows()
+        raw = open(lines['novelty'], 'rb').read()
+        raw.decode('ascii')
+        self.assertNotIn(TOKEN.encode(), raw)
+        self.assertEqual(gwt_read.novelty_rows([]), [])
+
+
 class Token(Base):
     def test_token_is_sent_but_never_written_or_logged(self):
         gate = FakeGate()
