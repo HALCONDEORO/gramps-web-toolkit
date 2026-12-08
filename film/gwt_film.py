@@ -527,15 +527,19 @@ def cmd_images_save(args):
         decoded.append((f"{film}-{int(key):04d}.{'jpg' if m.group(1) == 'jpeg' else m.group(1)}", m.group(2)))
     os.makedirs(args.out, exist_ok=True)
     seen = {}       # sha256 -> the first image number that has it, from the files already in the folder
+    start = set()   # the image numbers already in the folder before this run
     for num, _path, sha in disk_hashes(args.out, film):
         seen.setdefault(sha, num)
+        start.add(num)
     written, refused = 0, []
     for name, payload in sorted(decoded, key=lambda d: d[0]):
         num = int(re.search(r'-(\d{4})\.\w+$', name).group(1))
         data_bytes = base64.b64decode(payload)
         sha = hashlib.sha256(data_bytes).hexdigest()
         if seen.get(sha, num) != num:       # the archive answered with a page that is already here
-            print(f'duplicate: image {num} is the same file as image {seen[sha]}; not written', file=sys.stderr)
+            where = 'already in the folder' if seen[sha] in start else 'earlier in this run'
+            print(f'duplicate: image {num} is the same file as image {seen[sha]} ({where}); not written. '
+                  f'Image {seen[sha]} was kept as it is: open both to see which one is the real page', file=sys.stderr)
             refused.append((num, sha, seen[sha]))
             continue
         name = os.path.join(args.out, name)
