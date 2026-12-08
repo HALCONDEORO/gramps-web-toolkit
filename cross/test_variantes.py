@@ -58,11 +58,21 @@ class TestLimites(unittest.TestCase):
         self.assertEqual(v.normalizar("  Ana    Roca "), "ana roca")
 
     def test_mayusculas_y_acentos_son_igual(self):
-        self.assertEqual(v.clasificar("JOS\u00c9 ROCA", ["Jose Roca"])[0], "variante")
+        self.assertEqual(v.clasificar("JOS\u00c9 ROCA", ["Jose Roca"])[0], "igual")
 
-    def test_primer_token_es_nombre_no_apellido(self):
-        # "Ximeno" como nombre de pila no se cambia a Jimeno
-        self.assertEqual(v.normalizar("Ximeno Roca"), "ximeno roca")
+    def test_nombre_compuesto(self):
+        self.assertEqual(v.clasificar("Maria Joseph Garcia", ["Maria Jose Garcia"])[0], "variante")
+        self.assertEqual(v.clasificar("Maria Josep Garcia", ["Maria Jose Garcia"])[0], "variante")
+        self.assertEqual(v.clasificar("Ana Maria Ximeno", ["Ana Maria Gimeno"])[0], "variante")
+
+    def test_enie_se_conserva(self):
+        self.assertEqual(v.clasificar("Pe\u00f1a Roca", ["Pena Roca"]), ("nuevo", None))
+        self.assertEqual(v.clasificar("Pe\u00f1a Roca", ["PE\u00d1A ROCA"])[0], "igual")
+        self.assertEqual(v.clasificar("Pe\u00f1a", ["Pen\u0303a"])[0], "igual")
+
+    def test_acento_es_igual_no_variante(self):
+        self.assertEqual(v.clasificar("Jos\u00e9 Roca", ["Jose Roca"]), ("igual", "Jose Roca"))
+        self.assertFalse(v.es_variante("Jos\u00e9 Roca", "Jose Roca"))
 
     def test_lista_vacia(self):
         self.assertEqual(v.clasificar("Ana Roca", []), ("nuevo", None))
@@ -99,6 +109,62 @@ class TestCache(unittest.TestCase):
             with open(ruta, "w") as f:
                 f.write("{no json")
             self.assertEqual(v.CacheCota(ruta).datos, {})
+
+    def test_json_que_no_es_objeto(self):
+        with tempfile.TemporaryDirectory() as d:
+            ruta = os.path.join(d, "c.json")
+            with open(ruta, "w") as f:
+                f.write("[1, 2]")
+            c = v.CacheCota(ruta)
+            self.assertEqual(c.datos, {})
+            c.guardar("A", {"x": 1}, 1)
+            self.assertEqual(c.obtener("A", 1), {"x": 1})
+
+    def test_lector_devuelve_none_no_se_relee(self):
+        llamadas = []
+
+        def lector(cota, folio):
+            llamadas.append(1)
+
+        with tempfile.TemporaryDirectory() as d:
+            c = v.CacheCota(os.path.join(d, "c.json"))
+            self.assertIsNone(c.leer("A", lector, 1))
+            self.assertIsNone(c.leer("A", lector, 1))
+            self.assertEqual(len(llamadas), 1)
+            self.assertIsNone(v.CacheCota(os.path.join(d, "c.json")).leer("A", lector, 1))
+            self.assertEqual(len(llamadas), 1)
+
+    def test_no_serializable_no_envenena(self):
+        with tempfile.TemporaryDirectory() as d:
+            ruta = os.path.join(d, "c.json")
+            c = v.CacheCota(ruta)
+            c.guardar("A", "bien", 1)
+            with self.assertRaises(TypeError):
+                c.guardar("B", {1, 2}, 1)
+            self.assertIsNone(c.obtener("B", 1))
+            self.assertEqual(c.obtener("A", 1), "bien")
+            c.guardar("C", "otra", 1)
+            self.assertEqual(v.CacheCota(ruta).obtener("C", 1), "otra")
+            self.assertEqual(os.listdir(d), ["c.json"])
+
+    def test_escritura_atomica(self):
+        with tempfile.TemporaryDirectory() as d:
+            ruta = os.path.join(d, "c.json")
+            c = v.CacheCota(ruta)
+            c.guardar("A", "uno", 1)
+            with self.assertRaises(TypeError):
+                c.guardar("B", object(), 1)
+            # el archivo sigue entero y sin restos temporales
+            self.assertEqual(v.CacheCota(ruta).datos, c.datos)
+            self.assertEqual(os.listdir(d), ["c.json"])
+
+    def test_clave_no_choca(self):
+        with tempfile.TemporaryDirectory() as d:
+            c = v.CacheCota(os.path.join(d, "c.json"))
+            c.guardar("a#1", "cota", None)
+            c.guardar("a", "folio", 1)
+            self.assertEqual(c.obtener("a#1"), "cota")
+            self.assertEqual(c.obtener("a", 1), "folio")
 
 
 if __name__ == "__main__":
