@@ -46,6 +46,19 @@ class Negative(unittest.TestCase):
         assert 'no count' in run(row(sin_error='0'))[1] and 'no count' in run(row(sin_error='n/a'))[1]
         assert run(row(rango='ims 1-50; 60-99', sin_error='90'))[1] == 'Book A\tfirme\n'
 
+    def test_overlapping_spans_are_counted_once(self):
+        assert run(row(rango='1-90; 50-100', sin_error='100'))[1] == 'Book A\tfirme\n'
+        assert '90 of 100 images read without error' in run(row(rango='1-90; 50-100', sin_error='90'))[1]
+        assert '180 of 90 images read without error' in run(row(rango='ims 1-90; 1-90', sin_error='180'))[1]
+
+    def test_one_image_counts_as_one(self):
+        assert run(row(rango='im 57', sin_error='1'))[1] == 'Book A\tfirme\n'
+        assert '2 of 1 images' in run(row(rango='im 57', sin_error='2'))[1]
+
+    def test_ocr_without_reading_is_not_reading(self):
+        for m in ('OCR, sin lectura', 'OCR, not read', 'OCR regex, no leido', 'OCR without reading'):
+            assert 'OCR only' in run(row(metodo=m))[1], m
+
     def test_a_range_that_cannot_be_read_is_not_verified(self):
         assert 'range cannot be verified' in run(row(rango='the whole book'))[1]
         assert 'range cannot be verified' in run(row(rango='90-1'))[1]
