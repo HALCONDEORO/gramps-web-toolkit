@@ -647,6 +647,17 @@ class LedgerPerson(Base):
         code, lines, text = self.ledger('--out', self.out, '--person', 'I4849')
         self.assertNotIn('QZZ9-OLD', text)
 
+    def test_the_ledger_command_needs_no_token_and_takes_no_lock(self):
+        self.one('--person', 'I4849')
+        os.environ.pop('GWT_FS_TOKEN_FILE')
+        held = gwt_read.take_account_lock(self.gatedir)
+        self.addCleanup(held.close)
+        code, lines, text = self.ledger('--out', self.out, '--person', 'I4849')
+        self.assertEqual(code, 0)
+        self.assertIn('I4849', text)
+        self.assertNotIn('token', text.lower())
+        self.assertNotIn('another command is using', text)
+
     def test_a_folder_without_ledger_says_so_and_exits_0(self):
         code, lines, text = self.ledger('--out', os.path.join(self.dir, 'nothing'))
         self.assertEqual(code, 0)
