@@ -1,0 +1,4 @@
+gwt_negative.py | if fold(row['actos_leidos']) not in ('si', 'yes'): | if False: | a search that did not read the acts is never firme
+gwt_negative.py | why += [text for col, text in NEEDED if not row[col]] | why += [] | a search with a missing fact is partial
+gwt_negative.py | if row['no_cubierto']: | if False: | a search that left something uncovered is partial
+gwt_negative.py | return ('PARCIAL' if why else 'firme'), why | return 'firme', why | any missing fact makes the verdict PARCIAL
