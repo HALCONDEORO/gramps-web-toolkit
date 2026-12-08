@@ -1,8 +1,14 @@
-cross/variantes.py | if t.startswith("y") and len(t) > 2: | if t.startswith("q") and len(t) > 2: | la y inicial deja de pasar a i (Ysabel/Isabel)
-cross/variantes.py | if t in tabla: | if t not in tabla: | la tabla de variantes se invierte
-cross/variantes.py | tabla = _APELLIDOS if es_apellido else _NOMBRES | tabla = _NOMBRES if es_apellido else _APELLIDOS | nombre y apellido usan la tabla cambiada
-cross/variantes.py | es_apellido = i > 0 or apellido_ultimo | es_apellido = True | el primer token se trata como apellido
-cross/variantes.py | if nombre.strip().lower() == existente.strip().lower(): | if False: | igual deja de ganar a variante
-cross/variantes.py | except (FileNotFoundError, json.JSONDecodeError): | except FileNotFoundError: | cache corrupta rompe en vez de empezar vacia
-cross/variantes.py | if previa is not None: | if previa is None: | la cache vuelve a leer siempre
-cross/variantes.py | tokens = [t for t in tokens if _limpiar(t) not in particulas] | tokens = list(tokens) | las particulas ya no se descartan
+variantes.py | if t.startswith("y") and len(t) > 2: | if t.startswith("q") and len(t) > 2: | initial y no longer becomes i
+variantes.py | if t in _TABLA: | if t not in _TABLA: | the variants table is inverted
+variantes.py | _TABLA.update(_APELLIDOS) | pass | surname variants dropped
+variantes.py | _TABLA = dict(_NOMBRES) | _TABLA = {} | given-name variants dropped
+variantes.py | if _plano(nombre) == _plano(existente): | if False: | same name no longer wins over variant
+variantes.py | tokens = [t for t in tokens if _limpiar(t) not in particulas] | tokens = list(tokens) | particles no longer dropped
+variantes.py | _plano(a) != _plano(b) | a.strip().lower() != b.strip().lower() | an accent difference counts as a variant
+variantes.py | salida[-1] in ("n", "N") | salida[-1] == "n" | capital enie loses its tilde
+variantes.py | except (OSError, ValueError): | except OSError: | a corrupt cache file raises
+variantes.py | self.datos = datos if isinstance(datos, dict) else {} | self.datos = datos | a JSON list is taken as the cache
+variantes.py | if self.clave(cota, folio) in self.datos: | if self.obtener(cota, folio) is not None: | a None reading is read again
+variantes.py | nuevos = dict(self.datos) | nuevos = self.datos | a value that is not JSON poisons the memory
+variantes.py | self.datos = nuevos | pass | memory not updated after a save
+variantes.py | return json.dumps([cota.strip(), None if folio is None else str(folio).strip()]) | return cota.strip() + ("#" + str(folio).strip() if folio is not None else "") | a shelfmark with # collides with a folio
