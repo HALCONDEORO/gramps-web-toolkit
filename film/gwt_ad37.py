@@ -11,6 +11,7 @@ Nothing here touches the network. The addresses are for one request at a time, w
 hand. The viewer serves whole images only: `halves` gives the boxes to cut a double page locally.
 """
 import argparse
+import datetime
 import json
 import re
 import sys
@@ -117,6 +118,11 @@ def check_segments(rows):
             out.append(f'{tag}: ficha_hija must be true or false')
         if 'pieza_fecha' in row:
             m = DATE.fullmatch(row['pieza_fecha']) if isinstance(row['pieza_fecha'], str) else None
+            if m:
+                try:
+                    datetime.date(int(m.group(1)), int(m.group(2) or 1), int(m.group(3) or 1))
+                except ValueError:
+                    m = None
             if not m:
                 out.append(f'{tag}: pieza_fecha must be YYYY, YYYY-MM or YYYY-MM-DD')
             elif _span(row.get('serie_rango')) and not _span(row['serie_rango'])[0] <= int(m.group(1)) <= _span(row['serie_rango'])[1]:
