@@ -297,6 +297,22 @@ class Novelty(Base):
         rows, _ = self.rows('--near', 'MONTEFRIO')
         self.assertEqual([r['note'].split('; ')[1] for r in rows], ['near none', 'near montefrio'])
 
+    def test_near_matches_whole_words_only(self):
+        for word in ('vill', 'azul', 'mon', 'efrio', 'su'):
+            with self.subTest(word):
+                rows, _ = self.rows('--near', word)
+                self.assertTrue(all(r['note'].endswith('near none') for r in rows))
+        rows, _ = self.rows('--near', 'villazul nortia')
+        self.assertEqual(rows[0]['note'], 'role Principal; near villazul nortia')
+        rows, _ = self.rows('--near', 'Nortia', '--near', 'sur')
+        self.assertEqual([r['note'].split('; ')[1] for r in rows], ['near nortia', 'near sur'])
+
+    def test_a_row_without_a_name_says_so_in_its_note(self):
+        rows = gwt_read.novelty_rows([{'id': 'QZZ9-ZZZ', 'role': 'Principal', 'events': {}}])
+        self.assertNotIn('name', rows[0])
+        self.assertIn('NO NAME', rows[0]['note'])
+        self.assertNotIn('NO NAME', gwt_read.novelty_rows([{'id': 'a', 'name': 'Ana Zorvalo'}])[0]['note'])
+
     def test_a_blank_near_word_marks_nothing(self):
         rows, _ = self.rows('--near', ' ')
         self.assertEqual(rows[0]['note'], 'role Principal')
