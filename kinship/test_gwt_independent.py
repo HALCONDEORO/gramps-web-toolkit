@@ -61,6 +61,32 @@ class Independent(unittest.TestCase):
                      'H1\tc\tVilla\t1805-05-02\tmatrimonio\t12\tacta\n')
         assert '3 clues, 1 acts' in out
 
+    def test_two_spellings_of_one_folio_are_one_act_and_do_not_corroborate(self):
+        _, out = run('H1\tA\tExampletown\t1805-05-02\tmarriage\tf. 12 recto\tacta\n'
+                     + 'H1\tB\tExampletown\t1805-05-02\tmarriage\t12r\tacta\n')
+        assert 'hipotesis\t2 clues, 1 acts' in out
+        for same in ('fol. 12 r', 'F.12R', '12 recto.', 'folio 012 r'):
+            assert I.folio_key(same) == '12r', same
+
+    def test_recto_and_verso_are_two_folios_and_two_acts_corroborate(self):
+        assert I.folio_key('12 verso') == I.folio_key('f. 12 v') == '12v' != I.folio_key('12r')
+        _, out = run('H1\tA\tExampletown\t1805-05-02\tmarriage\t12r\tacta\n'
+                     'H1\tB\tExampletown\t1805-05-02\tmarriage\t12v\tacta\n')
+        assert 'corroborada' in out
+
+    def test_a_book_or_act_prefix_is_never_cut_off(self):
+        for text in ('libro 2 f. 12 r', 'acta 7', '12r bis', '12 rv', 'f. 12 recto verso'):
+            assert I.folio_key(text) == I.fold(text), text
+        assert I.folio_key('libro 2 f. 12 r') != I.folio_key('libro 3 f. 12 r') != I.folio_key('12r')
+
+    def test_a_day_that_never_existed_is_not_read(self):
+        for text in ('1805-02-31', '31/02/1805', '31 February 1805', '1805-02-29', '1805-04-31', '1805-05-00'):
+            assert I.iso_date(text) is None, text
+        assert I.iso_date('1804-02-29') == '1804-02-29' and I.iso_date('29/02/1804') == '1804-02-29'
+        _, out = run('H2\tC\tExampletown\t1805-02-31\tmarriage\t12r\tacta\n'
+                     'H2\tD\tExampletown\t1805-03-02\tmarriage\t13r\tacta\n')
+        assert 'hipotesis' in out and 'corroborada' not in out
+
     def test_two_checked_acts_corroborate_and_one_does_not(self):
         _, out = run('H1\ta\tVilla\t1805-05-02\tmatrimonio\t12\tacta\n'
                      'H1\tb\tVilla\t1810-01-01\tbautismo\t\tacta\n'
