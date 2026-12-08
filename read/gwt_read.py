@@ -388,7 +388,9 @@ def person_rows(cands, year_gap=2):
     """The records grouped by person. Two records are the same person when the names agree (accents and case
     aside), the parents do not disagree (a parent one record does not give is no disagreement) and the years are
     within `year_gap` (a record without a year fits any). A grouping to read, never a merge: the arks of every record
-    are kept, and two people of one name and one family stay apart only when their years or parents say so."""
+    are kept, and two people of one name and one family stay apart only when their years or parents say so. A record
+    that fits two or more groups joins none and gets its own line, because the first match would be a guess. The
+    groups depend on the order of the records."""
     groups = []
     for c in cands:
         ev = c.get('events') or {}
@@ -396,13 +398,13 @@ def person_rows(cands, year_gap=2):
         rel = {r.get('role'): ' '.join(gwt_reader.norm_words(r.get('name'))) for r in c.get('relatives') or []
                if r.get('role') in ('father', 'mother') and r.get('name')}
         name = ' '.join(gwt_reader.norm_words(c.get('name')))
-        home = None
+        fits = []
         for g in groups:
             ok_years = year is None or all(abs(year - y) <= year_gap for y in g['years']) or not g['years']
             ok_parents = all(not rel.get(k) or not g['rel'].get(k) or rel[k] == g['rel'][k] for k in ('father', 'mother'))
             if g['key'] == name and name and ok_years and ok_parents:
-                home = g
-                break
+                fits.append(g)
+        home = fits[0] if len(fits) == 1 else None
         if home is None:
             home = {'key': name, 'name': c.get('name') or '', 'years': [], 'rel': {}, 'places': [], 'arks': [],
                     'roles': []}
