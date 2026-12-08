@@ -35,16 +35,26 @@ SWAPS = (('b', 'v'), ('v', 'b'), ('r', 's'), ('s', 'r'), ('z', 'c'), ('c', 'z'),
 WORD = re.compile(r"[^\W\d_]+", re.UNICODE)
 
 
-ACCENTS = str.maketrans('\u00e1\u00e0\u00e9\u00e8\u00ed\u00ec\u00f3\u00f2\u00fa\u00f9\u00fc', 'aaeeiioouuu')  # n with tilde stays
+TILDE = '\u0303'  # the combining tilde; the one after an n is part of the letter, so it stays
+
+
+def without_accents(text):
+    """The text without accents or cedillas, in composed form. The n with a tilde keeps its tilde."""
+    out = []
+    for ch in unicodedata.normalize('NFKD', text):
+        if unicodedata.combining(ch) and not (ch == TILDE and out and out[-1] == 'n'):
+            continue
+        out.append(ch)
+    return unicodedata.normalize('NFC', ''.join(out))
 
 
 def variants(name):
     """The name as written, then each one-letter change a hurried hand or a machine reading makes: b/v, r/s, z/c,
-    y/i, ll/y, r/l, e/ie, s/z, a/e, a final un/o, and a final s added or dropped. A vowel with an accent is also tried
-    without it, and the changes are made on that form (the n with a tilde stays). The name itself is never merged into
+    y/i, ll/y, r/l, e/ie, s/z, a/e, a final un/o, and a final s added or dropped. A letter with an accent or a cedilla is also
+    tried without it, and the changes are made on that form (the n with a tilde stays). The name itself is never merged into
     another spelling."""
-    written = name.strip().lower()
-    base = written.translate(ACCENTS)  # an index often drops the accent, a name with one is still the same name
+    written = unicodedata.normalize('NFC', name.strip().lower())
+    base = without_accents(written)  # an index often drops the accent, a name with one is still the same name
     out = [written] + ([base] if base != written else [])
     for a, b in SWAPS:
         for m in re.finditer(a, base):
