@@ -1,6 +1,6 @@
 gwt_negative.py | if fold(row['actos_leidos']) not in ('si', 'yes'): | if False: | a search that did not read the acts is never firme
 gwt_negative.py | return fold(value) not in EMPTY | return True | placeholders count as empty
-gwt_negative.py | if real(row['metodo']) and 'ocr' in fold(row['metodo']) and not any(w in fold(row['metodo']) for w in READING): | if False: | OCR alone is not reading
+gwt_negative.py | if real(row['metodo']) and 'ocr' in words and not reads: | if False: | OCR alone is not reading
 gwt_negative.py | if real(row['rango']) and total is None: | if False: | a range that cannot be read is not verified
 gwt_negative.py | if not spans or any(int(b) < int(a) for a, b in spans): | if not spans: | a range that runs backwards is not verified
 gwt_negative.py | elif total is not None and int(done) != total: | elif False: | the images read without error must match the range
@@ -10,3 +10,6 @@ gwt_negative.py | if real(row['no_cubierto']): | if row['no_cubierto']: | a plac
 gwt_negative.py | if fold(row['resultado']) not in NOT_FOUND: | if False: | the result must be a not-found value
 gwt_negative.py | return ('PARCIAL' if why else 'firme'), why | return 'firme', why | any missing fact makes the verdict PARCIAL
 gwt_negative.py | why += [text for col, text in (('rango', 'no range of images or pages'), ('metodo', 'no method'), | why += [text for col, text in (('rango', 'no range of images or pages'), | a missing method is partial
+gwt_negative.py | if merged and a <= merged[-1][1] + 1: | if False: | overlapping spans are counted once
+gwt_negative.py | spans += [(n, n) for n in re.findall(r'\d+', rest)] | spans += [] | a single image counts as one
+gwt_negative.py | reads = bool(words & READING) and not any(p in fold(row['metodo']) for p in NOT_READING) | reads = bool(words & READING) | OCR without reading is not reading
