@@ -952,7 +952,8 @@ class NuevoPersonsTest(unittest.TestCase):
                                   ya('I9', 'Luis Zorvalo', 'Birth', '1820'))
         self.assertEqual(code, 0)
         self.assertEqual((rows[1][0], rows[1][1], rows[1][8]),
-                         ('revisar', 'un progenitor ya consta: Luis Zorvalo', 'I9'))
+                         ('revisar', 'un progenitor ya consta: Luis Zorvalo (I9)', ''),
+                         'the id columns are the person match only, never the parent')
 
     def test_the_mother_and_the_sexless_parents_also_hint(self):
         code, rows, _ = self.rows([self.person_full('Ana Zorvalo', '1851', mother='Rosa Quirell Brin')],
@@ -960,7 +961,7 @@ class NuevoPersonsTest(unittest.TestCase):
         self.assertEqual(rows[1][0], 'revisar')
         code, rows, _ = self.rows([self.person_full('Ana Zorvalo', '1851', parents='Luis Zorvalo / Rosa Quirell')],
                                   ya('I9', 'Rosa Quirell', 'Birth', '1825'))
-        self.assertEqual((rows[1][0], rows[1][1]), ('revisar', 'un progenitor ya consta: Rosa Quirell'))
+        self.assertEqual((rows[1][0], rows[1][1]), ('revisar', 'un progenitor ya consta: Rosa Quirell (I9)'))
 
     def test_a_parent_who_is_not_in_the_tree_keeps_nuevo(self):
         code, rows, _ = self.rows([self.person_full('Ana Zorvalo', '1851', father='Luis Zorvalo')],
