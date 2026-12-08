@@ -510,6 +510,27 @@ class CruzarTest(unittest.TestCase):
         self.assertEqual([g[2][0]['familia_id'] for g in got], ['F2'])
         self.assertEqual(len(F.cruzar(self.rows(fam('F1', 'I1', 'Lopez Serpa', 'I2', 'Lopez')), 'Serpa')), 1)
 
+    def test_a_name_of_two_words_matches_the_two_words_in_a_row(self):
+        got = F.cruzar(self.rows(fam('F1', 'I1', 'Serpa Mella', 'I2', 'Lopez'), fam('F2', 'I3', 'Serpa', 'I4', 'Mella'),
+                                 fam('F3', 'I5', 'Mella Serpa', 'I6', 'Lopez'), fam('F4', 'I7', 'Serpa Lopez Mella', 'I8', 'X')),
+                       'Serpa Mella')
+        self.assertEqual([(g[1], g[2][0]['familia_id']) for g in got], [('exacto', 'F1')])
+
+    def test_a_name_of_two_words_allows_one_spelling_but_not_two(self):
+        rows = self.rows(fam('F1', 'I1', 'Zerpa Mella', 'I2', 'Lopez'), fam('F2', 'I3', 'Serpa Meya', 'I4', 'Lopez'),
+                         fam('F3', 'I5', 'Zerpa Meya', 'I6', 'Lopez'))
+        got = F.cruzar(rows, 'Serpa Mella')
+        self.assertEqual([(g[1], g[2][0]['familia_id']) for g in got],
+                         [('variante zerpa mella', 'F1'), ('variante serpa meya', 'F2')])
+
+    def test_a_name_of_two_words_in_the_mother_field_and_with_accents(self):
+        got = F.cruzar(self.rows(fam('F1', 'I1', 'Lopez', 'I2', 'Serp\u00e1 Mella')), 'serpa mella')
+        self.assertEqual(len(got), 1)
+
+    def test_a_name_without_letters_is_refused(self):
+        with self.assertRaises(ValueError):
+            F.cruzar(self.rows(fam('F1', 'I1', 'Serpa', 'I2', 'Lopez')), '  123 ')
+
     def test_two_families_of_the_same_couple_are_one_group(self):
         got = F.cruzar(self.rows(fam('F1', 'I1', 'Serpa', 'I2', 'Lopez'), fam('F2', 'I1', 'Serpa', 'I2', 'Lopez', 'E1')),
                        'Serpa')
