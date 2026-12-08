@@ -589,7 +589,7 @@ def test_images_save_does_not_write_a_page_that_is_a_copy_of_the_one_before(tmp_
     assert gf.main(['images-save', res, '--film', 'F', '--out', str(out)]) == 3
     assert sorted(p.name for p in out.glob('*.jpg')) == ['F-0710.jpg', 'F-0712.jpg']
     err = capsys.readouterr().err
-    assert 'image 711 is the same file as image 710' in err and 'not marked as read' in err
+    assert 'image 711 is the same file as image 710 (earlier in this run)' in err and 'not marked as read' in err
     head, rows = hashes(out)
     assert head == ['image', 'sha256', 'duplicate_of', 'state']
     assert [(r[0], r[2], r[3]) for r in rows] == [('710', '', 'on disk'), ('711', '710', 'not written'), ('712', '', 'on disk')]
@@ -602,6 +602,19 @@ def test_a_page_that_repeats_one_saved_by_an_earlier_run_is_refused_too(tmp_path
     res = result_file(tmp_path, {'3': data_url('jpeg', b'A')})
     assert gf.main(['images-save', res, '--film', 'F', '--out', str(out)]) == 3
     assert not (out / 'F-0003.jpg').exists()
+    assert 'image 3 is the same file as image 1 (already in the folder)' in capsys.readouterr().err
+
+
+def test_a_lower_page_that_repeats_a_saved_higher_one_says_the_saved_one_was_kept(tmp_path, capsys):
+    out = tmp_path / 'out'
+    gf.main(['images-save', result_file(tmp_path, {'4': data_url('jpeg', b'A')}), '--film', 'F', '--out', str(out)])
+    capsys.readouterr()
+    res = result_file(tmp_path, {'2': data_url('jpeg', b'A')})
+    assert gf.main(['images-save', res, '--film', 'F', '--out', str(out)]) == 3
+    err = capsys.readouterr().err
+    assert 'image 2 is the same file as image 4 (already in the folder)' in err
+    assert 'Image 4 was kept as it is' in err
+    assert not (out / 'F-0002.jpg').exists() and (out / 'F-0004.jpg').read_bytes() == b'A'
 
 
 def test_a_clean_run_writes_the_hash_file_and_exits_0(tmp_path):
