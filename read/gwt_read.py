@@ -1211,9 +1211,9 @@ def main(argv=None, urlopen=None, gate=None, srcs=None):
     src = srcs[a.site]
     if src.get('offline'):
         return src['search'](a, None)       # offline: no gate, no cache, no fetcher
-    R = src['build'](src, a, urlopen, gate)
     if a.cmd == 'ledger':
-        return cmd_ledger(a)                # offline: the folder's own file, no gate, no account
+        return cmd_ledger(a)                # offline: the folder's own file, no token, no gate, no account
+    R = src['build'](src, a, urlopen, gate)
     if isinstance(R, int):
         return R
     try:
