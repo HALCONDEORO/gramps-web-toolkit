@@ -12,3 +12,5 @@ gwt_ad37.py | <= int(m.group(1)) <= _span(row['serie_rango'])[1] | <= int(m.grou
 gwt_ad37.py | not _span(row['serie_rango'])[0] <= int(m.group(1)) | not _span(row['serie_rango'])[0] < int(m.group(1)) | the first year of the series range is inside it
 gwt_ad37.py | if 'ficha_hija' in row and not isinstance(row['ficha_hija'], bool): | if False: | ficha_hija must be true or false
 gwt_ad37.py | return 1 if problems else 0 | return 0 | a registry with problems exits 1
+gwt_ad37.py | datetime.date(int(m.group(1)), int(m.group(2) or 1), int(m.group(3) or 1)) | datetime.date(int(m.group(1)), int(m.group(2) or 1), 1) | a day past the end of its month is refused
+gwt_ad37.py | int(m.group(2) or 1), int(m.group(3) or 1)) | 1, int(m.group(3) or 1)) | the month of the date counts when the day is checked
