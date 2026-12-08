@@ -53,7 +53,7 @@ Before you search an image for a surname, see what the tree already has. `cruzar
 - A word of the surname field must equal the name or a spelling, with accents and case ignored. A part of a word does not count: Serpal and Asserpa are not Serpa.
 - `via` says `exacto`, or `variante zerpa` when the family only carries a spelling. The spellings are the ones `variants` lists, plus `--table`.
 - Families of the same couple (the same father and mother IDs) are one group. A family without both IDs stays alone.
-- `estado` is `consta con IDs` when a family of the group has both parent IDs and a wedding event, and `consta sin eventos` otherwise. The first come first.
+- `estado` is `consta con IDs` when a family of the group has both the father and the mother ID, and `consta sin IDs` when a parent is not identified. The first come first. `boda` is a separate column: `con evento` when a family of the group has a wedding event ID, `sin evento` when none has.
 - When nothing matches it prints `no consta` and the name, and exits 1. A file without the columns, or a missing file, exits 2.
 
 The couples index holds real people: keep it outside the repository. The result tells you what is in the tree; it does not say the record is right, so read the image before you add anything.
