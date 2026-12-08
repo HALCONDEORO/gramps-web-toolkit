@@ -362,9 +362,10 @@ def novelty_rows(cands, near=()):
         place = birth.get('place') or c.get('place_orig') or death.get('place') or ''
         note = 'role ' + (c.get('role') or 'unknown')
         if words:
-            hay = ' '.join(gwt_reader.norm_words(' '.join([place, c.get('place_orig') or ''])))
-            hits = [w for w in words if w in hay]
+            hay = ' ' + ' '.join(gwt_reader.norm_words(' '.join([place, c.get('place_orig') or '']))) + ' '
+            hits = [w for w in words if ' ' + w + ' ' in hay]      # whole words: 'ana' is not in 'Montana'
             note += '; near ' + (','.join(hits) if hits else 'none')
+        note += '' if c.get('name') else '; NO NAME: a gwt-novelty verdict on this row means nothing'
         row = {'name': c.get('name') or '', 'father': rel.get('father', ''), 'mother': rel.get('mother', ''),
                'year': birth.get('year'), 'ark': c.get('id') or '', 'place': place,
                'death_year': death.get('year'), 'note': note}
