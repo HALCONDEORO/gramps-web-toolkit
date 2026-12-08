@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """gwt-negative: when a search found nothing, how firm is the "nothing"? A negative is `firme` only when the acts
-were read (OCR alone is not reading), the surname variants are named, the images read without error are as many as the range
+were read (OCR alone is not reading; the method is one of a closed list), the surname variants are named, the images read without error are as many as the range
 names, the date is a real one, the result is a not-found value and nothing is left uncovered. Placeholders such as
 -, n/a, 0 or ninguno count as empty.
 Anything else is `PARCIAL`, with what is missing. Offline and read-only: it reads one TSV and prints.
@@ -16,8 +16,9 @@ import argparse, csv, datetime, json, re, sys, unicodedata
 COLUMNS = ('registro', 'rango', 'metodo', 'variantes', 'actos_leidos', 'sin_error', 'fecha', 'no_cubierto', 'resultado')
 EMPTY = {'', '-', '--', 'n/a', 'na', '0', 'no', 'ninguno', 'ninguna', 'none', 'nada', '?', 'tbd'}
 NOT_FOUND = {'not found', 'no aparece', 'no consta', 'no encontrado', 'sin hallazgo', 'nothing found'}
-READING = {'lectura', 'leido', 'manual', 'visual', 'reading', 'read'}
-NOT_READING = ('sin lectura', 'sin leer', 'no lectura', 'no leido', 'not read', 'no reading', 'without reading', 'unread')
+METHODS = {'lectura manual': 'read', 'manual reading': 'read', 'ocr': 'ocr', 'ocr + lectura manual': 'read',
+           'ocr + manual reading': 'read'}
+PREFIX = r'(?:ims?|imgs?|imagenes|imagen|images?|pags?|paginas?|pages?|p)\.?'
 
 
 def fold(text):
@@ -40,20 +41,24 @@ def real(value):
 
 
 def image_count(rango):
-    """How many images or pages the range names ('ims 1-90; 120-130' is 101, overlaps counted once), or None when it cannot be read."""
-    text = str(rango)
-    spans = re.findall(r'(\d+)\s*(?:-|a|to)\s*(\d+)', text)
-    rest = re.sub(r'(\d+)\s*(?:-|a|to)\s*(\d+)', ' ', text)
-    spans += [(n, n) for n in re.findall(r'\d+', rest)]
-    if not spans or any(int(b) < int(a) for a, b in spans):
+    """How many images or pages the range names, or None when it cannot be read. Only a number that follows ims, im,
+    p, pag (or their longer forms) counts, so 'libro 1, ims 2-90' is 89 images, and spans that overlap are merged:
+    'ims 1-90; ims 50-100' is 100."""
+    spans = []
+    for m in re.finditer(r'\b' + PREFIX + r'\s*(\d+)(?:\s*(?:-|a|to)\s*(\d+))?', fold(rango)):
+        first, last = int(m.group(1)), int(m.group(2) or m.group(1))
+        if last < first:
+            return None
+        spans.append((first, last))
+    if not spans:
         return None
     merged = []
-    for a, b in sorted((int(a), int(b)) for a, b in spans):
-        if merged and a <= merged[-1][1] + 1:
-            merged[-1][1] = max(merged[-1][1], b)
+    for first, last in sorted(spans):
+        if merged and first <= merged[-1][1] + 1:
+            merged[-1][1] = max(merged[-1][1], last)
         else:
-            merged.append([a, b])
-    return sum(b - a + 1 for a, b in merged)
+            merged.append([first, last])
+    return sum(last - first + 1 for first, last in merged)
 
 
 def judge(row):
@@ -63,9 +68,10 @@ def judge(row):
         why.append('the acts were not read')
     why += [text for col, text in (('rango', 'no range of images or pages'), ('metodo', 'no method'),
                                    ('variantes', 'no surname variants named')) if not real(row[col])]
-    words = set(re.findall(r'[a-z]+', fold(row['metodo'])))
-    reads = bool(words & READING) and not any(p in fold(row['metodo']) for p in NOT_READING)
-    if real(row['metodo']) and 'ocr' in words and not reads:
+    kind = METHODS.get(' + '.join(p.strip() for p in fold(row['metodo']).split('+')))
+    if real(row['metodo']) and kind is None:
+        why.append('the method is not recognised (use: lectura manual, OCR, OCR + lectura manual)')
+    elif kind == 'ocr':
         why.append('the method is OCR only')
     total = image_count(row['rango']) if real(row['rango']) else None
     if real(row['rango']) and total is None:
