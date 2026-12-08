@@ -880,7 +880,9 @@ def person_results(path, evento, known):
         if got[0] == 'nuevo':
             hit = _parent_hit(row, known)
             if hit is not None:
-                got = ('revisar', 'un progenitor ya consta: ' + (hit.get('persona') or '').strip(), hit)
+                pid = (hit.get('persona_id') or '').strip()
+                label = (hit.get('persona') or '').strip() + (' (' + pid + ')' if pid else '')
+                got = ('revisar', 'un progenitor ya consta: ' + label, None)
         results.append((cand,) + got + (arks,))
     return results, skipped
 
