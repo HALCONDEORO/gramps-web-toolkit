@@ -35,11 +35,17 @@ SWAPS = (('b', 'v'), ('v', 'b'), ('r', 's'), ('s', 'r'), ('z', 'c'), ('c', 'z'),
 WORD = re.compile(r"[^\W\d_]+", re.UNICODE)
 
 
+ACCENTS = str.maketrans('\u00e1\u00e0\u00e9\u00e8\u00ed\u00ec\u00f3\u00f2\u00fa\u00f9\u00fc', 'aaeeiioouuu')  # n with tilde stays
+
+
 def variants(name):
     """The name as written, then each one-letter change a hurried hand or a machine reading makes: b/v, r/s, z/c,
-    y/i, ll/y, r/l, e/ie, s/z, a/e, a final un/o, and a final s added or dropped. The name itself is never merged into another spelling."""
-    base = name.strip().lower()
-    out = [base]
+    y/i, ll/y, r/l, e/ie, s/z, a/e, a final un/o, and a final s added or dropped. A vowel with an accent is also tried
+    without it, and the changes are made on that form (the n with a tilde stays). The name itself is never merged into
+    another spelling."""
+    written = name.strip().lower()
+    base = written.translate(ACCENTS)  # an index often drops the accent, a name with one is still the same name
+    out = [written] + ([base] if base != written else [])
     for a, b in SWAPS:
         for m in re.finditer(a, base):
             out.append(base[:m.start()] + b + base[m.end():])
