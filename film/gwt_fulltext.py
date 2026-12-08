@@ -553,14 +553,14 @@ def cmd_filtra(args):
 
 CRUZAR_COLUMNS = ('familia_id', 'padre_id', 'padre_nombre', 'padre_apellidos', 'madre_id', 'madre_nombre',
                   'madre_apellidos', 'boda_anio', 'boda_lugar', 'boda_evento_id', 'n_hijos', 'lado')
-CRUZAR_STATES = ('consta con IDs', 'consta sin eventos')
+CRUZAR_STATES = ('consta con IDs', 'consta sin IDs')
 
 
 def cruzar(rows, name, table=None):
     """Families of a couples index whose father or mother surname is the name or one of its spellings.
     Returns (state, via, [rows]) groups, one per pair of parents. A word of the surname field must equal a spelling
     (accents and case ignored); a part of a word does not count. State is 'consta con IDs' when a family of the
-    group has both parent IDs and a wedding event, else 'consta sin eventos'."""
+    group has both parent IDs, else 'consta sin IDs'. The wedding event is a separate fact: see has_event."""
     own = plain(name.strip())
     spellings = {plain(v): v for v in all_variants(name, table)}
     groups = {}
@@ -581,10 +581,15 @@ def cruzar(rows, name, table=None):
     out = []
     for entry in groups.values():
         rows_ = entry[1]
-        full = any(r.get('padre_id') and r.get('madre_id') and r.get('boda_evento_id') for r in rows_)
+        full = any(r.get('padre_id') and r.get('madre_id') for r in rows_)
         out.append((CRUZAR_STATES[0] if full else CRUZAR_STATES[1], entry[0], rows_))
     out.sort(key=lambda g: (CRUZAR_STATES.index(g[0]), g[2][0].get('familia_id') or ''))
     return out
+
+
+def has_event(rows):
+    """'con evento' when a family of the group has a wedding event ID, else 'sin evento'."""
+    return 'con evento' if any(r.get('boda_evento_id') for r in rows) else 'sin evento'
 
 
 def cmd_cruzar(args):
@@ -599,10 +604,10 @@ def cmd_cruzar(args):
         print('no consta\t' + args.name)
         return 1
     writer = csv.writer(sys.stdout, lineterminator='\n')
-    writer.writerow(('estado', 'via') + CRUZAR_COLUMNS)
+    writer.writerow(('estado', 'via', 'boda') + CRUZAR_COLUMNS)
     for state, via, members in groups:
         for r in members:
-            writer.writerow((state, via) + tuple(r.get(c) or '' for c in CRUZAR_COLUMNS))
+            writer.writerow((state, via, has_event(members)) + tuple(r.get(c) or '' for c in CRUZAR_COLUMNS))
     return 0
 
 
@@ -673,7 +678,7 @@ def main(argv=None):
     i.add_argument('--group', required=True, help='the DGS number of the film, nine digits')
     i.add_argument('--lugar', help='keep only results whose record place contains this text (accents and case ignored)')
     i.set_defaults(fn=cmd_ingest)
-    c = sub.add_parser('cruzar', help='which families of a couples index carry a surname or one of its spellings: consta con IDs, consta sin eventos or no consta')
+    c = sub.add_parser('cruzar', help='which families of a couples index carry a surname or one of its spellings: consta con IDs, consta sin IDs or no consta')
     c.add_argument('index', help='the couples index CSV (familia_id, padre_id, padre_apellidos, madre_id, ... boda_evento_id)')
     c.add_argument('name', help='the surname to look for')
     c.add_argument('--table', help='a JSON file of name: [spellings] whose entry for the name is added')
