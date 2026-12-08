@@ -22,6 +22,7 @@ gap as doubtful: the OCR can join the last word of one column with the first of 
 """
 import argparse
 import csv
+import datetime
 import difflib
 import json
 import os
@@ -769,10 +770,14 @@ def nuevo_state(cand, known):
 
 
 def iso_date(text, year):
-    """A day-month-year date as year-month-day, or '' when it is not one or its year is not the event year."""
+    """A day-month-year date as year-month-day, or '' when it is not a real day or its year is not the event year."""
     m = re.fullmatch(r'\s*([0-9]{1,2})/([0-9]{1,2})/([0-9]{4})\s*', text or '')
     if not m or int(m.group(3)) != year:
         return ''
+    try:
+        datetime.date(year, int(m.group(2)), int(m.group(1)))
+    except ValueError:
+        return ''  # 45/13/1773 is not a day
     return '%04d-%02d-%02d' % (year, int(m.group(2)), int(m.group(1)))
 
 
@@ -787,6 +792,7 @@ def normalized_rows(data):
     for cand in data['candidates']:
         events = cand.get('events') if type(cand) is dict else None
         if not events or type(events) is not dict:
+            skipped += 1  # a candidate with no events is counted, not lost
             continue
         for kind, ev in events.items():
             year = str(ev.get('year') or '') if type(ev) is dict else ''
@@ -807,13 +813,14 @@ def candidate_rows(path):
     with open(path, encoding='utf-8-sig') as fh:  # skipcq: PTC-W6004
         text = fh.read()
     if text.lstrip().startswith(('{', '[')):
-        return normalized_rows(json.loads(text))
-    return read_table(path, CANDIDATE_COLUMNS, 'a candidates file'), 0
+        rows, skipped = normalized_rows(json.loads(text))
+        return rows, skipped, True
+    return read_table(path, CANDIDATE_COLUMNS, 'a candidates file'), 0, False
 
 
 def cmd_nuevo(args):
     known = read_table(args.known, YA_COLUMNS, 'a ya-constan file')
-    cands, skipped = candidate_rows(args.candidates)
+    cands, skipped, from_json = candidate_rows(args.candidates)
     tally = {'ya consta': 0, 'revisar': 0, 'nuevo': 0}
     results = [(cand,) + nuevo_state(cand, known) for cand in cands]  # a bad year stops before any row is printed
     writer = csv.writer(sys.stdout, lineterminator='\n')
@@ -825,6 +832,8 @@ def cmd_nuevo(args):
                         + ((row.get('persona_id') or '', row.get('evento_id') or '') if row else ('', '')))
     print('gwt-fulltext: ' + str(len(cands)) + ' candidates: ' + str(tally['ya consta']) + ' ya consta, '
           + str(tally['revisar']) + ' revisar, ' + str(tally['nuevo']) + ' nuevo', file=sys.stderr)
+    if from_json and tally['ya consta']:
+        print('gwt-fulltext: note: a Genae baptism is crossed as Birth, so a ya consta may be against the Birth of the tree and not against the baptism', file=sys.stderr)
     if skipped:
         print('gwt-fulltext: ' + str(skipped) + ' events skipped: no name or no four-digit year', file=sys.stderr)
     return 0
