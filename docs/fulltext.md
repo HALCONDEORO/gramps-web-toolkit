@@ -27,7 +27,7 @@ One address per line: each `--text`, then one for each spelling variant of the s
 
 ## Examples of each change (surnames seen in Chile)
 
-A vowel with an accent is also tried without it, and the changes are made on that form, so Oyarzun written with an acute accent reaches Oyarzo; the n with a tilde stays as it is. Each pair below is one change, so the plain `--variants` reaches it from either side. Pairs that need two changes go in the table file.
+A letter with an accent, a diaeresis or a cedilla (also when typed as a letter plus a combining mark) is also tried without it, and the changes are made on that form, so Oyarzun written with an acute accent reaches Oyarzo; the n with a tilde stays as it is. Each pair below is one change, so the plain `--variants` reaches it from either side. Pairs that need two changes go in the table file.
 
 | Written | Also written | Change |
 | --- | --- | --- |
