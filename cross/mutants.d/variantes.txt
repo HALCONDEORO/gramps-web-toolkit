@@ -1,0 +1,8 @@
+cross/variantes.py | if t.startswith("y") and len(t) > 2: | if t.startswith("q") and len(t) > 2: | la y inicial deja de pasar a i (Ysabel/Isabel)
+cross/variantes.py | if t in tabla: | if t not in tabla: | la tabla de variantes se invierte
+cross/variantes.py | tabla = _APELLIDOS if es_apellido else _NOMBRES | tabla = _NOMBRES if es_apellido else _APELLIDOS | nombre y apellido usan la tabla cambiada
+cross/variantes.py | es_apellido = i > 0 or apellido_ultimo | es_apellido = True | el primer token se trata como apellido
+cross/variantes.py | if nombre.strip().lower() == existente.strip().lower(): | if False: | igual deja de ganar a variante
+cross/variantes.py | except (FileNotFoundError, json.JSONDecodeError): | except FileNotFoundError: | cache corrupta rompe en vez de empezar vacia
+cross/variantes.py | if previa is not None: | if previa is None: | la cache vuelve a leer siempre
+cross/variantes.py | tokens = [t for t in tokens if _limpiar(t) not in particulas] | tokens = list(tokens) | las particulas ya no se descartan
