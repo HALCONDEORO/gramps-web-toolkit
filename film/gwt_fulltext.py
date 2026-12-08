@@ -390,22 +390,28 @@ def cmd_sls_scan_js(args):
     return 0
 
 
+ARKMAP_HEADERS = ('image', 'imagen', 'im', 'n', 'num', 'number', 'numero')  # the first column name of a header line
+
+
 def arkmap_entries(path):
-    """The (place, image text, reference) rows of an arkmap TSV (its header line is skipped) or of a JSON
-    object of image number to reference."""
+    """The (place, image text, reference) rows of an arkmap TSV or of a JSON object of image number to reference.
+    The first line is skipped only when its first column is the name of a column (image, imagen, number...);
+    any other first line is a row, so a bad number there is reported."""
     with open(path, encoding='utf-8-sig') as fh:  # skipcq: PTC-W6004
         text = fh.read()
-    if text.lstrip().startswith('{'):
+    if text.lstrip()[:1] in ('{', '['):
         data = json.loads(text)
-        return [('key ' + str(k), str(k), '' if v is None else str(v).strip()) for k, v in data.items()]
+        if type(data) is not dict:
+            raise ValueError('a JSON map is an object of image number to reference: ' + path)
+        return [('key ' + str(k), str(k), '' if v is None else str(v)) for k, v in data.items()]
     rows = []
     for number, raw in enumerate(text.splitlines(), 1):
         if not raw.strip():
             continue
         parts = raw.split('\t')
-        if number == 1 and not parts[0].strip().isdigit():
+        if number == 1 and parts[0].strip().lower() in ARKMAP_HEADERS:
             continue
-        rows.append(('line ' + str(number), parts[0].strip(), parts[1].strip() if len(parts) > 1 else ''))
+        rows.append(('line ' + str(number), parts[0], parts[1] if len(parts) > 1 else ''))
     return rows
 
 
@@ -426,7 +432,7 @@ def arkmap_problems(rows, total=None):
     problems, seen, refs = [], {}, {}
     for where, text, ref in rows:
         if not re.fullmatch(r'[0-9]+', text):
-            problems.append(where + ': the image number is not a whole number: ' + text)
+            problems.append(where + ': the image number is not a whole number: ' + repr(text))
             continue
         n = int(text)
         if n < 1:
@@ -434,13 +440,15 @@ def arkmap_problems(rows, total=None):
             continue
         if total and n > total:
             problems.append(where + ': image ' + str(n) + ' is above the total ' + str(total))
-        if not ref:
+        if not ref.strip():
             problems.append(where + ': image ' + str(n) + ' has no reference')
+        elif ref != ref.strip():
+            problems.append(where + ': the reference of image ' + str(n) + ' has spaces around it')
         if n in seen:
             problems.append(where + ': image ' + str(n) + ' is repeated (first at ' + seen[n] + ')')
         else:
             seen[n] = where
-        if ref and refs.setdefault(ref, n) != n:
+        if ref.strip() and refs.setdefault(ref, n) != n:
             problems.append(where + ': the reference of image ' + str(n) + ' is also the one of image ' + str(refs[ref]))
     if not seen and not problems:
         problems.append('the map has no rows')
