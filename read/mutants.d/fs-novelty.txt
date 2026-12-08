@@ -1,0 +1,5 @@
+gwt_read.py | words = [w for w in words if w] | words = list(words) | a blank --near word marks nothing
+gwt_read.py | hits = [w for w in words if w in hay] | hits = list(words) | a row is marked near only when its place holds the word
+gwt_read.py | json.dumps(r, ensure_ascii=True, sort_keys=True) | json.dumps(r, ensure_ascii=False, sort_keys=True) | the file stays ASCII
+gwt_read.py | 'father': rel.get('father', ''), | 'father': rel.get('mother', ''), | the father column holds the father
+gwt_read.py | 'year': birth.get('year'), | 'year': death.get('year'), | the year is the birth or baptism year
