@@ -49,7 +49,7 @@ class Negative(unittest.TestCase):
     def test_overlapping_spans_are_counted_once(self):
         assert run(row(rango='ims 1-90; ims 50-100', sin_error='100'))[1] == 'Book A\tfirme\n'
         assert '90 of 100 images read without error' in run(row(rango='ims 1-90; ims 50-100', sin_error='90'))[1]
-        assert '180 of 90 images read without error' in run(row(rango='ims 1-90; 1-90', sin_error='180'))[1]
+        assert '180 of 90 images read without error' in run(row(rango='ims 1-90; ims 1-90', sin_error='180'))[1]
 
     def test_one_image_counts_as_one(self):
         assert run(row(rango='im 57', sin_error='1'))[1] == 'Book A\tfirme\n'
@@ -68,7 +68,10 @@ class Negative(unittest.TestCase):
         assert 'range cannot be verified' in run(row(rango='the whole book'))[1]
 
     def test_a_number_without_a_prefix_is_not_an_image(self):
-        assert '90 of 89 images' in run(row(rango='libro 1, ims 2-90', sin_error='90'))[1]
+        for r in ('libro 1, ims 2-90', 'ims 1-90; 120-130', 'ims 1-90 y 120-130', 'ims 40-60; 1-50'):
+            out = run(row(rango=r, sin_error='90'))[1]
+            assert 'PARCIAL' in out and 'range has unprefixed numbers' in out, r
+        assert run(row(rango='ims 1-90; ims 120-130', sin_error='101'))[1] == 'Book A\tfirme\n'
         assert 'range cannot be verified' in run(row(rango='1-90'))[1]
 
     def test_the_result_must_be_a_not_found_value(self):
