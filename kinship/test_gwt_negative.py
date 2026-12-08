@@ -3,7 +3,7 @@ import contextlib, io, os, tempfile, unittest
 import gwt_negative as N
 
 HEAD = 'registro\trango\tmetodo\tvariantes\tactos_leidos\tsin_error\tfecha\tno_cubierto\tresultado\n'
-FULL = ['Book A', 'ims 1-90', 'OCR regex and reading by hand', 'Serpa; Sierpe', 'si', '90', '2026-12-08', '', 'not found']
+FULL = ['Book A', 'ims 1-90', 'OCR + lectura manual', 'Serpa; Sierpe', 'si', '90', '2026-12-08', '', 'not found']
 
 
 def run(*rows, extra=()):
@@ -44,28 +44,32 @@ class Negative(unittest.TestCase):
     def test_images_read_must_match_the_range(self):
         assert '12 of 90 images read without error' in run(row(sin_error='12'))[1]
         assert 'no count' in run(row(sin_error='0'))[1] and 'no count' in run(row(sin_error='n/a'))[1]
-        assert run(row(rango='ims 1-50; 60-99', sin_error='90'))[1] == 'Book A\tfirme\n'
+        assert run(row(rango='ims 1-50; ims 60-99', sin_error='90'))[1] == 'Book A\tfirme\n'
 
     def test_overlapping_spans_are_counted_once(self):
-        assert run(row(rango='1-90; 50-100', sin_error='100'))[1] == 'Book A\tfirme\n'
-        assert '90 of 100 images read without error' in run(row(rango='1-90; 50-100', sin_error='90'))[1]
+        assert run(row(rango='ims 1-90; ims 50-100', sin_error='100'))[1] == 'Book A\tfirme\n'
+        assert '90 of 100 images read without error' in run(row(rango='ims 1-90; ims 50-100', sin_error='90'))[1]
         assert '180 of 90 images read without error' in run(row(rango='ims 1-90; 1-90', sin_error='180'))[1]
 
     def test_one_image_counts_as_one(self):
         assert run(row(rango='im 57', sin_error='1'))[1] == 'Book A\tfirme\n'
         assert '2 of 1 images' in run(row(rango='im 57', sin_error='2'))[1]
 
-    def test_ocr_without_reading_is_not_reading(self):
-        for m in ('OCR, sin lectura', 'OCR, not read', 'OCR regex, no leido', 'OCR without reading'):
-            assert 'OCR only' in run(row(metodo=m))[1], m
+    def test_the_method_is_one_of_a_closed_list(self):
+        for m in ('lectura manual', 'OCR + lectura manual', 'ocr+lectura manual', 'Manual reading'):
+            assert run(row(metodo=m))[1] == 'Book A\tfirme\n', m
+        assert 'OCR only' in run(row(metodo='OCR'))[1]
+        for m in ('OCR; lectura: no', 'OCR, lectura pendiente', 'OCR, sin revision manual', 'OCR, not manually read',
+                  'lectura no realizada', 'OCR regex', 'OCR, sin lectura'):
+            assert 'not recognised' in run(row(metodo=m))[1], m
 
-    def test_a_range_that_cannot_be_read_is_not_verified(self):
+    def test_a_range_that_runs_backwards_is_not_verified(self):
+        assert 'range cannot be verified' in run(row(rango='ims 90-1'))[1]
         assert 'range cannot be verified' in run(row(rango='the whole book'))[1]
-        assert 'range cannot be verified' in run(row(rango='90-1'))[1]
 
-    def test_ocr_alone_is_not_reading_but_ocr_plus_reading_is(self):
-        assert 'OCR only' in run(row(metodo='OCR regex'))[1]
-        assert run(row(metodo='OCR regex and reading by hand'))[1] == 'Book A\tfirme\n'
+    def test_a_number_without_a_prefix_is_not_an_image(self):
+        assert '90 of 89 images' in run(row(rango='libro 1, ims 2-90', sin_error='90'))[1]
+        assert 'range cannot be verified' in run(row(rango='1-90'))[1]
 
     def test_the_result_must_be_a_not_found_value(self):
         assert 'not-found value' in run(row(resultado='FOUND Serpa im 4'))[1]
