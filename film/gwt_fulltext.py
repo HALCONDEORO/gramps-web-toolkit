@@ -559,17 +559,23 @@ CRUZAR_STATES = ('consta con IDs', 'consta sin IDs')
 def cruzar(rows, name, table=None):
     """Families of a couples index whose father or mother surname is the name or one of its spellings.
     Returns (state, via, [rows]) groups, one per pair of parents. A word of the surname field must equal a spelling
-    (accents and case ignored); a part of a word does not count. State is 'consta con IDs' when a family of the
+    (accents and case ignored); a part of a word does not count. A name of several words (Serpa Mella) matches
+    the same words in a row, with at most one of them a spelling. State is 'consta con IDs' when a family of the
     group has both parent IDs, else 'consta sin IDs'. The wedding event is a separate fact: see has_event."""
-    own = plain(name.strip())
-    spellings = {plain(v): v for v in all_variants(name, table)}
+    words = WORD.findall(plain(name))
+    if not words:
+        raise ValueError('the surname has no letters: ' + name)
+    spellings = [{plain(v) for v in all_variants(w, table)} for w in words]  # the table is keyed by one word
     groups = {}
     for row in rows:
         via = ''
         for field in ('padre_apellidos', 'madre_apellidos'):
-            for word in WORD.findall(plain(row.get(field))):
-                if word in spellings:
-                    via = via or ('exacto' if word == own else 'variante ' + word)
+            tokens = WORD.findall(plain(row.get(field)))
+            for k in range(len(tokens) - len(words) + 1):
+                window = tokens[k:k + len(words)]
+                changed = [t for t, w in zip(window, words) if t != w]
+                if len(changed) <= 1 and all(t in sp for t, sp in zip(window, spellings)):
+                    via = via or ('variante ' + ' '.join(window) if changed else 'exacto')
         if not via:
             continue
         pair = (row.get('padre_id') or '', row.get('madre_id') or '')
