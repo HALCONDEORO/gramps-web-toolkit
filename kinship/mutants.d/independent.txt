@@ -1,0 +1,4 @@
+gwt_independent.py | NEED = 2 | NEED = 1 | one checked act is a hypothesis, not a corroboration
+gwt_independent.py | return not (fold(a['folio']) and fold(b['folio']) and fold(a['folio']) != fold(b['folio'])) | return True | two different folios are two acts
+gwt_independent.py | return any(r['folio'] for r in group) or any(fold(r['nivel']) == 'acta' for r in group) | return True | an index-only group without a folio is not proven independent
+gwt_independent.py | != (fold(b['place']) | == (fold(b['place']) | the same place, date and tipo is the same act
