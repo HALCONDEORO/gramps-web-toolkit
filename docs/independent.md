@@ -16,7 +16,8 @@ A TSV with a header and the columns `hypothesis`, `ark`, `place`, `date`, `tipo`
 
 - Clues of one hypothesis with the same place, date and tipo are the same act, unless both give a folio and the folios differ. Case, accents and marks do not count (`Saint-Arnoult` is `Saint Arnoult`), `boda` and `matrimonio` are one tipo, and a date is read as a day: `1805-05-02`, `2 May 1805`, `2 mayo 1805` and `02/05/1805` (day first) are the same day. The same wedding under two ARKs counts once.
 - A row that bridges two groups joins them, whatever the order of the rows.
-- A clue from another relative's act, with another folio, counts as another act.
+- A clue from another relative's act, with another folio, counts as another act. Two spellings of one folio are one folio, but only the unequivocal ones: `f. 12 recto`, `fol. 12 r`, `12r` and `12 R.` are `12r`; `12 verso` and `12v` are `12v`, and `12r` is never `12v`. Any other form (`libro 2 f. 12 r`, `acta 7`) is compared as written, so a book prefix is never cut off; two different spellings of that kind count as two acts, which can only under-count, never corroborate falsely.
+- A date that never existed (`1805-02-31`, `31/02/1805`, day 0) is not read: that clue is never grouped and never counted. A leap day is read only in a leap year.
 - Only a clue with `nivel` `acta` checks a group. A folio on an index card tells acts apart and proves nothing: two index cards with folios 12 and 14 are two acts, none of them checked.
 - A group with no act is printed as `independencia no comprobada` and does not count.
 - A clue with an empty place, date or tipo, or a date that cannot be read (`circa 1805`), is never grouped with another and never counted; it is printed as `fecha no normalizada o datos vacios, revisar a mano`.
