@@ -3,7 +3,7 @@ import contextlib, io, os, tempfile, unittest
 import gwt_negative as N
 
 HEAD = 'registro\trango\tmetodo\tvariantes\tactos_leidos\tsin_error\tfecha\tno_cubierto\tresultado\n'
-FULL = ['Book A', 'ims 1-90', 'OCR regex', 'Serpa; Sierpe', 'si', '90', '2026-12-08', '', 'not found']
+FULL = ['Book A', 'ims 1-90', 'OCR regex and reading by hand', 'Serpa; Sierpe', 'si', '90', '2026-12-08', '', 'not found']
 
 
 def run(*rows, extra=()):
@@ -32,9 +32,35 @@ class Negative(unittest.TestCase):
         assert 'PARCIAL' in out and 'the acts were not read' in out
 
     def test_each_missing_fact_makes_it_partial(self):
-        for col, text in N.NEEDED:
-            out = run(row(**{col: ''}))[1]
-            assert 'PARCIAL' in out and text in out, col
+        for col in ('rango', 'metodo', 'variantes', 'sin_error', 'fecha'):
+            assert 'PARCIAL' in run(row(**{col: ''}))[1], col
+
+    def test_placeholders_count_as_empty(self):
+        for junk in ('-', 'n/a', '0', 'no', 'ninguno', '?'):
+            for col in ('rango', 'metodo', 'variantes'):
+                assert 'PARCIAL' in run(row(**{col: junk}))[1], (col, junk)
+        assert run(row(no_cubierto='ninguno'))[1] == 'Book A\tfirme\n'
+
+    def test_images_read_must_match_the_range(self):
+        assert '12 of 90 images read without error' in run(row(sin_error='12'))[1]
+        assert 'no count' in run(row(sin_error='0'))[1] and 'no count' in run(row(sin_error='n/a'))[1]
+        assert run(row(rango='ims 1-50; 60-99', sin_error='90'))[1] == 'Book A\tfirme\n'
+
+    def test_a_range_that_cannot_be_read_is_not_verified(self):
+        assert 'range cannot be verified' in run(row(rango='the whole book'))[1]
+        assert 'range cannot be verified' in run(row(rango='90-1'))[1]
+
+    def test_ocr_alone_is_not_reading_but_ocr_plus_reading_is(self):
+        assert 'OCR only' in run(row(metodo='OCR regex'))[1]
+        assert run(row(metodo='OCR regex and reading by hand'))[1] == 'Book A\tfirme\n'
+
+    def test_the_result_must_be_a_not_found_value(self):
+        assert 'not-found value' in run(row(resultado='FOUND Serpa im 4'))[1]
+        assert run(row(resultado='No aparece'))[1] == 'Book A\tfirme\n'
+
+    def test_the_date_must_be_a_real_iso_date(self):
+        for bad in ('hoy', '08/12/2026', '2026-13-40'):
+            assert 'real YYYY-MM-DD' in run(row(fecha=bad))[1], bad
 
     def test_something_not_covered_makes_it_partial(self):
         out = run(row(no_cubierto='ims 91-120'))[1]
