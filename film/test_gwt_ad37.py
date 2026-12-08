@@ -194,6 +194,12 @@ class SegmentsTest(unittest.TestCase):
         for bad in ('1705-00', '1705-13', '1705-03-00', '1705-03-32', '17050331', '05/03/1705', 1705):
             self.assertEqual(len(A.check_segments([seg(pieza_fecha=bad)])), 1, bad)
 
+    def test_pieza_fecha_must_be_a_real_calendar_day(self):
+        for bad in ('1805-02-31', '1805-04-31', '1805-02-29', '1900-02-29'):
+            self.assertEqual(len(A.check_segments([seg(pieza_fecha=bad)])), 1, bad)
+        for ok in ('1804-02-29', '2000-02-29', '1805-02-28', '1805-04-30'):
+            self.assertEqual(A.check_segments([seg(pieza_fecha=ok)]), [], ok)
+
     def test_pieza_fecha_stays_inside_the_series_range_ends_included(self):
         self.assertEqual(A.check_segments([seg(serie_rango=[1680, 1750], pieza_fecha='1680')]), [])
         self.assertEqual(A.check_segments([seg(serie_rango=[1680, 1750], pieza_fecha='1750-12-31')]), [])
