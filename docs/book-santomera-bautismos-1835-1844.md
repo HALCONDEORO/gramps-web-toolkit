@@ -17,14 +17,14 @@ One sheet per book, so nobody has to find the route again or mix up two routes t
 | 62 | 1839-10-26 |
 | 90 | 1840-12-02 |
 
-Use it to jump close to a date, then step by one image. The index of images is not a way to find a person: locate by date.
+Use it to jump close to a date, then step by one image. The Image Index lists names for each image, but searching the whole book by name is not a way to find a person here: locate by date.
 
 ## Viewer mechanics
 
 - Jump to an image: the "Image number input" field, type the number, Enter.
 - Full screen and zoom in: the buttons depend on the window size, so find them by their label each time instead of by screen position. Close the bottom panel to see the whole sheet.
 - To frame one act, drag with the mouse; the viewer cuts the act at the edge of the leaf.
-- The index rows can be read from the page's table rows: name in the second cell, date in the fifth to seventh.
+- The index rows can be read from the page's table rows: name in cell index 2 (the third cell) and date in cell indexes 5 to 7, counting from 0.
 
 ## Known limit
 
