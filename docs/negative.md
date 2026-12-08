@@ -17,8 +17,8 @@ A TSV with a header and the columns `registro`, `rango` (images or pages searche
 A negative is `firme` only when all of these hold:
 
 - the acts were read (`actos_leidos` is `si`);
-- the method is not OCR alone: a method that names OCR must also name a reading (`reading`, `lectura`, `manual`, `visual`);
-- `rango` names images or pages as numbers (`ims 1-90`, or several spans such as `1-50; 60-99`), and `sin_error` is a number above 0 equal to how many images the range names; otherwise the row says `N of M images read without error` or `range cannot be verified`;
+- the method is not OCR alone: a method that names OCR must also name a reading (`reading`, `lectura`, `manual`, `visual`), and `sin lectura`, `not read` or `no leido` cancel it;
+- `rango` names images or pages as numbers (`ims 1-90`, a single image such as `im 57` is one, and several spans such as `1-50; 60-99` are added up; spans that overlap are merged first, so `1-90; 50-100` is 100 images), and `sin_error` is a number above 0 equal to how many images the range names; otherwise the row says `N of M images read without error` or `range cannot be verified`;
 - `metodo`, `variantes` and `rango` are real values: `-`, `n/a`, `0`, `no`, `ninguno`, `none` and `?` count as empty;
 - `fecha` is a real date, `YYYY-MM-DD`;
 - `resultado` is a not-found value (`not found`, `no aparece`, `no consta`, `no encontrado`, `sin hallazgo`, `nothing found`); a result that says something was found is never firme;
