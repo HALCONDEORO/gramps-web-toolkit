@@ -42,16 +42,19 @@ def real(value):
 
 def image_count(rango):
     """How many images or pages the range names, or None when it cannot be read. Only a number that follows ims, im,
-    p, pag (or their longer forms) counts, so 'libro 1, ims 2-90' is 89 images, and spans that overlap are merged:
+    p, pag (or their longer forms) counts, so 'ims 1-90; 120-130' leaves 120-130 unexplained and the range is not verified, and spans that overlap are merged:
     'ims 1-90; ims 50-100' is 100."""
     spans = []
-    for m in re.finditer(r'\b' + PREFIX + r'\s*(\d+)(?:\s*(?:-|a|to)\s*(\d+))?', fold(rango)):
+    text = fold(rango)
+    for m in re.finditer(r'\b' + PREFIX + r'\s*(\d+)(?:\s*(?:-|a|to)\s*(\d+))?', text):
         first, last = int(m.group(1)), int(m.group(2) or m.group(1))
         if last < first:
             return None
         spans.append((first, last))
     if not spans:
         return None
+    if re.search(r'\d', re.sub(r'\b' + PREFIX + r'\s*(\d+)(?:\s*(?:-|a|to)\s*(\d+))?', ' ', text)):
+        return -1  # numbers the prefixes did not explain: the range is not fully understood
     merged = []
     for first, last in sorted(spans):
         if merged and first <= merged[-1][1] + 1:
@@ -76,6 +79,9 @@ def judge(row):
     total = image_count(row['rango']) if real(row['rango']) else None
     if real(row['rango']) and total is None:
         why.append('range cannot be verified')
+    if total == -1:
+        why.append('range cannot be verified: range has unprefixed numbers')
+        total = None
     done = row['sin_error'].strip()
     if not done.isdigit() or int(done) == 0:
         why.append('no count of images read without error')
