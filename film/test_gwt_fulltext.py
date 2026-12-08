@@ -470,17 +470,23 @@ class CruzarTest(unittest.TestCase):
         import csv as _csv
         return list(_csv.DictReader([HEAD] + list(lines)))
 
-    def test_a_family_with_both_ids_and_a_wedding_event_is_con_ids(self):
-        got = F.cruzar(self.rows(fam('F1', 'I1', 'Serpa', 'I2', 'Lopez', 'E1', '1800')), 'Serpa')
-        self.assertEqual([(g[0], g[1]) for g in got], [('consta con IDs', 'exacto')])
+    def test_a_family_with_both_parent_ids_is_con_ids_with_or_without_an_event(self):
+        for event in ('E1', ''):
+            got = F.cruzar(self.rows(fam('F1', 'I1', 'Serpa', 'I2', 'Lopez', event, '1800')), 'Serpa')
+            self.assertEqual([(g[0], g[1]) for g in got], [('consta con IDs', 'exacto')])
 
-    def test_a_family_without_a_wedding_event_is_sin_eventos(self):
-        got = F.cruzar(self.rows(fam('F1', 'I1', 'Serpa', 'I2', 'Lopez')), 'Serpa')
-        self.assertEqual(got[0][0], 'consta sin eventos')
-
-    def test_an_event_without_the_mother_id_is_still_sin_eventos(self):
+    def test_a_family_without_the_mother_id_is_sin_ids_even_with_an_event(self):
         got = F.cruzar(self.rows(fam('F1', 'I1', 'Serpa', '', 'Lopez', 'E1')), 'Serpa')
-        self.assertEqual(got[0][0], 'consta sin eventos')
+        self.assertEqual(got[0][0], 'consta sin IDs')
+
+    def test_a_family_without_the_father_id_is_sin_ids(self):
+        got = F.cruzar(self.rows(fam('F1', '', 'Serpa', 'I2', 'Lopez', 'E1')), 'Serpa')
+        self.assertEqual(got[0][0], 'consta sin IDs')
+
+    def test_the_event_of_a_group_is_con_evento_when_any_family_has_one(self):
+        rows = self.rows(fam('F1', 'I1', 'Serpa', 'I2', 'Lopez'), fam('F2', 'I1', 'Serpa', 'I2', 'Lopez', 'E1'))
+        self.assertEqual(F.has_event(F.cruzar(rows, 'Serpa')[0][2]), 'con evento')
+        self.assertEqual(F.has_event(self.rows(fam('F1', 'I1', 'Serpa', 'I2', 'Lopez'))), 'sin evento')
 
     def test_a_spelling_variant_is_found_and_says_which(self):
         got = F.cruzar(self.rows(fam('F1', 'I1', 'Zerpa', 'I2', 'Lopez', 'E1')), 'Serpa')
@@ -514,16 +520,16 @@ class CruzarTest(unittest.TestCase):
         self.assertEqual(len(got), 2)
 
     def test_con_ids_come_first(self):
-        got = F.cruzar(self.rows(fam('F1', 'I1', 'Serpa', 'I2', 'Lopez'), fam('F2', 'I3', 'Serpa', 'I4', 'Lopez', 'E1')), 'Serpa')
-        self.assertEqual([g[0] for g in got], ['consta con IDs', 'consta sin eventos'])
+        got = F.cruzar(self.rows(fam('F1', '', 'Serpa', 'I2', 'Lopez', 'E1'), fam('F2', 'I3', 'Serpa', 'I4', 'Lopez')), 'Serpa')
+        self.assertEqual([g[0] for g in got], ['consta con IDs', 'consta sin IDs'])
 
     def test_cli_prints_a_csv_and_exits_0(self):
         path = index_file(fam('F1', 'I1', 'Serpa', 'I2', 'Lopez', 'E1', '1800'))
         code, out, _ = run('cruzar', path, 'Serpa')
         self.assertEqual(code, 0)
         lines = out.splitlines()
-        self.assertEqual(lines[0].split(',')[:3], ['estado', 'via', 'familia_id'])
-        self.assertTrue(lines[1].startswith('consta con IDs,exacto,F1,I1,Ana,Serpa,I2,Eva,Lopez,1800'))
+        self.assertEqual(lines[0].split(',')[:4], ['estado', 'via', 'boda', 'familia_id'])
+        self.assertTrue(lines[1].startswith('consta con IDs,exacto,con evento,F1,I1,Ana,Serpa,I2,Eva,Lopez,1800'))
 
     def test_cli_no_consta_exits_1(self):
         path = index_file(fam('F1', 'I1', 'Lopez', 'I2', 'Lopez'))
