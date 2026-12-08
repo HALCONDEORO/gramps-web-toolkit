@@ -194,6 +194,10 @@ class SegmentsTest(unittest.TestCase):
         for bad in ('1705-00', '1705-13', '1705-03-00', '1705-03-32', '17050331', '05/03/1705', 1705):
             self.assertEqual(len(A.check_segments([seg(pieza_fecha=bad)])), 1, bad)
 
+    def test_pieza_fecha_takes_ascii_digits_only(self):
+        for bad in ('\u0661\u0667\u0660\u0665', '1705-\u0660\u0663', '1705-03-\u0660\u0661'):
+            self.assertEqual(len(A.check_segments([seg(pieza_fecha=bad)])), 1, bad)
+
     def test_pieza_fecha_must_be_a_real_calendar_day(self):
         for bad in ('1805-02-31', '1805-04-31', '1805-02-29', '1900-02-29'):
             self.assertEqual(len(A.check_segments([seg(pieza_fecha=bad)])), 1, bad)
