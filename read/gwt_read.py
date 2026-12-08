@@ -359,10 +359,13 @@ def novelty_rows(cands, near=()):
         for r in c.get('relatives') or []:
             if r.get('role') in ('father', 'mother') and r.get('name') and r['role'] not in rel:
                 rel[r['role']] = r['name']
-        place = birth.get('place') or c.get('place_orig') or death.get('place') or ''
+        typed = c.get('place_orig') or ''
+        if not isinstance(typed, str):          # the index typed places come as a list: one string, in the order found
+            typed = ' / '.join(str(t) for t in typed if t)
+        place = birth.get('place') or typed or death.get('place') or ''
         note = 'role ' + (c.get('role') or 'unknown')
         if words:
-            hay = ' ' + ' '.join(gwt_reader.norm_words(' '.join([place, c.get('place_orig') or '']))) + ' '
+            hay = ' ' + ' '.join(gwt_reader.norm_words(' '.join([place, typed]))) + ' '
             hits = [w for w in words if ' ' + w + ' ' in hay]      # whole words: 'ana' is not in 'Montana'
             note += '; near ' + (','.join(hits) if hits else 'none')
         note += '' if c.get('name') else '; NO NAME: a gwt-novelty verdict on this row means nothing'
