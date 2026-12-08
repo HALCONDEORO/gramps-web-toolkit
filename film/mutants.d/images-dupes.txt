@@ -7,3 +7,5 @@ gwt_film.py | return 3 if dup else 0 | return 0 | a check that finds a copy exit
 gwt_film.py | rows += [(num, sha, of, 'not written') for num, sha, of in refused] | rows += [] | a refused copy is a row of the hash table
 gwt_film.py | m = re.fullmatch(re.escape(film) + r'-(\d{4})\.(?:jpg|png|webp|gif)', entry) | m = re.fullmatch(r'\w+-(\d{4})\.(?:jpg|png|webp|gif)', entry) | another film in the folder is never compared
 gwt_film.py | for name, payload in sorted(decoded, key=lambda d: d[0]): | for name, payload in decoded: | the lower image number is the original
+gwt_film.py | where = 'already in the folder' if seen[sha] in start else 'earlier in this run' | where = 'already in the folder' | the message says whether the kept page was already in the folder
+gwt_film.py | start.add(num) | pass | the pages already in the folder are known as such
