@@ -314,6 +314,16 @@ class Persons(Base):
         rows = gwt_read.person_rows([_c('QZZ1-AAA', 'Ana Zorvalo', 1851, 'Luis Zorvalo'), _c('QZZ1-AAB', 'Ana Zorvalo')])
         self.assertEqual((len(rows), rows[0]['records']), (1, 2))
 
+    def test_a_record_that_fits_two_groups_joins_none(self):
+        rows = gwt_read.person_rows([_c('QZZ1-AAA', 'Ana Zorvalo', 1820), _c('QZZ1-AAB', 'Ana Zorvalo', 1860),
+                                     _c('QZZ1-AAC', 'Ana Zorvalo')])
+        self.assertEqual([r['arks'] for r in rows], ['QZZ1-AAA', 'QZZ1-AAB', 'QZZ1-AAC'])
+
+    def test_a_record_that_fits_one_group_of_two_joins_it(self):
+        rows = gwt_read.person_rows([_c('QZZ1-AAA', 'Ana Zorvalo', 1820), _c('QZZ1-AAB', 'Ana Zorvalo', 1860),
+                                     _c('QZZ1-AAC', 'Ana Zorvalo', 1861)])
+        self.assertEqual([r['arks'] for r in rows], ['QZZ1-AAA', 'QZZ1-AAB,QZZ1-AAC'])
+
     def test_a_record_without_a_name_is_never_grouped(self):
         rows = gwt_read.person_rows([_c('QZZ1-AAA', ''), _c('QZZ1-AAB', '')])
         self.assertEqual([r['arks'] for r in rows], ['QZZ1-AAA', 'QZZ1-AAB'])
