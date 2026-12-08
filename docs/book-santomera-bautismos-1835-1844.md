@@ -24,7 +24,7 @@ Use it to jump close to a date, then step by one image. The Image Index lists na
 - Jump to an image: the "Image number input" field, type the number, Enter.
 - Full screen and zoom in: the buttons depend on the window size, so find them by their label each time instead of by screen position. Close the bottom panel to see the whole sheet.
 - To frame one act, drag with the mouse; the viewer cuts the act at the edge of the leaf.
-- The index rows can be read from the page's table rows: name in cell index 2 (the third cell) and date in cell indexes 5 to 7, counting from 0.
+- The index rows can be read from the page's table rows: name in cell index 2, event type in cell index 6 and event date in cell index 7, counting from 0 (the date is text, for example "11 de julio de 1839").
 
 ## Known limit
 
