@@ -916,15 +916,26 @@ class NuevoJsonTest(unittest.TestCase):
         rows, _ = self.rows(gcand('Ana Lopez', {'marriage': {'year': 1904}}, '1904'))
         self.assertEqual(rows[0]['fecha'], '')
 
+    def test_a_date_that_is_not_a_real_day_gives_no_date(self):
+        for date in ('45/13/1773', '31/04/1773', '29/02/1773', '00/01/1773', '01/00/1773'):
+            rows, _ = self.rows(gcand('Ana Lopez', {'marriage': {'year': 1773}}, date))
+            self.assertEqual(rows[0]['fecha'], '', date)
+        rows, _ = self.rows(gcand('Ana Lopez', {'marriage': {'year': 1772}}, '29/02/1772'))
+        self.assertEqual(rows[0]['fecha'], '1772-02-29')
+
     def test_an_event_with_no_year_a_text_year_or_a_range_is_skipped_and_counted(self):
         rows, skipped = self.rows(gcand('A B', {'birth': {'place': 'x'}}), gcand('C D', {'birth': {'year': 'c.1850'}}),
                                   gcand('E F', {'birth': {'year': 1850, 'year_to': 1855}}),
                                   gcand('G H', {'birth': {'year': 1850, 'year_to': 1850}}))
         self.assertEqual((len(rows), skipped), (1, 3))
 
-    def test_a_candidate_with_no_name_is_skipped_and_one_without_events_is_not_counted(self):
-        rows, skipped = self.rows(gcand('', {'birth': {'year': 1850}}), gcand('A B', {}), {'name': 'C D'}, {'name': 'E F', 'events': [1]})
-        self.assertEqual((rows, skipped), ([], 1))
+    def test_a_candidate_with_no_name_or_no_events_is_skipped_and_counted(self):
+        self.assertEqual(self.rows(gcand('', {'birth': {'year': 1850}})), ([], 1))
+        self.assertEqual(self.rows(gcand('A B', {})), ([], 1))
+        self.assertEqual(self.rows({'name': 'C D'}), ([], 1))
+        self.assertEqual(self.rows({'name': 'E F', 'events': [1]}), ([], 1))
+        self.assertEqual(self.rows('not a candidate'), ([], 1))
+        self.assertEqual(self.rows(gcand('A B', {'birth': {'year': 1850}}), {'name': 'C D'})[1], 1)
 
     def test_a_file_that_is_not_a_candidates_object_is_refused(self):
         for data in ([], {}, {'candidates': 5}, {'candidates': {}}):
@@ -941,6 +952,7 @@ class NuevoJsonTest(unittest.TestCase):
         self.assertTrue(lines[1].startswith('ya consta,'))
         self.assertTrue(lines[2].startswith('nuevo,'))
         self.assertIn('2 candidates: 1 ya consta, 0 revisar, 1 nuevo', err)
+        self.assertIn('a Genae baptism is crossed as Birth', err)
 
     def test_cli_says_how_many_events_were_skipped(self):
         known = index_file(ya('I1', 'Juan Serpa', 'Birth', '1850'), head=YA_HEAD)
@@ -958,10 +970,18 @@ class NuevoJsonTest(unittest.TestCase):
         fh.close()
         self.assertEqual(run('nuevo', fh.name, known)[0], 0)
 
-    def test_cli_a_csv_is_still_read_as_a_csv(self):
+    def test_cli_a_csv_is_still_read_as_a_csv_and_has_no_genae_note(self):
         known = index_file(ya('I1', 'Juan Serpa', 'Birth', '1850'), head=YA_HEAD)
         cands = index_file('Juan Serpa,Birth,1850,,,', head=CAND_HEAD)
-        self.assertEqual(run('nuevo', cands, known)[0], 0)
+        code, _, err = run('nuevo', cands, known)
+        self.assertEqual(code, 0)
+        self.assertNotIn('Genae', err)
+
+    def test_cli_a_json_with_no_ya_consta_has_no_genae_note(self):
+        known = index_file(ya('I1', 'Juan Serpa', 'Birth', '1850'), head=YA_HEAD)
+        code, _, err = run('nuevo', cj(gcand('Ana Lopez', {'birth': {'year': 1850}})), known)
+        self.assertEqual(code, 0)
+        self.assertNotIn('Genae', err)
 
 
 class VariantsTest(unittest.TestCase):
