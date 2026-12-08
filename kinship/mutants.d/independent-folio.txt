@@ -1,0 +1,7 @@
+# Guards of the folio spelling and the real-date check in gwt-independent.
+gwt_independent.py | return f'{int(m.group(1))}{m.group(2)[0]}' if m else plain_text | return plain_text | f. 12 recto and 12r are one folio
+gwt_independent.py | {int(m.group(1))}{m.group(2)[0]} | {int(m.group(1))}r | verso is not read as recto
+gwt_independent.py | FOLIO.fullmatch( | FOLIO.search( | a book or act prefix is never cut off a folio
+gwt_independent.py | != folio_key(b['folio']) | != fold(b['folio']) | both folios are normalized before they are compared
+gwt_independent.py | return datetime.date(year, month, day).isoformat() | return f'{year:04d}-{month:02d}-{day:02d}' | a day that never existed is not read
+gwt_independent.py | except ValueError:  # 31 February | except KeyError:  # 31 February | an impossible date is skipped, not a crash
