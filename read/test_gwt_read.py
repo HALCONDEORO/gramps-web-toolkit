@@ -313,6 +313,19 @@ class Novelty(Base):
         self.assertIn('NO NAME', rows[0]['note'])
         self.assertNotIn('NO NAME', gwt_read.novelty_rows([{'id': 'a', 'name': 'Ana Zorvalo'}])[0]['note'])
 
+    def test_a_place_the_index_typed_is_one_string_with_and_without_near(self):
+        cand = {'id': 'QZZ8-AAA', 'name': 'Ana Zorvalo', 'role': 'Principal', 'events': {},
+                'place_orig': ['Montefr\u00edo, Nortia', 'Parroquia Sur']}
+        plain = gwt_read.novelty_rows([cand])[0]
+        self.assertEqual(plain['place'], 'Montefr\u00edo, Nortia / Parroquia Sur')
+        marked = gwt_read.novelty_rows([cand], near=['MONTEFRIO', 'sur', 'luna'])[0]
+        self.assertEqual(marked['place'], plain['place'])
+        self.assertEqual(marked['note'], 'role Principal; near montefrio,sur')
+        self.assertTrue(all(isinstance(r['place'], str) for r in gwt_read.novelty_rows([cand, dict(cand, place_orig='Solo Texto')])))
+        both = dict(cand, events={'birth': {'year': 1851, 'place': 'Villazul'}})
+        self.assertEqual(gwt_read.novelty_rows([both])[0]['place'], 'Villazul')
+        self.assertIn('montefrio', gwt_read.novelty_rows([both], near=['montefrio'])[0]['note'])
+
     def test_a_blank_near_word_marks_nothing(self):
         rows, _ = self.rows('--near', ' ')
         self.assertEqual(rows[0]['note'], 'role Principal')
