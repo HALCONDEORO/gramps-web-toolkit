@@ -768,9 +768,52 @@ def nuevo_state(cand, known):
     return review or ('nuevo', 'sin acto parecido en ya-constan', None)
 
 
+def iso_date(text, year):
+    """A day-month-year date as year-month-day, or '' when it is not one or its year is not the event year."""
+    m = re.fullmatch(r'\s*([0-9]{1,2})/([0-9]{1,2})/([0-9]{4})\s*', text or '')
+    if not m or int(m.group(3)) != year:
+        return ''
+    return '%04d-%02d-%02d' % (year, int(m.group(2)), int(m.group(1)))
+
+
+def normalized_rows(data):
+    """One candidate act per event of a normalized candidates object ({"candidates": [...]}, the shape gwt-rank
+    reads): the name, the event key with a capital (birth is Birth), the year, the place and, when the candidate
+    has a single event, its date. Returns (rows, skipped): an event with no four-digit year (or a range of years),
+    or a candidate with no name, is skipped and counted."""
+    if type(data) is not dict or type(data.get('candidates')) is not list:
+        raise ValueError('not a candidates file: expected an object with a candidates list')
+    rows, skipped = [], 0
+    for cand in data['candidates']:
+        events = cand.get('events') if type(cand) is dict else None
+        if not events or type(events) is not dict:
+            continue
+        for kind, ev in events.items():
+            year = str(ev.get('year') or '') if type(ev) is dict else ''
+            name = str(cand.get('name') or '').strip()
+            if type(ev) is dict and ev.get('year_to') not in (None, ev.get('year')):
+                year = ''  # a range of years is not one year
+            if not name or not re.fullmatch(r'[0-9]{4}', year):
+                skipped += 1
+                continue
+            date = iso_date(cand.get('date'), int(year)) if len(events) == 1 else ''
+            rows.append({'persona': name, 'evento': str(kind).capitalize(), 'anio': year, 'fecha': date,
+                         'lugar': str(ev.get('place') or '').strip(), 'evento_id': ''})
+    return rows, skipped
+
+
+def candidate_rows(path):
+    """The candidate acts of a CSV (persona, evento, anio ...) or of a normalized candidates JSON file."""
+    with open(path, encoding='utf-8-sig') as fh:  # skipcq: PTC-W6004
+        text = fh.read()
+    if text.lstrip().startswith(('{', '[')):
+        return normalized_rows(json.loads(text))
+    return read_table(path, CANDIDATE_COLUMNS, 'a candidates file'), 0
+
+
 def cmd_nuevo(args):
     known = read_table(args.known, YA_COLUMNS, 'a ya-constan file')
-    cands = read_table(args.candidates, CANDIDATE_COLUMNS, 'a candidates file')
+    cands, skipped = candidate_rows(args.candidates)
     tally = {'ya consta': 0, 'revisar': 0, 'nuevo': 0}
     results = [(cand,) + nuevo_state(cand, known) for cand in cands]  # a bad year stops before any row is printed
     writer = csv.writer(sys.stdout, lineterminator='\n')
@@ -782,6 +825,8 @@ def cmd_nuevo(args):
                         + ((row.get('persona_id') or '', row.get('evento_id') or '') if row else ('', '')))
     print('gwt-fulltext: ' + str(len(cands)) + ' candidates: ' + str(tally['ya consta']) + ' ya consta, '
           + str(tally['revisar']) + ' revisar, ' + str(tally['nuevo']) + ' nuevo', file=sys.stderr)
+    if skipped:
+        print('gwt-fulltext: ' + str(skipped) + ' events skipped: no name or no four-digit year', file=sys.stderr)
     return 0
 
 
@@ -858,7 +903,7 @@ def main(argv=None):
     c.add_argument('--table', help='a JSON file of name: [spellings] whose entry for the name is added')
     c.set_defaults(fn=cmd_cruzar)
     n = sub.add_parser('nuevo', help='before marking an act as new: does the tree already hold it? ya consta, revisar or nuevo for each candidate')
-    n.add_argument('candidates', help='a CSV of candidate acts (persona, evento, anio; optional fecha, lugar, evento_id)')
+    n.add_argument('candidates', help='a CSV of candidate acts (persona, evento, anio; optional fecha, lugar, evento_id) or a normalized candidates JSON file')
     n.add_argument('known', help='the ya-constan CSV (persona_id, persona, evento, anio, fecha, lugar, evento_id)')
     n.set_defaults(fn=cmd_nuevo)
     m = sub.add_parser('arkmap-check', help='check an arkmap before a scan: gaps, repeated numbers or references, numbers out of range')
