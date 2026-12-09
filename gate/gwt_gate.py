@@ -187,7 +187,8 @@ class Gate:
         """A rate answer (a 429, a captcha, a block page): every lane pauses and the gap triples. `retry_after`
         is the raw Retry-After header the site sent (and `server_date` its Date header): when it asks for longer
         than `pause`, the pause is that long (never more than a day); a shorter or unreadable one changes nothing,
-        so the site can lengthen a pause but never shorten it."""
+        so the site can lengthen a pause but never shorten it. A hit never shortens a pause or a block that is already
+        running either."""
         def h(s):
             now = self.clock()
             asked = 0.0
@@ -195,7 +196,7 @@ class Gate:
                 parsed = gwt_retry_after.parse_retry_after(retry_after, now, server_date=server_date)
                 asked = parsed.delay_seconds if parsed.ok else 0.0
             pause = max(self.pause, asked)
-            s['gap'] = min(self.ceil, s['gap'] * 3); s['pause_until'] = now + pause; s['last_hit'] = now
+            s['gap'] = min(self.ceil, s['gap'] * 3); s['pause_until'] = max(s['pause_until'], now + pause); s['last_hit'] = now
             s['why'] = what
             s['hit'] = time.strftime('%Y-%m-%dT%H:%M:%S', time.localtime(now)) + f' {lane} {what}'
             self.log(f'HIT {lane} {what} -> pause {round(pause / 60)} min'
