@@ -47,3 +47,4 @@ gwt_lugar_fuentes.py | if verb.startswith('bautizad'): | if False: | a bautizado
 gwt_lugar_fuentes.py | if verb.startswith('vecin'): | if False: | a vecino phrase says vecino
 gwt_lugar_fuentes.py | return 'natural' | return 'vecino' | a natural, nacido or oriundo phrase says natural
 gwt_lugar_fuentes.py | return 'mencion' | return 'natural' | a place named without a birth phrase is a mencion
+gwt_lugar_fuentes.py | natural(?:es)? | naturales | a natural phrase says natural, also after another verb
