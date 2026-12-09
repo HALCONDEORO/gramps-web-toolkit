@@ -4,8 +4,9 @@
 Several agents catalogue where each parish and village sits; they share one CSV. This reads a `gwt-check`
 dump, lists every place with no coordinates, and matches each one against the register by name, without
 case or accents. It never invents a coordinate: a `propuesta` row only carries the latitude and longitude
-the register writes, with its quality (exacta or aproximada) and its source. A name that matches rows with
-different coordinates is `ambiguo` and gets none; a name with no row is `sin-pista`. Offline and read-only:
+the register writes, with its quality (exacta or aproximada) and its source. When several rows give the same coordinates and one
+says aproximada, the proposal is aproximada: an approximate coordinate never comes out as an exact one. A name
+that matches rows with different coordinates is `ambiguo` and gets none; a name with no row is `sin-pista`. Offline and read-only:
 it writes nothing and never changes the tree; a person reviews every propuesta before it is loaded.
 
   gwt-georef --dump dump.json[.gz] [--registro georef.csv] [--json]
@@ -86,8 +87,9 @@ def proposals(places, rows):
                             fuente=';'.join(sorted({label_of(r) for r in found})), estado='ambiguo'))
         elif len(coords) == 1:
             row = found[0]
+            calidad = 'aproximada' if any(fold(r.get('calidad')).startswith('aproximada') for r in found) else (row.get('calidad') or '').strip()
             out.append(dict(lugar=name, handle=place.get('handle', ''), lat=f"{row['lat']:.5f}", lon=f"{row['lon']:.5f}",
-                            calidad=(row.get('calidad') or '').strip(), fuente=source_of(row), estado='propuesta'))
+                            calidad=calidad, fuente=source_of(row), estado='propuesta'))
         else:
             out.append(dict(lugar=name, handle=place.get('handle', ''), lat='', lon='', calidad='', fuente='', estado='sin-pista'))
     return out
