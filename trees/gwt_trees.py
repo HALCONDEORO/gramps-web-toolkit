@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""gwt-trees: plan per-person searches on the big shared trees, offline.
+"""gwt-trees: plan per-person searches on the big shared trees, and judge the results, offline.
 
   gwt-trees plan --dump DUMP.json --persons I1,I2 [--sites geneanet,wikitree,myheritage,familysearch] [--max-variants N]
+  gwt-trees verdict --plan PLAN.jsonl [--hits HITS.jsonl] [--wikitree I1-brin.json ...]
 
 One JSON line per person, site and surname variant: the address or the fields of the search worth running for
 that person on that site. Nothing is fetched: a person, or an agent a person directs at a person's pace, opens
@@ -37,6 +38,8 @@ GENEANET_NOTE = ('open the individuals search in a signed-in Geneanet session wi
                  'results page under the variant name and read the pages with gwt-geneanet compare')
 FAMILYSEARCH_NOTE = ('the FamilySearch family tree is searched by hand: its robots.txt keeps /tree/ away from '
                      'robots, so search this name and year in the signed-in tree search, at a person\'s pace')
+YEAR = __import__('re').compile(r'(\d{4})')
+YEAR_SLACK = 2
 
 
 def load_tree(path):
@@ -139,6 +142,119 @@ def plan_rows(tree, p, sites, limit):
     return out
 
 
+
+
+def _fold(s):
+    return nov.strip_accents(str(s or '')).lower()
+
+
+def _words(s):
+    return frozenset(w for w in _fold(s).split() if w)
+
+
+def _year_of(v):
+    m = YEAR.search(str(v or ''))
+    return int(m.group(1)) if m else None
+
+
+def hit_verdict(person, hit):
+    """'same', 'doubtful' or 'different' for one hit against the person the plan row describes. Names agree
+    when one's words hold the other's (a second given name is no disagreement); the birth year may be off by
+    at most YEAR_SLACK; a place on both sides that neither contains the other turns a same into a doubtful."""
+    pw, hw = _words(person.get('name')), _words(hit.get('name'))
+    if not pw or not hw or not (pw <= hw or hw <= pw):
+        return 'different'
+    py, hy = person.get('birth_year'), _year_of(hit.get('birth_year'))
+    if py is None or hy is None or abs(py - hy) > YEAR_SLACK:
+        return 'doubtful'
+    pp, hp = _fold(person.get('place')), _fold(hit.get('place'))
+    if pp and hp and pp not in hp and hp not in pp:
+        return 'doubtful'
+    return 'same'
+
+
+def read_hits(path):
+    """The hits JSONL: one line per hit, with person, site, name, and optionally birth_year, place, url."""
+    out = []
+    with open(path, encoding='utf-8') as f:
+        for i, line in enumerate(f, 1):
+            if not line.strip():
+                continue
+            h = json.loads(line)
+            if not isinstance(h, dict) or not h.get('person') or not h.get('name'):
+                raise ValueError(path + ': line %d is not a hit (needs person and name)' % i)
+            out.append(h)
+    return out
+
+
+def read_wikitree(path):
+    """One hit per match of a saved searchPerson response, named <person>-<variant>.json. A living profile
+    is dropped, never matched."""
+    stem = os.path.splitext(os.path.basename(path))[0]
+    person, _, variant = stem.partition('-')
+    if not person or not variant:
+        raise ValueError(path + ': name it <person>-<variant>.json so the hit knows who was searched')
+    with open(path, encoding='utf-8') as f:
+        doc = json.load(f)
+    doc = doc[0] if isinstance(doc, list) and doc else doc
+    matches = doc.get('matches') if isinstance(doc, dict) else None
+    if not isinstance(matches, list):
+        raise ValueError(path + ': not a saved searchPerson response (no matches list)')
+    out = []
+    for m in matches:
+        if m.get('IsLiving'):
+            continue
+        name = ' '.join(x for x in (m.get('FirstName', ''), m.get('LastNameAtBirth', '')) if x)
+        out.append({'person': person, 'site': 'wikitree', 'name': name,
+                    'birth_year': _year_of(m.get('BirthDate')), 'place': m.get('BirthLocation', ''),
+                    'url': 'https://www.wikitree.com/wiki/' + str(m.get('Name', ''))})
+    return out
+
+
+def cmd_verdict(a):
+    persons = {}
+    order = []
+    with open(a.plan, encoding='utf-8') as f:
+        for line in f:
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            pid = row.get('person')
+            if pid and pid not in persons:
+                persons[pid] = row
+                order.append(pid)
+    try:
+        hits = read_hits(a.hits) if a.hits else []
+        for path in a.wikitree or []:
+            hits.extend(read_wikitree(path))
+    except (OSError, ValueError) as e:
+        print('gwt-trees: ' + str(e), file=sys.stderr)
+        return 2
+    by_person = {}
+    for h in hits:
+        pid = h['person']
+        if pid not in persons:
+            print('gwt-trees: hit for ' + str(pid) + ', which is not in the plan', file=sys.stderr)
+            return 2
+        by_person.setdefault(pid, []).append(h)
+    counts = {'consta': 0, 'dudoso': 0, 'nuevo': 0}
+    for pid in order:
+        same, doubtful = [], []
+        for h in by_person.get(pid, []):
+            v = hit_verdict(persons[pid], h)
+            if v == 'same':
+                same.append(h.get('url') or h.get('name'))
+            elif v == 'doubtful':
+                doubtful.append(h.get('url') or h.get('name'))
+        verdict = 'consta' if same else ('dudoso' if doubtful else 'nuevo')
+        counts[verdict] += 1
+        print(json.dumps({'person': pid, 'name': persons[pid].get('name', ''), 'verdict': verdict,
+                          'same': same, 'doubtful': doubtful}, ensure_ascii=False))
+    print('gwt-trees: %d consta, %d dudoso, %d nuevo' % (counts['consta'], counts['dudoso'], counts['nuevo']),
+          file=sys.stderr)
+    return 0
+
+
 def cmd_plan(a):
     sites = [s.strip() for s in a.sites.split(',') if s.strip()]
     bad = [s for s in sites if s not in SITES]
@@ -188,6 +304,11 @@ def main(argv=None):
     p.add_argument('--include-possibly-living', action='store_true', help='also plan people with no death in the '
                    'tree who may be alive (default: they are skipped and counted)')
     p.set_defaults(fn=cmd_plan)
+    v = sub.add_parser('verdict', help='judge the saved results of the searches plan printed: consta, dudoso or nuevo per person')
+    v.add_argument('--plan', required=True, help='the JSONL plan printed (its person rows)')
+    v.add_argument('--hits', help='JSONL of the hits found, one per line: person, site, name, and optionally birth_year, place, url')
+    v.add_argument('--wikitree', nargs='+', help='saved searchPerson responses, each named <person>-<variant>.json')
+    v.set_defaults(fn=cmd_verdict)
     args = ap.parse_args(argv)
     try:
         return args.fn(args)
