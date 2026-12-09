@@ -5204,3 +5204,28 @@ def test_unlink_spouse_needs_a_reason_and_names_its_people():
     assert validate([{"op": "unlink_spouse", "key": "k", "ruling": R, "family": "F0001", "spouse": "I0002"}])
     assert validate([_spouse_op(spouse="handle-1234")])  # a handle is never a reference
     assert validate([_spouse_op()]) == []
+
+
+def test_progress_goes_to_stderr_one_flushed_line_per_op_and_stdout_is_unchanged(fake, scan, tmp_path, env,
+                                                                                monkeypatch, capsys):
+    import io
+    import sys
+    changes = tmp_path / "changes.jsonl"
+    ops = full_list(scan)
+    changes.write_text("\n".join(json.dumps(op) for op in ops))
+
+    class Spy(io.StringIO):
+        flushes = 0
+
+        def flush(self):
+            Spy.flushes += 1
+            super().flush()
+
+    spy = Spy()
+    monkeypatch.setattr(sys, "stderr", spy)
+    assert main([str(changes)]) == 0
+    lines = [l for l in spy.getvalue().splitlines() if l.startswith("progress ")]
+    assert [l.split()[1] for l in lines] == [f"{i}/{len(ops)}" for i in range(1, len(ops) + 1)]
+    assert [l.split()[2] for l in lines] == [op["key"] for op in ops]
+    assert Spy.flushes >= len(ops), "every progress line is flushed when written"
+    assert "progress " not in capsys.readouterr().out
