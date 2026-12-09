@@ -18,6 +18,8 @@ ROWS = [  # handle, id, given, surname, birth, death, spouse families, parent fa
     ('p9', 'I19', 'Antonio', 'Tevar', 1847, 1920, [], ['f2']),
     ('p10', 'I20', 'Rosario', 'Quiroga', 1860, 1930, [], ['f0']),
     ('p11', 'I21', 'Rosario', 'Quiroga', 1861, 1931, [], []),
+    ('p12', 'I22', 'Elena', 'Soler', 1870, 1940, [], ['f1']),
+    ('p13', 'I23', 'Elena', 'Soler', 1870, 1941, [], []),
 ]
 
 
@@ -33,7 +35,7 @@ def build():
                        'parent_family_list': par, 'family_list': fam, 'event_ref_list': refs})
     fams = [{'handle': 'f0', 'father_handle': 'p0', 'mother_handle': 'p1', 'child_ref_list': [{'ref': 'p2'}, {'ref': 'p10'}]},
             {'handle': 'f1', 'father_handle': 'p2', 'mother_handle': 'p3',
-             'child_ref_list': [{'ref': 'p4'}, {'ref': 'p5'}, {'ref': 'p7'}]},
+             'child_ref_list': [{'ref': 'p4'}, {'ref': 'p5'}, {'ref': 'p7'}, {'ref': 'p12'}]},
             {'handle': 'f2', 'father_handle': 'p2', 'mother_handle': 'p8', 'child_ref_list': [{'ref': 'p9'}]}]
     return {'dumped_at': '2026-01-01T08:00:00+0000', 'objects': {'people': people, 'events': events, 'families': fams, 'places': []}}
 
@@ -236,3 +238,9 @@ def test_a_dump_stamped_taken_is_read(tmp_path, capsys):
     path.write_text(json.dumps(d))
     code, out = who(str(path), capsys, '--given', 'Juan', '--surname', 'Tevar', '--year', '1855')
     assert 'AVISO' not in out and 'volcado: 20' in out
+
+
+def test_the_header_says_so_when_another_candidate_is_ya_consta(dump, capsys):
+    code, out = who(dump, capsys, '--given', 'Elena', '--surname', 'Soler', '--year', '1870', '--father', 'Mateo Garcia')
+    assert 'HOMONIMO\tI22' in out and 'YA CONSTA\tI23' in out
+    assert out.splitlines()[1] == 'VEREDICTO: HOMONIMO (hay otro candidato YA CONSTA: I23)'
