@@ -8,7 +8,7 @@ gwt-trees plan --dump tree.json --persons I1,I2 [--sites geneanet,wikitree,myher
 
 `plan` reads a `gwt-check` dump (or a `gwt-apply --save-snapshot` file) and prints the rows on standard output. `--persons` takes the tree ids (a comma list); an id that is not in the dump exits 2. `--sites` limits the sites (an unknown name exits 2); by default all four are planned. `--max-variants` caps the spellings per surname (default 40; less than 1 exits 2). Each row carries:
 
-- `person`, `name`, `birth_year` (null when the tree has none), `place` (the birth place, left out when the tree has none) and `death_known`: false when the tree has no death for the person.
+- `person`, `name`, `given` (the given name as the tree writes it), `surnames` (the real surname words of the tree, the same list the searches use, no particle and no one-letter word), `birth_year` (null when the tree has none), `place` (the birth place, left out when the tree has none) and `death_known`: false when the tree has no death for the person.
 - `site`, `surname` and `variant`: the surname word the row searches (as the tree writes it) and the spelling of it. A compound surname is searched surname by surname: `Tevar Asensio` plans `Tevar` and `Asensio`, never only the last one; a particle (`de`, `la`, `y`, ...) or a one-letter word is never searched. The spellings are the ones of [gwt-geneanet variants](geneanet.md), the surname itself first.
 
 Who is never planned:
@@ -43,10 +43,10 @@ With neither `--hits` nor `--wikitree` the command exits 2: an empty answer woul
 
 For the other sites the pages saved by hand are read by a person or an agent and written into the `--hits` file; the same reader judges Geneanet pages with [gwt-geneanet compare](geneanet.md) first when the rows help.
 
-How a hit is judged against the plan row of its person:
+How a hit is judged against the plan row of its person (the plan must be one of this version: a plan without the `given` / `surnames` fields exits 2, because the real surnames of the tree cannot be derived from the name string; print it again):
 
-- **same**: the name is strong (the hit has at least two words and carries the given name, the first word, and one surname word of the person, accents and case aside: a second given name is no disagreement), the birth years differ by at most 2, and the places do not contradict (when both have one, one holds the other).
-- **doubtful**: the name is strong but the year is missing or off by more, or the places contradict; or the name is weak: it shares some word with the person but falls short of strong (a surname alone, a given name alone, a given name with a surname that is not the person's). A weak name never rises to same, whatever the year says.
-- anything else, a name with no word in common, is a different person and counts for nothing.
+- **same**: the name is strong: the hit has at least two comparable words and carries the given name (its first word) and one of the real surnames the plan row carries from the tree, accents and case aside. A particle (`de`, `la`, `y`, ...) and a one-letter word count for nothing on either side, and a second given name never counts as a surname. The birth years differ by at most 2, and the places do not contradict (when both have one, one holds the other).
+- **doubtful**: the name is strong but the year is missing or off by more, or the places contradict; or the name is weak: it shares some comparable word with the person but falls short of strong (a surname alone, a given name alone, a given name with a surname that is not the person's). A weak name never rises to same, whatever the year says.
+- anything else, a name with no comparable word in common, is a different person and counts for nothing: a shared `de la` is no match.
 
 A person with one same hit is `consta` (the `same` list carries its addresses); with only doubtful hits, `dudoso` (the `doubtful` list carries them); with none, `nuevo`.
