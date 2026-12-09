@@ -255,6 +255,9 @@ def run(w, args, meta):
         lines += block
         data['candidates'].append({'id': pid, 'verdict': verdict, 'score': s, 'why': why, 'reasons': reasons})
     best = verdicts[0] if verdicts else 'NUEVO'  # the verdict of the best-scored candidate
+    others = [c[1] for c, v in zip(cands, verdicts) if v == 'YA CONSTA']
+    if best != 'YA CONSTA' and others:
+        best += f' (hay otro candidato YA CONSTA: {", ".join(others)})'
     lines.insert(1, f'VEREDICTO: {best}' + ('' if cands else ' (nadie con ese apellido y nombre)'))
     for fam in w.families_with(args.father, args.mother):
         kids = [w.tree.by_handle.get(r) for r in w.children_of.get(fam['handle'], [])]
