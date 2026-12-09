@@ -82,6 +82,26 @@ class GateTest(unittest.TestCase):
         g.hit('a', 'HTTP 429', retry_after='Wed, 09 Dec 2026 12:00:00 GMT', server_date='Wed, 09 Dec 2026 10:00:00 GMT')
         self.assertEqual(self.paused_for(g), 7200)
 
+    def test_a_retry_after_the_parser_rejects_is_ignored_whatever_delay_it_carries(self):
+        g = self.gate(start=10, pause=1200)
+        stub = G.gwt_retry_after.ParsedRetryAfter(ok=False, delay_seconds=5000.0)
+        with mock.patch.object(G.gwt_retry_after, 'parse_retry_after', return_value=stub):
+            g.hit('a', 'HTTP 429', retry_after='whatever')
+        self.assertEqual(self.paused_for(g), 1200)
+
+    def test_a_later_hit_never_shortens_the_pause_already_running(self):
+        g = self.gate(start=10, pause=1200)
+        g.hit('a', 'HTTP 429', retry_after='7200')
+        self.clock.t += 60
+        g.hit('a', 'HTTP 429')
+        self.assertEqual(self.paused_for(g), 7200 - 60)
+
+    def test_a_hit_never_shortens_a_block(self):
+        g = self.gate(start=10, pause=1200)
+        g.block(24, 'HTTP 403')
+        g.hit('a', 'HTTP 429')
+        self.assertEqual(self.paused_for(g), 24 * 3600)
+
     def test_a_hit_with_a_retry_after_still_triples_the_gap(self):
         g = self.gate(start=10, pause=1200)
         g.hit('a', 'HTTP 429', retry_after='7200')
@@ -246,8 +266,8 @@ class CliTest(unittest.TestCase):
         self.assertEqual(json.loads(out.splitlines()[0])['paused_for_s'], 600)
         self.assertEqual(json.loads(out.splitlines()[0])['gap_s'], 6.0)
         self.assertEqual(self.cli('wait', 'a')[0], 3)
-        self.cli('--pause', '300', 'hit', 'a', 'y', env={'GWT_GATE_PAUSE': '600'})  # a flag beats the environment
-        self.assertEqual(json.loads(self.cli('status')[1].splitlines()[0])['paused_for_s'], 300)
+        self.cli('--pause', '900', 'hit', 'a', 'y', env={'GWT_GATE_PAUSE': '600'})  # a flag beats the environment
+        self.assertEqual(json.loads(self.cli('status')[1].splitlines()[0])['paused_for_s'], 900)
 
     def test_status_denied_and_clear(self):
         self.cli('hit', 'a', 'HTTP 429 /search')
