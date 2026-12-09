@@ -6,20 +6,20 @@ INDEX = """given\tsurname\tfather\tmother\tdate_iso\ttype\tplace\tref
 Pere\tArnal Miral\tTibo Arnal\tRosa Miral\t1730-03-02\tbautismo\tVillarreal Inventada\tr1
 Marta\tArnal Miral\tTibo Arnal\tRosa Miral\t1732-01-15\tbautismo\tVillarreal Inventada\tr2
 Joana\tArnal Miral\tTibo Arnal\tRosa Miral\t1732-06-20\tbautismo\tVillarreal Inventada\tr3
-Tibo\tArnal Miral\tTibo Arnal Vidal\tRosa Miral Saorin\t1737-11-05\tbautismo\tVillarreal Inventada\tr4
-Ana\tFerrer Vidal\tGuillem Ferrer\tJoana Vidal\t1731-05-10\tbautismo\tVillarreal Inventada\tr5
+Tibo\tArnal Miral\tTibo Arnal Vinol\tRosa Miral Saorin\t1737-11-05\tbautismo\tVillarreal Inventada\tr4
+Ana\tFerrer Vinol\tGuillem Ferrer\tJoana Vinol\t1731-05-10\tbautismo\tVillarreal Inventada\tr5
 Sin Fecha\tArnal Miral\tTibo Arnal\tRosa Miral\t\tbautismo\tVillarreal Inventada\tr6
 """
 
 VARIANT_INDEX = """given\tsurname\tfather\tmother\tdate_iso\ttype\tplace\tref
-Ana\tVidal Miral\tTibo Vidal\tRosa Miral\t1730-03-02\tbautismo\tVillarreal Inventada\tv1
-Luis\tVodal Miral\tTibo Vodal\tRosa Miral\t1733-05-02\tbautismo\tVillarreal Inventada\tv2
-Eva\tBidal Miral\tTibo Bidal\tRosa Miral\t1736-05-02\tbautismo\tVillarreal Inventada\tv3
-Ines\tVidal Miral\tPedro Vidal\tRosa Miral\t1731-05-02\tbautismo\tVillarreal Inventada\tv4
+Ana\tVinol Miral\tTibo Vinol\tRosa Miral\t1730-03-02\tbautismo\tVillarreal Inventada\tv1
+Luis\tVodal Miral\tTibo Vonol\tRosa Miral\t1733-05-02\tbautismo\tVillarreal Inventada\tv2
+Eva\tBinol Miral\tTibo Binol\tRosa Miral\t1736-05-02\tbautismo\tVillarreal Inventada\tv3
+Ines\tVinol Miral\tPedro Vinol\tRosa Miral\t1731-05-02\tbautismo\tVillarreal Inventada\tv4
 Rut\tOtro Miral\tTibo Otro\tRosa Miral\t1732-05-02\tbautismo\tVillarreal Inventada\tv5
-Noa\tVidal Sola\tTibo Vidal\tRosa Sola\t1734-05-02\tbautismo\tVillarreal Inventada\tv6
+Noa\tVinol Sola\tTibo Vinol\tRosa Sola\t1734-05-02\tbautismo\tVillarreal Inventada\tv6
 """
-TABLE = '{"Bidal": ["Bidal", "Vidal", "Bodal", "Vodal"], "Otro": ["Otra"]}'
+TABLE = '{"Binol": ["Binol", "Vinol", "Bonol", "Vonol"], "Otro": ["Otra"]}'
 
 def run(argv):
     out, err = io.StringIO(), io.StringIO()
@@ -108,7 +108,7 @@ class Variantes(unittest.TestCase):
             fh.write(TABLE)
 
     def refs(self, *extra):
-        code, out, _ = run([self.path, '--padre', 'Tibo Bidal', '--madre', 'Rosa Miral', *extra])
+        code, out, _ = run([self.path, '--padre', 'Tibo Binol', '--madre', 'Rosa Miral', *extra])
         return code, [w for w in out.split() if w.startswith('v') and w[1:].isdigit()]
 
     def test_without_a_table_only_the_exact_surname_matches(self):
@@ -134,24 +134,24 @@ class Variantes(unittest.TestCase):
 
     def test_table_key_ignores_case_and_accents(self):
         with open(self.table, 'w', encoding='utf-8') as fh:
-            fh.write('{"BID\\u00c1L": ["Vidal"]}')
+            fh.write('{"BIN\\u00d3L": ["Vinol"]}')
         _, refs = self.refs('--variantes', self.table)
         self.assertIn('v1', refs)
 
     def test_bad_table_exits_2(self):
-        for text in ('[1]', '{"Bidal": "Vidal"}', '{"Bidal": [1]}', 'no json'):
+        for text in ('[1]', '{"Binol": "Vinol"}', '{"Binol": [1]}', 'no json'):
             with open(self.table, 'w', encoding='utf-8') as fh:
                 fh.write(text)
-            code, out, err = run([self.path, '--padre', 'Tibo Bidal', '--madre', 'Rosa Miral', '--variantes', self.table])
+            code, out, err = run([self.path, '--padre', 'Tibo Binol', '--madre', 'Rosa Miral', '--variantes', self.table])
             self.assertEqual((code, out), (2, ''), text)
             self.assertIn('gwt-fsindex', err)
 
     def test_missing_table_exits_2(self):
-        code, _, _ = run([self.path, '--padre', 'Tibo Bidal', '--madre', 'Rosa Miral', '--variantes', '/nonexistent/v.json'])
+        code, _, _ = run([self.path, '--padre', 'Tibo Binol', '--madre', 'Rosa Miral', '--variantes', '/nonexistent/v.json'])
         self.assertEqual(code, 2)
 
     def test_json_output_uses_the_table(self):
-        _, out, _ = run([self.path, '--padre', 'Tibo Bidal', '--madre', 'Rosa Miral', '--variantes', self.table, '--json'])
+        _, out, _ = run([self.path, '--padre', 'Tibo Binol', '--madre', 'Rosa Miral', '--variantes', self.table, '--json'])
         self.assertEqual(len(json.loads(out)['hijos']), 3)
 
 
