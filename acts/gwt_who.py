@@ -9,7 +9,7 @@ there, is it a namesake, and what do the parents and grandparents say?"
 The dump is a `gwt-check dump` file. It never writes to a tree and never fetches anything. It prints the date of the
 dump and warns when it is more than 24 hours old, because an old dump says "new" about people added since.
 
-Verdict of the best candidate, then one block per candidate (name, years, parents, spouse and children with their
+Verdict of the best-scored candidate, then one block per candidate (name, years, parents, spouse and children with their
 years, the grandparents):
 
   YA CONSTA           the full given name and the exact year agree, and no declared parent contradicts the tree
@@ -131,14 +131,14 @@ class Who:
         return spouses, kids
 
     def match_name(self, text, pid):
-        """True when 'Given Surname...' written as a parent matches the person: the first given word and a surname."""
+        """True when 'Given Surname...' written as a parent matches the person: the first word is any of the person's given names (Maria or Jose left out, or in another order) and a surname agrees."""
         words = cross.norm(text).split()
         info = self.people.get(pid)
         if not words or not info:
             return False
         given = words[0]
         rest = ' '.join(words[1:])
-        ok_given = info['given'].split()[:1] == [given] or cross.close(given, (info['given'].split() or [''])[0])
+        ok_given = any(given == g or cross.close(given, g) for g in info['given'].split())
         return bool(ok_given and (not rest or surname_hit(rest, info)))
 
     def find_named(self, text):
@@ -187,20 +187,14 @@ def parse_row(a):
     return {'surname': cross.norm(a.surname), 'given': cross.norm(a.given), 'place': cross.norm(a.place), 'year': year}
 
 
-def dump_age(path, dump_meta):
-    """(dumped_at text, age in hours or None) from the dump's own stamp, else the file's modification time."""
-    stamp = (dump_meta or {}).get('dumped_at')
-    if stamp:
-        try:
-            when = datetime.datetime.strptime(stamp, '%Y-%m-%dT%H:%M:%S%z')
-            return stamp, (datetime.datetime.now(when.tzinfo) - when).total_seconds() / 3600
-        except ValueError:
-            pass
+def dump_age(dump_meta):
+    """(dump stamp, age in hours) from the dump's own stamp; (None, None) when it has none or it cannot be read."""
+    stamp = (dump_meta or {}).get('taken') or (dump_meta or {}).get('dumped_at')
     try:
-        mtime = datetime.datetime.fromtimestamp(os.path.getmtime(path))
-        return mtime.strftime('%Y-%m-%dT%H:%M:%S') + ' (file date)', (datetime.datetime.now() - mtime).total_seconds() / 3600
-    except OSError:
-        return 'unknown', None
+        when = datetime.datetime.strptime(str(stamp), '%Y-%m-%dT%H:%M:%S%z')
+    except ValueError:
+        return None, None
+    return stamp, (datetime.datetime.now(when.tzinfo) - when).total_seconds() / 3600
 
 
 def candidates(w, row):
@@ -227,13 +221,16 @@ def judge(w, s, pid, why, row, father, mother):
     return 'POSIBLE DUPLICADO', reasons + ['falta el nombre completo o el ano exacto para decir que es la misma persona']
 
 
-def run(w, args, meta, path):
+def run(w, args, meta):
     row = parse_row(args)
     cands = candidates(w, row)
     lines, data = [], {'candidates': [], 'families': []}
-    stamp, age = dump_age(path, meta)
-    lines.append(f'volcado: {stamp}')
-    if age is not None and age > MAX_DUMP_HOURS:
+    stamp, age = dump_age(meta)
+    lines.append(f'volcado: {stamp or "sello ilegible"}')
+    if age is None:
+        lines.append('AVISO: sello ilegible: el volcado no trae una fecha que se pueda leer, no se sabe si esta al dia; '
+                     'pide uno nuevo a Servidor con gwt-check dump')
+    elif age > MAX_DUMP_HOURS:
         lines.append(f'AVISO: el volcado tiene {round(age)} h (mas de {MAX_DUMP_HOURS}): pide uno nuevo a Servidor '
                      'con gwt-check dump; lo anadido despues no aparece')
     verdicts = []
@@ -257,12 +254,8 @@ def run(w, args, meta, path):
             block.append(f'\tabuelo declarado "{text}": ' + (f'coincide con {w.label(hit[0])}' if hit else 'no coincide con ningun abuelo del arbol'))
         lines += block
         data['candidates'].append({'id': pid, 'verdict': verdict, 'score': s, 'why': why, 'reasons': reasons})
-    best = verdicts[0] if verdicts else 'NUEVO'
-    if 'YA CONSTA' in verdicts:
-        best = 'YA CONSTA'
-    elif 'POSIBLE DUPLICADO' in verdicts:
-        best = 'POSIBLE DUPLICADO'
-    lines.insert(1 if len(lines) > 1 and lines[1].startswith('AVISO') else 1, f'VEREDICTO: {best}' + ('' if cands else ' (nadie con ese apellido y nombre)'))
+    best = verdicts[0] if verdicts else 'NUEVO'  # the verdict of the best-scored candidate
+    lines.insert(1, f'VEREDICTO: {best}' + ('' if cands else ' (nadie con ese apellido y nombre)'))
     for fam in w.families_with(args.father, args.mother):
         kids = [w.tree.by_handle.get(r) for r in w.children_of.get(fam['handle'], [])]
         kids = [k for k in kids if k]
@@ -307,7 +300,9 @@ def main(argv=None):
             meta = json.loads(raw.decode('utf-8'))
         except (OSError, ValueError):
             meta = {}
-        best, lines, data = run(Who(objs), args, meta, args.dump)
+        if not objs.get('events'):
+            raise ValueError('the dump has no events (it is not a full gwt-check dump)')
+        best, lines, data = run(Who(objs), args, meta)
     except (OSError, ValueError, KeyError) as e:
         print(f'gwt-who: cannot read the dump: {e}', file=sys.stderr)
         return 2
