@@ -37,14 +37,16 @@ Once the searches are done, `verdict` judges what they found, one JSON line per 
 The hits come in two shapes:
 
 - `--hits`: a JSONL file with one hit per line: `person`, `site` and `name`, and optionally `birth_year`, `place` and `url`. A line without `person` or `name` exits 2. A hit for a person that is not in the plan exits 2 (a typo, most likely).
-- `--wikitree`: saved `searchPerson` responses, each file named `<person>-<variant>.json` so the hit knows who was searched (a name that does not split that way exits 2, and so does a file that is not a saved response). Every match becomes a hit (`FirstName` + `LastNameAtBirth`, the year of `BirthDate`, `BirthLocation`, the profile address); a match marked `IsLiving` is dropped before any matching, never judged.
+- `--wikitree`: saved `searchPerson` responses, each file named `<person>-<variant>.json` so the hit knows who was searched (a name that does not split that way exits 2, and so does a file that is not a saved response). Every match becomes a hit (`FirstName` + `LastNameAtBirth`, the year of `BirthDate`, `BirthLocation`, the profile address); a match marked `IsLiving` (`1`, `true`, `True` or `"1"`, the values the API uses; a `0`, a `"0"` or a missing key is not living) is dropped before any matching, never judged.
+
+With neither `--hits` nor `--wikitree` the command exits 2: an empty answer would say nobody searched, not that nobody has the person. `nuevo` only ever means results came in and none matched.
 
 For the other sites the pages saved by hand are read by a person or an agent and written into the `--hits` file; the same reader judges Geneanet pages with [gwt-geneanet compare](geneanet.md) first when the rows help.
 
 How a hit is judged against the plan row of its person:
 
-- **same**: the names agree (the words of one hold the words of the other, accents and case aside: a second given name is no disagreement), the birth years differ by at most 2, and the places do not contradict (when both have one, one holds the other).
-- **doubtful**: the names agree but the year is missing or off by more, or the places contradict.
-- anything else is a different person and counts for nothing.
+- **same**: the name is strong (the hit has at least two words and carries the given name, the first word, and one surname word of the person, accents and case aside: a second given name is no disagreement), the birth years differ by at most 2, and the places do not contradict (when both have one, one holds the other).
+- **doubtful**: the name is strong but the year is missing or off by more, or the places contradict; or the name is weak: it shares some word with the person but falls short of strong (a surname alone, a given name alone, a given name with a surname that is not the person's). A weak name never rises to same, whatever the year says.
+- anything else, a name with no word in common, is a different person and counts for nothing.
 
 A person with one same hit is `consta` (the `same` list carries its addresses); with only doubtful hits, `dudoso` (the `doubtful` list carries them); with none, `nuevo`.
