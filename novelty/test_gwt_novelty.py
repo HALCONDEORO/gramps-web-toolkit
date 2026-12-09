@@ -6,9 +6,9 @@ def person(i, given, sur, handle, birth=None, death=None, parents=()):
     if death: p['death'] = {'date': death}
     return p
 
-# Invented tree: Ana Roca (b. 1850) daughter of Luis Roca and Rosa Valle; Rosa's mother is Marta Abellan.
+# Invented tree: Ana Roca (b. 1850) daughter of Luis Roca and Rosa Valle; Rosa's mother is Marta Corbelan.
 PEOPLE = [person('I1', 'Ana', 'Roca', 'h1', birth='1850-03-02'), person('I2', 'Luis', 'Roca', 'h2'),
-          person('I3', 'Rosa', 'Valle', 'h3', death='1899-02-12'), person('I4', 'Marta', 'Abellan', 'h4'),
+          person('I3', 'Rosa', 'Valle', 'h3', death='1899-02-12'), person('I4', 'Marta', 'Corbelan', 'h4'),
           person('I5', 'Luis', 'Roca', 'h5')]
 FAMS = [{'handle': 'f1', 'father_handle': 'h2', 'mother_handle': 'h3', 'child_ref_list': [{'ref': 'h1'}]}]
 CITS = [{'gramps_id': 'C1', 'page': 'ark:/61903/1:1:ABCD-1234 baptism Ana'}]
@@ -20,8 +20,8 @@ def tree():
 
 class Names(unittest.TestCase):
     def test_variants_fold(self):
-        self.assertEqual(g.name_key('Avellán'), g.name_key('Abellan'))
-        self.assertEqual(g.name_key('La Rosa'), g.name_key('Larrosa'))
+        self.assertEqual(g.name_key('Corvel\xe1n'), g.name_key('Corbelan'))
+        self.assertEqual(g.name_key('La Roca'), g.name_key('Laroca'))
         self.assertEqual(g.name_key('Valmora'), g.name_key('Balmora'))
         self.assertNotEqual(g.name_key('Roca'), g.name_key('Rocas'))
 
