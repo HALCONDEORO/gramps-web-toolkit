@@ -411,7 +411,7 @@ class Variants(unittest.TestCase):
         self.assertIn('rouvyl', g.variants('Rouvil'))
 
     def test_a_silent_h_is_dropped_and_a_doubled_consonant_collapsed(self):
-        self.assertIn('tebar', g.variants('Thebar'))
+        self.assertIn('tidal', g.variants('Thidal'))
         self.assertIn('duperay', g.variants('Duperray'))
 
     def test_a_trailing_s_is_added_or_dropped(self):
