@@ -59,7 +59,7 @@ class TableTest(unittest.TestCase):
 
     def test_surname_pairs_a_clerk_wrote_both_ways_are_reached_from_either_side(self):
         for a, b in (('Serpe', 'Sierpe'), ('Sierpe', 'Serpe'), ('Bahamonde', 'Bahamondes'), ('Bahamondes', 'Bahamonde'),
-                     ('Sornais', 'Solnais'), ('Solnais', 'Sornais'), ('Zerpa', 'Serpa'), ('Serpa', 'Zerpa'),
+                     ('Cornais', 'Colnais'), ('Colnais', 'Cornais'), ('Zerpa', 'Serpa'), ('Serpa', 'Zerpa'),
                      ('Torres', 'Torrez'), ('Torrez', 'Torres'), ('Serpa', 'Serpe'), ('Serpe', 'Serpa'),
                      ('Oyarzun', 'Oyarzo'), ('Oyarzo', 'Oyarzun')):
             self.assertIn(b.lower(), F.variants(a), (a, b))
