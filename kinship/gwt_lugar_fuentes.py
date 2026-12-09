@@ -81,8 +81,10 @@ def relative_rows(tree, tables, pid, other):
 MARRIAGES = {'Marriage'}
 
 
-def marriage_rows(tree, tables, pid, other):
-    """[(place, via)] written in the sources of the marriage events of the families of a relative with no birth place."""
+def marriage_rows(tree, tables, pid, other, seen_events):
+    """[(place, via)] written in the sources of the marriage events of the families of a relative with no birth
+    place. A marriage already read through another relative (the own wedding of the ancestor is also the wedding of
+    the spouse) is not read twice."""
     places, known, citations, notes = tables
     person = tree.people[other]
     placed = bool(birth_place(tree, places, person))
@@ -94,6 +96,9 @@ def marriage_rows(tree, tables, pid, other):
         for ref in (family or {}).get('event_ref_list', []):
             event = tree.events.get(ref.get('ref'))
             if event and str(event.get('type')) in MARRIAGES:
+                if ref.get('ref') in seen_events:
+                    continue
+                seen_events.add(ref.get('ref'))
                 for via, text in event_texts(event, citations, notes):
                     out += [(name, via) for name in written_places(text, known)]
     return out
@@ -126,7 +131,8 @@ def rows_for(tree, tables, root, max_gen):
         for name, via in own_rows(tree, tables, pid):
             out.append(dict(person=pid, gen=gen, pariente=pid, relacion='propio', lugar=name, via=via,
                             conocido=known_mark(name, known)))
-        for name, via in marriage_rows(tree, tables, pid, pid):
+        marriages_seen = set()
+        for name, via in marriage_rows(tree, tables, pid, pid, marriages_seen):
             out.append(row_dict(pid, gen, pid, 'propio', name, via, known))
         for source, other in relatives(tree, pid):
             if tree.living(tree.people[other]) or other in seen:
@@ -135,7 +141,7 @@ def rows_for(tree, tables, root, max_gen):
             for name, via in relative_rows(tree, tables, pid, other):
                 out.append(dict(person=pid, gen=gen, pariente=other, relacion=source, lugar=name, via=via,
                                 conocido='si' if fold(name) in {fold(k) for k in known} else 'no'))
-            for name, via in marriage_rows(tree, tables, pid, other):
+            for name, via in marriage_rows(tree, tables, pid, other, marriages_seen):
                 out.append(row_dict(pid, gen, other, source, name, via, known))
     return out
 
