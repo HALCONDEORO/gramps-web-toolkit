@@ -1,0 +1,3 @@
+gwt_read.py | isinstance(doc.get('collectionList'), list) | doc.get('collectionList') is not None | a document whose collectionList is not a list is not the catalogue
+gwt_read.py | start <= year <= end | start < year < end | the first and the last year of a collection are covered too
+gwt_read.py | if want and want not in ' '.join(gwt_reader.norm_words(title)): | if want and want in ' '.join(gwt_reader.norm_words(title)): | the name filter keeps the titles that carry the words, never the others
