@@ -471,6 +471,18 @@ class SessionAuth(Base):
         self.assertEqual(len(net.calls), 2, 'a second 401 retried nothing: one retry per run, never a loop')
         self.assertEqual(len(gate.auth_expiries), 1)
 
+    def test_one_retry_per_run_even_across_pages(self):
+        gate = FakeGate()
+        one = dict(SEARCH, entries=SEARCH['entries'][:1])
+        net = self.net_401_then(gate, self.TOKEN2, (200, json.dumps(one).encode()),
+                                (401, b'{"error":"unauthorized"}'), (401, b'{"error":"unauthorized"}'))
+        code, _, text = self.search(net, gate, '--pages', '2', '--count', '1')
+        self.assertEqual(code, gwt_reader.EXIT_DEAD, text)
+        self.assertEqual(len(net.calls), 3, 'page 1 retries once; the same renewal retries nothing on page 2')
+        self.assertEqual(net.calls[0].get_header('Authorization'), 'Bearer ' + TOKEN)
+        self.assertEqual(net.calls[1].get_header('Authorization'), 'Bearer ' + self.TOKEN2)
+        self.assertEqual(net.calls[2].get_header('Authorization'), 'Bearer ' + self.TOKEN2)
+
     def test_an_invalid_renewal_is_no_renewal(self):
         gate = FakeGate()
         net = self.net_401_then(gate, 'two tokens\nin one file')
