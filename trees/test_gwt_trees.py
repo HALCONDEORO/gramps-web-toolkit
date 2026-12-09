@@ -209,8 +209,13 @@ def plan_file(tmp_path, *rows):
     return path
 
 
-def prow(pid, name, year=None, place=''):
-    r = {'person': pid, 'name': name, 'site': 'geneanet', 'variant': name.split()[-1]}
+def prow(pid, name, year=None, place='', given=None, surnames=None):
+    # given/surnames default to a plain split for convenience; the tests that exercise particles or
+    # compound given names pass the real tree values, as plan prints them
+    parts = name.split()
+    r = {'person': pid, 'name': name, 'site': 'geneanet', 'variant': parts[-1],
+         'given': parts[0] if given is None else given,
+         'surnames': parts[1:] if surnames is None else surnames}
     if year is not None:
         r['birth_year'] = year
     if place:
@@ -409,3 +414,65 @@ def test_verdict_wikitree_living_values(capsys, tmp_path):
         json.dump(doc, f)
     code, rows, _ = verdict(capsys, tmp_path, [prow('I1', 'Tomas Brin', 1859)], wikitree=[path])
     assert rows[0]['same'] == ['https://www.wikitree.com/wiki/B1', 'https://www.wikitree.com/wiki/B2']
+
+
+def test_plan_rows_carry_given_and_surnames(capsys, tmp_path):
+    d = dump(person('I5', 'Ana', '', birth=1850, death=1900, surnames=['de la Cruz']),
+             person('I6', 'Tomas', '', birth=1859, death=1901, surnames=['Tevar', 'Asensio']))
+    code, rows, err = plan(capsys, tmp_path, ['--persons', 'I5,I6', '--sites', 'wikitree', '--max-variants', '1'], d=d)
+    assert code == 0
+    i5 = [r for r in rows if r['person'] == 'I5']
+    i6 = [r for r in rows if r['person'] == 'I6']
+    assert all(r['given'] == 'Ana' and r['surnames'] == ['Cruz'] for r in i5)
+    assert all(r['given'] == 'Tomas' and r['surnames'] == ['Tevar', 'Asensio'] for r in i6)
+
+
+def test_verdict_particle_never_counts_as_surname(capsys, tmp_path):
+    # the surnames of the plan are the real tree surnames; "Ana de" shares no surname with "Ana de la Cruz"
+    hit = {'person': 'I1', 'site': 'geneanet', 'name': 'Ana de', 'birth_year': 1850, 'url': 'g1'}
+    code, rows, _ = verdict(capsys, tmp_path,
+                            [prow('I1', 'Ana de la Cruz', 1850, given='Ana', surnames=['Cruz'])], hits=[hit])
+    assert rows[0]['verdict'] == 'dudoso'
+
+
+def test_verdict_second_given_name_never_counts_as_surname(capsys, tmp_path):
+    hit = {'person': 'I1', 'site': 'geneanet', 'name': 'Ana Maria', 'birth_year': 1850, 'url': 'g1'}
+    code, rows, _ = verdict(capsys, tmp_path,
+                            [prow('I1', 'Ana Maria Gil', 1850, given='Ana Maria', surnames=['Gil'])], hits=[hit])
+    assert rows[0]['verdict'] == 'dudoso'
+
+
+def test_verdict_shared_particles_alone_is_different(capsys, tmp_path):
+    # "de la" counts for nothing on either side: these two people share no word
+    hit = {'person': 'I1', 'site': 'geneanet', 'name': 'Pedro de la Rosa', 'birth_year': 1850, 'url': 'g1'}
+    code, rows, _ = verdict(capsys, tmp_path,
+                            [prow('I1', 'Ana de la Cruz', 1850, given='Ana', surnames=['Cruz'])], hits=[hit])
+    assert rows[0]['verdict'] == 'nuevo'
+
+
+def test_verdict_reviewer_cases_stand(capsys, tmp_path):
+    person = prow('I1', 'Ana Tevar Asensio', 1850, given='Ana', surnames=['Tevar', 'Asensio'])
+    for hit_name, want in (('Asensio Tevar Ana', 'consta'), ('Tevar Ana', 'consta')):
+        hit = {'person': 'I1', 'site': 'wikitree', 'name': hit_name, 'birth_year': 1850, 'url': 'w'}
+        code, rows, _ = verdict(capsys, tmp_path, [person], hits=[hit])
+        assert rows[0]['verdict'] == want, (hit_name, rows)
+    p2 = prow('I2', 'Maria Josefa Gil', 1880, given='Maria Josefa', surnames=['Gil'])
+    hit = {'person': 'I2', 'site': 'geneanet', 'name': 'Josefa Gil', 'birth_year': 1880, 'url': 'g'}
+    code, rows, _ = verdict(capsys, tmp_path, [p2], hits=[hit])
+    assert rows[0]['verdict'] == 'dudoso'
+    p3 = prow('I3', 'Ana Tevar', 1850, given='Ana', surnames=['Tevar'])
+    hit = {'person': 'I3', 'site': 'geneanet', 'name': 'Ana Tevar Martinez', 'birth_year': 1851, 'url': 'g'}
+    code, rows, _ = verdict(capsys, tmp_path, [p3], hits=[hit])
+    assert rows[0]['verdict'] == 'consta'
+    hit = {'person': 'I3', 'site': 'geneanet', 'name': 'Ana Tevar', 'birth_year': 1900, 'url': 'g'}
+    code, rows, _ = verdict(capsys, tmp_path, [p3], hits=[hit])
+    assert rows[0]['verdict'] == 'dudoso'
+
+
+def test_verdict_old_plan_without_name_fields_exits_2(capsys, tmp_path):
+    path = plan_file(tmp_path, {'person': 'I1', 'name': 'Tomas Brin', 'birth_year': 1859,
+                                'given': 'Tomas', 'site': 'geneanet', 'variant': 'Brin'})
+    hit = {'person': 'I1', 'site': 'geneanet', 'name': 'Tomas Brin', 'birth_year': 1859}
+    argv = ['verdict', '--plan', path, '--hits', hits_file(tmp_path, hit)]
+    code, rows, err = run(capsys, argv)
+    assert code == 2 and 'given/surnames' in err
