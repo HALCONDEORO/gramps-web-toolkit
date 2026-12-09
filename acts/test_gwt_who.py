@@ -14,6 +14,10 @@ ROWS = [  # handle, id, given, surname, birth, death, spouse families, parent fa
     ('p5', 'I15', 'Juan', 'Tevar', 1855, 1910, [], ['f1']),
     ('p6', 'I16', 'Maria del Carmen Ines', 'Jara', 1859, 1930, [], []),
     ('p7', 'I17', 'Nina', 'Tevar', 1990, None, [], ['f1']),
+    ('p8', 'I18', 'Maria Dolores', 'Carrillo', 1828, 1900, ['f2'], []),
+    ('p9', 'I19', 'Antonio', 'Tevar', 1847, 1920, [], ['f2']),
+    ('p10', 'I20', 'Rosario', 'Quiroga', 1860, 1930, [], ['f0']),
+    ('p11', 'I21', 'Rosario', 'Quiroga', 1861, 1931, [], []),
 ]
 
 
@@ -27,9 +31,10 @@ def build():
                 refs.append({'ref': kind[0] + h})
         people.append({'handle': h, 'gramps_id': gid, 'primary_name': {'first_name': given, 'surname_list': [{'surname': sur}]},
                        'parent_family_list': par, 'family_list': fam, 'event_ref_list': refs})
-    fams = [{'handle': 'f0', 'father_handle': 'p0', 'mother_handle': 'p1', 'child_ref_list': [{'ref': 'p2'}]},
+    fams = [{'handle': 'f0', 'father_handle': 'p0', 'mother_handle': 'p1', 'child_ref_list': [{'ref': 'p2'}, {'ref': 'p10'}]},
             {'handle': 'f1', 'father_handle': 'p2', 'mother_handle': 'p3',
-             'child_ref_list': [{'ref': 'p4'}, {'ref': 'p5'}, {'ref': 'p7'}]}]
+             'child_ref_list': [{'ref': 'p4'}, {'ref': 'p5'}, {'ref': 'p7'}]},
+            {'handle': 'f2', 'father_handle': 'p2', 'mother_handle': 'p8', 'child_ref_list': [{'ref': 'p9'}]}]
     return {'dumped_at': '2026-01-01T08:00:00+0000', 'objects': {'people': people, 'events': events, 'families': fams, 'places': []}}
 
 
@@ -183,3 +188,51 @@ def test_a_surname_and_a_year_without_the_given_name_is_not_a_candidate(dump, ca
 def test_a_variant_surname_and_a_shared_second_name_alone_is_too_weak(dump, capsys):
     code, out = who(dump, capsys, '--given', 'Carmen', '--surname', 'Xara')
     assert code == 1 and 'VEREDICTO: NUEVO' in out
+
+
+def test_a_parent_written_without_one_of_the_given_names_still_matches(dump, capsys):
+    code, out = who(dump, capsys, '--given', 'Antonio', '--surname', 'Tevar', '--year', '1847',
+                    '--father', 'Pedro Tevar', '--mother', 'Dolores Carrillo')
+    assert 'VEREDICTO: YA CONSTA' in out and 'madre del acta: coincide con I18' in out
+    code, out = who(dump, capsys, '--given', 'Antonio', '--surname', 'Tevar', '--year', '1847',
+                    '--father', 'Pedro Tevar', '--mother', 'Maria Carrillo')
+    assert 'madre del acta: coincide con I18' in out
+
+
+def test_the_global_verdict_is_the_one_of_the_best_candidate(dump, capsys):
+    code, out = who(dump, capsys, '--given', 'Rosario', '--surname', 'Quiroga', '--year', '1860', '--father', 'Mateo Garcia')
+    assert 'POSIBLE DUPLICADO\tI21' in out and 'HOMONIMO\tI20' in out
+    assert out.splitlines()[1] == 'VEREDICTO: HOMONIMO'
+
+
+@pytest.mark.parametrize('stamp', [None, 'ayer por la tarde'])
+def test_a_dump_without_a_readable_stamp_says_so(tmp_path, capsys, stamp):
+    d = build()
+    d.pop('dumped_at')
+    if stamp:
+        d['dumped_at'] = stamp
+    path = tmp_path / 's.json'
+    path.write_text(json.dumps(d))
+    code, out = who(str(path), capsys, '--given', 'Juan', '--surname', 'Tevar', '--year', '1855')
+    assert 'volcado: sello ilegible' in out and 'AVISO: sello ilegible' in out and 'horas' not in out
+
+
+def test_a_dump_without_events_is_refused_clearly(tmp_path, capsys):
+    d = build()
+    d['objects'].pop('events')
+    path = tmp_path / 'e.json'
+    path.write_text(json.dumps(d))
+    code = A.main(['who', '--dump', str(path), '--given', 'Juan', '--surname', 'Tevar'])
+    err = capsys.readouterr().err
+    assert code == 2 and 'has no events' in err
+
+
+def test_a_dump_stamped_taken_is_read(tmp_path, capsys):
+    import datetime
+    d = build()
+    d.pop('dumped_at')
+    d['taken'] = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S%z')
+    path = tmp_path / 't.json'
+    path.write_text(json.dumps(d))
+    code, out = who(str(path), capsys, '--given', 'Juan', '--surname', 'Tevar', '--year', '1855')
+    assert 'AVISO' not in out and 'volcado: 20' in out
