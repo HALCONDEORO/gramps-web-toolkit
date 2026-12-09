@@ -438,7 +438,7 @@ def test_verdict_particle_never_counts_as_surname(capsys, tmp_path):
 def test_verdict_second_given_name_never_counts_as_surname(capsys, tmp_path):
     hit = {'person': 'I1', 'site': 'geneanet', 'name': 'Ana Maria', 'birth_year': 1850, 'url': 'g1'}
     code, rows, _ = verdict(capsys, tmp_path,
-                            [prow('I1', 'Ana Maria Gil', 1850, given='Ana Maria', surnames=['Gil'])], hits=[hit])
+                            [prow('I1', 'Ana Maria Gero', 1850, given='Ana Maria', surnames=['Gero'])], hits=[hit])
     assert rows[0]['verdict'] == 'dudoso'
 
 
@@ -456,12 +456,12 @@ def test_verdict_reviewer_cases_stand(capsys, tmp_path):
         hit = {'person': 'I1', 'site': 'wikitree', 'name': hit_name, 'birth_year': 1850, 'url': 'w'}
         code, rows, _ = verdict(capsys, tmp_path, [person], hits=[hit])
         assert rows[0]['verdict'] == want, (hit_name, rows)
-    p2 = prow('I2', 'Maria Josefa Gil', 1880, given='Maria Josefa', surnames=['Gil'])
-    hit = {'person': 'I2', 'site': 'geneanet', 'name': 'Josefa Gil', 'birth_year': 1880, 'url': 'g'}
+    p2 = prow('I2', 'Maria Josefa Gero', 1880, given='Maria Josefa', surnames=['Gero'])
+    hit = {'person': 'I2', 'site': 'geneanet', 'name': 'Josefa Gero', 'birth_year': 1880, 'url': 'g'}
     code, rows, _ = verdict(capsys, tmp_path, [p2], hits=[hit])
     assert rows[0]['verdict'] == 'dudoso'
     p3 = prow('I3', 'Ana Binol', 1850, given='Ana', surnames=['Binol'])
-    hit = {'person': 'I3', 'site': 'geneanet', 'name': 'Ana Binol Martinez', 'birth_year': 1851, 'url': 'g'}
+    hit = {'person': 'I3', 'site': 'geneanet', 'name': 'Ana Binol Marduz', 'birth_year': 1851, 'url': 'g'}
     code, rows, _ = verdict(capsys, tmp_path, [p3], hits=[hit])
     assert rows[0]['verdict'] == 'consta'
     hit = {'person': 'I3', 'site': 'geneanet', 'name': 'Ana Binol', 'birth_year': 1900, 'url': 'g'}
