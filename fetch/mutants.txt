@@ -236,3 +236,4 @@ gwt_fetch/viewmap.py | return 2 | return 0 | a missing folder exits 0
 gwt_fetch/viewmap.py | if args.write: | if True: | viewmap.tsv is written without --write
 gwt_fetch/viewmap.py | if args.write: | if False: | --write writes nothing
 gwt_fetch/viewmap.py | flagged = sum(1 for row in data if row["flag"]) | flagged = 0 | the count of flagged views on stderr is always 0
+gwt_fetch/cli.py | if args.cmd == "viewmap": | if False: | viewmap goes through the network client path and builds a network client it never uses
