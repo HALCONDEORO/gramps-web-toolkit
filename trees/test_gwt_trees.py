@@ -235,10 +235,19 @@ def verdict(capsys, tmp_path, rows, hits=None, wikitree=None):
     return run(capsys, argv)
 
 
-def test_verdict_no_hits_all_nuevo(capsys, tmp_path):
+def test_verdict_no_input_exits_2(capsys, tmp_path):
+    # without --hits or --wikitree there is nothing to judge; an empty answer says nobody searched,
+    # not that nobody has the person
     code, rows, err = verdict(capsys, tmp_path, [prow('I1', 'Tomas Brin', 1859)])
+    assert code == 2 and rows == [] and 'nothing to judge' in err
+
+
+def test_verdict_no_hits_for_a_person_is_nuevo(capsys, tmp_path):
+    hit = {'person': 'I1', 'site': 'wikitree', 'name': 'Tomas Brin', 'birth_year': 1859, 'url': 'w1'}
+    code, rows, err = verdict(capsys, tmp_path,
+                              [prow('I1', 'Tomas Brin', 1859), prow('I2', 'Ana Soler', 1760)], hits=[hit])
     assert code == 0
-    assert rows == [{'person': 'I1', 'name': 'Tomas Brin', 'verdict': 'nuevo', 'same': [], 'doubtful': []}]
+    assert rows[1] == {'person': 'I2', 'name': 'Ana Soler', 'verdict': 'nuevo', 'same': [], 'doubtful': []}
     assert '1 nuevo' in err
 
 
@@ -358,3 +367,45 @@ def test_verdict_living_hit_never_same(capsys, tmp_path):
         json.dump(doc, f)
     code, rows, _ = verdict(capsys, tmp_path, [prow('I1', 'Tomas Brin', 1859)], wikitree=[path])
     assert rows[0]['verdict'] == 'nuevo'
+
+
+def test_verdict_one_word_hit_never_consta(capsys, tmp_path):
+    # a one-word hit fits anybody: a surname alone, or a given name alone, is weak and stays dudoso
+    hit = {'person': 'I1', 'site': 'geneanet', 'name': 'Tevar', 'birth_year': 1850, 'url': 'g1'}
+    code, rows, _ = verdict(capsys, tmp_path, [prow('I1', 'Ana Tevar Asensio', 1850)], hits=[hit])
+    assert rows[0]['verdict'] == 'dudoso'
+    hit2 = {'person': 'I2', 'site': 'geneanet', 'name': 'Tomas', 'birth_year': 1860,
+            'place': 'Madrid', 'url': 'g2'}
+    code, rows, _ = verdict(capsys, tmp_path, [prow('I2', 'Tomas Brin', 1859)], hits=[hit2])
+    assert rows[0]['verdict'] == 'dudoso'
+
+
+def test_verdict_given_and_surname_required(capsys, tmp_path):
+    # given without a surname of the person: weak
+    hit = {'person': 'I1', 'site': 'wikitree', 'name': 'Tomas Garcia', 'birth_year': 1859, 'url': 'w1'}
+    code, rows, _ = verdict(capsys, tmp_path, [prow('I1', 'Tomas Brin', 1859)], hits=[hit])
+    assert rows[0]['verdict'] == 'dudoso'
+    # surnames without the given name: weak
+    hit2 = {'person': 'I2', 'site': 'geneanet', 'name': 'Tevar Asensio', 'birth_year': 1850, 'url': 'g1'}
+    code, rows, _ = verdict(capsys, tmp_path, [prow('I2', 'Ana Tevar Asensio', 1850)], hits=[hit2])
+    assert rows[0]['verdict'] == 'dudoso'
+    # given and surname, with an extra word in the hit: strong
+    hit3 = {'person': 'I3', 'site': 'wikitree', 'name': 'Tomas Brin Garcia', 'birth_year': 1859, 'url': 'w3'}
+    code, rows, _ = verdict(capsys, tmp_path, [prow('I3', 'Tomas Brin', 1859)], hits=[hit3])
+    assert rows[0]['verdict'] == 'consta' and rows[0]['same'] == ['w3']
+
+
+def test_verdict_wikitree_living_values(capsys, tmp_path):
+    # 0 and '0' keep the profile; 1, '1' and True drop it
+    doc = [{'matches': [
+        {'Name': 'B1', 'FirstName': 'Tomas', 'LastNameAtBirth': 'Brin', 'BirthDate': '1859', 'IsLiving': 0},
+        {'Name': 'B2', 'FirstName': 'Tomas', 'LastNameAtBirth': 'Brin', 'BirthDate': '1859', 'IsLiving': '0'},
+        {'Name': 'B3', 'FirstName': 'Tomas', 'LastNameAtBirth': 'Brin', 'BirthDate': '1859', 'IsLiving': 1},
+        {'Name': 'B4', 'FirstName': 'Tomas', 'LastNameAtBirth': 'Brin', 'BirthDate': '1859', 'IsLiving': '1'},
+        {'Name': 'B5', 'FirstName': 'Tomas', 'LastNameAtBirth': 'Brin', 'BirthDate': '1859', 'IsLiving': True},
+    ]}]
+    path = os.path.join(tmp_path, 'I1-brin.json')
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump(doc, f)
+    code, rows, _ = verdict(capsys, tmp_path, [prow('I1', 'Tomas Brin', 1859)], wikitree=[path])
+    assert rows[0]['same'] == ['https://www.wikitree.com/wiki/B1', 'https://www.wikitree.com/wiki/B2']
