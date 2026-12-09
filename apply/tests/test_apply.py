@@ -5275,13 +5275,18 @@ def test_without_the_flag_the_first_conflict_still_ends_the_run(fake, tmp_path, 
 def test_continue_on_conflict_holds_back_only_the_ops_that_name_a_failed_key(fake, tmp_path, env, capsys):
     changes = tmp_path / "changes.jsonl"
     changes.write_text("\n".join(json.dumps(op) for op in _conflict_list()))
-    assert main([str(changes), "--apply", "--continue-on-conflict"]) == 1, "held-back ops never read as success"
+    assert main([str(changes), "--apply", "--continue-on-conflict", "--log", str(tmp_path / "apply.jsonl")]) == 1, "held-back ops never read as success"
     out = capsys.readouterr().out
     assert "[conflict] f-bad" in out
     assert "[error] c-needs-bad" in out and "not run: needs key:f-bad, which did not land" in out
     assert "[error] n-needs-held" in out and "not run: needs key:c-needs-bad, which did not land" in out, \
         "a held-back op is a failed op for the ops that name it"
     assert "[done] n-free" in out and "[done] p-ok" in out
+    logged = [json.loads(l) for f in sorted(tmp_path.glob("*.jsonl")) if f.name != "changes.jsonl"
+              for l in f.read_text().splitlines() if l.strip()]
+    held = [e for e in logged if e.get("event") == "op" and any("not run: needs key:" in a for a in e.get("actions", []))]
+    assert [e.get("key") for e in held] == ["c-needs-bad", "n-needs-held"], "a held-back op logs under its own key"
+
     assert "not run" in out and " 0 not run" not in out
     assert len(fake.store["notes"]) == 1, "only the independent note was written"
 
@@ -5303,6 +5308,7 @@ def _lock_clock(monkeypatch, on_sleep=None):
 
     def sleep(seconds):
         slept.append(seconds)
+        assert len(slept) < 100, "a wait that never ends"
         clock[0] += seconds
         if on_sleep:
             on_sleep(clock, slept)
@@ -5351,6 +5357,15 @@ def test_wait_free_does_not_wait_for_an_expired_lock_or_an_empty_tree(fake, monk
     assert mine.wait_free(0) is True
 
 
+def test_wait_free_does_not_wait_for_a_lock_that_is_already_its_own(fake, monkeypatch):
+    from gwt_apply.lock import TreeLock
+    c = Client("https://gw.example", "u", "pw", dry_run=False, session=fake)
+    mine = TreeLock(c, "run-mine")
+    mine.acquire()
+    clock, slept = _lock_clock(monkeypatch)
+    assert mine.wait_free(30) is True and slept == [], "an earlier try that made the lock is not a holder to wait for"
+
+
 def test_wait_free_stops_waiting_when_the_lease_ends_even_if_time_is_left(fake, monkeypatch):
     from gwt_apply.lock import TreeLock
     c = Client("https://gw.example", "u", "pw", dry_run=False, session=fake)
@@ -5389,8 +5404,13 @@ def test_cli_wait_lock_that_runs_out_stops_as_before_and_writes_nothing(fake, tm
 def test_wait_lock_is_refused_without_apply_with_break_lock_and_when_negative(tmp_path, env, capsys):
     p = tmp_path / "changes.jsonl"
     p.write_text(json.dumps({"op": "add_note", "key": "n", "ruling": R, "text": "x", "attach": [{"person": "I0001"}]}) + "\n")
-    for flags in (["--wait-lock", "5"], ["--apply", "--wait-lock", "5", "--break-lock"], ["--apply", "--wait-lock", "-1"],
-                  ["--revert", "changes.jsonl", "--pre", "pre.json", "--apply", "--wait-lock", "5"]):
+    for flags, why in ((["--wait-lock", "5"], "goes with --apply"),
+                       (["--apply", "--wait-lock", "5", "--break-lock"], "do not mix"),
+                       (["--apply", "--wait-lock", "-1"], "0 or more")):
         with pytest.raises(SystemExit) as exc:
             main([str(p)] + flags)
-        assert exc.value.code == 2
+        assert exc.value.code == 2 and why in capsys.readouterr().err
+    # a --revert in its own valid form (a log and --pre, no change list): only the --wait-lock guard stops it
+    with pytest.raises(SystemExit) as exc:
+        main(["--revert", "run.jsonl", "--pre", "pre.json", "--apply", "--wait-lock", "5"])
+    assert exc.value.code == 2 and "a --revert takes the lock at once" in capsys.readouterr().err
