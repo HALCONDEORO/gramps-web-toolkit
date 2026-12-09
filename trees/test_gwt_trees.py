@@ -197,3 +197,164 @@ def test_particles_are_not_searched(capsys, tmp_path):
     d = dump(person('IC', 'Ana', '', birth=1859, death=1901, surnames=['de la Rosa']))
     _, rows, _ = plan(capsys, tmp_path, ['--persons', 'IC', '--sites', 'wikitree', '--max-variants', '1'], d=d)
     assert [r['surname'] for r in rows] == ['Rosa']
+
+
+# --- verdict -----------------------------------------------------------------
+
+def plan_file(tmp_path, *rows):
+    path = os.path.join(tmp_path, 'plan.jsonl')
+    with open(path, 'w', encoding='utf-8') as f:
+        for r in rows:
+            f.write(json.dumps(r) + '\n')
+    return path
+
+
+def prow(pid, name, year=None, place=''):
+    r = {'person': pid, 'name': name, 'site': 'geneanet', 'variant': name.split()[-1]}
+    if year is not None:
+        r['birth_year'] = year
+    if place:
+        r['place'] = place
+    return r
+
+
+def hits_file(tmp_path, *hits):
+    path = os.path.join(tmp_path, 'hits.jsonl')
+    with open(path, 'w', encoding='utf-8') as f:
+        for h in hits:
+            f.write(json.dumps(h) + '\n')
+    return path
+
+
+def verdict(capsys, tmp_path, rows, hits=None, wikitree=None):
+    argv = ['verdict', '--plan', plan_file(tmp_path, *rows)]
+    if hits is not None:
+        argv += ['--hits', hits_file(tmp_path, *hits)]
+    if wikitree:
+        argv += ['--wikitree'] + wikitree
+    return run(capsys, argv)
+
+
+def test_verdict_no_hits_all_nuevo(capsys, tmp_path):
+    code, rows, err = verdict(capsys, tmp_path, [prow('I1', 'Tomas Brin', 1859)])
+    assert code == 0
+    assert rows == [{'person': 'I1', 'name': 'Tomas Brin', 'verdict': 'nuevo', 'same': [], 'doubtful': []}]
+    assert '1 nuevo' in err
+
+
+def test_verdict_consta_same_name_and_year(capsys, tmp_path):
+    hit = {'person': 'I1', 'site': 'wikitree', 'name': 'Tomas Brin', 'birth_year': 1861,
+           'place': 'Villa Inventada', 'url': 'https://example.test/tree/1'}
+    code, rows, err = verdict(capsys, tmp_path, [prow('I1', 'Tomas Brin', 1859, 'Villa Inventada')], hits=[hit])
+    assert code == 0
+    assert rows[0]['verdict'] == 'consta' and rows[0]['same'] == ['https://example.test/tree/1']
+    assert '1 consta' in err
+
+
+def test_verdict_name_subset_both_ways(capsys, tmp_path):
+    hit = {'person': 'I1', 'site': 'geneanet', 'name': 'Maria Dolores Tevar', 'birth_year': 1880, 'url': 'g1'}
+    code, rows, _ = verdict(capsys, tmp_path, [prow('I1', 'Maria Tevar', 1880)], hits=[hit])
+    assert rows[0]['verdict'] == 'consta'
+    hit2 = {'person': 'I2', 'site': 'geneanet', 'name': 'Ana Brin', 'birth_year': 1900, 'url': 'g2'}
+    code, rows, _ = verdict(capsys, tmp_path, [prow('I2', 'Ana Maria Brin', 1900)], hits=[hit2])
+    assert rows[0]['verdict'] == 'consta'
+
+
+def test_verdict_different_name_ignored(capsys, tmp_path):
+    hit = {'person': 'I1', 'site': 'geneanet', 'name': 'Pedro Soler', 'birth_year': 1859, 'url': 'g1'}
+    code, rows, err = verdict(capsys, tmp_path, [prow('I1', 'Tomas Brin', 1859)], hits=[hit])
+    assert code == 0 and rows[0]['verdict'] == 'nuevo'
+
+
+def test_verdict_year_slack_edge(capsys, tmp_path):
+    for delta, want in ((2, 'consta'), (3, 'dudoso')):
+        hit = {'person': 'I1', 'site': 'wikitree', 'name': 'Tomas Brin', 'birth_year': 1859 + delta, 'url': 'w'}
+        code, rows, _ = verdict(capsys, tmp_path, [prow('I1', 'Tomas Brin', 1859)], hits=[hit])
+        assert rows[0]['verdict'] == want, (delta, rows)
+
+
+def test_verdict_missing_year_is_doubtful(capsys, tmp_path):
+    hit = {'person': 'I1', 'site': 'geneanet', 'name': 'Tomas Brin', 'url': 'g1'}
+    code, rows, _ = verdict(capsys, tmp_path, [prow('I1', 'Tomas Brin', 1859)], hits=[hit])
+    assert rows[0]['verdict'] == 'dudoso' and rows[0]['doubtful'] == ['g1']
+
+
+def test_verdict_place_contradiction_downgrades(capsys, tmp_path):
+    hit = {'person': 'I1', 'site': 'wikitree', 'name': 'Tomas Brin', 'birth_year': 1859,
+           'place': 'Otra Villa', 'url': 'w1'}
+    code, rows, _ = verdict(capsys, tmp_path, [prow('I1', 'Tomas Brin', 1859, 'Villa Inventada')], hits=[hit])
+    assert rows[0]['verdict'] == 'dudoso'
+    ok = {'person': 'I2', 'site': 'wikitree', 'name': 'Ana Brin', 'birth_year': 1900,
+          'place': 'Villa Inventada, Pais Inventado', 'url': 'w2'}
+    code, rows, _ = verdict(capsys, tmp_path, [prow('I2', 'Ana Brin', 1900, 'Villa Inventada')], hits=[ok])
+    assert rows[0]['verdict'] == 'consta'
+
+
+def test_verdict_consta_beats_dudoso(capsys, tmp_path):
+    hits = [
+        {'person': 'I1', 'site': 'geneanet', 'name': 'Tomas Brin', 'url': 'doubt'},
+        {'person': 'I1', 'site': 'wikitree', 'name': 'Tomas Brin', 'birth_year': 1859, 'url': 'sure'},
+    ]
+    code, rows, _ = verdict(capsys, tmp_path, [prow('I1', 'Tomas Brin', 1859)], hits=hits)
+    assert rows[0]['verdict'] == 'consta' and rows[0]['same'] == ['sure'] and rows[0]['doubtful'] == ['doubt']
+
+
+def test_verdict_accents_fold(capsys, tmp_path):
+    hit = {'person': 'I1', 'site': 'geneanet', 'name': 'Tom\u00e1s Brin', 'birth_year': 1859, 'url': 'g1'}
+    code, rows, _ = verdict(capsys, tmp_path, [prow('I1', 'Tomas Brin', 1859)], hits=[hit])
+    assert rows[0]['verdict'] == 'consta'
+
+
+def test_verdict_unknown_person_exits_2(capsys, tmp_path):
+    hit = {'person': 'I9', 'site': 'geneanet', 'name': 'Tomas Brin', 'birth_year': 1859}
+    code, rows, err = verdict(capsys, tmp_path, [prow('I1', 'Tomas Brin', 1859)], hits=[hit])
+    assert code == 2 and rows == [] and 'I9' in err
+
+
+def test_verdict_bad_hit_line_exits_2(capsys, tmp_path):
+    code, rows, err = verdict(capsys, tmp_path, [prow('I1', 'Tomas Brin', 1859)],
+                              hits=[{'person': 'I1', 'site': 'geneanet'}])
+    assert code == 2 and 'line 1' in err
+
+
+def test_verdict_wikitree_file(capsys, tmp_path):
+    doc = [{'matches': [
+        {'Name': 'Brin-42', 'FirstName': 'Tomas', 'LastNameAtBirth': 'Brin',
+         'BirthDate': '1859', 'BirthLocation': 'Villa Inventada', 'IsLiving': False},
+        {'Name': 'Brin-99', 'FirstName': 'Tomas', 'LastNameAtBirth': 'Brin',
+         'BirthDate': '1990', 'IsLiving': True},
+    ]}]
+    path = os.path.join(tmp_path, 'I1-brin.json')
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump(doc, f)
+    code, rows, err = verdict(capsys, tmp_path, [prow('I1', 'Tomas Brin', 1859, 'Villa Inventada')],
+                              wikitree=[path])
+    assert code == 0
+    assert rows[0]['verdict'] == 'consta' and rows[0]['same'] == ['https://www.wikitree.com/wiki/Brin-42']
+
+
+def test_verdict_wikitree_bad_filename_exits_2(capsys, tmp_path):
+    path = os.path.join(tmp_path, 'brin.json')
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump([{'matches': []}], f)
+    code, rows, err = verdict(capsys, tmp_path, [prow('I1', 'Tomas Brin', 1859)], wikitree=[path])
+    assert code == 2 and '<person>-<variant>' in err
+
+
+def test_verdict_wikitree_not_a_response_exits_2(capsys, tmp_path):
+    path = os.path.join(tmp_path, 'I1-brin.json')
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump({'error': 'nope'}, f)
+    code, rows, err = verdict(capsys, tmp_path, [prow('I1', 'Tomas Brin', 1859)], wikitree=[path])
+    assert code == 2 and 'matches' in err
+
+
+def test_verdict_living_hit_never_same(capsys, tmp_path):
+    # a perfect-name living WikiTree match must be dropped before any matching
+    doc = [{'matches': [{'Name': 'Brin-7', 'FirstName': 'Tomas', 'LastNameAtBirth': 'Brin',
+                         'BirthDate': '1859', 'IsLiving': True}]}]
+    path = os.path.join(tmp_path, 'I1-brin.json')
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump(doc, f)
+    code, rows, _ = verdict(capsys, tmp_path, [prow('I1', 'Tomas Brin', 1859)], wikitree=[path])
+    assert rows[0]['verdict'] == 'nuevo'
