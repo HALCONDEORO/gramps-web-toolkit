@@ -617,7 +617,7 @@ nor supplies or verifies the backup/checkpoint.
 `gwt-check find` and `gwt-check show` answer "is this person in the tree, and who are they?" in one call, from a dump or the live tree. They never write.
 
 ```bash
-gwt-check find carrillo dump.json.gz           # every Carrillo, with birth, death and parents
+gwt-check find pardo dump.json.gz           # every Pardo, with birth, death and parents
 gwt-check find "maria dolores" dump.json.gz    # every word must be in the name; accents and case are folded
 gwt-check find I1989 dump.json.gz              # a Gramps ID
 gwt-check show I1989 dump.json.gz              # parents, spouses, children, events with place and citations, notes
