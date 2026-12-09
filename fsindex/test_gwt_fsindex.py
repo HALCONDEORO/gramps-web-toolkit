@@ -12,14 +12,14 @@ Sin Fecha\tArnal Miral\tTibo Arnal\tRosa Miral\t\tbautismo\tVillarreal Inventada
 """
 
 VARIANT_INDEX = """given\tsurname\tfather\tmother\tdate_iso\ttype\tplace\tref
-Ana\tTebar Miral\tTibo Tebar\tRosa Miral\t1730-03-02\tbautismo\tVillarreal Inventada\tv1
-Luis\tTovar Miral\tTibo Tovar\tRosa Miral\t1733-05-02\tbautismo\tVillarreal Inventada\tv2
-Eva\tTevar Miral\tTibo Tevar\tRosa Miral\t1736-05-02\tbautismo\tVillarreal Inventada\tv3
-Ines\tTebar Miral\tPedro Tebar\tRosa Miral\t1731-05-02\tbautismo\tVillarreal Inventada\tv4
+Ana\tVidal Miral\tTibo Vidal\tRosa Miral\t1730-03-02\tbautismo\tVillarreal Inventada\tv1
+Luis\tVodal Miral\tTibo Vodal\tRosa Miral\t1733-05-02\tbautismo\tVillarreal Inventada\tv2
+Eva\tBidal Miral\tTibo Bidal\tRosa Miral\t1736-05-02\tbautismo\tVillarreal Inventada\tv3
+Ines\tVidal Miral\tPedro Vidal\tRosa Miral\t1731-05-02\tbautismo\tVillarreal Inventada\tv4
 Rut\tOtro Miral\tTibo Otro\tRosa Miral\t1732-05-02\tbautismo\tVillarreal Inventada\tv5
-Noa\tTebar Sola\tTibo Tebar\tRosa Sola\t1734-05-02\tbautismo\tVillarreal Inventada\tv6
+Noa\tVidal Sola\tTibo Vidal\tRosa Sola\t1734-05-02\tbautismo\tVillarreal Inventada\tv6
 """
-TABLE = '{"Tevar": ["Tevar", "Tebar", "Tobar", "Tovar"], "Otro": ["Otra"]}'
+TABLE = '{"Bidal": ["Bidal", "Vidal", "Bodal", "Vodal"], "Otro": ["Otra"]}'
 
 def run(argv):
     out, err = io.StringIO(), io.StringIO()
@@ -108,7 +108,7 @@ class Variantes(unittest.TestCase):
             fh.write(TABLE)
 
     def refs(self, *extra):
-        code, out, _ = run([self.path, '--padre', 'Tibo Tevar', '--madre', 'Rosa Miral', *extra])
+        code, out, _ = run([self.path, '--padre', 'Tibo Bidal', '--madre', 'Rosa Miral', *extra])
         return code, [w for w in out.split() if w.startswith('v') and w[1:].isdigit()]
 
     def test_without_a_table_only_the_exact_surname_matches(self):
@@ -134,24 +134,24 @@ class Variantes(unittest.TestCase):
 
     def test_table_key_ignores_case_and_accents(self):
         with open(self.table, 'w', encoding='utf-8') as fh:
-            fh.write('{"TEVÁR": ["Tebar"]}')
+            fh.write('{"BID\\u00c1L": ["Vidal"]}')
         _, refs = self.refs('--variantes', self.table)
         self.assertIn('v1', refs)
 
     def test_bad_table_exits_2(self):
-        for text in ('[1]', '{"Tevar": "Tebar"}', '{"Tevar": [1]}', 'no json'):
+        for text in ('[1]', '{"Bidal": "Vidal"}', '{"Bidal": [1]}', 'no json'):
             with open(self.table, 'w', encoding='utf-8') as fh:
                 fh.write(text)
-            code, out, err = run([self.path, '--padre', 'Tibo Tevar', '--madre', 'Rosa Miral', '--variantes', self.table])
+            code, out, err = run([self.path, '--padre', 'Tibo Bidal', '--madre', 'Rosa Miral', '--variantes', self.table])
             self.assertEqual((code, out), (2, ''), text)
             self.assertIn('gwt-fsindex', err)
 
     def test_missing_table_exits_2(self):
-        code, _, _ = run([self.path, '--padre', 'Tibo Tevar', '--madre', 'Rosa Miral', '--variantes', '/nonexistent/v.json'])
+        code, _, _ = run([self.path, '--padre', 'Tibo Bidal', '--madre', 'Rosa Miral', '--variantes', '/nonexistent/v.json'])
         self.assertEqual(code, 2)
 
     def test_json_output_uses_the_table(self):
-        _, out, _ = run([self.path, '--padre', 'Tibo Tevar', '--madre', 'Rosa Miral', '--variantes', self.table, '--json'])
+        _, out, _ = run([self.path, '--padre', 'Tibo Bidal', '--madre', 'Rosa Miral', '--variantes', self.table, '--json'])
         self.assertEqual(len(json.loads(out)['hijos']), 3)
 
 
