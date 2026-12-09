@@ -1,0 +1,5 @@
+gwt_fan.py | if args.auto: | if not args.auto: | the whole tree is read only when --auto is given
+gwt_fan.py | args.generations = MAX_GEN | args.generations = MAX_GEN - 1 | every known generation is read, up to the limit
+gwt_fan.py | if args.auto and len(sosa) > 1: | if args.auto: | a person with no known parents already shows its first empty ring
+gwt_fan.py | rings = min(rings + 1, MAX_GEN) | rings = min(rings, MAX_GEN) | one empty ring is drawn beyond the deepest ancestor
+gwt_fan.py | rings = min(rings + 1, MAX_GEN) | rings = rings + 1 | the ring limit still holds with --auto
