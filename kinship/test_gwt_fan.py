@@ -72,11 +72,54 @@ class Ancestors(Base):
         self.assertEqual(F.ancestors(tree, 'I1', 1), {1: 'I1', 2: 'I2', 3: 'I3'})
         self.assertEqual(sorted(F.ancestors(tree, 'I1', 2)), [1, 2, 3, 4, 5, 6])
 
-    def test_a_person_met_twice_keeps_the_first_place(self):
-        data = build(PEOPLE, [('f0', 'I2', 'I3'), ('f1', 'I4', 'I4'), ('f2', 'I6', None), ('f3', 'I8', None)])
+    def test_a_person_met_on_two_lines_keeps_a_place_on_each(self):
+        data = build(PEOPLE, [('f0', 'I2', 'I3'), ('f1', 'I4', 'I5'), ('f2', 'I4', 'I6'), ('f3', 'I8', None)])
         tree = sib.Tree(data['objects'])
-        self.assertEqual(F.ancestors(tree, 'I1', 12)[4], 'I4')
-        self.assertNotIn(5, F.ancestors(tree, 'I1', 12))
+        found = F.ancestors(tree, 'I1', 12)
+        self.assertEqual((found[4], found[6]), ('I4', 'I4'))
+        self.assertEqual((found[8], found[12]), ('I8', 'I8'))
+        self.assertEqual(found[7], 'I6')
+        self.assertEqual(F.repeats(found), {6: 4, 12: 8})
+
+    def test_a_person_who_would_be_their_own_ancestor_is_skipped(self):
+        data = build(PEOPLE, [('f0', 'I2', 'I3'), ('f1', 'I4', 'I5'), ('f2', 'I6', None), ('f3', 'I1', None)])
+        found = F.ancestors(sib.Tree(data['objects']), 'I1', 12)
+        self.assertEqual(sorted(found), [1, 2, 3, 4, 5, 6])
+
+    def test_a_loop_two_places_up_is_skipped_too(self):
+        data = build(PEOPLE, [('f0', 'I2', 'I3'), ('f1', 'I4', 'I5'), ('f2', 'I6', None), ('f3', 'I2', None)])
+        found = F.ancestors(sib.Tree(data['objects']), 'I1', 12)
+        self.assertEqual(sorted(found), [1, 2, 3, 4, 5, 6])
+
+    def test_a_repeated_ancestor_is_marked_listed_and_not_a_gap(self):
+        data = build(PEOPLE, [('f0', 'I2', 'I3'), ('f1', 'I4', 'I5'), ('f2', 'I4', 'I6'), ('f3', 'I8', None)])
+        self.assertEqual(self.run_fan('--table', self.path('t.tsv'), data=data), 0)
+        text = self.svg()
+        ET.fromstring(text)
+        self.assertEqual(text.count('stroke-dasharray'), 2)
+        self.assertIn('Sosa 6 (repetido: es el mismo que 4)', text)
+        self.assertIn('Repetido (borde discontinuo): mismo antepasado por otra linea (2)', text)
+        self.assertIn('Repetidos: 2.', text)
+        self.assertIn('>6=4<', text)
+        with open(self.path('t.tsv'), encoding='utf-8') as fh:
+            rows = {r.split('\t')[0]: r.rstrip('\n').split('\t') for r in fh}
+        self.assertEqual(rows['6'][1], 'I4')
+        self.assertEqual(rows['6'][4], 'repetido=4')
+        self.assertEqual(rows['4'][4], 'consta')
+
+    def test_a_new_id_marks_every_place_of_the_person(self):
+        data = build(PEOPLE, [('f0', 'I2', 'I3'), ('f1', 'I4', 'I5'), ('f2', 'I4', 'I6'), ('f3', 'I8', None)])
+        tree = sib.Tree(data['objects'])
+        with open(self.path('n.txt'), 'w') as fh:
+            fh.write('I4')
+        self.assertEqual(F.read_new(self.path('n.txt'), tree, F.ancestors(tree, 'I1', 12)), {4, 6})
+
+    def test_no_repeat_no_mark(self):
+        self.assertEqual(self.run_fan(), 0)
+        text = self.svg()
+        self.assertNotIn('stroke-dasharray', text)
+        self.assertNotIn('Repetido', text)
+        self.assertEqual(F.repeats(EXPECTED), {})
 
     def test_parents_of_a_person_without_parents(self):
         tree = sib.Tree(build()['objects'])
@@ -159,6 +202,39 @@ class Chart(Base):
             F.MAX_DRAWN = old
         self.assertEqual(self.svg().count('<path'), 3)
 
+    def test_a_cut_chart_says_so_in_the_legend_and_on_stderr(self):
+        import contextlib
+        import io
+        old = F.MAX_DRAWN
+        F.MAX_DRAWN = 3
+        err = io.StringIO()
+        try:
+            with contextlib.redirect_stderr(err):
+                self.assertEqual(self.run_fan(), 0)
+        finally:
+            F.MAX_DRAWN = old
+        self.assertIn('Recortado: 9 casillas sin dibujar', self.svg())
+        self.assertIn('9 cells were not drawn', err.getvalue())
+
+    def test_a_whole_chart_has_no_cut_notice(self):
+        import contextlib
+        import io
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.assertEqual(self.run_fan(), 0)
+        self.assertEqual(err.getvalue(), '')
+        self.assertNotIn('Recortado', self.svg())
+
+    def test_tabs_and_line_breaks_cannot_break_a_table_row(self):
+        self.assertEqual(F.tsv_text('Ana\tMaria\nRoca'), 'Ana Maria Roca')
+        data = build()
+        data['objects']['people'][1]['primary_name']['first_name'] = 'Hugo\tX\nY'
+        self.assertEqual(self.run_fan('--table', self.path('t.tsv'), data=data), 0)
+        with open(self.path('t.tsv'), encoding='utf-8') as fh:
+            rows = fh.read().splitlines()
+        self.assertEqual(len(rows), 8)
+        self.assertTrue(all(r.count('\t') == 4 for r in rows))
+
     def test_every_label_reads_upright(self):
         self.assertEqual(self.run_fan(), 0)
         rots = [float(x) for x in re.findall(r'rotate\((-?[\d.]+)\)', self.svg())]
@@ -235,6 +311,15 @@ class Errors(Base):
             self.assertEqual(self.run_fan('--generations', gens), 2)
         self.assertEqual(F.main(['--dump', self.path('none.json'), '--root', 'I1', '--out', self.path('a.svg')]), 2)
         self.assertEqual(self.run_fan('--new', self.path('none.txt')), 2)
+        self.assertFalse(os.path.exists(self.path('a.svg')))
+
+    def test_an_output_cannot_overwrite_the_dump_or_each_other(self):
+        d = self.dump()
+        before = open(d, 'rb').read()
+        self.assertEqual(F.main(['--dump', d, '--root', 'I1', '--out', d]), 2)
+        self.assertEqual(F.main(['--dump', d, '--root', 'I1', '--out', self.path('a.svg'), '--table', d]), 2)
+        self.assertEqual(F.main(['--dump', d, '--root', 'I1', '--out', self.path('a.svg'), '--table', self.path('a.svg')]), 2)
+        self.assertEqual(open(d, 'rb').read(), before)
         self.assertFalse(os.path.exists(self.path('a.svg')))
 
     def test_one_ring_for_a_person_without_parents(self):
