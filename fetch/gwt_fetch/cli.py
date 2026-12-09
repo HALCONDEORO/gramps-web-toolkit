@@ -254,7 +254,9 @@ def main(argv=None, bucket=None) -> int:
     else:
         prefix = ""
     try:
-        if args.cmd in ("coverage", "notarial-plan", "index-locate", "viewmap"):
+        if args.cmd == "viewmap":
+            return mod.run(args, None)
+        if args.cmd in ("coverage", "notarial-plan", "index-locate"):
             return mod.run(args, None)
         from .net import Client
         client = Client(delay=args.delay)
