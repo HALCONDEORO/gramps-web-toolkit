@@ -34,4 +34,4 @@ Relatives who already have a place are not listed. People who may be alive are n
 
 ## Ancestors with no events at all
 
-A person with no events is normally treated as possibly alive and left out, because a redacted person may be anyone. The exception is an ancestor with no events, never one marked private, who sits six or more generations from the root, or whose parents, children or their kin are dated before 1850: nobody that deep is alive, so the ancestor is listed like any other with no place. Everyone else with no events stays held back.
+A person with no events is normally treated as possibly alive and left out, because a redacted person may be anyone. The only exception is an ancestor with no events, never one marked private, who sits six or more generations from the root: nobody that deep is alive, so the ancestor is listed like any other with no place. Everyone else with no events stays held back, however old the dates around them look: a year found along the family can belong to an ancestor of someone living, so a date never unholds anyone.
