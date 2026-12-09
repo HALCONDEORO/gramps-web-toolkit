@@ -638,7 +638,8 @@ def collection_rows(doc, name='', year=None):
     rows = []
     for c in doc.get('collectionList') or []:
         title = c.get('title') or ''
-        if want and want not in ' '.join(gwt_reader.norm_words(title)):
+        hay = ' ' + ' '.join(gwt_reader.norm_words(title)) + ' '
+        if want and ' ' + want + ' ' not in hay:
             continue
         start, end = c.get('startYear'), c.get('endYear')
         if year is not None and not (isinstance(start, int) and isinstance(end, int) and start <= year <= end):
