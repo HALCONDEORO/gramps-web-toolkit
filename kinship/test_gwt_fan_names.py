@@ -121,6 +121,15 @@ class Names(unittest.TestCase):
         _, _, rows = self.run_fan(data)
         self.assertEqual(rows['16'][4], 'vivo')
 
+    def test_a_private_person_with_no_events_is_never_named(self):
+        data = line(7, 1850, events={5: False}, private=(5,))
+        code, svg, rows = self.run_fan(data)
+        self.assertEqual(rows['16'][4], 'vivo')
+        self.assertEqual(rows['16'][2:4], ['', ''])
+        self.assertNotIn('Pol5', svg)
+        _, _, rows = self.run_fan(line(7, 1850, events={5: False}, private=(4,)))
+        self.assertEqual(rows['16'][4], 'sin fechas')
+
     def test_ring_4_is_named_by_default_and_a_living_cell_shows_its_id_once(self):
         code, svg, rows = self.run_fan(line(7, 1850, events={5: False}))
         self.assertEqual(rows['16'][4], 'sin fechas')
