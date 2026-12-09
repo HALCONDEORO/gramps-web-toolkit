@@ -343,6 +343,12 @@ class CollectionName(Base):
         self.assertIsNone(row)
         self.assertEqual(matches, [])
 
+    def test_pick_collection_duplicate_exact_title_picks_none(self):
+        two = [{'id': '1', 'title': 'Villazul Bautismos'}, {'id': '2', 'title': 'villazul  bautismos'}]
+        row, matches = gwt_read.pick_collection(two, 'Villazul Bautismos')
+        self.assertIsNone(row, 'two collections with the same title pick none, never the first')
+        self.assertEqual([m['id'] for m in matches], ['1', '2'])
+
     def test_search_by_collection_name_carries_the_id(self):
         gate = FakeGate()
         net = FakeNet(gate, (200, json.dumps(COLLECTION_LIST).encode()), (200, json.dumps(SEARCH).encode()))
@@ -367,6 +373,14 @@ class CollectionName(Base):
         self.assertEqual(gwt_read.coverage_gap(alabama, [1990], 2), [])
         self.assertEqual(gwt_read.coverage_gap(alabama, [], 2), [])
 
+    def test_coverage_gap_is_clipped_to_the_asked_range(self):
+        rows = gwt_read.collection_rows(COLLECTION_LIST)
+        alabama = [r for r in rows if r['id'] == '1743384'][0]
+        self.assertEqual(gwt_read.coverage_gap(alabama, [2000], 2), ['1998-2002'],
+                         'the asked range is all above the collection: the gap is the asked range, no more')
+        self.assertEqual(gwt_read.coverage_gap(alabama, [1600], 2), ['1598-1602'],
+                         'the asked range is all below the collection: the gap is the asked range, no more')
+
     def test_a_name_that_picks_nothing_makes_no_search(self):
         gate = FakeGate()
         net = FakeNet(gate, (200, json.dumps(COLLECTION_LIST).encode()))
@@ -374,6 +388,20 @@ class CollectionName(Base):
         self.assertEqual(code, 64)
         self.assertEqual(len(net.requests), 1, 'a name that picks no collection still searched')
         self.assertIn('no title carries those words', text)
+
+    def test_duplicate_exact_titles_pick_none_and_list_both(self):
+        dup = {'collectionList': [
+            {'collectionId': '1', 'title': 'Villazul Bautismos', 'startYear': 1800, 'endYear': 1900,
+             'recordType': 'VITAL', 'region': 'EUROPE', 'recordCount': 10},
+            {'collectionId': '2', 'title': 'villazul  bautismos', 'startYear': 1800, 'endYear': 1900,
+             'recordType': 'VITAL', 'region': 'EUROPE', 'recordCount': 20}]}
+        gate = FakeGate()
+        net = FakeNet(gate, (200, json.dumps(dup).encode()))
+        code, _, text = self.search_named(net, gate, '--collection-name', 'Villazul Bautismos')
+        self.assertEqual(code, 64)
+        self.assertEqual(len(net.requests), 1, 'an ambiguous name still searched')
+        self.assertIn('1\tVillazul Bautismos', text)
+        self.assertIn('2\tvillazul  bautismos', text)
 
     def test_collection_and_collection_name_exclude_each_other(self):
         gate = FakeGate()
