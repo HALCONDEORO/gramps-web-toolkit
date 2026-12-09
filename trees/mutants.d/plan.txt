@@ -1,0 +1,6 @@
+gwt_trees.py |         if p is None: |         if p is not None: | an id missing from the dump must exit 2
+gwt_trees.py |         if p.get('private'): |         if not p.get('private'): | a private person is never planned
+gwt_trees.py |             'death_known': tree.death_year(p) is not None} |             'death_known': tree.death_year(p) is None} | a person with no death in the tree may be alive and the row must say so
+gwt_trees.py |     if not sur: |     if sur: | a person with no surname gets no plan and is counted
+gwt_trees.py |     if bad: |     if not bad: | an unknown site name exits 2
+gwt_trees.py |     if year: |     if not year: | a search URL carries the birth year only when the tree knows it
