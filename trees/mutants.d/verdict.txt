@@ -11,3 +11,5 @@ gwt_trees.py |     return 'same' if nv == 'strong' else 'doubtful' |     return 
 gwt_trees.py |     if _living(m.get('IsLiving')): |     if not _living(m.get('IsLiving')): | a living WikiTree match is dropped before any matching
 gwt_trees.py |         return v.strip().lower() in ('1', 'true') |         return v.strip().lower() == 'true' | the string '1' also marks a living profile
 gwt_trees.py |     if not a.hits and not a.wikitree: |     if not (a.hits and a.wikitree): | without any input there is nothing to judge, whatever was searched
+gwt_trees.py |     return set(w for w in _fold(s).split() if len(w) >= 2 and w not in PARTICLES) |     return set(w for w in _fold(s).split() if len(w) >= 2) | a particle never counts as a shared word: a shared 'de la' is no match
+gwt_trees.py |             if 'given' not in row or 'surnames' not in row: |             if 'given' not in row and 'surnames' not in row: | a plan without the real surnames of the tree cannot judge names; either missing field exits 2
