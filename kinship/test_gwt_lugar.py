@@ -185,5 +185,63 @@ class Lugar(unittest.TestCase):
         self.assertEqual([r for r in rows if r[0] == 'I10' and r[2] == 'Quarvan'][0][3], '2')
 
 
+def chain_dump(punta_gen=7, punta_private=False, child_year=1810):
+    """root (1990) up a dated chain to a punta with no events at all; the punta's child is born in Quarvan."""
+    years = [1990, 1960, 1935, 1910, 1885, 1860, 1810][:punta_gen]
+    years[punta_gen - 1] = child_year
+    ids = ['R'] + [f'A{i}' for i in range(1, punta_gen)]
+    people, events, families = [], [], []
+    for i, pid in enumerate(ids):
+        p, e = person(pid, years[i], 'pl-q' if i == punta_gen - 1 else None,
+                      parents=[f'f{i}'], families=[f'f{i - 1}'] if i else [])
+        people.append(p)
+        events += e
+    for i in range(len(ids) - 1):
+        families.append(fam(f'f{i}', ids[i + 1], None, [ids[i]]))
+    punta = {'gramps_id': 'PU', 'handle': 'hPU', 'event_ref_list': [], 'parent_family_list': [],
+             'family_list': [f'f{punta_gen - 1}'],
+             'primary_name': {'first_name': 'Y', 'surname_list': [{'surname': 'Invented'}]}}
+    if punta_private:
+        punta['private'] = True
+    people.append(punta)
+    families.append(fam(f'f{punta_gen - 1}', 'PU', None, [ids[-1]]))
+    return {'objects': {'people': people, 'families': families, 'events': events,
+                        'places': [{'handle': 'pl-q', 'name': {'value': 'Quarvan'}}]}}
+
+
+class VivosGen6(unittest.TestCase):
+    """A punta with no events at all is long dead when it sits deep or its kin are dated long ago."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+
+    def rows(self, d):
+        path = os.path.join(self.dir, 'c.json')
+        json.dump(d, open(path, 'w'))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            L.main(['--dump', path, '--root', 'R'])
+        return [l.split('\t') for l in out.getvalue().splitlines()[1:] if not l.startswith('#')]
+
+    def test_a_punta_with_no_events_at_gen_7_is_listed(self):
+        mine = [r for r in self.rows(chain_dump()) if r[0] == 'PU']
+        self.assertEqual([['PU', '7', 'Quarvan', '1', 'hijo:1', 'indicio']], mine)
+
+    def test_a_deep_punta_is_listed_by_depth_alone(self):
+        # every relative is dated 1850 or later, so only the generation unholds it
+        mine = [r for r in self.rows(chain_dump(child_year=1860)) if r[0] == 'PU']
+        self.assertEqual([['PU', '7', 'Quarvan', '1', 'hijo:1', 'indicio']], mine)
+
+    def test_a_private_punta_stays_held(self):
+        self.assertEqual([], [r for r in self.rows(chain_dump(punta_private=True)) if r[0] == 'PU'])
+
+    def test_a_punta_at_gen_5_with_recent_kin_stays_held(self):
+        self.assertEqual([], [r for r in self.rows(chain_dump(punta_gen=5, child_year=1860)) if r[0] == 'PU'])
+
+    def test_a_punta_at_gen_5_with_kin_dated_before_1850_is_listed(self):
+        rows = self.rows(chain_dump(punta_gen=5, child_year=1840))
+        self.assertEqual([['PU', '5', 'Quarvan', '1', 'hijo:1', 'indicio']], [r for r in rows if r[0] == 'PU'])
+
+
 if __name__ == '__main__':
     unittest.main()
