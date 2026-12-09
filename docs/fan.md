@@ -21,7 +21,7 @@ From a checkout, without installing: `python3 kinship/gwt_fan.py --help`.
 - If the chart has more cells than the file limit (40000), the cells past the limit are not drawn, the legend says how many, and a warning goes to stderr. Use fewer `--generations`.
 - The canvas is computed from the number of rings, so nothing is cut. A cell whose text would be smaller than 9 px is left blank: use `--table` for the full list.
 
-Possibly living people are never named: their cell shows only the id, in the image and in the table. One case is named: a person the tree calls possibly living only because the person has no events at all, in ring 4 or beyond (`--names-from`), when the nearest person below on the same line with a birth year was born before 1900. Nobody above that person can be alive. The cell is named, the table status is `sin fechas`, and there are no years to show. A person with any event, a private one included, keeps the rule of the tree, and so does everybody when no one below on the line has a birth year.
+Possibly living people are never named: their cell shows only the id, in the image and in the table. One case is named: a person the tree calls possibly living only because the person has no events at all, in ring 4 or beyond (`--names-from`), when the nearest person below on the same line with a birth year was born before 1900. Nobody above that person can be alive. The cell is named, the table status is `sin fechas`, and there are no years to show. A person with any event, a private one included, keeps the rule of the tree, and so does everybody when no one below on the line has a birth year. A person marked private is never named this way.
 
 ## Options
 
