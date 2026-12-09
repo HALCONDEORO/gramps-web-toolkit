@@ -348,10 +348,13 @@ def main(argv=None):
     ap.add_argument('--theme', choices=('dark', 'light'), default='dark')
     ap.add_argument('--mobile', action='store_true', help='1080 px wide, large type; one image per grandparent line past 6 rings')
     ap.add_argument('--table', help='write every cell as TSV')
+    ap.add_argument('--auto', action='store_true', help='read every known generation and draw one empty ring beyond the deepest one (replaces --generations)')
     args = ap.parse_args(argv)
     if not 1 <= args.generations <= MAX_GEN:
         print(f'gwt-fan: --generations must be between 1 and {MAX_GEN}', file=sys.stderr)
         return 2
+    if args.auto:
+        args.generations = MAX_GEN
     stem, ext = os.path.splitext(args.out)
     outs = [args.out] + [f'{stem}-{i}{ext or ".svg"}' for i in (1, 2, 3, 4)] + ([args.table] if args.table else [])
     if args.table and os.path.realpath(args.table) == os.path.realpath(args.out):
@@ -377,6 +380,8 @@ def main(argv=None):
         return 2
     rings = max(n.bit_length() - 1 for n in sosa) if len(sosa) > 1 else 1
     rings = max(1, min(rings, args.generations))
+    if args.auto and len(sosa) > 1:
+        rings = min(rings + 1, MAX_GEN)
     label = cell_info(tree, args.root)[0][0]
     written, stats = [], {'cut': 0}
     if args.mobile and rings > MOBILE_RINGS:
