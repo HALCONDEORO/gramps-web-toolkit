@@ -193,6 +193,8 @@ class Fuentes(unittest.TestCase):
         self.assertEqual(F.phrase_kind('bautizado en Zorvel', 'Zorvel'), 'bautizado')
         self.assertEqual(F.phrase_kind('vecino de Zorvel', 'Zorvel'), 'vecino')
         self.assertEqual(F.phrase_kind('consta Zorvel en el margen', 'Zorvel'), 'mencion')
+        self.assertEqual(F.phrase_kind('vecino de Delmor, natural de Zorvel', 'Zorvel'), 'natural')
+        self.assertEqual(F.phrase_kind('naturales de Zorvel', 'Zorvel'), 'natural')
 
     def test_the_kind_of_two_phrases_in_one_text(self):
         self.assertEqual(F.phrase_kind('natural de Zorvel y bautizado en Brenta', 'Brenta'), 'bautizado')
