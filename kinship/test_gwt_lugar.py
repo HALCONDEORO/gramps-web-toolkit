@@ -185,6 +185,28 @@ class Lugar(unittest.TestCase):
         self.assertEqual([r for r in rows if r[0] == 'I10' and r[2] == 'Quarvan'][0][3], '2')
 
 
+def father_dump():
+    """root (1990) and his father with no events at all; above the father, a dated chain down to 1820."""
+    people, events, families = [], [], []
+    p, e = person('R', 1990, None, parents=['f0'])
+    people.append(p)
+    events += e
+    people.append({'gramps_id': 'PF', 'handle': 'hPF', 'event_ref_list': [], 'parent_family_list': ['f1'],
+                   'family_list': ['f0'],
+                   'primary_name': {'first_name': 'Y', 'surname_list': [{'surname': 'Invented'}]}})
+    families.append(fam('f0', 'PF', None, ['R']))
+    years = [1935, 1900, 1860, 1820]
+    ids = ['A2', 'A3', 'A4', 'A5']
+    for i, pid in enumerate(ids):
+        p, e = person(pid, years[i], 'pl-q', parents=[f'f{i + 2}'] if i < len(ids) - 1 else [],
+                      families=[f'f{i + 1}'])
+        people.append(p)
+        events += e
+        families.append(fam(f'f{i + 1}', pid, None, ['PF'] if i == 0 else [ids[i - 1]]))
+    return {'objects': {'people': people, 'families': families, 'events': events,
+                        'places': [{'handle': 'pl-q', 'name': {'value': 'Quarvan'}}]}}
+
+
 def chain_dump(punta_gen=7, punta_private=False, child_year=1810):
     """root (1990) up a dated chain to a punta with no events at all; the punta's child is born in Quarvan."""
     years = [1990, 1960, 1935, 1910, 1885, 1860, 1810][:punta_gen]
@@ -238,9 +260,11 @@ class VivosGen6(unittest.TestCase):
     def test_a_punta_at_gen_5_with_recent_kin_stays_held(self):
         self.assertEqual([], [r for r in self.rows(chain_dump(punta_gen=5, child_year=1860)) if r[0] == 'PU'])
 
-    def test_a_punta_at_gen_5_with_kin_dated_before_1850_is_listed(self):
-        rows = self.rows(chain_dump(punta_gen=5, child_year=1840))
-        self.assertEqual([['PU', '5', 'Quarvan', '1', 'hijo:1', 'indicio']], [r for r in rows if r[0] == 'PU'])
+    def test_a_punta_at_gen_5_with_kin_dated_before_1850_stays_held(self):
+        self.assertEqual([], [r for r in self.rows(chain_dump(punta_gen=5, child_year=1840)) if r[0] == 'PU'])
+
+    def test_the_father_of_the_root_with_ancestors_dated_long_ago_stays_held(self):
+        self.assertEqual([], [r for r in self.rows(father_dump()) if r[0] == 'PF'])
 
 
 if __name__ == '__main__':
