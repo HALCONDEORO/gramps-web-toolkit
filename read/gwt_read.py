@@ -652,12 +652,15 @@ def collection_rows(doc, name='', year=None):
 
 
 def pick_collection(rows, name):
-    """The catalogue row --collection-name picks: the exact title (words, case and accents aside), else the only
-    title that carries the words. (row, []) when one is picked, else (None, the rows that carry the words)."""
+    """The catalogue row --collection-name picks: the exact title (words, case and accents aside) when one
+    collection has it, else the only title that carries the words. (row, []) when one is picked, else (None,
+    the candidate rows)."""
     want = ' '.join(gwt_reader.norm_words(name))
     exact = [r for r in rows if ' '.join(gwt_reader.norm_words(r['title'])) == want]
-    if exact:
+    if len(exact) == 1:
         return exact[0], []
+    if len(exact) > 1:
+        return None, exact
     carry = [r for r in rows if want and ' ' + want + ' ' in ' ' + ' '.join(gwt_reader.norm_words(r['title'])) + ' ']
     if len(carry) == 1:
         return carry[0], []
@@ -665,18 +668,18 @@ def pick_collection(rows, name):
 
 
 def coverage_gap(row, asked, window):
-    """The asked years (each +-window) the collection's years do not cover, as 'A-B' spans; [] when it covers
-    them all or its years are unknown. The gap is printed before the search, so an empty answer is never read
-    as 'no results' when the collection does not hold those years at all."""
+    """The asked years (each +-window) the collection's years do not cover, as 'A-B' spans clipped to the
+    asked range; [] when it covers them all or its years are unknown. The gap is printed before the search, so
+    an empty answer is never read as 'no results' when the collection does not hold those years at all."""
     if not asked or not row['years']:
         return []
     start, end = (int(y) for y in row['years'].split('-'))
     lo, hi = min(asked) - window, max(asked) + window
     gaps = []
     if lo < start:
-        gaps.append(f'{lo}-{start - 1}')
+        gaps.append(f'{lo}-{min(hi, start - 1)}')
     if hi > end:
-        gaps.append(f'{end + 1}-{hi}')
+        gaps.append(f'{max(lo, end + 1)}-{hi}')
     return gaps
 
 
