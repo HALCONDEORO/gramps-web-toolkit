@@ -8,7 +8,7 @@ The root is always the centre. Ring 1 holds the parents, ring 2 the grandparents
 number (the father of n is 2n, the mother 2n+1) and the number is written in the cell. The four lines of the
 grandparents get four colours, lighter ring by ring. Ancestors named in --new (a text file of tree ids or Sosa
 numbers, one per line or separated by commas or spaces) are drawn in amber. A grey cell is a gap: the child is known
-and the parent is not. The image carries its own legend, the counts of known and new direct ancestors per ring and
+and the parent is not. A person met on two lines keeps one dashed cell on each (n=m). The image carries its own legend, the counts of known and new direct ancestors per ring and
 the date of the dump. The canvas is computed from the number of rings, so nothing is cut.
 
 --mobile writes a tall image 1080 px wide with large type, at most 6 rings. With more rings it writes one image per
@@ -63,7 +63,8 @@ def parents_of(tree, pid):
 
 
 def ancestors(tree, root, generations):
-    """{sosa: id} for the root (1) and every known direct ancestor up to the given ring."""
+    """{sosa: id} for the root (1) and every known direct ancestor up to the given ring. A person who is an ancestor
+    along two lines (cousins who married) keeps one place per line; a person who would be their own ancestor is skipped."""
     found, queue = {1: root}, [(1, root)]
     while queue:
         n, pid = queue.pop(0)
@@ -71,15 +72,37 @@ def ancestors(tree, root, generations):
             continue
         f, m = parents_of(tree, pid)
         for k, parent in ((2 * n, f), (2 * n + 1, m)):
-            if parent and parent not in found.values():
+            if parent and not on_own_line(found, n, parent):
                 found[k] = parent
                 queue.append((k, parent))
     return found
 
 
+def on_own_line(found, n, pid):
+    """True when pid is already the person at n or at one of the places above n (a loop in the data)."""
+    while n:
+        if found[n] == pid:
+            return True
+        n >>= 1
+    return False
+
+
+def repeats(sosa):
+    """{sosa: first sosa of the same person} for every place that repeats a person met at a lower number."""
+    first, out = {}, {}
+    for n in sorted(sosa):
+        if sosa[n] in first:
+            out[n] = first[sosa[n]]
+        else:
+            first[sosa[n]] = n
+    return out
+
+
 def read_new(path, tree, sosa):
     """The set of Sosa numbers named in the file: a tree id counts for its place in the chart, a number as is."""
-    ids = {v: k for k, v in sosa.items()}
+    ids = {}
+    for k, v in sosa.items():
+        ids.setdefault(v, set()).add(k)
     out = set()
     with open(path, encoding='utf-8') as fh:  # skipcq: PTC-W6004 - the file the user named
         words = fh.read().replace(',', ' ').split()
@@ -87,7 +110,7 @@ def read_new(path, tree, sosa):
         if w.isdigit():
             out.add(int(w))
         elif w in ids:
-            out.add(ids[w])
+            out |= ids[w]
     return out & set(sosa)
 
 
@@ -177,7 +200,7 @@ def lines_svg(lines, size, x):
     return ''.join(out)
 
 
-def render(tree, sosa, new, root_label, rings, theme='dark', dumped='', mobile=False, branch=None):
+def render(tree, sosa, new, root_label, rings, theme='dark', dumped='', mobile=False, branch=None, stats=None):
     """The SVG text. `branch` (a Sosa number 4..7) draws only that grandparent line as a quarter fan."""
     pal = THEME[theme]
     minfont = MOBILE_FONT if mobile else DESKTOP_FONT
@@ -191,15 +214,17 @@ def render(tree, sosa, new, root_label, rings, theme='dark', dumped='', mobile=F
         cx = cy = outer + PAD
         cw = ch = 2 * (outer + PAD)
         full = 360.0
+    again = repeats(sosa)
     cells = [(n, False) for n in sorted(sosa) if n.bit_length() - 1 <= rings]
     cells += [(k, True) for n in sorted(sosa) if n.bit_length() - 1 < rings for k in (2 * n, 2 * n + 1) if k not in sosa]
-    body, labels = [], []
+    body, labels, cut = [], [], 0
     for n, is_gap in cells:
         g = n.bit_length() - 1
         if g < first or (quarter and not on_branch(n, branch)):
             continue
         if len(body) >= MAX_DRAWN:
-            break
+            cut += 1
+            continue
         if quarter:
             rel, base, sectors = g - 2, branch << (g - 2), 1 << (g - 2)
         else:
@@ -208,13 +233,14 @@ def render(tree, sosa, new, root_label, rings, theme='dark', dumped='', mobile=F
         a0 = -90.0 + (n - base) * full / sectors
         a1 = a0 + full / sectors
         fill = colour(branch_of(n), g, n in new, theme, gap=is_gap)
-        body.append(f'<path d="{sector_path(cx, cy, r0, r1, a0, a1)}" fill="{fill}" stroke="{pal["line"]}" '
-                    f'stroke-width="1.5"><title>Sosa {n}</title></path>')
+        body.append(f'<path d="{sector_path(cx, cy, r0, r1, a0, a1)}" fill="{fill}" '
+                    + (f'stroke="{pal["ink"]}" stroke-dasharray="6 3" stroke-width="3"' if n in again else f'stroke="{pal["line"]}" stroke-width="1.5"') + f'><title>Sosa {n}'
+                    + (f' (repetido: es el mismo que {again[n]})' if n in again else '') + '</title></path>')
         if is_gap:
             continue
         parts, status = cell_info(tree, sosa[n])
         mid, rm = (a0 + a1) / 2, (r0 + r1) / 2
-        text = [str(n)] + [x for x in parts if x]
+        text = [f'{n}={again[n]}' if n in again else str(n)] + [x for x in parts if x]
         lines, size = fit(text, rm * math.radians(a1 - a0), ring_w, minfont)
         if not lines:
             continue
@@ -228,13 +254,15 @@ def render(tree, sosa, new, root_label, rings, theme='dark', dumped='', mobile=F
         size = max(min(core * 0.2, 34), minfont)
         labels.append(f'<text text-anchor="middle" dominant-baseline="central" font-size="{size:.1f}" fill="#ffffff" '
                       f'y="{cy:.1f}">{lines_svg(["1"] + [x for x in parts if x], size, f"{cx:.1f}")}</text>')
-    head, top = legend(tree, sosa, new, root_label, rings, theme, dumped, cw, mobile, branch)
+    head, top = legend(tree, sosa, new, root_label, rings, theme, dumped, cw, mobile, branch, cut)
+    if stats is not None:
+        stats['cut'] = cut
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {cw:.0f} {ch + top:.0f}" width="{cw:.0f}" height="{ch + top:.0f}" '
             f'font-family="DejaVu Sans, Verdana, sans-serif">\n<rect width="100%" height="100%" fill="{pal["bg"]}"/>\n{head}\n'
             f'<g transform="translate(0,{top:.0f})">\n' + '\n'.join(body + labels) + '\n</g>\n</svg>\n')
 
 
-def legend(tree, sosa, new, root_label, rings, theme, dumped, width, mobile, branch):
+def legend(tree, sosa, new, root_label, rings, theme, dumped, width, mobile, branch, cut=0):
     """(svg text drawn above the fan, its height)."""
     pal = THEME[theme]
     fs = 15 if not mobile else 30
@@ -246,6 +274,7 @@ def legend(tree, sosa, new, root_label, rings, theme, dumped, width, mobile, bra
         known[g] = known.get(g, 0) + 1
         if n in new:
             news[g] = news.get(g, 0) + 1
+    again = repeats(sosa)
     total, total_new = len(sosa) - 1, len([n for n in new if n != 1])
     gaps = sum(1 for n in sosa for k in (2 * n, 2 * n + 1) if k not in sosa and n.bit_length() - 1 < rings)
     y = lh
@@ -260,6 +289,8 @@ def legend(tree, sosa, new, root_label, rings, theme, dumped, width, mobile, bra
         y += lh
     items = [(colour(i, 3, False, theme), 'Linea de ' + (label_of(tree, sosa, 4 + i))) for i in range(4) if 4 + i in sosa]
     items += [(AMBER, f'Nuevo ({total_new})'), (GAP[theme], f'Hueco: no consta ({gaps})')]
+    if again:
+        items.append((pal['soft'], f'Repetido (borde discontinuo): mismo antepasado por otra linea ({len(again)})'))
     if branch is not None:
         items = [(colour(branch - 4, 3, False, theme), 'Linea de ' + label_of(tree, sosa, branch))] + items[-2:]
     x = fs
@@ -271,7 +302,12 @@ def legend(tree, sosa, new, root_label, rings, theme, dumped, width, mobile, bra
                    f'<text x="{x + fs * 1.4:.0f}" y="{y:.0f}" font-size="{fs}" fill="{pal["ink"]}">{escape(text)}</text>')
         x += w
     y += lh
-    summary = f'Directos conocidos: {total}. Nuevos: {total_new}. Anillos: {rings}. Volcado: {dumped[:10] or "sin fecha"}.'
+    if cut:
+        out.append(f'<text x="{fs}" y="{y:.0f}" font-size="{fs}" font-weight="bold" fill="{AMBER}">'
+                   f'Recortado: {cut} casillas sin dibujar (demasiadas). Usa menos generaciones.</text>')
+        y += lh
+    twice = f' Repetidos: {len(again)}.' if again else ''
+    summary = f'Directos conocidos: {total}. Nuevos: {total_new}.{twice} Anillos: {rings}. Volcado: {dumped[:10] or "sin fecha"}.'
     out.append(f'<text x="{fs}" y="{y:.0f}" font-size="{fs}" fill="{pal["ink"]}">{escape(summary)}</text>')
     y += lh
     if not mobile:
@@ -286,13 +322,19 @@ def label_of(tree, sosa, n):
     return parts[0]
 
 
+def tsv_text(text):
+    """A value that cannot break the row: tabs and line breaks become spaces."""
+    return ' '.join(str(text).split())
+
+
 def table(tree, sosa, new):
     rows = ['sosa\tid\tnombre\tanos\testado']
+    again = repeats(sosa)
     for n in sorted(sosa):
         parts, status = cell_info(tree, sosa[n])
         name = parts[0] if status == 'consta' else ''
         yrs = parts[1] if status == 'consta' and len(parts) > 1 else ''
-        rows.append(f'{n}\t{sosa[n]}\t{name}\t{yrs}\t' + ('nuevo' if n in new else status))
+        rows.append(f'{n}\t{tsv_text(sosa[n])}\t{tsv_text(name)}\t{tsv_text(yrs)}\t' + ('nuevo' if n in new else f'repetido={again[n]}' if n in again else status))
     return '\n'.join(rows) + '\n'
 
 
@@ -309,6 +351,14 @@ def main(argv=None):
     args = ap.parse_args(argv)
     if not 1 <= args.generations <= MAX_GEN:
         print(f'gwt-fan: --generations must be between 1 and {MAX_GEN}', file=sys.stderr)
+        return 2
+    stem, ext = os.path.splitext(args.out)
+    outs = [args.out] + [f'{stem}-{i}{ext or ".svg"}' for i in (1, 2, 3, 4)] + ([args.table] if args.table else [])
+    if args.table and os.path.realpath(args.table) == os.path.realpath(args.out):
+        print('gwt-fan: --table must not be the same file as --out', file=sys.stderr)
+        return 2
+    if any(os.path.realpath(o) == os.path.realpath(args.dump) for o in outs):
+        print('gwt-fan: --out and --table must not be the dump file', file=sys.stderr)
         return 2
     try:
         objs, dumped = load(args.dump)
@@ -328,7 +378,7 @@ def main(argv=None):
     rings = max(n.bit_length() - 1 for n in sosa) if len(sosa) > 1 else 1
     rings = max(1, min(rings, args.generations))
     label = cell_info(tree, args.root)[0][0]
-    written = []
+    written, stats = [], {'cut': 0}
     if args.mobile and rings > MOBILE_RINGS:
         stem, ext = os.path.splitext(args.out)
         for b in (4, 5, 6, 7):
@@ -336,15 +386,17 @@ def main(argv=None):
                 continue
             path = f'{stem}-{b - 3}{ext or ".svg"}'
             with open(path, 'w', encoding='utf-8') as fh:
-                fh.write(render(tree, sosa, new, label, rings, args.theme, dumped, True, b))
+                fh.write(render(tree, sosa, new, label, rings, args.theme, dumped, True, b, stats))
             written.append(path)
     else:
         with open(args.out, 'w', encoding='utf-8') as fh:
-            fh.write(render(tree, sosa, new, label, min(rings, MOBILE_RINGS) if args.mobile else rings, args.theme, dumped, args.mobile))
+            fh.write(render(tree, sosa, new, label, min(rings, MOBILE_RINGS) if args.mobile else rings, args.theme, dumped, args.mobile, None, stats))
         written.append(args.out)
     if args.table:
         with open(args.table, 'w', encoding='utf-8') as fh:
             fh.write(table(tree, sosa, new))
+    if stats['cut']:
+        print(f'gwt-fan: warning: {stats["cut"]} cells were not drawn (too many); use fewer --generations', file=sys.stderr)
     print(f'gwt-fan: {len(sosa) - 1} direct ancestors, {len(new)} new, {rings} rings -> ' + ', '.join(written))
     return 0
 
