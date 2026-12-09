@@ -1,0 +1,3 @@
+gwt_read.py | if control_image and not probe: | if control_image and probe: | --control-image-ark without --probe-image is a usage error, not a silent ignore
+gwt_read.py | return '<Image' in text and 'TileSize' in text | return '<Image' in text or 'TileSize' in text | a page with an Image tag but no TileSize is not a descriptor
+gwt_read.py | if probe and image_ark: | if probe and not image_ark: | the probe needs the image ark of the record; without one there is no request
