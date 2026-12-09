@@ -100,7 +100,8 @@ class Ancestors(Base):
         self.assertIn('Sosa 6 (repetido: es el mismo que 4)', text)
         self.assertIn('Repetido (borde discontinuo): mismo antepasado por otra linea (2)', text)
         self.assertIn('Repetidos: 2.', text)
-        self.assertIn('>6=4<', text)
+        self.assertNotIn('>6=4<', text)
+        self.assertEqual(text.count('>I4<'), 2)
         with open(self.path('t.tsv'), encoding='utf-8') as fh:
             rows = {r.split('\t')[0]: r.rstrip('\n').split('\t') for r in fh}
         self.assertEqual(rows['6'][1], 'I4')
