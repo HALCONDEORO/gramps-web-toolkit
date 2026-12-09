@@ -23,3 +23,4 @@ gwt_fan.py | type=int, default=NAMES_FROM, | type=int, default=99, | the default
 gwt_fan.py | args.theme, dumped, args.mobile, None, stats, args.names_from)) | args.theme, dumped, args.mobile, None, stats)) | the full image ignores --names-from
 gwt_fan.py | dumped, True, b, stats, args.names_from)) | dumped, True, b, stats)) | the phone quarters ignore --names-from
 gwt_fan.py | fh.write(table(tree, sosa, new, args.names_from)) | fh.write(table(tree, sosa, new)) | the table ignores --names-from
+gwt_fan.py | if tree.people[sosa[n]].get('private'): | if False: | a private person with no events is never unlocked
