@@ -60,33 +60,40 @@ class TableTest(unittest.TestCase):
     def test_surname_pairs_a_clerk_wrote_both_ways_are_reached_from_either_side(self):
         for a, b in (('Sefre', 'Siefre'), ('Siefre', 'Sefre'), ('Gomundo', 'Gomundos'), ('Gomundos', 'Gomundo'),
                      ('Tormais', 'Tolmais'), ('Tolmais', 'Tormais'), ('Zefra', 'Sefra'), ('Sefra', 'Zefra'),
-                     ('Torres', 'Torrez'), ('Torrez', 'Torres'), ('Sefra', 'Sefre'), ('Sefre', 'Sefra'),
-                     ('Oyarzun', 'Oyarzo'), ('Oyarzo', 'Oyarzun')):
+                     ('Dorgas', 'Dorgaz'), ('Dorgaz', 'Dorgas'), ('Sefra', 'Sefre'), ('Sefre', 'Sefra'),
+                     ('Edarzun', 'Edarzo'), ('Edarzo', 'Edarzun')):
             self.assertIn(b.lower(), F.variants(a), (a, b))
 
     def test_the_name_stays_first_and_is_never_merged_with_a_variant(self):
         got = F.variants('Siefre')
         self.assertEqual(got[0], 'siefre')
         self.assertEqual(got.count('siefre'), 1 + got[1:].count('siefre'))
-        self.assertNotIn('siifre', got)  # e becomes ie only where there is no i before it
+        self.assertNotIn('siiefre', got)  # e becomes ie only where there is no i before it
+
+    def test_e_becomes_ie_at_the_end_and_inside_but_not_after_an_i(self):
+        got = F.variants('Sefre')
+        self.assertIn('sefrie', got)   # the final e
+        self.assertIn('siefre', got)   # the first e
+        self.assertNotIn('siiefre', F.variants('Siefre'))  # the e of ie already has an i before it
+        self.assertNotIn('siefriie', F.variants('Siefre'))
 
     def test_final_un_and_o_swap_only_at_the_end_of_the_name(self):
         self.assertNotIn('mooz', F.variants('Munoz'))  # un inside a name is left alone
-        self.assertNotIn('unyarzo', F.variants('Oyarzo'))  # o at the start is left alone
-        self.assertNotIn('oyarzoun', F.variants('Oyarzo'))
-        self.assertIn('oyarzun', F.variants('Oyarzo'))
+        self.assertNotIn('unyarzo', F.variants('Edarzo'))  # o at the start is left alone
+        self.assertNotIn('edarzoun', F.variants('Edarzo'))
+        self.assertIn('edarzun', F.variants('Edarzo'))
 
     def test_a_name_written_with_accents_is_tried_as_written_and_without(self):
-        got = F.variants('Oyarz\u00fan')
-        self.assertEqual(got[:2], ['oyarz\u00fan', 'oyarzun'])
-        self.assertIn('oyarzo', got)  # the final un/o change, made on the form without the accent
+        got = F.variants('Edarz\u00fan')
+        self.assertEqual(got[:2], ['edarz\u00fan', 'edarzun'])
+        self.assertIn('edarzo', got)  # the final un/o change, made on the form without the accent
         self.assertIn('cardenes', F.variants('C\u00e1rdenas'))
         self.assertEqual(F.variants('Z\u00e9fra')[:2], ['z\u00e9fra', 'zefra'])
 
     def test_a_name_without_accents_is_not_listed_twice(self):
-        got = F.variants('Oyarzun')
-        self.assertEqual(got.count('oyarzun'), 1)
-        self.assertEqual(got[0], 'oyarzun')
+        got = F.variants('Edarzun')
+        self.assertEqual(got.count('edarzun'), 1)
+        self.assertEqual(got[0], 'edarzun')
 
     def test_the_n_with_a_tilde_is_never_dropped(self):
         self.assertNotIn('munoz', F.variants('Mu\u00f1oz'))
@@ -104,8 +111,8 @@ class TableTest(unittest.TestCase):
         self.assertEqual(F.variants('\u00e2\u00f4\u00fb\u00e4\u00f6')[1], 'aouao')
 
     def test_a_name_with_a_combining_accent_is_the_same_as_the_composed_one(self):
-        decomposed = 'Oyarzu' + '\u0301' + 'n'
-        self.assertEqual(F.variants(decomposed), F.variants('Oyarz\u00fan'))
+        decomposed = 'Edarzu' + '\u0301' + 'n'
+        self.assertEqual(F.variants(decomposed), F.variants('Edarz\u00fan'))
         self.assertEqual(F.variants('Mun\u0303oz'), F.variants('Mu\u00f1oz'))  # the n with a tilde, taken apart
         self.assertIn('mu\u00f1oz', F.variants('Mun\u0303oz'))
 
@@ -117,7 +124,7 @@ class TableTest(unittest.TestCase):
         self.assertNotIn('zefra', F.variants('Siefre'))
 
     def test_two_changes_at_once_are_left_to_the_table(self):
-        self.assertNotIn('chavon', F.variants('Charron'))
+        self.assertNotIn('chavon', F.variants('Chervon'))
 
     def test_cli_variants_with_table(self):
         code, out, _ = run('variants', 'Dobar', '--table', self.path)
@@ -472,93 +479,93 @@ class CruzarTest(unittest.TestCase):
 
     def test_a_family_with_both_parent_ids_is_con_ids_with_or_without_an_event(self):
         for event in ('E1', ''):
-            got = F.cruzar(self.rows(fam('F1', 'I1', 'Sefra', 'I2', 'Lopez', event, '1800')), 'Sefra')
+            got = F.cruzar(self.rows(fam('F1', 'I1', 'Sefra', 'I2', 'Lando', event, '1800')), 'Sefra')
             self.assertEqual([(g[0], g[1]) for g in got], [('consta con IDs', 'exacto')])
 
     def test_a_family_without_the_mother_id_is_sin_ids_even_with_an_event(self):
-        got = F.cruzar(self.rows(fam('F1', 'I1', 'Sefra', '', 'Lopez', 'E1')), 'Sefra')
+        got = F.cruzar(self.rows(fam('F1', 'I1', 'Sefra', '', 'Lando', 'E1')), 'Sefra')
         self.assertEqual(got[0][0], 'consta sin IDs')
 
     def test_a_family_without_the_father_id_is_sin_ids(self):
-        got = F.cruzar(self.rows(fam('F1', '', 'Sefra', 'I2', 'Lopez', 'E1')), 'Sefra')
+        got = F.cruzar(self.rows(fam('F1', '', 'Sefra', 'I2', 'Lando', 'E1')), 'Sefra')
         self.assertEqual(got[0][0], 'consta sin IDs')
 
     def test_the_event_of_a_group_is_con_evento_when_any_family_has_one(self):
-        rows = self.rows(fam('F1', 'I1', 'Sefra', 'I2', 'Lopez'), fam('F2', 'I1', 'Sefra', 'I2', 'Lopez', 'E1'))
+        rows = self.rows(fam('F1', 'I1', 'Sefra', 'I2', 'Lando'), fam('F2', 'I1', 'Sefra', 'I2', 'Lando', 'E1'))
         self.assertEqual(F.has_event(F.cruzar(rows, 'Sefra')[0][2]), 'con evento')
-        self.assertEqual(F.has_event(self.rows(fam('F1', 'I1', 'Sefra', 'I2', 'Lopez'))), 'sin evento')
+        self.assertEqual(F.has_event(self.rows(fam('F1', 'I1', 'Sefra', 'I2', 'Lando'))), 'sin evento')
 
     def test_a_spelling_variant_is_found_and_says_which(self):
-        got = F.cruzar(self.rows(fam('F1', 'I1', 'Zefra', 'I2', 'Lopez', 'E1')), 'Sefra')
+        got = F.cruzar(self.rows(fam('F1', 'I1', 'Zefra', 'I2', 'Lando', 'E1')), 'Sefra')
         self.assertEqual(got[0][1], 'variante zefra')
 
     def test_the_exact_name_wins_over_a_variant_in_the_same_group(self):
-        got = F.cruzar(self.rows(fam('F1', 'I1', 'Zefra', 'I2', 'Lopez'), fam('F2', 'I1', 'Sefra', 'I2', 'Lopez')), 'Sefra')
+        got = F.cruzar(self.rows(fam('F1', 'I1', 'Zefra', 'I2', 'Lando'), fam('F2', 'I1', 'Sefra', 'I2', 'Lando')), 'Sefra')
         self.assertEqual([(g[1], len(g[2])) for g in got], [('exacto', 2)])
 
     def test_the_mother_surname_counts(self):
-        got = F.cruzar(self.rows(fam('F1', 'I1', 'Lopez', 'I2', 'Sefra', 'E1')), 'Sefra')
+        got = F.cruzar(self.rows(fam('F1', 'I1', 'Lando', 'I2', 'Sefra', 'E1')), 'Sefra')
         self.assertEqual(len(got), 1)
 
     def test_a_part_of_a_word_does_not_match(self):
-        self.assertEqual(F.cruzar(self.rows(fam('F1', 'I1', 'Sefral', 'I2', 'Lopez')), 'Sefra'), [])
-        self.assertEqual(F.cruzar(self.rows(fam('F1', 'I1', 'Assefra', 'I2', 'Lopez')), 'Sefra'), [])
+        self.assertEqual(F.cruzar(self.rows(fam('F1', 'I1', 'Sefral', 'I2', 'Lando')), 'Sefra'), [])
+        self.assertEqual(F.cruzar(self.rows(fam('F1', 'I1', 'Assefra', 'I2', 'Lando')), 'Sefra'), [])
 
     def test_a_second_word_of_the_surname_field_matches_and_accents_are_ignored(self):
-        got = F.cruzar(self.rows(fam('F1', 'I1', 'Lopez Sefra', 'I2', 'Lopez'), fam('F2', 'I3', 'Oyarz\u00fan', 'I4', 'Lopez')),
-                       'Oyarzun')
+        got = F.cruzar(self.rows(fam('F1', 'I1', 'Lando Sefra', 'I2', 'Lando'), fam('F2', 'I3', 'Edarz\u00fan', 'I4', 'Lando')),
+                       'Edarzun')
         self.assertEqual([g[2][0]['familia_id'] for g in got], ['F2'])
-        self.assertEqual(len(F.cruzar(self.rows(fam('F1', 'I1', 'Lopez Sefra', 'I2', 'Lopez')), 'Sefra')), 1)
+        self.assertEqual(len(F.cruzar(self.rows(fam('F1', 'I1', 'Lando Sefra', 'I2', 'Lando')), 'Sefra')), 1)
 
     def test_a_name_of_two_words_matches_the_two_words_in_a_row(self):
-        got = F.cruzar(self.rows(fam('F1', 'I1', 'Sefra Mella', 'I2', 'Lopez'), fam('F2', 'I3', 'Sefra', 'I4', 'Mella'),
-                                 fam('F3', 'I5', 'Mella Sefra', 'I6', 'Lopez'), fam('F4', 'I7', 'Sefra Lopez Mella', 'I8', 'X')),
-                       'Sefra Mella')
+        got = F.cruzar(self.rows(fam('F1', 'I1', 'Sefra Quella', 'I2', 'Lando'), fam('F2', 'I3', 'Sefra', 'I4', 'Quella'),
+                                 fam('F3', 'I5', 'Quella Sefra', 'I6', 'Lando'), fam('F4', 'I7', 'Sefra Lando Quella', 'I8', 'X')),
+                       'Sefra Quella')
         self.assertEqual([(g[1], g[2][0]['familia_id']) for g in got], [('exacto', 'F1')])
 
     def test_a_name_of_two_words_allows_one_spelling_but_not_two(self):
-        rows = self.rows(fam('F1', 'I1', 'Zefra Mella', 'I2', 'Lopez'), fam('F2', 'I3', 'Sefra Meya', 'I4', 'Lopez'),
-                         fam('F3', 'I5', 'Zefra Meya', 'I6', 'Lopez'))
-        got = F.cruzar(rows, 'Sefra Mella')
+        rows = self.rows(fam('F1', 'I1', 'Zefra Quella', 'I2', 'Lando'), fam('F2', 'I3', 'Sefra Queya', 'I4', 'Lando'),
+                         fam('F3', 'I5', 'Zefra Queya', 'I6', 'Lando'))
+        got = F.cruzar(rows, 'Sefra Quella')
         self.assertEqual([(g[1], g[2][0]['familia_id']) for g in got],
-                         [('variante zefra mella', 'F1'), ('variante sefra meya', 'F2')])
+                         [('variante zefra quella', 'F1'), ('variante sefra queya', 'F2')])
 
     def test_a_name_of_two_words_in_the_mother_field_and_with_accents(self):
-        got = F.cruzar(self.rows(fam('F1', 'I1', 'Lopez', 'I2', 'Sefr\u00e1 Mella')), 'sefra mella')
+        got = F.cruzar(self.rows(fam('F1', 'I1', 'Lando', 'I2', 'Sefr\u00e1 Quella')), 'sefra quella')
         self.assertEqual(len(got), 1)
 
     def test_a_name_without_letters_is_refused(self):
         with self.assertRaises(ValueError):
-            F.cruzar(self.rows(fam('F1', 'I1', 'Sefra', 'I2', 'Lopez')), '  123 ')
+            F.cruzar(self.rows(fam('F1', 'I1', 'Sefra', 'I2', 'Lando')), '  123 ')
 
     def test_two_families_of_the_same_couple_are_one_group(self):
-        got = F.cruzar(self.rows(fam('F1', 'I1', 'Sefra', 'I2', 'Lopez'), fam('F2', 'I1', 'Sefra', 'I2', 'Lopez', 'E1')),
+        got = F.cruzar(self.rows(fam('F1', 'I1', 'Sefra', 'I2', 'Lando'), fam('F2', 'I1', 'Sefra', 'I2', 'Lando', 'E1')),
                        'Sefra')
         self.assertEqual([(g[0], len(g[2])) for g in got], [('consta con IDs', 2)])
 
     def test_families_without_ids_are_not_merged(self):
-        got = F.cruzar(self.rows(fam('F1', '', 'Sefra', '', 'Lopez'), fam('F2', '', 'Sefra', '', 'Lopez')), 'Sefra')
+        got = F.cruzar(self.rows(fam('F1', '', 'Sefra', '', 'Lando'), fam('F2', '', 'Sefra', '', 'Lando')), 'Sefra')
         self.assertEqual(len(got), 2)
 
     def test_con_ids_come_first(self):
-        got = F.cruzar(self.rows(fam('F1', '', 'Sefra', 'I2', 'Lopez', 'E1'), fam('F2', 'I3', 'Sefra', 'I4', 'Lopez')), 'Sefra')
+        got = F.cruzar(self.rows(fam('F1', '', 'Sefra', 'I2', 'Lando', 'E1'), fam('F2', 'I3', 'Sefra', 'I4', 'Lando')), 'Sefra')
         self.assertEqual([g[0] for g in got], ['consta con IDs', 'consta sin IDs'])
 
     def test_cli_prints_a_csv_and_exits_0(self):
-        path = index_file(fam('F1', 'I1', 'Sefra', 'I2', 'Lopez', 'E1', '1800'))
+        path = index_file(fam('F1', 'I1', 'Sefra', 'I2', 'Lando', 'E1', '1800'))
         code, out, _ = run('cruzar', path, 'Sefra')
         self.assertEqual(code, 0)
         lines = out.splitlines()
         self.assertEqual(lines[0].split(',')[:4], ['estado', 'via', 'boda', 'familia_id'])
-        self.assertTrue(lines[1].startswith('consta con IDs,exacto,con evento,F1,I1,Ana,Sefra,I2,Eva,Lopez,1800'))
+        self.assertTrue(lines[1].startswith('consta con IDs,exacto,con evento,F1,I1,Ana,Sefra,I2,Eva,Lando,1800'))
 
     def test_cli_no_consta_exits_1(self):
-        path = index_file(fam('F1', 'I1', 'Lopez', 'I2', 'Lopez'))
+        path = index_file(fam('F1', 'I1', 'Lando', 'I2', 'Lando'))
         code, out, _ = run('cruzar', path, 'Sefra')
         self.assertEqual((code, out), (1, 'no consta\tSefra\n'))
 
     def test_cli_reads_a_file_saved_with_a_byte_order_mark(self):
-        path = index_file(fam('F1', 'I1', 'Sefra', 'I2', 'Lopez'), bom=True)
+        path = index_file(fam('F1', 'I1', 'Sefra', 'I2', 'Lando'), bom=True)
         self.assertEqual(run('cruzar', path, 'Sefra')[0], 0)
 
     def test_cli_a_file_without_the_columns_exits_2(self):
@@ -571,7 +578,7 @@ class CruzarTest(unittest.TestCase):
         self.assertEqual(run('cruzar', '/nonexistent/index.csv', 'Sefra')[0], 2)
 
     def test_cli_uses_the_table(self):
-        path = index_file(fam('F1', 'I1', 'Siefre', 'I2', 'Lopez', 'E1'))
+        path = index_file(fam('F1', 'I1', 'Siefre', 'I2', 'Lando', 'E1'))
         table = table_file('{"Sefra": ["siefre"]}')
         self.assertEqual(run('cruzar', path, 'Sefra')[0], 1)
         self.assertEqual(run('cruzar', path, 'Sefra', '--table', table)[0], 0)
@@ -620,7 +627,7 @@ class NuevoTest(unittest.TestCase):
         self.assertEqual(self.state(cand('Juan Sefra', 'Marriage', '1850'), ya('I1', 'Juan Sefra', 'Birth', '1850')), 'nuevo')
 
     def test_another_person_is_nuevo(self):
-        self.assertEqual(self.state(cand('Juan Sefra', 'Birth', '1850'), ya('I1', 'Juan Lopez', 'Birth', '1850')), 'nuevo')
+        self.assertEqual(self.state(cand('Juan Sefra', 'Birth', '1850'), ya('I1', 'Juan Lando', 'Birth', '1850')), 'nuevo')
 
     def test_a_name_with_no_letters_matches_nothing(self):
         self.assertEqual(self.state(cand('?', 'Birth', '1850'), ya('I1', '', 'Birth', '1850')), 'nuevo')
@@ -647,13 +654,13 @@ class NuevoTest(unittest.TestCase):
         self.assertEqual(self.state(cand('Juan Sefra', 'Death', '1853', '1853-02-19'), ya('I1', 'Juan Sefra', 'Death', '1853', '1853')), 'ya consta')
 
     def test_the_same_name_with_more_words_in_the_same_year_is_revisar(self):
-        got = F.nuevo_state(cand('Juan Sefra', 'Birth', '1850'), known_rows(ya('I1', 'Juan Sefra Mella', 'Birth', '1850')))
+        got = F.nuevo_state(cand('Juan Sefra', 'Birth', '1850'), known_rows(ya('I1', 'Juan Sefra Quella', 'Birth', '1850')))
         self.assertEqual(got[:2], ('revisar', 'nombre parcial, mismo acto y anio'))
-        got = F.nuevo_state(cand('Juan Sefra Mella', 'Birth', '1850'), known_rows(ya('I1', 'Juan Sefra', 'Birth', '1850')))
+        got = F.nuevo_state(cand('Juan Sefra Quella', 'Birth', '1850'), known_rows(ya('I1', 'Juan Sefra', 'Birth', '1850')))
         self.assertEqual(got[0], 'revisar')
 
     def test_a_partial_name_in_another_year_is_nuevo(self):
-        self.assertEqual(self.state(cand('Juan Sefra', 'Birth', '1851'), ya('I1', 'Juan Sefra Mella', 'Birth', '1850')), 'nuevo')
+        self.assertEqual(self.state(cand('Juan Sefra', 'Birth', '1851'), ya('I1', 'Juan Sefra Quella', 'Birth', '1850')), 'nuevo')
 
     def test_a_single_word_is_not_a_partial_match(self):
         self.assertEqual(self.state(cand('Juan', 'Birth', '1850'), ya('I1', 'Juan Sefra', 'Birth', '1850')), 'nuevo')
@@ -686,7 +693,7 @@ class NuevoTest(unittest.TestCase):
             self.assertEqual(self.state(cand('Juan Sefra', 'Baptism', year), row), 'nuevo')
 
     def test_birth_and_baptism_of_another_person_or_with_no_year_are_nuevo(self):
-        self.assertEqual(self.state(cand('Juan Sefra', 'Baptism', '1850'), ya('I1', 'Juan Lopez', 'Birth', '1850')), 'nuevo')
+        self.assertEqual(self.state(cand('Juan Sefra', 'Baptism', '1850'), ya('I1', 'Juan Lando', 'Birth', '1850')), 'nuevo')
         self.assertEqual(self.state(cand('Juan Sefra', 'Baptism', '1850'), ya('I1', 'Juan Sefra', 'Birth', '')), 'nuevo')
         self.assertEqual(self.state(cand('?', 'Baptism', '1850'), ya('I1', '', 'Birth', '1850')), 'nuevo')
         self.assertEqual(self.state(cand('Juan Sefra', 'Baptism', '1850'), ya('I1', 'Juan', 'Birth', '1850')), 'nuevo')
@@ -697,19 +704,19 @@ class NuevoTest(unittest.TestCase):
 
     def test_cli_a_bad_year_prints_no_rows(self):
         known = index_file(ya('I1', 'Juan Sefra', 'Birth', '1850'), head=YA_HEAD)
-        cands = index_file('Juan Sefra,Birth,1850,,,', 'Ana Lopez,Birth,18x0,,,', head=CAND_HEAD)
+        cands = index_file('Juan Sefra,Birth,1850,,,', 'Ana Lando,Birth,18x0,,,', head=CAND_HEAD)
         code, out, _ = run('nuevo', cands, known)
         self.assertEqual((code, out), (2, ''))
 
     def test_cli_prints_a_csv_with_the_matching_ids_and_a_summary(self):
         known = index_file(ya('I1', 'Juan Sefra', 'Birth', '1850', '', '', 'E1'), head=YA_HEAD)
-        cands = index_file('Juan Sefra,Birth,1850,,,', 'Ana Lopez,Birth,1850,,,', 'Juan Sefra,Birth,1851,,,', head=CAND_HEAD)
+        cands = index_file('Juan Sefra,Birth,1850,,,', 'Ana Lando,Birth,1850,,,', 'Juan Sefra,Birth,1851,,,', head=CAND_HEAD)
         code, out, err = run('nuevo', cands, known)
         self.assertEqual(code, 0)
         lines = out.splitlines()
         self.assertEqual(lines[0], ','.join(F.NUEVO_OUT))
         self.assertEqual(lines[1], 'ya consta,"mismo nombre, acto y anio",Juan Sefra,Birth,1850,,,,I1,E1')
-        self.assertEqual(lines[2], 'nuevo,sin acto parecido en ya-constan,Ana Lopez,Birth,1850,,,,,')
+        self.assertEqual(lines[2], 'nuevo,sin acto parecido en ya-constan,Ana Lando,Birth,1850,,,,,')
         self.assertTrue(lines[3].startswith('revisar,'))
         self.assertIn('3 candidates: 1 ya consta, 1 revisar, 1 nuevo', err)
 
@@ -1040,18 +1047,18 @@ class NuevoJsonTest(unittest.TestCase):
         self.assertEqual([(r['evento'], r['anio'], r['fecha']) for r in rows], [('Birth', '1850', ''), ('Death', '1900', '')])
 
     def test_the_date_of_a_single_event_becomes_year_month_day_when_its_year_matches(self):
-        rows, _ = self.rows(gcand('Ana Lopez', {'marriage': {'year': 1904}}, '29/4/1904'))
+        rows, _ = self.rows(gcand('Ana Lando', {'marriage': {'year': 1904}}, '29/4/1904'))
         self.assertEqual((rows[0]['evento'], rows[0]['fecha']), ('Marriage', '1904-04-29'))
-        rows, _ = self.rows(gcand('Ana Lopez', {'marriage': {'year': 1904}}, '29/04/1905'))
+        rows, _ = self.rows(gcand('Ana Lando', {'marriage': {'year': 1904}}, '29/04/1905'))
         self.assertEqual(rows[0]['fecha'], '')
-        rows, _ = self.rows(gcand('Ana Lopez', {'marriage': {'year': 1904}}, '1904'))
+        rows, _ = self.rows(gcand('Ana Lando', {'marriage': {'year': 1904}}, '1904'))
         self.assertEqual(rows[0]['fecha'], '')
 
     def test_a_date_that_is_not_a_real_day_gives_no_date(self):
         for date in ('45/13/1773', '31/04/1773', '29/02/1773', '00/01/1773', '01/00/1773'):
-            rows, _ = self.rows(gcand('Ana Lopez', {'marriage': {'year': 1773}}, date))
+            rows, _ = self.rows(gcand('Ana Lando', {'marriage': {'year': 1773}}, date))
             self.assertEqual(rows[0]['fecha'], '', date)
-        rows, _ = self.rows(gcand('Ana Lopez', {'marriage': {'year': 1772}}, '29/02/1772'))
+        rows, _ = self.rows(gcand('Ana Lando', {'marriage': {'year': 1772}}, '29/02/1772'))
         self.assertEqual(rows[0]['fecha'], '1772-02-29')
 
     def test_an_event_with_no_year_a_text_year_or_a_range_is_skipped_and_counted(self):
@@ -1076,7 +1083,7 @@ class NuevoJsonTest(unittest.TestCase):
     def test_cli_reads_a_candidates_json_and_crosses_it_like_a_csv(self):
         known = index_file(ya('I1', 'Juan Sefra', 'Birth', '1850', '', 'Villa Uno', 'E1'), head=YA_HEAD)
         path = cj(gcand('Juan Sefra', {'birth': {'year': 1850, 'place': 'Villa Uno'}}),
-                  gcand('Ana Lopez', {'marriage': {'year': 1904, 'place': 'Villa Dos'}}, '29/04/1904'))
+                  gcand('Ana Lando', {'marriage': {'year': 1904, 'place': 'Villa Dos'}}, '29/04/1904'))
         code, out, err = run('nuevo', path, known)
         self.assertEqual(code, 0)
         lines = out.splitlines()
@@ -1087,7 +1094,7 @@ class NuevoJsonTest(unittest.TestCase):
 
     def test_cli_says_how_many_events_were_skipped(self):
         known = index_file(ya('I1', 'Juan Sefra', 'Birth', '1850'), head=YA_HEAD)
-        path = cj(gcand('Juan Sefra', {'birth': {'year': 1850}}), gcand('Ana Lopez', {'birth': {}}))
+        path = cj(gcand('Juan Sefra', {'birth': {'year': 1850}}), gcand('Ana Lando', {'birth': {}}))
         code, _, err = run('nuevo', path, known)
         self.assertEqual(code, 0)
         self.assertIn('1 events skipped: no name, no events or no four-digit year', err)
@@ -1110,7 +1117,7 @@ class NuevoJsonTest(unittest.TestCase):
 
     def test_cli_a_json_with_no_ya_consta_has_no_genae_note(self):
         known = index_file(ya('I1', 'Juan Sefra', 'Birth', '1850'), head=YA_HEAD)
-        code, _, err = run('nuevo', cj(gcand('Ana Lopez', {'birth': {'year': 1850}})), known)
+        code, _, err = run('nuevo', cj(gcand('Ana Lando', {'birth': {'year': 1850}})), known)
         self.assertEqual(code, 0)
         self.assertNotIn('Genae', err)
 
