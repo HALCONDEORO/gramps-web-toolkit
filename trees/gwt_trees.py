@@ -32,7 +32,7 @@ except ImportError:
 LIVING_YEARS = 110
 
 SITES = ('geneanet', 'wikitree', 'myheritage', 'familysearch')
-PARTICLES = frozenset(('de', 'del', 'la', 'las', 'los', 'y', 'di', 'da', 'van', 'von', 'der', 'den'))
+PARTICLES = frozenset(('de', 'del', 'la', 'las', 'los', 'y', 'e', 'di', 'da', 'van', 'von', 'der', 'den'))
 WT_FIELDS = 'Name,FirstName,LastNameAtBirth,BirthDate,BirthLocation,IsLiving'
 GENEANET_NOTE = ('open the individuals search in a signed-in Geneanet session with these fields; save each '
                  'results page under the variant name and read the pages with gwt-geneanet compare')
@@ -115,8 +115,8 @@ def plan_rows(tree, p, sites, limit):
         return None
     year = tree.birth_year(p)
     place = birth_place(p)
-    base = {'person': p['gramps_id'], 'name': (given + ' ' + sur).strip(), 'birth_year': year,
-            'death_known': tree.death_year(p) is not None}
+    base = {'person': p['gramps_id'], 'name': (given + ' ' + sur).strip(), 'given': given,
+            'surnames': surnames, 'birth_year': year, 'death_known': tree.death_year(p) is not None}
     if place:
         base['place'] = place
     out = []
@@ -148,25 +148,29 @@ def _fold(s):
     return nov.strip_accents(str(s or '')).lower()
 
 
-def _words(s):
-    return frozenset(w for w in _fold(s).split() if w)
-
-
 def _year_of(v):
     m = YEAR.search(str(v or ''))
     return int(m.group(1)) if m else None
 
 
-def name_verdict(person_name, hit_name):
-    """'strong', 'weak' or 'different': how the hit's name stands against the person's. Strong needs at least
-    two words in the hit, the given name (the first word) and one surname word of the person, the rule of
-    gwt-fulltext for a parent hint. A hit that shares some word but falls short of that is weak: it never
-    rises to same. A one-word hit is weak at best, whatever the year says."""
-    pw, hw = _words(person_name), _words(hit_name)
+def _name_words(s):
+    """The folded words of a name worth comparing: no particle and no one-letter word, so a shared
+    'de la' never makes two different people match."""
+    return set(w for w in _fold(s).split() if len(w) >= 2 and w not in PARTICLES)
+
+
+def name_verdict(person, hit_name):
+    """'strong', 'weak' or 'different': how the hit's name stands against the person's. Strong needs at
+    least two comparable words in the hit, the given name (its first word) and one of the real surnames
+    the plan row carries from the tree; a particle, a one-letter word or a second given name never
+    counts as a surname. A hit that shares some word but falls short of that is weak: it never rises
+    to same, whatever the year says."""
+    pw, hw = _name_words(person.get('name')), _name_words(hit_name)
     if not pw or not hw or pw.isdisjoint(hw):
         return 'different'
-    parts = _fold(person_name).split()
-    given, surnames = parts[0], set(parts[1:])
+    gparts = _fold(person.get('given')).split()
+    given = gparts[0] if gparts else ''
+    surnames = _name_words(' '.join(str(w) for w in person.get('surnames') or []))
     if len(hw) >= 2 and given in hw and surnames & hw:
         return 'strong'
     return 'weak'
@@ -177,7 +181,7 @@ def hit_verdict(person, hit):
     strong name, a birth year off by at most YEAR_SLACK on both sides, and places that do not contradict (a
     place on both sides that neither contains the other turns a same into a doubtful). A weak name, a missing
     year or a wider gap is doubtful; a name with no word in common is a different person."""
-    nv = name_verdict(person.get('name'), hit.get('name'))
+    nv = name_verdict(person, hit.get('name'))
     if nv == 'different':
         return 'different'
     py, hy = person.get('birth_year'), _year_of(hit.get('birth_year'))
@@ -246,6 +250,10 @@ def cmd_verdict(a):
             if not line.strip():
                 continue
             row = json.loads(line)
+            if 'given' not in row or 'surnames' not in row:
+                print('gwt-trees: ' + a.plan + ' has no given/surnames fields: print the plan again with this version',
+                      file=sys.stderr)
+                return 2
             pid = row.get('person')
             if pid and pid not in persons:
                 persons[pid] = row
