@@ -41,7 +41,7 @@ class Verdicts(unittest.TestCase):
         self.assertEqual(r['verdict'], 'possible')
 
     def test_other_parents_is_conflict(self):
-        r = g.judge(tree(), {'name': 'Ana Fota', 'father': 'Juan Pons', 'mother': 'Eva Soto'})
+        r = g.judge(tree(), {'name': 'Ana Fota', 'father': 'Juan Pons', 'mother': 'Eva Cudo'})
         self.assertEqual(r['verdict'], 'conflict')
 
     def test_year_far_from_birth_is_conflict(self):
@@ -49,10 +49,10 @@ class Verdicts(unittest.TestCase):
         self.assertEqual(r['verdict'], 'conflict')
 
     def test_second_given_name_is_not_a_parent_conflict(self):
-        people = PEOPLE + [person('I6', 'Eva', 'Soto', 'h6'), person('I7', 'Joan Pere', 'Pons', 'h7'),
+        people = PEOPLE + [person('I6', 'Eva', 'Cudo', 'h6'), person('I7', 'Joan Pere', 'Pons', 'h7'),
                            person('I8', 'Nina', 'Pons', 'h8')]
         fams = FAMS + [{'handle': 'f2', 'father_handle': 'h7', 'mother_handle': 'h6', 'child_ref_list': [{'ref': 'h8'}]}]
-        r = g.judge(g.Tree(people, fams, CITS), {'name': 'Nina Pons', 'father': 'Pere Pons', 'mother': 'Eva Soto'})
+        r = g.judge(g.Tree(people, fams, CITS), {'name': 'Nina Pons', 'father': 'Pere Pons', 'mother': 'Eva Cudo'})
         self.assertEqual(r['verdict'], 'present')
 
     def test_death_year_comes_from_events_when_the_person_has_no_summary(self):
@@ -124,7 +124,7 @@ class Persons(unittest.TestCase):
 
     def test_doubtful_for_a_possible_and_for_a_conflict(self):
         self.assertEqual(g.judge_person(tree(), self.row('Luis Fota', '', 'Pedro Fota'))['answer'], 'doubtful')
-        r = g.judge_person(tree(), self.row('Ana Fota', '1850', 'Juan Pons', 'Eva Soto'))
+        r = g.judge_person(tree(), self.row('Ana Fota', '1850', 'Juan Pons', 'Eva Cudo'))
         self.assertEqual((r['answer'], r['verdict']), ('doubtful', 'conflict'))
 
     def test_a_person_without_a_name_is_doubtful_never_new(self):
