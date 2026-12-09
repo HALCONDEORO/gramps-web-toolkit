@@ -122,6 +122,8 @@ def unlocked(tree, sosa, n, names_from):
     because the person has no events at all (a person with any event, a private one included, keeps the rule of the
     tree): the ring is names_from or more and the nearest person below on the line with a birth year was born before
     1900, so nobody on that line above can be alive."""
+    if tree.people[sosa[n]].get('private'):
+        return False
     if n.bit_length() - 1 < names_from or tree.people[sosa[n]].get('event_ref_list'):
         return False
     m = n // 2
