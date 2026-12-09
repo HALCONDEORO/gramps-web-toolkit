@@ -1,0 +1,1 @@
+`gwt-read familysearch search` acepta ahora --collection-name "Titulo": fija la coleccion por su nombre (exacto, o el unico titulo que lleva esa frase como palabras enteras, ver `collections`) y la busqueda avisa de los anos de tu rango que la coleccion no cubre, antes de pedir nada. --collection y --collection-name se excluyen.
