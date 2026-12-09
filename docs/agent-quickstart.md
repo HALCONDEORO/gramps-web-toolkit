@@ -15,7 +15,7 @@ Each tool is one Python file that finds its neighbours by its own path, so it ru
 
 ## 2. Get a tree dump
 
-Every question below reads a `gwt-check dump` file (JSON, gzipped or not). The tree server publishes an hourly dump without living people (`tree-sin-vivos`, living people hidden) at an agreed path. Any other dump may contain them: the tools do not describe living people, so do not use such a dump to look them up. A dump goes stale in hours: `gwt-who` prints its date and warns when it is more than 24 hours old. Ask for a new one rather than working from an old copy. Do not copy a dump into a repository or a shared place.
+Every question below reads a `gwt-check dump` file (JSON, gzipped or not). Ask for the dump without living people (`tree-sin-vivos`, living people hidden). The tree server makes it in batches, not on a fixed schedule. Any other dump may contain living people: the tools do not describe them, so do not use such a dump to look them up. A dump goes stale in hours: `gwt-who` prints its date and warns when it is more than 24 hours old. Ask for a new one rather than working from an old copy. Do not copy a dump into a repository or a shared place.
 
 ## 3. The question you ask most: is this person already there?
 
