@@ -12,7 +12,7 @@ Every row is an indicio, not a fact: a child's place says where the parent lived
 place says where the other half came from, and only a brother or sister's place says much about the birthplace.
 Exit 0 when at least one place is printed, 1 when none, 2 on bad input."""
 import argparse, json, sys
-from gwt_siblings import Tree, direct_ancestors, fold, load_dump, year_of
+from gwt_siblings import Tree, direct_ancestors, fold, load_dump
 
 BIRTHS = ('Birth', 'Baptism', 'Christening')
 SOURCES = ('hijo', 'conyuge', 'hermano')
@@ -61,38 +61,16 @@ def support(tree, places, pid):
 
 
 OLD_GEN = 6  # a direct this deep was born centuries ago: nobody is alive
-OLD_KIN_YEAR = 1850  # kin dated before this year make a person with no events long dead
-
-
-def kin_years(tree, person):
-    """Every event year reachable from a person walking parents and children, each person read once."""
-    years, seen, todo = [], set(), [person['handle']]
-    while todo:
-        h = todo.pop()
-        if h in seen:
-            continue
-        seen.add(h)
-        p = tree.people.get(h) or tree.people.get(tree.by_handle.get(h) or '')  # ids and handles both walk
-        if p is None:
-            continue
-        years += [y for y in (year_of(tree.events.get(r.get('ref')) or {}) for r in p.get('event_ref_list', [])) if y]
-        for fh in p.get('parent_family_list', []):
-            f = tree.families.get(fh) or {}
-            todo += [f[k] for k in ('father_handle', 'mother_handle') if f.get(k)]
-        for fh in p.get('family_list', []):
-            todo += [c.get('ref') for c in (tree.families.get(fh) or {}).get('child_ref_list', []) if c.get('ref')]
-    return years
 
 
 def old_direct(tree, person, gen):
-    """A direct with no events of its own (and never a private one) at generation OLD_GEN or deeper, or whose
-    parents, children or their kin are dated before OLD_KIN_YEAR, is long dead: living() keeps it out only by
-    doubt, so the puntas without a single event still get their hint."""
+    """A direct with no events of its own (and never a private one) at generation OLD_GEN or deeper is long
+    dead: living() keeps it out only by doubt, so the puntas without a single event still get their hint. No
+    date test: a year found along the family can belong to an ancestor of a living redacted person, so only
+    the depth unholds, never a date."""
     if person.get('private') or person.get('event_ref_list'):
         return False
-    if gen is not None and gen >= OLD_GEN:
-        return True
-    return any(y < OLD_KIN_YEAR for y in kin_years(tree, person))
+    return gen is not None and gen >= OLD_GEN
 
 
 def rows_for(tree, places, root, max_gen):
