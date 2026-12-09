@@ -123,7 +123,7 @@ def known_mark(name, known):
     return 'si' if fold(name) in {fold(k) for k in known} else 'no'
 
 
-VERBS = re.compile(r"(bautizad[oa]|vecin[oa]|naturales?|nacid[oa]|oriund[oa])")
+VERBS = re.compile(r"(bautizad[oa]|vecin[oa]|natural(?:es)?|nacid[oa]|oriund[oa])")
 
 
 def phrase_kind(text, name):
