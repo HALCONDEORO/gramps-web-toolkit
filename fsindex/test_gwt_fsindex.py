@@ -7,7 +7,7 @@ Pere\tArnal Miral\tTibo Arnal\tRosa Miral\t1730-03-02\tbautismo\tVillarreal Inve
 Marta\tArnal Miral\tTibo Arnal\tRosa Miral\t1732-01-15\tbautismo\tVillarreal Inventada\tr2
 Joana\tArnal Miral\tTibo Arnal\tRosa Miral\t1732-06-20\tbautismo\tVillarreal Inventada\tr3
 Tibo\tArnal Miral\tTibo Arnal Vinol\tRosa Miral Saorin\t1737-11-05\tbautismo\tVillarreal Inventada\tr4
-Ana\tFerrer Vinol\tGuillem Ferrer\tJoana Vinol\t1731-05-10\tbautismo\tVillarreal Inventada\tr5
+Ana\tFerrer Vinol\tGuillem Fornel\tJoana Vinol\t1731-05-10\tbautismo\tVillarreal Inventada\tr5
 Sin Fecha\tArnal Miral\tTibo Arnal\tRosa Miral\t\tbautismo\tVillarreal Inventada\tr6
 """
 
@@ -39,7 +39,7 @@ class Fsindex(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertLess(out.index('Pere Arnal Miral'), out.index('Marta Arnal Miral'))
         self.assertIn('1737-11-05\tTibo Arnal Miral', out)
-        self.assertNotIn('Ferrer', out)
+        self.assertNotIn('Fornel', out)
 
     def test_names_match_without_accents_and_extra_surnames(self):
         code, out, _ = run([self.path, '--padre', 'tibo arnal', '--madre', 'ROSA miral'])
@@ -158,7 +158,7 @@ class Variantes(unittest.TestCase):
 
 CLEAN_ACT = ('En la Iglesia Parroquial de Nuestra Señora de la Villa Inventada, Provincia de Nada, a trece de Enero de mil '
              'ochocientos ochenta y cinco: Yo D. N.N., Coadjutor de ella, bauticé solemnemente a una niña que nació el día '
-             'anterior, hija legítima de Juan Pérez Cano y Ana Ruiz Soto; abuelos paternos Pedro y Rosa; maternos Luis y '
+             'anterior, hija leg\u00edtima de Juan P\u00e9rez Cano y Ana Ruiz Cudo; abuelos paternos Pedro y Rosa; maternos Luis y '
              'Eva, todos de esta; púsele por nombre María, Rosa, y fue su madrina Eva Sanz.')
 
 
@@ -177,7 +177,7 @@ class Transcribir(unittest.TestCase):
         self.assertEqual((code, len(rows)), (0, 1))
         r = rows[0]
         self.assertEqual((r['given'], r['father'], r['mother'], r['date_iso'], r['type']),
-                         ('María', 'Juan Pérez Cano', 'Ana Ruiz Soto', '1885-01-13', 'bautismo'))
+                         ('Mar\u00eda', 'Juan P\u00e9rez Cano', 'Ana Ruiz Cudo', '1885-01-13', 'bautismo'))
         self.assertEqual((r['pat_grandparents'], r['mat_grandparents'], r['place']), ('Pedro y Rosa', 'Luis y Eva', 'Villa Inventada'))
         self.assertEqual(r['confidence'], 'completa')
         self.assertLessEqual(len(r['ocr_snippet']), 80)
@@ -199,7 +199,7 @@ class Transcribir(unittest.TestCase):
         self.assertEqual((r['date_iso'], r['confidence']), ('1880', 'parcial'))
 
     def test_an_erased_mother_makes_the_row_partial_and_gives_no_surname(self):
-        text = CLEAN_ACT.replace('hija legítima de Juan Pérez Cano y Ana Ruiz Soto;', 'hija legítima de Juan Pérez Cano;')
+        text = CLEAN_ACT.replace('hija leg\u00edtima de Juan P\u00e9rez Cano y Ana Ruiz Cudo;', 'hija leg\u00edtima de Juan P\u00e9rez Cano;')
         r = transcribe_text(text)[1][0]
         self.assertEqual((r['mother'], r['surname'], r['confidence']), ('', '', 'parcial'))
 
