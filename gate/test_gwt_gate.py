@@ -55,6 +55,38 @@ class GateTest(unittest.TestCase):
             g.hit('a', 'again')
         self.assertEqual(g.status()['gap_s'], 60)  # never above the ceiling
 
+    def paused_for(self, g):
+        return g.status()['paused_for_s']
+
+    def test_a_retry_after_longer_than_the_pause_lengthens_it(self):
+        g = self.gate(start=10, pause=1200)
+        g.hit('a', 'HTTP 429', retry_after='7200')
+        self.assertEqual(self.paused_for(g), 7200)
+        self.assertIn('HIT a HTTP 429 -> pause 120 min (Retry-After), gap=30s', self.calls())
+
+    def test_a_retry_after_shorter_or_unreadable_never_shortens_the_pause(self):
+        for value in ('30', '0', 'soon', '-5', '', None, 60):
+            g = self.gate(start=10, pause=1200)
+            g.hit('a', 'HTTP 429', retry_after=value)
+            self.assertEqual(self.paused_for(g), 1200, repr(value))
+            self.clock.t += 5000
+
+    def test_a_retry_after_is_capped_at_a_day(self):
+        g = self.gate(start=10, pause=1200)
+        g.hit('a', 'HTTP 429', retry_after='99999999')
+        self.assertEqual(self.paused_for(g), 24 * 3600)
+
+    def test_a_retry_after_date_is_measured_against_the_servers_own_clock(self):
+        g = self.gate(start=10, pause=1200)
+        # the site's clock says 10:00:00 and asks for 12:00:00: two hours, whatever this machine thinks
+        g.hit('a', 'HTTP 429', retry_after='Wed, 09 Dec 2026 12:00:00 GMT', server_date='Wed, 09 Dec 2026 10:00:00 GMT')
+        self.assertEqual(self.paused_for(g), 7200)
+
+    def test_a_hit_with_a_retry_after_still_triples_the_gap(self):
+        g = self.gate(start=10, pause=1200)
+        g.hit('a', 'HTTP 429', retry_after='7200')
+        self.assertEqual(g.status()['gap_s'], 30)
+
     def test_the_gap_shrinks_after_a_quiet_spell_down_to_the_floor(self):
         g = self.gate(start=10.0, floor=8.0, step_after=3600)
         g.wait('a')
