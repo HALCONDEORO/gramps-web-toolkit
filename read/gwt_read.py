@@ -708,11 +708,9 @@ def _image_on_403(a, R, image_ark):
         if control and control != image_ark:
             try:
                 R.get(image_url(control), page=is_dzi, refresh=True)
-            except gwt_reader.Stop as e:
-                if e.verdict == 'blocked':
-                    raise           # the control's own 403 has blocked the gate already: that is the block
-                return None
-            except Paused:
+            except (gwt_reader.Stop, Paused) as e:
+                if isinstance(e, gwt_reader.Stop) and e.verdict == 'blocked':
+                    raise       # the control's own 403 has blocked the gate already: that is the block
                 return None
             return 'restricted'
         return None
@@ -768,6 +766,8 @@ def cmd_record(a, R):
     with open(base + '.json', encoding='utf-8') as fh:
         doc = json.load(fh).get('json') or {}
     image_ark = image_ark_of(doc)
+    persons = gwt_rank.gedcomx_persons(doc)
+    path = write_record_persons(base, persons, image_ark, 'unchecked')    # the record is read: its rows survive a blocked probe
     state = 'unchecked'
     if probe and image_ark:
         try:
@@ -775,11 +775,11 @@ def cmd_record(a, R):
             state = 'open'
         except gwt_reader.Restricted:
             state = 'restricted'
+        write_record_persons(base, persons, image_ark, state)
         out(f'image\t{state}\t{image_ark}')
     elif probe:
         err(f'{key}: the record names no image ark; nothing to probe')
-    persons = gwt_rank.gedcomx_persons(doc)
-    out(f'record-persons\t{write_record_persons(base, persons, image_ark, state)}')
+    out(f'record-persons\t{path}')
     return code
 
 
