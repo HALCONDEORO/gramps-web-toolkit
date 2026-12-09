@@ -244,3 +244,11 @@ def test_the_header_says_so_when_another_candidate_is_ya_consta(dump, capsys):
     code, out = who(dump, capsys, '--given', 'Elena', '--surname', 'Soler', '--year', '1870', '--father', 'Mateo Garcia')
     assert 'HOMONIMO\tI22' in out and 'YA CONSTA\tI23' in out
     assert out.splitlines()[1] == 'VEREDICTO: HOMONIMO (hay otro candidato YA CONSTA: I23)'
+
+
+def test_json_keeps_the_verdict_clean_and_lists_the_other_ya_consta(dump, capsys):
+    code, out = who(dump, capsys, '--given', 'Elena', '--surname', 'Soler', '--year', '1870', '--father', 'Mateo Garcia', '--json')
+    data = json.loads(out)
+    assert data['verdict'] == 'HOMONIMO' and data['also_ya_consta'] == ['I23']
+    code, out = who(dump, capsys, '--given', 'Juan', '--surname', 'Tevar', '--year', '1855', '--json')
+    assert json.loads(out)['also_ya_consta'] == []
