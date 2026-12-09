@@ -157,12 +157,28 @@ def _year_of(v):
     return int(m.group(1)) if m else None
 
 
+def name_verdict(person_name, hit_name):
+    """'strong', 'weak' or 'different': how the hit's name stands against the person's. Strong needs at least
+    two words in the hit, the given name (the first word) and one surname word of the person, the rule of
+    gwt-fulltext for a parent hint. A hit that shares some word but falls short of that is weak: it never
+    rises to same. A one-word hit is weak at best, whatever the year says."""
+    pw, hw = _words(person_name), _words(hit_name)
+    if not pw or not hw or pw.isdisjoint(hw):
+        return 'different'
+    parts = _fold(person_name).split()
+    given, surnames = parts[0], set(parts[1:])
+    if len(hw) >= 2 and given in hw and surnames & hw:
+        return 'strong'
+    return 'weak'
+
+
 def hit_verdict(person, hit):
-    """'same', 'doubtful' or 'different' for one hit against the person the plan row describes. Names agree
-    when one's words hold the other's (a second given name is no disagreement); the birth year may be off by
-    at most YEAR_SLACK; a place on both sides that neither contains the other turns a same into a doubtful."""
-    pw, hw = _words(person.get('name')), _words(hit.get('name'))
-    if not pw or not hw or not (pw <= hw or hw <= pw):
+    """'same', 'doubtful' or 'different' for one hit against the person the plan row describes. Same needs a
+    strong name, a birth year off by at most YEAR_SLACK on both sides, and places that do not contradict (a
+    place on both sides that neither contains the other turns a same into a doubtful). A weak name, a missing
+    year or a wider gap is doubtful; a name with no word in common is a different person."""
+    nv = name_verdict(person.get('name'), hit.get('name'))
+    if nv == 'different':
         return 'different'
     py, hy = person.get('birth_year'), _year_of(hit.get('birth_year'))
     if py is None or hy is None or abs(py - hy) > YEAR_SLACK:
@@ -170,7 +186,15 @@ def hit_verdict(person, hit):
     pp, hp = _fold(person.get('place')), _fold(hit.get('place'))
     if pp and hp and pp not in hp and hp not in pp:
         return 'doubtful'
-    return 'same'
+    return 'same' if nv == 'strong' else 'doubtful'
+
+
+def _living(v):
+    """True only for the values the WikiTree API uses for a living profile: 1, True, '1' or 'true'. A 0, a
+    '0' or a missing key is not living: a string '0' must never drop a profile."""
+    if isinstance(v, str):
+        return v.strip().lower() in ('1', 'true')
+    return v is True or v == 1
 
 
 def read_hits(path):
@@ -202,7 +226,7 @@ def read_wikitree(path):
         raise ValueError(path + ': not a saved searchPerson response (no matches list)')
     out = []
     for m in matches:
-        if m.get('IsLiving'):
+        if _living(m.get('IsLiving')):
             continue
         name = ' '.join(x for x in (m.get('FirstName', ''), m.get('LastNameAtBirth', '')) if x)
         out.append({'person': person, 'site': 'wikitree', 'name': name,
@@ -212,6 +236,9 @@ def read_wikitree(path):
 
 
 def cmd_verdict(a):
+    if not a.hits and not a.wikitree:
+        print('gwt-trees: nothing to judge: pass --hits or --wikitree (an empty answer says nobody searched)', file=sys.stderr)
+        return 2
     persons = {}
     order = []
     with open(a.plan, encoding='utf-8') as f:
