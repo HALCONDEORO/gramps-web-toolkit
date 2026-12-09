@@ -26,7 +26,7 @@ def strip_accents(s):
 
 
 def name_key(s):
-    """Fold case, accents, spacing and the usual old-register spelling swaps (Corvelan/Corbelan, La Roca/Laroca)."""
+    """Fold case, accents, spacing and the usual old-register spelling swaps (Corvelan/Corbelan, La Fota/Lafota)."""
     s = strip_accents(str(s or '')).lower()
     s = re.sub(r'[^a-z ]', ' ', s)
     s = re.sub(r'\b(de|del|la|las|los|y)\b', lambda m: m.group(0) if m.group(0) == 'la' else '', s)
