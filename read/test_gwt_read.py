@@ -1129,6 +1129,8 @@ class RecordPersons(Base):
                           'https://www.familysearch.org/service/records/storage/deepzoomcloud/dz/v1/'
                           '3:1:939K-2GST-6W/image.xml'])
         self.assertNotIn('record-persons', lines)
+        tsv = open(os.path.join(self.out, 'fs-record-1-1-QZZ1-AAA.record-persons.tsv'), encoding='utf-8').read()
+        self.assertIn('mother\tRosa Quirell\t\t\t3:1:939K-2GST-6W\tunchecked', tsv)
 
     def test_a_probe_403_whose_control_answers_is_a_restricted_image(self):
         gate = DenyGate()
