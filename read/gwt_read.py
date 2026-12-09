@@ -1316,11 +1316,17 @@ def _fs_build(_src, a, urlopen, gate):
     if isinstance(lock, int):
         return lock
 
+    current = [token]      # the token the last request carried: a renewal is retried once per run
+
     def reauth():
         """A fresh fetcher when the token file was renewed under this run (the same strict re-read as at
-        the start: mode 600, one line), else None. The same token again is no renewal: no retry."""
+        the start: mode 600, one line), else None. Compared with the token last sent, so a 401 on a later
+        page reads the same renewed file and stops: one retry per run, never one per page."""
         fresh, _ = token_from_file(tfile)
-        return fs_fetcher(fresh, a.user_agent, urlopen) if fresh and fresh != token else None
+        if not fresh or fresh == current[0]:
+            return None
+        current[0] = fresh
+        return fs_fetcher(fresh, a.user_agent, urlopen)
 
     R = gwt_reader.Reader(cache, gate, a.lane, fs_fetcher(token, a.user_agent, urlopen), log=err,
                           account=a.account, session=tfile, reauth=reauth)
