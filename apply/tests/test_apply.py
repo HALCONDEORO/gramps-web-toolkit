@@ -5229,3 +5229,22 @@ def test_progress_goes_to_stderr_one_flushed_line_per_op_and_stdout_is_unchanged
     assert [l.split()[2] for l in lines] == [op["key"] for op in ops]
     assert Spy.flushes >= len(ops), "every progress line is flushed when written"
     assert "progress " not in capsys.readouterr().out
+
+
+def test_a_closed_stderr_never_stops_a_run_that_is_writing(fake, scan, tmp_path, env, monkeypatch, capsys):
+    import sys
+    changes = tmp_path / "changes.jsonl"
+    ops = full_list(scan)
+    changes.write_text("\n".join(json.dumps(op) for op in ops))
+
+    class Dead:
+        def write(self, text):
+            raise BrokenPipeError("stderr is gone")
+
+        def flush(self):
+            raise BrokenPipeError("stderr is gone")
+
+    monkeypatch.setattr(sys, "stderr", Dead())
+    assert main([str(changes), "--apply"]) == 0
+    assert f"{len(ops)} done" in capsys.readouterr().out
+    assert fake.store["people"][stable_handle("p-john")]["primary_name"]["first_name"] == "John"
