@@ -15,16 +15,16 @@ Each tool is one Python file that finds its neighbours by its own path, so it ru
 
 ## 2. Get a tree dump
 
-Every question below reads a `gwt-check dump` file (JSON, gzipped or not). The tree server leaves a fresh one at an agreed path, with the living people left out. A dump goes stale in hours: `gwt-who` prints its date and warns when it is more than 24 hours old. Ask for a new one rather than working from an old copy. Do not copy a dump into a repository or a shared place.
+Every question below reads a `gwt-check dump` file (JSON, gzipped or not). The tree server publishes an hourly dump without living people (`tree-sin-vivos`, living people hidden) at an agreed path. Any other dump may contain them: the tools do not describe living people, so do not use such a dump to look them up. A dump goes stale in hours: `gwt-who` prints its date and warns when it is more than 24 hours old. Ask for a new one rather than working from an old copy. Do not copy a dump into a repository or a shared place.
 
 ## 3. The question you ask most: is this person already there?
 
 ```bash
-gwt-acts who --dump tree.json.gz --given "Antonio" --surname Tevar --year 1847 \
-    --father "Pedro Tevar" --mother "Dolores Carrillo" --grandparents "Luis Tebar; Rosa Abellan"
+gwt-acts who --dump tree.json.gz --given "Isabel" --surname Zamora --year 1850 \
+    --father "Hugo Zamora" --mother "Ines Pardo" --grandparents "Mateo Zamora; Clara Nieto"
 ```
 
-The first lines are the verdict: `YA CONSTA`, `POSIBLE DUPLICADO`, `HOMONIMO` or `NUEVO`. Under it come the parents, partner, children and grandparents of each candidate, the families that have the declared parents, and whether each declared grandparent matches. Surnames match by sound and by variant (Abellan, Avellan and Abella; Jara and Xara; Tebar, Tevar and Tovar), and a given name matches when any of its words matches. Read the whole block, not only the first word: a `HOMONIMO` header can say another candidate is `YA CONSTA`. Details: [gwt-acts](acts.md#one-question-to-the-tree-gwt-who).
+The first lines are the verdict: `YA CONSTA`, `POSIBLE DUPLICADO`, `HOMONIMO` or `NUEVO`. Under it come the parents, partner, children and grandparents of each candidate, the families that have the declared parents, and whether each declared grandparent matches. Surnames match by sound and by variant (Abellan, Avellan and Abella; Jara and Xara; Vidal and Bidal), and a given name matches when any of its words matches. Read the whole block, not only the first word: a `HOMONIMO` header can say another candidate is `YA CONSTA`. Details: [gwt-acts](acts.md#one-question-to-the-tree-gwt-who).
 
 Run it from the checkout as `python3 acts/gwt_who.py --dump ...` if the command is not installed.
 
