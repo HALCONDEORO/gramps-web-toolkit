@@ -1,4 +1,4 @@
-# gwt-trees: plan per-person searches on the big shared trees, offline
+# gwt-trees: plan per-person searches on the big shared trees, and judge the results, offline
 
 Someone else may already have your person: another Geneanet tree, a WikiTree profile, a MyHeritage tree, the FamilySearch family tree. `gwt-trees` prepares those searches, one JSON line per person, site and surname variant. It never opens a site: a person, or an agent a person directs at a person's pace, opens each address or types each query, and the pages it saves come back to the toolkit (`gwt-geneanet compare`, `gwt-mh`, ...).
 
@@ -25,3 +25,26 @@ What a row carries for the search depends on the site:
 - **familysearch**: `query` and a `note`, no address. The family tree is searched by hand: its robots.txt keeps `/tree/` away from robots (see [External endpoints tried](endpoints.md)), so the search runs in the signed-in tree search, at a person's pace. For the records side of the same person, `gwt-read familysearch search --person` already keeps the crossing (see [gwt-read](read.md)).
 
 The dump holds real people: keep it, and the rows, outside the repository.
+
+## verdict
+
+```
+gwt-trees verdict --plan plan.jsonl [--hits hits.jsonl] [--wikitree I1-brin.json ...]
+```
+
+Once the searches are done, `verdict` judges what they found, one JSON line per person of the plan, in plan order: `consta` (another tree has the person), `dudoso` (only possible matches, to review by hand) or `nuevo` (no hit in the sites searched; the person is still ours alone there). The counts go to the error output.
+
+The hits come in two shapes:
+
+- `--hits`: a JSONL file with one hit per line: `person`, `site` and `name`, and optionally `birth_year`, `place` and `url`. A line without `person` or `name` exits 2. A hit for a person that is not in the plan exits 2 (a typo, most likely).
+- `--wikitree`: saved `searchPerson` responses, each file named `<person>-<variant>.json` so the hit knows who was searched (a name that does not split that way exits 2, and so does a file that is not a saved response). Every match becomes a hit (`FirstName` + `LastNameAtBirth`, the year of `BirthDate`, `BirthLocation`, the profile address); a match marked `IsLiving` is dropped before any matching, never judged.
+
+For the other sites the pages saved by hand are read by a person or an agent and written into the `--hits` file; the same reader judges Geneanet pages with [gwt-geneanet compare](geneanet.md) first when the rows help.
+
+How a hit is judged against the plan row of its person:
+
+- **same**: the names agree (the words of one hold the words of the other, accents and case aside: a second given name is no disagreement), the birth years differ by at most 2, and the places do not contradict (when both have one, one holds the other).
+- **doubtful**: the names agree but the year is missing or off by more, or the places contradict.
+- anything else is a different person and counts for nothing.
+
+A person with one same hit is `consta` (the `same` list carries its addresses); with only doubtful hits, `dudoso` (the `doubtful` list carries them); with none, `nuevo`.
