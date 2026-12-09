@@ -62,7 +62,7 @@ reports conflicts; it does not authenticate a document or apply a correction.
 
 `gwt-acts who --dump DUMP --given "Isabel" --surname Tevar --year 1850 [--place P] [--father "Pedro Tevar"] [--mother "Ana Lopez"] [--grandparents "Luis Tebar; Rosa Abellan"] [--json]` (also installed as `gwt-who`) asks the question a search agent has after reading an act: is this person already in the tree, is it a namesake, and do the parents and grandparents fit? It reads a `gwt-check dump` file (JSON, gzipped or not), writes nothing and never uses the network.
 
-The first lines give the date of the dump and the verdict of the best candidate. If the dump is more than 24 hours old it warns you to ask for a new one, because people added since do not appear.
+The first lines give the date of the dump and the verdict of the best-scored candidate. A declared parent matches when the first word of the name is any of the given names in the tree (Maria or Jose left out, or in another order) and a surname agrees. If the dump is more than 24 hours old it warns you to ask for a new one, because people added since do not appear.
 
 | Verdict | Meaning |
 | --- | --- |
@@ -73,4 +73,4 @@ The first lines give the date of the dump and the verdict of the best candidate.
 
 Each candidate is followed by its parents, partner, children and grandparents with their years. Each declared grandparent is marked as matching or not matching a grandparent of the candidate. Each declared parent is looked up in the tree with his or her own parents, and every family of the tree with those parents is listed with its children, so the same child under another year shows up.
 
-A surname also matches by sound and by common spelling variants (Abellan, Avellan and Abella; Jara and Xara; Tebar, Tevar and Tovar). A match that rests only on a variant scores one point less and says `variante`. The check is loose on purpose: it says "look", not "same person". Possibly living people are never described, only `ID (posiblemente vivo)`. Exit 0 when a candidate is found, 1 for `NUEVO`, 2 when the dump cannot be read.
+A surname also matches by sound and by common spelling variants (Abellan, Avellan and Abella; Jara and Xara; Tebar, Tevar and Tovar). A match that rests only on a variant scores one point less and says `variante`. The check is loose on purpose: it says "look", not "same person". Possibly living people are never described, only `ID (posiblemente vivo)`. The living check is the one of `gwt-consulta` and `gwt-siblings` (events, privacy flag, birth year); it is not verified against any record, so a candidate shown only as an ID can still carry the verdict `YA CONSTA`. A dump with no readable `dumped_at` (or `taken`) prints `sello ilegible` and a warning instead of a date, and a dump without events is refused with exit 2. Exit 0 when a candidate is found, 1 for `NUEVO`, 2 when the dump cannot be read.
