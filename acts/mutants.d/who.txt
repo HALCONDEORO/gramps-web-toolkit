@@ -24,4 +24,5 @@ gwt_who.py |     best = verdicts[0] if verdicts else 'NUEVO'  # the verdict of t
 gwt_who.py |     if age is None: |     if False: | an unreadable stamp is said, not guessed from the file date
 gwt_who.py |         if not objs.get('events'): |         if False: | a dump without events is refused with a clear message
 gwt_who.py |     stamp = (dump_meta or {}).get('taken') or (dump_meta or {}).get('dumped_at') |     stamp = (dump_meta or {}).get('dumped_at') | a dump stamped taken is read too
-gwt_who.py |     if best != 'YA CONSTA' and others: |     if False: | a header never hides a candidate that is already in the tree
+gwt_who.py |     also = others if best != 'YA CONSTA' else [] |     also = [] | a header never hides a candidate that is already in the tree
+gwt_who.py |     also = others if best != 'YA CONSTA' else [] |     also = others | the best candidate is not listed as another YA CONSTA
