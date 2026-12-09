@@ -1,0 +1,8 @@
+gwt_trees.py |     if not pw or not hw or not (pw <= hw or hw <= pw): |     if not pw or not hw or not (pw <= hw and hw <= pw): | names must agree when one side's words hold the other's, not only on equal word sets
+gwt_trees.py |     if py is None or hy is None or abs(py - hy) > YEAR_SLACK: |     if py is None or hy is None or abs(py - hy) >= YEAR_SLACK: | a birth year off by exactly YEAR_SLACK still agrees
+gwt_trees.py |     if pp and hp and pp not in hp and hp not in pp: |     if pp and hp and pp in hp and hp not in pp: | contained places agree; only disjoint places downgrade
+gwt_trees.py |         verdict = 'consta' if same else ('dudoso' if doubtful else 'nuevo') |         verdict = 'dudoso' if same else ('dudoso' if doubtful else 'nuevo') | a person with a same hit is consta, not dudoso
+gwt_trees.py |         if pid not in persons: |         if pid in persons: | a hit for a person absent from the plan is an error, not the other way round
+gwt_trees.py |         if m.get('IsLiving'): |         if not m.get('IsLiving'): | a living WikiTree match is dropped before any matching
+gwt_trees.py |             if not isinstance(h, dict) or not h.get('person') or not h.get('name'): |             if not isinstance(h, dict) or not h.get('person'): | a hit without a name is not a hit
+gwt_trees.py |     if not person or not variant: |     if not person: | the WikiTree file name must carry the variant too, so the stem alone is not enough
