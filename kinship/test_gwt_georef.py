@@ -9,10 +9,12 @@ REGISTER = '\n'.join([
     'pueblo,provincia,parroquia,lat,lon,calidad,koha,nota',
     'Harlo,Nerid,San Harlo,38.00001,-1.00001,exacta,koha:111,calle mayor',
     'Harlo,Ostrel,Nuestra Harlo,38.00002,-1.00002,aproximada,,centro del pueblo',
-    'Quarvan,Vexa,Santa Quarvan,38.04545,-1.07866,exacta,,tejado',
-    'Ostrel,Vexa,Zorvel,38.06015,-1.04709,aproximada,koha:527536,centro',
+    'Quarvan,Vexa,Santa Quarvan,38.10001,-1.10001,exacta,,tejado',
+    'Ostrel,Vexa,Zorvel,38.10002,-1.10002,aproximada,koha:999999,centro',
     'Brex,Vexa,Beox,not-a-number,-1.0,exacta,,',
     'Lorbex,Vexa,Lorbex,999.0,-1.0,exacta,,',
+    'Xerla,Nerid,San Xerla,38.10003,-1.10003,exacta,koha:999998,',
+    'Xerla,Nerid,Xerla,38.10003,-1.10003,aproximada,,centro',
 ])
 
 
@@ -23,6 +25,7 @@ def dump():
         {'handle': 'pl-d', 'name': {'value': 'Delmor'}, 'lat': '37.1', 'long': '-1.2'},
         {'handle': 'pl-b', 'name': {'value': 'Brenta'}},
         {'handle': 'pl-z', 'name': {'value': 'Zorvel'}},
+        {'handle': 'pl-x', 'name': {'value': 'Xerla'}},
         {'handle': 'pl-e', 'name': {'value': ''}},
     ]
     return {'objects': {'people': [{'gramps_id': 'P000001', 'handle': 'hP'}], 'places': places}}
@@ -49,14 +52,15 @@ class Georef(unittest.TestCase):
     def test_proposals_come_out_ordered_and_only_from_the_register(self):
         code, rows = self.rows()
         self.assertEqual(code, 0)
-        self.assertEqual([r[0] for r in rows], ['Brenta', 'Harlo', 'Quarvan', 'Zorvel'])
-        self.assertEqual(rows[2], ['Quarvan', 'pl-q', '38.04545', '-1.07866', 'exacta', 'Quarvan', 'propuesta'])
-        self.assertEqual(rows[3], ['Zorvel', 'pl-z', '38.06015', '-1.04709', 'aproximada', 'koha:527536', 'propuesta'])
+        self.assertEqual([r[0] for r in rows], ['Brenta', 'Harlo', 'Quarvan', 'Xerla', 'Zorvel'])
+        self.assertEqual(rows[2], ['Quarvan', 'pl-q', '38.10001', '-1.10001', 'exacta', 'Quarvan', 'propuesta'])
+        self.assertEqual(rows[3], ['Xerla', 'pl-x', '38.10003', '-1.10003', 'aproximada', 'koha:999998', 'propuesta'])
+        self.assertEqual(rows[4], ['Zorvel', 'pl-z', '38.10002', '-1.10002', 'aproximada', 'koha:999999', 'propuesta'])
 
     def test_a_place_with_coordinates_or_no_name_is_not_listed(self):
         got = [r[0] for r in self.rows()[1]]
         self.assertNotIn('Delmor', got)
-        self.assertEqual(len(got), 4)
+        self.assertEqual(len(got), 5)
 
     def test_a_name_with_no_register_row_is_sin_pista(self):
         self.assertEqual(self.rows()[1][0], ['Brenta', 'pl-b', '', '', '', '', 'sin-pista'])
@@ -90,7 +94,7 @@ class Georef(unittest.TestCase):
         code, out, _ = self.cli('--json')
         doc = json.loads(out)
         self.assertTrue(doc['propuesta'])
-        self.assertEqual(len(doc['rows']), 4)
+        self.assertEqual(len(doc['rows']), 5)
 
 
 if __name__ == '__main__':
