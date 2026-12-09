@@ -1152,6 +1152,20 @@ class RecordPersons(Base):
                                   '--control-image-ark', '3:1:939K-2GST-OK'], net, gate)
         self.assertEqual((code, gate.blocks, len(gate.hits)), (gwt_reader.EXIT_WALL, [24], 1))
 
+    def test_a_probe_403_whose_control_fails_with_a_500_is_a_block(self):
+        gate = FakeGate()
+        net = FakeNet(gate, (200, json.dumps(IMG_RECORD).encode()), (403, b''), (500, b''))
+        code, _, _ = self.run_fs(['record', '1:1:QZZ1-AAA', '--probe-image',
+                                  '--control-image-ark', '3:1:939K-2GST-OK'], net, gate)
+        self.assertEqual((code, gate.blocks, len(gate.hits)), (gwt_reader.EXIT_WALL, [24], 1))
+
+    def test_a_probe_403_whose_control_meets_a_429_is_a_block(self):
+        gate = FakeGate()
+        net = FakeNet(gate, (200, json.dumps(IMG_RECORD).encode()), (403, b''), (429, b'slow down'))
+        code, _, _ = self.run_fs(['record', '1:1:QZZ1-AAA', '--probe-image',
+                                  '--control-image-ark', '3:1:939K-2GST-OK'], net, gate)
+        self.assertEqual((code, gate.blocks, len(gate.hits)), (gwt_reader.EXIT_WALL, [24], 2))   # the 429 is a hit and a pause; the image 403 is the second hit and the block
+
     def test_a_probe_answer_without_tilesize_is_not_a_descriptor(self):
         gate = FakeGate()
         net = FakeNet(gate, (200, json.dumps(IMG_RECORD).encode()), (200, b'<Image></Image>'))
