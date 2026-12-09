@@ -174,6 +174,17 @@ class Fuentes(unittest.TestCase):
         self.edit(f)
         self.assertEqual([r for r in self.rows()[1] if r[2] == 'I19'], [])
 
+    def test_a_marriage_shared_with_the_spouse_is_read_once(self):
+        def f(o):
+            o['citations'].append({'handle': 'c10s', 'page': 'velaciones: natural de Zorvel'})
+            o['events'].append({'handle': 'm10s', 'type': 'Marriage', 'date': {'year': 1785}, 'citation_list': ['c10s']})
+            for fam_ in o['families']:
+                if fam_['handle'] == 'fm':
+                    fam_['event_ref_list'] = [{'ref': 'm10s'}]
+        self.edit(f)
+        rows = [r for r in self.rows()[1] if r[4] == 'Zorvel' and r[2] in ('I10', 'I18')]
+        self.assertEqual(rows, [['I10', '1', 'I10', 'propio', 'Zorvel', 'cita', 'no', 'indicio']])
+
     def edit(self, fn):
         data = dump()
         fn(data['objects'])
