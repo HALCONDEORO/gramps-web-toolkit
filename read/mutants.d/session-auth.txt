@@ -1,0 +1,4 @@
+gwt_reader.py | if verdict == 'dead' and not retried and self.reauth is not None: | if verdict == 'dead' and retried and self.reauth is not None: | a renewed session file is retried once, on the first 401 of the run
+gwt_reader.py | if fresh is not None: | if fresh is None: | a renewal gives one retry with the new token
+gwt_reader.py | if self.account and self.session: | if self.account and False: | a 401 with a named account parks only that account's lanes, never a global dead
+gwt_read.py | return fs_fetcher(fresh, a.user_agent, urlopen) if fresh and fresh != token else None | return fs_fetcher(fresh, a.user_agent, urlopen) if fresh else None | the same token again is no renewal: no retry
