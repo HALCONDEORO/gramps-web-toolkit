@@ -118,3 +118,14 @@ def test_a_manifest_without_a_file_column_falls_back_to_the_folder(tmp_path):
     (tmp_path / "0000_view.jpg").write_bytes(b"\0" * 10)
     (tmp_path / "manifest.tsv").write_text("label\tsha256\nx\th\n", encoding="utf-8")
     assert [r["file"] for r in viewmap.rows(tmp_path, 0.55)] == ["0000_view.jpg"]
+
+
+def test_viewmap_never_builds_a_network_client(tmp_path, monkeypatch):
+    from gwt_fetch import cli, net
+
+    def boom(*a, **k):
+        raise AssertionError("viewmap must not create a network client")
+
+    monkeypatch.setattr(net, "Client", boom)
+    folder = _folder(tmp_path, [1000, 1000, 1000, 100])
+    assert cli.main(["viewmap", "--folder", str(folder)]) == 0
