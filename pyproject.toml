@@ -162,6 +162,7 @@ dev-mode-dirs = ["apply", "check", "fetch", "core", "ledger", "gate", "fscache",
 "kinship/gwt_targets.py" = "gwt_targets.py"
 "kinship/gwt_independent.py" = "gwt_independent.py"
 "kinship/gwt_negative.py" = "gwt_negative.py"
+"kinship/gwt_ventanas.py" = "gwt_ventanas.py"
 "kinship/gwt_consulta.py" = "gwt_consulta.py"
 "kinship/gwt_dupes.py" = "gwt_dupes.py"
 "books/gwt_books.py" = "gwt_books.py"
