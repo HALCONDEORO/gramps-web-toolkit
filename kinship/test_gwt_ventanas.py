@@ -171,7 +171,7 @@ class Attribution(unittest.TestCase):
         self.assertTrue(V.name_points_at('pedro velande', pedro))
         self.assertTrue(V.name_points_at('almarzo velande', pedro))
         self.assertFalse(V.name_points_at('antonin almarzo', pedro))
-        self.assertFalse(V.name_points_at('pedro velande soriano', pedro))
+        self.assertFalse(V.name_points_at('pedro velande tormano', pedro))
 
     def test_the_surname_is_a_whole_word(self):
         self.assertFalse(V.name_points_at('pepe tormano', who('Rosa', 'Torma')))
