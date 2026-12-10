@@ -260,7 +260,7 @@ gwt-mailcheck row --to archivo@example.org --subject "Solicitud de partida" --se
 
 ```sh
 gwt-mailcheck render ledger/mail-templates/parroquia-bautismo.txt --set persona="Ana Zorvalo" --set anio=1850 \
-  --set archivo="Parish of San Pedro" --set lugar="San Pedro" --set datos="parents Luis and Eva" --set firma="Marco"
+  --set archivo="Parish of San Pedro" --set lugar="San Pedro" --set datos="parents Luis and Eva" --set firma="Nerid Vexa"
 ```
 
 `check` compares the address (`Name <a@b.es>` and a list in To count) and the subject with `Re:`, `Fwd:`, case and accents ignored. A file it cannot read, or an empty `--to`, exits 2, never "nothing sent". `due` takes the date as `YYYY-MM-DD` or `DD/MM/YYYY` and lists rows whose `seguimiento` date has come and whose `respuesta` is empty, oldest first; a follow-up date it cannot read is named on stderr and left out. Run `check` before every send and record the send in your sent-mail sheet with its follow-up date. For letters, costs and `request due`, see Requests to archives above.
