@@ -126,3 +126,12 @@ gwt_tablon.py |         print(f'gwt-tablon: {path}: no board yet (apuntar adds r
 gwt_tablon.py |         if args.abiertos and row[3] == 'ocupado': |         if args.abiertos and row[3] != 'ocupado': | --abiertos skips the branches somebody holds
 gwt_tablon.py |     return (datetime.datetime.now(datetime.timezone.utc) - hora) > datetime.timedelta(minutes=minutos) |     return (datetime.datetime.now(datetime.timezone.utc) - hora) < datetime.timedelta(minutes=minutos) | only a busy row older than the limit is stale
 gwt_tablon.py |     if len(row) < 4 or row[3] != 'ocupado': |     if len(row) < 4 or row[3] == 'ocupado': | only a busy row can go stale
+gwt_ledger.py |     if not found: |     if False: | an unknown finding id is refused
+gwt_ledger.py |     if len(found) > 1: |     if False: | an ambiguous id prefix is refused
+gwt_ledger.py |     if estado == 'descartado' and not motivo: |     if False: | a descartado carries its reason on the row
+gwt_ledger.py |     if estado == 'confirmado' and not evidence: |     if False: | a confirmado carries its evidence on the row
+gwt_ledger.py |             if any(r['id'] == fid for r in findings): |             if False: | one finding is recorded once
+gwt_ledger.py |             if args.estado and cur.get('state') != args.estado: |             if False: | list --estado keeps only findings in that state
+gwt_ledger.py |             if args.sin_evidencia and any(s['evidence'] for s in states if s['id'] == r['id']): |             if False: | the verification queue keeps only findings with no evidence
+gwt_ledger.py |             if args.person and key(r['person_key']) != key(args.person): |             if False: | list --person keeps only that person
+gwt_ledger.py |             if not f.tell(): |             if False: | the header is written when the file is new
