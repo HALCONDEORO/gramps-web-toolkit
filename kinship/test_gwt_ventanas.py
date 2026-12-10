@@ -94,25 +94,33 @@ class Mentions(unittest.TestCase):
                          [('hijo de jean moreau', 40), ('marie moreau', 35)])
 
     def test_a_spouse_age_is_not_the_ancestors(self):
-        self.assertEqual(V.mentions('bautice a Maria hijo de Pedro Abellan casado con Rita Menarquez 30 anos'), [])
-        self.assertEqual(V.mentions('hijo de Pedro Abellan casado con Rita Quarvan 30 anos'), [])
+        self.assertEqual(V.mentions('bautice a Maria hijo de Pedro Almarzo casado con Rita Velande 30 anos'), [])
+        self.assertEqual(V.mentions('hijo de Pedro Almarzo casado con Rita Quarvan 30 anos'), [])
         self.assertEqual(V.mentions('esposo de Marie Moreau 35 ans'), [])
 
     def test_a_wife_label_drops_the_age(self):
-        self.assertEqual(V.mentions('padre Pedro Abellan mujer Rita Menarquez 30 anos'), [])
+        self.assertEqual(V.mentions('padre Pedro Almarzo mujer Rita Velande 30 anos'), [])
 
     def test_a_widow_age_stays_hers(self):
-        self.assertEqual(V.mentions('hijo de Rita Menarquez viuda de Pedro Abellan 50 anos'), [])
+        self.assertEqual(V.mentions('hijo de Rita Velande viuda de Pedro Almarzo 50 anos'), [])
 
     def test_a_grandfather_age_stays_his(self):
-        self.assertEqual(V.mentions('hijo de Pedro Abellan abuelos paternos Juan Abellan 70 anos'), [])
-        self.assertEqual(V.mentions('nieto de Juan Abellan 70 anos'), [])
+        self.assertEqual(V.mentions('hijo de Pedro Almarzo abuelos paternos Juan Almarzo 70 anos'), [])
+        self.assertEqual(V.mentions('nieto de Juan Almarzo 70 anos'), [])
         self.assertEqual(V.mentions('nieto de Harlo Quarvan 80 ans'), [])
-        self.assertEqual(V.mentions('hija de Pedro Abellan y Rosa Menarquez, nieta de Juan Abellan 70 anos'), [])
+        self.assertEqual(V.mentions('hija de Pedro Almarzo y Rosa Velande, nieta de Juan Almarzo 70 anos'), [])
+
+    def test_a_doubtful_digit_is_not_an_age(self):
+        self.assertEqual(V.mentions('agé de 5? ans'), [])
+        self.assertEqual([(m['name'], m['age']) for m in V.mentions('Julen Dorvay, 70 anos (margen: 76)')],
+                         [('julen dorvay', 70)])
+
+    def test_a_bare_relation_word_is_not_a_nameless_age(self):
+        self.assertEqual(V.mentions('Julen Dorvay, viudo, 70 anos (margen: 76)'), [])
 
     def test_an_office_drops_the_age(self):
         self.assertEqual(V.mentions('el maire Pierre Bouju, 40, firma'), [])
-        self.assertEqual(V.mentions('el testigo Juan Abellan 60 anos'), [])
+        self.assertEqual(V.mentions('el testigo Juan Almarzo 60 anos'), [])
 
 
 class Anchor(unittest.TestCase):
@@ -156,8 +164,17 @@ class Attribution(unittest.TestCase):
         self.assertTrue(V.name_points_at('javiela mulero', who('Xaviera', 'Mulero')))
         self.assertTrue(V.name_points_at('zorvell quarvan', who('Zorvel', 'Quarvan')))
 
+    def test_a_compound_surname_matches_whole_or_by_one_word(self):
+        pedro = who('Pedro', 'Almarzo Velande')
+        self.assertTrue(V.name_points_at('pedro almarzo velande', pedro))
+        self.assertTrue(V.name_points_at('pedro almarzo', pedro))
+        self.assertTrue(V.name_points_at('pedro velande', pedro))
+        self.assertTrue(V.name_points_at('almarzo velande', pedro))
+        self.assertFalse(V.name_points_at('antonin almarzo', pedro))
+        self.assertFalse(V.name_points_at('pedro velande soriano', pedro))
+
     def test_the_surname_is_a_whole_word(self):
-        self.assertFalse(V.name_points_at('pepe soriano', who('Rosa', 'Soria')))
+        self.assertFalse(V.name_points_at('pepe tormano', who('Rosa', 'Torma')))
 
     def test_the_surname_alone_contradicts_no_one(self):
         self.assertTrue(V.name_points_at('quarvan', who('Harlo', 'Quarvan')))
@@ -290,6 +307,14 @@ class Rows(unittest.TestCase):
         row = self.rows()['I20']
         self.assertEqual(row[3], '1769-1770')
         self.assertEqual(row[6], 'sin fecha')
+
+    def test_a_parent_cannot_die_under_twelve(self):
+        data = dump()
+        for e in data['objects']['events']:
+            if e['handle'] == 'd10':
+                e['description'] = 'Delmor Quarvan, 5, tejedor'
+        json.dump(data, open(self.path, 'w'))
+        self.assertNotIn('I10', self.rows())
 
     def test_a_nameless_death_age_counts(self):
         data = dump()
