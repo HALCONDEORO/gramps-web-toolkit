@@ -8,15 +8,21 @@ mention closes the window a little more; when two names share one age the age be
 to the nearest name. This reads a `gwt-check` dump, collects the age
 mentions that name a direct ancestor, and prints the tightest window with the search range
 to ask a book for (the window plus WIDEN years each side). Offline and read-only; it
-writes nothing and never changes the tree. Possibly living people are skipped.
+writes nothing and never changes the tree. Possibly living people are skipped, and a
+living child's act is never read at all.
 
   gwt-ventanas --dump dump.json[.gz] [--root P000001] [--max-gen 30] [--json]
 
 An age only counts when it can be attributed: in a birth act only the phrase after
 "madre", "padre", "hijo de", "hija de", "fils de" or "fille de" is read, so the
-declarant's age is never taken for the parent's, and the mention must name the ancestor's
-surname. In a death or burial act the mention must name the deceased, or use the explicit
-"edad N" / "age de N" phrasing. Every window is an indicio built on free text, not a fact.
+declarant's age is never taken for the parent's. A name that follows a relation word or
+an office (casado con, mujer, viuda de, nieto de, maire, testigo...) belongs to the
+relative or the official, never to the aged one, so the mention is dropped. What is left
+must carry the ancestor's surname as the last word, whole, and a given name before it
+must be compatible with the ancestor's (an initial homonym - a brother, a cousin, the
+mayor - is not the ancestor). In a death or burial act the mention must name the
+deceased, or use the explicit "edad N" / "age de N" phrasing. Every window is an indicio
+built on free text, not a fact.
 Exit 0 when at least one window is printed, 1 when none, 2 on bad input."""
 import argparse, json, re, sys, unicodedata
 from gwt_siblings import Tree, direct_ancestors, load_dump, surname_of, year_of
@@ -32,6 +38,13 @@ R_YEARS = re.compile(r"([a-z][a-z .'\-]{0,79}?)[\s,]*\(?(\d{1,3})\s*(?:anos|ans)
 R_COMMA = re.compile(r"([a-z][a-z .'\-]{0,79}?),\s*(\d{1,3})\s*,")
 R_EDAD = re.compile(r"\bedad\s*(?:de\s*)?(\d{1,3})")
 R_AGE = re.compile(r"\bage\s+de\s+(\d{1,3})")
+REL_WORDS = re.compile(
+    r'\b(?:espos[ao](?:\s+de)?|mujer|marido|viud[ao](?:\s+de)?'
+    r'|niet[oa](?:\s+de)?|abuel[oa]s?|natural|vecin[oa]|con'
+    r'|maire|oficial|testigo|declarante)\b')  # a relation or office: the name after it is a relative's
+SKIP_WORDS = frozenset(
+    'hijo hija fils fille padre madre el la le de del don dona di dit a y su '
+    'fallecio fallecido fallecida murio nacio presente declaro'.split())
 
 
 def fold_map(text):
@@ -67,14 +80,19 @@ def mentions(text):
             span = (m.start(2) if named else m.start(1), m.end(2) if named else m.end(1))
             if any(span[0] < u[1] and u[0] < span[1] for u in used):
                 continue  # one number, one mention ("edad de 37 anos" is a single age)
-            used.append(span)
             start = m.start(0)
             name = ''
             if named:
                 raw = m.group(1)
-                keep = re.split(r' (?:y|et) ', raw)[-1]  # the age belongs to the nearest name
+                keep = re.split(r'(?:^| )(?:y|et)(?: de)? ', raw)[-1]  # the age belongs to the nearest name
+                rel = list(REL_WORDS.finditer(keep))
+                if rel:
+                    if keep[rel[-1].end():].strip():
+                        continue  # a relation word or office introduces the nearest name
+                    keep = keep[:rel[-1].start()]
                 name = ' '.join(keep.split())
                 start = m.start(1) + (len(raw) - len(keep))  # the quote names no one else
+            used.append(span)
             quote = text[pos[start]:pos[m.end(0) - 1] + 1].strip()
             out.append({'name': name, 'age': age, 'quote': quote, 'at': start})
     add(R_EDAD, False)
@@ -92,10 +110,57 @@ def tail_after_anchor(text):
     return min(at) if at else None
 
 
-def named_for(found, person):
-    """The mentions whose name carries the person's surname."""
+def given_of(person):
+    """The folded first given name of a person, or '' when the tree holds none."""
+    first = str((person.get('primary_name') or {}).get('first_name') or '')
+    words = fold_map(first)[0].split()
+    return words[0] if words else ''
+
+
+def lev(a, b, cap):
+    """Levenshtein distance, capped: anything over cap comes back as cap + 1."""
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i] + [0] * len(b)
+        for j, cb in enumerate(b, 1):
+            cur[j] = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb))
+        if min(cur) > cap:
+            return cap + 1
+        prev = cur
+    return prev[-1]
+
+
+def close_given(a, b):
+    """Two given names match exactly, off by one letter, or off by two in a long name."""
+    if a == b:
+        return True
+    dist = lev(a, b, 2)
+    return dist <= 1 or (dist <= 2 and min(len(a), len(b)) >= 5)
+
+
+def name_points_at(name, person):
+    """True when a mention's name can only be the person: the surname is the last word,
+    whole, and a given name before it is compatible with the person's."""
     surname = surname_of(person)
-    return [m for m in found if surname and surname in m['name']]
+    words = name.split()
+    if not surname or not words or words[-1] != surname:
+        return False
+    given = next((w for w in words[:-1] if w not in SKIP_WORDS), '')
+    if not given:
+        return True  # the surname alone contradicts no one
+    own = given_of(person)
+    return not own or close_given(given, own)
+
+
+def named_for(found, person):
+    """The mentions whose name points at the person and no one else."""
+    return [m for m in found if name_points_at(m['name'], person)]
+
+
+def bare_name(name):
+    """The mention's name without role words: 'hijo de pierre lechat' reads 'pierre lechat'."""
+    bare = ' '.join(w for w in name.split() if w not in SKIP_WORDS)
+    return bare or name
 
 
 def windows_for(tree, pid):
@@ -109,12 +174,14 @@ def windows_for(tree, pid):
             own = named_for(found, person) or [m for m in found if not m['name']]
             for m in own:
                 out.append(dict(edad=m['age'], anio=year_of(event), quote=m['quote'],
-                                acto=str(event.get('type'))))
+                                nombre=bare_name(m['name']), acto=str(event.get('type'))))
     for family in tree.spouse_families(person):
         for child in family.get('child_ref_list', []):
             other = tree.people.get(tree.by_handle.get(child.get('ref') or ''))
             if not other:
                 continue
+            if tree.living(other):
+                continue  # a living child's act never leaks its year
             for ref in other.get('event_ref_list', []):
                 event = tree.events.get(ref.get('ref'))
                 if not (event and str(event.get('type')) in BIRTHS and year_of(event)):
@@ -124,8 +191,9 @@ def windows_for(tree, pid):
                     continue
                 for m in mentions(event.get('description')):
                     if (m['at'] >= start and m['age'] >= MIN_PARENT and m['name']
-                            and surname_of(person) in m['name']):
+                            and name_points_at(m['name'], person)):
                         out.append(dict(edad=m['age'], anio=year_of(event), quote=m['quote'],
+                                        nombre=bare_name(m['name']),
                                         acto=str(event.get('type')) + ' de un hijo'))
     return out
 
@@ -149,7 +217,7 @@ def rows_for(tree, root, max_gen):
         hi = min(strict_range(m['edad'], m['anio'])[1] for m in found)
         born = tree.birth_year(person)
         if lo > hi:
-            estado = 'contradiccion'
+            estado = 'ambigua' if len({m['nombre'] for m in found}) > 1 else 'contradiccion'
             implicado = ' vs '.join(f"{strict_range(m['edad'], m['anio'])[0]}-{strict_range(m['edad'], m['anio'])[1]}"
                                     for m in found[:3])
             buscar = ''
