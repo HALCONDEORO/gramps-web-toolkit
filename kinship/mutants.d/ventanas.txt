@@ -1,0 +1,20 @@
+gwt_ventanas.py |             if age > MAX_AGE: |             if False: | an age over 110 is a misread number
+gwt_ventanas.py |             if any(span[0] < u[1] and u[0] < span[1] for u in used): |             if False: | one number is one mention, "edad de 37 anos" is a single age
+gwt_ventanas.py |                 keep = re.split(r' (?:y|et) ', raw)[-1]  # the age belongs to the nearest name |                 keep = re.split(r' (?:y|et) ', raw)[0]  # the age belongs to the nearest name | the age belongs to the nearest name
+gwt_ventanas.py |                 start = m.start(1) + (len(raw) - len(keep))  # the quote names no one else |                 start = m.start(0)  # the quote names no one else | the quote names no one else
+gwt_ventanas.py |     return min(at) if at else None |     return None | an act without the kinship phrase has no parent age
+gwt_ventanas.py |     return [m for m in found if surname and surname in m['name']] |     return found | a death mention must name the deceased
+gwt_ventanas.py |             own = named_for(found, person) or [m for m in found if not m['name']] |             own = named_for(found, person) | an unnamed "edad N" in a death act still counts
+gwt_ventanas.py |                 if not (event and str(event.get('type')) in BIRTHS and year_of(event)): |                 if not (event and year_of(event)): | only a birth act ages a parent
+gwt_ventanas.py |                 if start is None: |                 if False: | a birth act without the kinship phrase is not read
+gwt_ventanas.py |                     if (m['at'] >= start and m['age'] >= MIN_PARENT and m['name'] |                     if (m['at'] >= 0 and m['age'] >= MIN_PARENT and m['name'] | only the phrase after the anchor is read
+gwt_ventanas.py | m['age'] >= MIN_PARENT | m['age'] >= 0 | a child cannot be a parent
+gwt_ventanas.py |     return anio - edad - 1, anio - edad |     return anio - edad, anio - edad | the birth is one of two years
+gwt_ventanas.py |         lo = max(strict_range(m['edad'], m['anio'])[0] for m in found) |         lo = min(strict_range(m['edad'], m['anio'])[0] for m in found) | the window is the tightest intersection
+gwt_ventanas.py |             buscar = f'{lo - WIDEN}-{hi + WIDEN}' |             buscar = f'{lo}-{hi}' | the search range widens five years each side
+gwt_ventanas.py |             estado = 'sin fecha' if born is None else ('ok' if lo <= born <= hi else 'fuera') |             estado = 'sin fecha' if born is None else ('fuera' if lo <= born <= hi else 'ok') | a tree date inside the window agrees
+gwt_ventanas.py |         if tree.living(person): |         if False: | possibly living people are skipped
+gwt_ventanas.py |     return 0 if rows else 1 |     return 0 | no window exits 1
+gwt_ventanas.py |         if args.max_gen < 1: |         if args.max_gen < 0: | max-gen is one or more
+gwt_ventanas.py | R_EDAD = re.compile(r"\bedad\s*(?:de\s*)?(\d{1,3})") | R_EDAD = re.compile(r"\bedax\s*(?:de\s*)?(\d{1,3})") | the "edad N" phrasing counts
+gwt_ventanas.py | R_AGE = re.compile(r"\bage\s+de\s+(\d{1,3})") | R_AGE = re.compile(r"\bage\s+de\s+(\d{4})") | the "age de N" phrasing counts
