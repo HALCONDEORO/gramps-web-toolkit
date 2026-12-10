@@ -278,16 +278,23 @@ def compact_legend(sosa, new, rings, theme, width, cut):
     pal = THEME[theme]
     visible = Counter(n.bit_length() - 1 for n in new if n in sosa and 1 <= n.bit_length() - 1 <= rings)
     n = sum(visible.values())
-    if cut:
+    if cut > 0:
         text = f'{cut} casillas sin dibujar · usa menos generaciones'
     elif not n:
-        text = f'{rings} generaciones'
+        text = f'{rings} anillos'
     else:
-        detail = f'generación {next(iter(visible))}' if len(visible) == 1 else f'{len(visible)} generaciones'
+        detail = f'generación {next(iter(visible)) + 1}' if len(visible) == 1 else f'{len(visible)} generaciones'
         text = f'{n} {"nuevo" if n == 1 else "nuevos"} · {detail}'
     ink = ('#fbbf24' if theme == 'dark' else '#92400e') if (n or cut) else pal['ink']
-    return (f'<text x="{width / 2:.0f}" y="48" text-anchor="middle" font-size="36" '
-            f'font-weight="bold" fill="{ink}">{escape(text)}</text>', 66)
+    headline = (f'<text x="{width / 2:.0f}" y="48" text-anchor="middle" font-size="36" '
+                f'font-weight="bold" fill="{ink}">{escape(text)}</text>')
+    empty = rings - max((n.bit_length() - 1 for n in sosa), default=0)
+    if empty > 0:
+        note = '1 anillo sin datos' if empty == 1 else f'{empty} anillos sin datos'
+        headline += (f'<text x="{width / 2:.0f}" y="79" text-anchor="middle" font-size="26" '
+                     f'fill="{pal["soft"]}">{note}</text>')
+        return headline, 95
+    return headline, 66
 
 
 def render(tree, sosa, new, root_label, rings, theme='dark', dumped='', mobile=False, branch=None, stats=None, names_from=NAMES_FROM, *, compact=False, center_label=None):
@@ -379,6 +386,13 @@ def render(tree, sosa, new, root_label, rings, theme='dark', dumped='', mobile=F
             size = max(min(core * 0.2, 34), minfont)
         labels.append(f'<text text-anchor="middle" dominant-baseline="central" font-size="{size:.1f}" fill="#ffffff" '
                       f'y="{cy:.1f}">{lines_svg(center_lines, size, f"{cx:.1f}")}</text>')
+    empty_guides = []
+    if compact:
+        known_depth = max((n.bit_length() - 1 for n in sosa), default=0)
+        for g in range(known_depth + 1, rings + 1):
+            empty_guides.append(f'<circle class="empty-ring" cx="{cx:.1f}" cy="{cy:.1f}" '
+                                f'r="{core + ring_w * g:.2f}" fill="none" stroke="{pal["soft"]}" '
+                                'stroke-width="1.6" stroke-opacity="0.52"/>')
     head, top = (compact_legend(sosa, drawn_new, rings, theme, cw, cut) if compact else
                  legend(tree, sosa, new, root_label, rings, theme, dumped, cw, mobile, branch, cut))
     if stats is not None:
@@ -387,7 +401,7 @@ def render(tree, sosa, new, root_label, rings, theme='dark', dumped='', mobile=F
             f'font-family="DejaVu Sans, Verdana, sans-serif">\n<defs><pattern id="gap-hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
             f'<line x1="0" y1="0" x2="0" y2="8" stroke="{HATCH[theme]}" stroke-width="2"/></pattern></defs>\n'
             f'<rect width="100%" height="100%" fill="{pal["bg"]}"/>\n{head}\n'
-            f'<g transform="translate(0,{top:.0f})">\n' + '\n'.join(body + labels + compact_markers(markers, cx, cy, pal["bg"])) + '\n</g>\n</svg>\n')
+            f'<g transform="translate(0,{top:.0f})">\n' + '\n'.join(empty_guides + body + labels + compact_markers(markers, cx, cy, pal["bg"])) + '\n</g>\n</svg>\n')
 
 
 def legend(tree, sosa, new, root_label, rings, theme, dumped, width, mobile, branch, cut=0):
@@ -532,6 +546,8 @@ def main(argv=None):
         print(f'gwt-fan: --auto read {deep} generations; the extra ring has {empty} empty cells', file=sys.stderr)
     if args.auto and len(sosa) > 1:
         rings = min(rings + 1, MAX_GEN)
+    if args.compact and not args.auto:
+        rings = args.generations
     label = cell_info(tree, args.root)[0][0]
     written, stats = [], {'cut': 0}
     if args.mobile and rings > MOBILE_RINGS:
