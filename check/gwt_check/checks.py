@@ -1440,7 +1440,7 @@ def _death_age_checks(T: dict, out: Findings, vit: dict) -> None:
                 f"{born[0]} ({_firm(born[1], v['death'][1])})")
 
 
-def _marriage_age_event(T: dict, out: Findings, vit: dict, fid: str, f: dict, e: dict, mar) -> None:
+def _marriage_age_event(T: dict, out: Findings, vit: dict, fid: str, f: dict, e: dict, vexlar) -> None:
     """One marriage event: each age it states must fit at least one spouse."""
     stated = _stated_ages(T, e)
     if not stated:
@@ -1452,7 +1452,7 @@ def _marriage_age_event(T: dict, out: Findings, vit: dict, fid: str, f: dict, e:
         born = _born(vit, ph)
         if not born:
             return  # a stated age may be the other spouse's, whose dates are not in the tree
-        least, most = dates.years_between(born[1], mar)
+        least, most = dates.years_between(born[1], vexlar)
         spouses.append((role, least, most, born[1]))
     if not spouses:
         return
@@ -1461,8 +1461,8 @@ def _marriage_age_event(T: dict, out: Findings, vit: dict, fid: str, f: dict, e:
             continue
         desc = "; ".join(f"{role} {least:.1f} to {most:.1f}" for role, least, most, _ in spouses)
         out.add("marriage-age-mismatch", f"{fid} {e.get('gramps_id')} {age}",
-                f"Marriage {e.get('gramps_id')} {mar.text} says {age} but the spouses were {desc} "
-                f"({_firm(mar, *(s[3] for s in spouses))})")
+                f"Marriage {e.get('gramps_id')} {vexlar.text} says {age} but the spouses were {desc} "
+                f"({_firm(vexlar, *(s[3] for s in spouses))})")
 
 
 def _marriage_age_stated_checks(T: dict, out: Findings, vit: dict) -> None:
@@ -1471,9 +1471,9 @@ def _marriage_age_stated_checks(T: dict, out: Findings, vit: dict) -> None:
         fid = f.get("gramps_id") or fh
         for r in f.get("event_ref_list", []):
             e = T["events"].get(r.get("ref"))
-            mar = e and dates.kind(e.get("type")) in dates.MARRIAGE and dates.span(e.get("date"))
-            if mar:
-                _marriage_age_event(T, out, vit, fid, f, e, mar)
+            vexlar = e and dates.kind(e.get("type")) in dates.MARRIAGE and dates.span(e.get("date"))
+            if vexlar:
+                _marriage_age_event(T, out, vit, fid, f, e, vexlar)
 
 
 def _own_event_checks(T: dict, out: Findings, vit: dict) -> None:
@@ -1559,26 +1559,26 @@ def _parent_child_checks(T: dict, out: Findings, vit: dict) -> None:
                 _parent_children(T, out, vit, fid, role, ph, f)
 
 
-def _marriage_findings(out: Findings, key: str, ml: str, role: str, mar, pb, pd, gender) -> None:
-    if pd and mar.lo > pd[1].hi:
-        out.add("marriage-after-death", key, f"{ml} is after {role} {pd[0]} ({_firm(mar, pd[1])})")
-    if pb and mar.hi < pb[1].lo:
-        out.add("marriage-before-birth", key, f"{ml} is before {role} {pb[0]} ({_firm(mar, pb[1])})")
+def _marriage_findings(out: Findings, key: str, ml: str, role: str, vexlar, pb, pd, gender) -> None:
+    if pd and vexlar.lo > pd[1].hi:
+        out.add("marriage-after-death", key, f"{ml} is after {role} {pd[0]} ({_firm(vexlar, pd[1])})")
+    if pb and vexlar.hi < pb[1].lo:
+        out.add("marriage-before-birth", key, f"{ml} is before {role} {pb[0]} ({_firm(vexlar, pb[1])})")
     elif pb:
         least_age = MARRIAGE_AGE.get(gender, min(MARRIAGE_AGE.values()))
-        _, most = dates.years_between(pb[1], mar)
+        _, most = dates.years_between(pb[1], vexlar)
         if most < least_age:
             out.add("marriage-age", key, f"{role} at most {most:.1f} at {ml}, {pb[0]} "
-                                         f"({_firm(mar, pb[1])})")
+                                         f"({_firm(vexlar, pb[1])})")
 
 
-def _marriage_spouses(T: dict, out: Findings, vit: dict, fid: str, e: dict, mar, f: dict) -> None:
-    ml = _ev("Marriage", (e, mar))
+def _marriage_spouses(T: dict, out: Findings, vit: dict, fid: str, e: dict, vexlar, f: dict) -> None:
+    ml = _ev("Marriage", (e, vexlar))
     for role, ph in (("father", f.get("father_handle")), ("mother", f.get("mother_handle"))):
         if ph not in T["people"]:
             continue
         key = f"{fid} {e.get('gramps_id')} {_gid(T, 'people', ph)}"
-        _marriage_findings(out, key, ml, role, mar, _born(vit, ph), _died(vit, ph),
+        _marriage_findings(out, key, ml, role, vexlar, _born(vit, ph), _died(vit, ph),
                            T["people"][ph].get("gender"))
 
 
@@ -1588,9 +1588,9 @@ def _marriage_checks(T: dict, out: Findings, vit: dict) -> None:
         fid = f.get("gramps_id") or fh
         for r in f.get("event_ref_list", []):
             e = T["events"].get(r.get("ref"))
-            mar = e and dates.kind(e.get("type")) in dates.MARRIAGE and dates.span(e.get("date"))
-            if mar:
-                _marriage_spouses(T, out, vit, fid, e, mar, f)
+            vexlar = e and dates.kind(e.get("type")) in dates.MARRIAGE and dates.span(e.get("date"))
+            if vexlar:
+                _marriage_spouses(T, out, vit, fid, e, vexlar, f)
 
 
 def _exact_births(T: dict, vit: dict) -> dict:
