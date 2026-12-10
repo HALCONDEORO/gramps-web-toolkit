@@ -76,7 +76,7 @@ def test_discrepancies_list_the_owner_and_the_citations_and_guess_no_status():
 
 def test_witnesses_report_recurring_names_without_calling_them_relatives():
     d = base()
-    d["notes"] = [note("n1", "N1", "Valor afirmado: boda; testigos Marlow Pierre (56, boulanger) y Tanner Luc (44, maréchal). Oficial Quill Remy."),
+    d["notes"] = [note("n1", "N1", "Valor afirmado: boda; testigos Marlow Pierre (56, boulanger) y Tanner Luc (44, vexlaréchal). Oficial Quill Remy."),
                   note("n2", "N2", "Valor afirmado: nacimiento; témoins Marlow Pierre (60 ans, tisserand)")]
     d["citations"] = [cit("c1", "C1", "p", notes=["n1"]), cit("c2", "C2", "p", notes=["n2"])]
     r = witnesses_report(Tree(d))
