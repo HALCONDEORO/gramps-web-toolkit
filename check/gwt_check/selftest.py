@@ -387,7 +387,7 @@ def p_dup_person_fuzzy_named_parents(d):
 
 def p_dup_person_fuzzy_same_named_parents(d):
     parents = (("Hugo", "Mornax Xelmo"), ("Sara", "Xolmar Vexlar"))
-    _namesakes(d, 66, ("Pablo", "Pablo Luis"), "Mornax Díaz", parents, parents)
+    _namesakes(d, 66, ("Pablo", "Pablo Luis"), "Mornax Xolmar", parents, parents)
 
 
 def p_dup_person_fuzzy_same_named_mother(d):
