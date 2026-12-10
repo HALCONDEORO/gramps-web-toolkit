@@ -49,7 +49,7 @@ except ModuleNotFoundError:  # a clone: the shared core sits next to this folder
     sys.path.insert(0, os.path.join(HERE, '..', 'core'))
     from gwt_core import rules
 
-TOKENIZE = 'unicode61 remove_diacritics 2'  # «Xerol», «olmédo» and «OLMEDO» are one word
+TOKENIZE = 'unicode61 remove_diacritics 2'  # «Xerol», «xérol» and «XEROL» are one word
 NEAR = 10
 SOURCES = ('fscache', 'reader', 'file')
 TEXT_EXT = {'.txt', '.md', '.html', '.htm', '.json', '.pdf', '.tsv', '.csv', '.eml'}
