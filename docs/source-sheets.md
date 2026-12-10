@@ -21,7 +21,7 @@ The Raíces Reino de Valencia volunteers transcribe parish records of the dioces
 
 ## carmesi
 
-The [Carmesí project inventory](https://www.regmurcia.com/servlet/s.Sl?r=ReP-8585-DETALLE_REPORTAJES&sit=c%2C373%2Cm%2C139) of the RegMurcia library network lists digitisation batches that include *padrones de vecindario*. It is a catalogue: an entry identifies a register by archive, series and shelf mark, never a household, and a keyword miss is not a negative household search. The [Carmesí recipe](spain-research-method.md#carmesi-find-a-murcia-household-register) has the filters to use and a worked example.
+The [Carmesí project inventory](https://www.regmurcia.com/servlet/s.Sl?r=ReP-8585-DETALLE_REPORTAJES&sit=c%2C373%2Cm%2C139) of the RegMurcia library network lists digitisation batches that include *padrones de vecindario*. It is a catalogue: an entry identifies a register by archive and series (the shelf mark is on the individual record, not on the inventory listing), never a household, and a keyword miss is not a negative household search. The [Carmesí recipe](spain-research-method.md#carmesi-find-a-murcia-household-register) has the filters to use and a worked example.
 
 ## censo-guia
 
@@ -29,19 +29,19 @@ The [Censo-Guía de Archivos de España e Iberoamérica](https://censoarchivos.c
 
 ## cglc
 
-The Cercle Généalogique de Loir-et-Cher ([cglc41.com](https://www.cglc41.com/)) holds member-transcribed act entries (baptisms, marriages, burials, and civil acts) for the department. The public [chronogram](https://cglc41.com/public/depouillement.php) marks, per commune, the periods transcribed and online (pink), transcribed but not online (blue) and in progress (grey). The public [tables page](https://www.cglc41.com/public/tables_mariages.php) describes the holdings. Searching the database needs membership: without access the source stays restricted and is recorded as blocked. With access, an empty search is a negative limited to the index, never proof that no act exists.
+The Cercle Généalogique de Loir-et-Cher ([cglc41.com](https://www.cglc41.com/)) holds member-transcribed act entries (baptisms, marriages, burials, and civil acts) for the department. The public [chronogram](https://cglc41.com/public/depouillement.php) marks, per commune, the periods transcribed and online (pink), transcribed but not online (blue) and in progress (grey). The public [tables page](https://www.cglc41.com/public/tables_mariages.php) describes the holdings. Searching the database needs membership: without access the source stays restricted and is recorded as blocked. With access, an empty search counts as a negative only within the period declared online for that commune and record type, and only with a valid control; it stays a negative limited to the index, never proof that no act exists.
 
 ## touraine-cgt
 
-The [Base Touraine](https://www.tourainegenealogie.org/page/3948427-base-touraine) of the Centre Généalogique de Touraine holds the association's own dépouillements by commune for Indre-et-Loire and neighbouring communes. Access is for members (the site offers a Premium option). Its public [commune coverage list](https://www.tourainegenealogie.org/page/3948427-base-touraine) says where the relevés reach. Restricted like `cglc`: a hint to the commune and the years, then the act itself on the departmental archive.
+The [Base Touraine](https://www.tourainegenealogie.org/page/3948427-base-touraine) of the Centre Généalogique de Touraine holds the association's own dépouillements by commune for Indre-et-Loire and neighbouring communes. Access needs membership with the Premium option and a logged-in session. Its public [per-commune dépouillements list](https://source.tourainegenealogie.org/depouillements-par-commune/) says where the relevés reach; that page is a scope check, not access to the database. Restricted like `cglc`: a hint to the commune and the years, then the act itself on the departmental archive.
 
 ## ad37
 
-The departmental archives of Indre-et-Loire serve, free to view with no login from the [chercher en ligne page](https://archives.touraine.fr/page/chercher-en-ligne), the register images that [gwt-ad37](ad37.md) works against. The id exists so a ledger can log image reading under one name. The scans are the original to read; there is no name index on the site before 1792 (an index hit elsewhere, such as Geneanet's collection, is a separate source). Coverage by department is in [France: indexed registers](france-registers-indexed.md).
+The departmental archives of Indre-et-Loire serve, free to view with no login from the [chercher en ligne page](https://archives.touraine.fr/page/chercher-en-ligne), the register images that [gwt-ad37](ad37.md) works against. The id exists so a ledger can log image reading under one name. The scans are the original to read. Do not assume a name index for the series, commune and dates searched: the site runs a [collaborative indexation project](https://archives.touraine.fr/page/indexation-collaborative) with a nominal search over censuses, general registers before 1790 and 1914-18 fighter cards, but that coverage is partial and separate from reading the scan. An index hit elsewhere, such as Geneanet's collection, is a separate source again. Coverage by department is in [France: indexed registers](france-registers-indexed.md).
 
 ## ad59
 
-The [archives en ligne](https://archivesdepartementales.lenord.fr/page/archives-en-ligne) of the Archives départementales du Nord serve tables décennales, parish and civil registers, censuses, military matricules, cadastre plans, succession tables and mortgage tables. Images without a name index: finding a person means reading, or going through an index that links to the act.
+The [archives en ligne](https://archivesdepartementales.lenord.fr/page/archives-en-ligne) of the Archives départementales du Nord serve tables décennales, parish and civil registers, censuses, military matricules, cadastre plans, succession tables and mortgage tables. The archive points to a [partial nominal index of censuses](https://archivesdepartementales.lenord.fr/page/socface-et-les-recensements-de-population) (Socface, on FranceArchives): a separate, partial index, not coverage of the registers. For the series, commune and dates searched, do not assume a name index; finding a person means reading, unless an index links the act.
 
 ## genealog-cl
 
