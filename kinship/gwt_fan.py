@@ -242,6 +242,37 @@ def lines_svg(lines, size, x):
     return ''.join(out)
 
 
+def compact_markers(points, cx, cy, background):
+    """Group marks that would overlap on a phone, with one numbered callout per group."""
+    groups = []
+    for x, y in points:
+        near, far = [], []
+        for group in groups:
+            (near if any(math.hypot(x - gx, y - gy) <= 56 for gx, gy in group) else far).append(group)
+        groups = far + [[(x, y)] + [point for group in near for point in group]]
+    out = []
+    for group in groups:
+        count = len(group)
+        x = sum(x for x, _ in group) / count
+        y = sum(y for _, y in group) / count
+        if count == 1:
+            out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="6" fill="{AMBER}" '
+                       f'stroke="{background}" stroke-width="2"/>')
+            continue
+        dx, dy = x - cx, y - cy
+        dist = math.hypot(dx, dy) or 1
+        # Leave room at the edge of the circle for a callout centred 30 px from its cells.
+        step = 30 if dist <= 485 else -30
+        bx, by = x + step * dx / dist, y + step * dy / dist
+        out.append(f'<g class="new-callout" data-count="{count}">'
+                   f'<path d="M{x:.1f},{y:.1f} L{bx:.1f},{by:.1f}" stroke="{AMBER}" stroke-width="3"/>'
+                   f'<circle cx="{bx:.1f}" cy="{by:.1f}" r="19" fill="{AMBER}" '
+                   f'stroke="{background}" stroke-width="2"/>'
+                   f'<text x="{bx:.1f}" y="{by + 9:.1f}" text-anchor="middle" font-size="26" '
+                   f'font-weight="bold" fill="#111827">{count}</text></g>')
+    return out
+
+
 def compact_legend(sosa, new, rings, theme, width, cut):
     """Place the update outside the circle. Count only new positions actually drawn."""
     pal = THEME[theme]
@@ -312,8 +343,7 @@ def render(tree, sosa, new, root_label, rings, theme='dark', dumped='', mobile=F
             # At phone width a deep cell can be less than a pixel across. Mark its position without changing its colour.
             if compact and len(new) <= 12:
                 mx, my = polar(cx, cy, (r0 + r1) / 2, (a0 + a1) / 2)
-                markers.append(f'<circle cx="{mx:.1f}" cy="{my:.1f}" r="6" fill="{AMBER}" '
-                               f'stroke="{pal["bg"]}" stroke-width="2"><title>Sosa {n} (nuevo)</title></circle>')
+                markers.append((mx, my))
         if is_gap:
             body.append(f'<path d="{path}" fill="url(#gap-hatch)" stroke="none"/>')
             continue
@@ -357,7 +387,7 @@ def render(tree, sosa, new, root_label, rings, theme='dark', dumped='', mobile=F
             f'font-family="DejaVu Sans, Verdana, sans-serif">\n<defs><pattern id="gap-hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
             f'<line x1="0" y1="0" x2="0" y2="8" stroke="{HATCH[theme]}" stroke-width="2"/></pattern></defs>\n'
             f'<rect width="100%" height="100%" fill="{pal["bg"]}"/>\n{head}\n'
-            f'<g transform="translate(0,{top:.0f})">\n' + '\n'.join(body + labels + markers) + '\n</g>\n</svg>\n')
+            f'<g transform="translate(0,{top:.0f})">\n' + '\n'.join(body + labels + compact_markers(markers, cx, cy, pal["bg"])) + '\n</g>\n</svg>\n')
 
 
 def legend(tree, sosa, new, root_label, rings, theme, dumped, width, mobile, branch, cut=0):
