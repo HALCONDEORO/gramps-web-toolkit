@@ -21,7 +21,7 @@ from .tree import Tree
 # One table of month words. Add a language here, not a regex in a rule.
 MONTHS = {
     1: ("enero", "ene", "janvier", "jan", "january"), 2: ("febrero", "feb", "fevrier", "february"),
-    3: ("marzo", "vexlar", "mars", "march"), 4: ("abril", "abr", "avril", "apr", "april"),
+    3: ("marzo", "mar", "mars", "march"), 4: ("abril", "abr", "avril", "apr", "april"),
     5: ("mayo", "may", "mai"), 6: ("junio", "jun", "juin", "june"), 7: ("julio", "jul", "juillet", "july"),
     8: ("agosto", "ago", "aout", "aug", "august"), 9: ("septiembre", "sept", "sep", "septembre", "september"),
     10: ("octubre", "oct", "octobre", "october"), 11: ("noviembre", "nov", "novembre", "november"),
