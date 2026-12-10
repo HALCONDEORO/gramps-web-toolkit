@@ -35,3 +35,13 @@ class CompactFan(Base):
             with self.assertRaises(SystemExit) as outcome, contextlib.redirect_stderr(io.StringIO()):
                 self.run_fan(*options)
             self.assertEqual(outcome.exception.code, 2)
+
+    def test_nearby_markers_share_a_number_and_keep_separate_zones(self):
+        from gwt_fan import compact_markers
+        points = [(100, 100), (102, 102), (105, 102), (400, 400), (415, 415), (720, 720)]
+        marks = compact_markers(points, 540, 540, '#14171f')
+        self.assertEqual(len(marks), 3)
+        self.assertIn('data-count="3"', marks[0])
+        self.assertIn('data-count="2"', marks[1])
+        self.assertIn('<path', marks[0])
+        self.assertNotIn('new-callout', marks[2])
