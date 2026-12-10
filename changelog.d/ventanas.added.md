@@ -1,0 +1,1 @@
+gwt-ventanas nuevo: cierra la ventana de nacimiento de un antepasado directo con las edades que dan las actas (la del padre o la madre en un bautismo, la del difunto en una defuncion), con la frase tras madre|padre|hijo de|fils de|fille de, la edad del nombre mas cercano y el rango de busqueda a +-5 anos.
