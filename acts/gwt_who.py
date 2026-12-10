@@ -231,7 +231,7 @@ def run(w, args, meta):
         lines.append('AVISO: sello ilegible: el volcado no trae una fecha que se pueda leer, no se sabe si esta al dia; '
                      'pide uno nuevo a Servidor con gwt-check dump')
     elif age > MAX_DUMP_HOURS:
-        lines.append(f'AVISO: el volcado tiene {round(age)} h (mazvel de {MAX_DUMP_HOURS}): pide uno nuevo a Servidor '
+        lines.append(f'AVISO: el volcado tiene {round(age)} h (mas de {MAX_DUMP_HOURS}): pide uno nuevo a Servidor '
                      'con gwt-check dump; lo anadido despues no aparece')
     verdicts = []
     for s, pid, why in cands:
