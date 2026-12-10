@@ -20,7 +20,8 @@ an office (casado con, mujer, viuda de, nieto de, maire, testigo...) belongs to 
 relative or the official, never to the aged one, so the mention is dropped. What is left
 must carry the ancestor's surname as the last word, whole, and a given name before it
 must be compatible with the ancestor's (an initial homonym - a brother, a cousin, the
-mayor - is not the ancestor). In a death or burial act the mention must name the
+mayor - is not the ancestor). A digit the act doubts ("5?") is not an age, and a parent
+does not die under twelve. In a death or burial act the mention must name the
 deceased, or use the explicit "edad N" / "age de N" phrasing. Every window is an indicio
 built on free text, not a fact.
 Exit 0 when at least one window is printed, 1 when none, 2 on bad input."""
@@ -77,6 +78,9 @@ def mentions(text):
             age = int(m.group(2) if named else m.group(1))
             if age > MAX_AGE:
                 continue
+            num_end = m.end(2) if named else m.end(1)
+            if flat[num_end:num_end + 1] == '?':
+                continue  # "5?" is a doubtful digit, not an age
             span = (m.start(2) if named else m.start(1), m.end(2) if named else m.end(1))
             if any(span[0] < u[1] and u[0] < span[1] for u in used):
                 continue  # one number, one mention ("edad de 37 anos" is a single age)
@@ -90,6 +94,8 @@ def mentions(text):
                     if keep[rel[-1].end():].strip():
                         continue  # a relation word or office introduces the nearest name
                     keep = keep[:rel[-1].start()]
+                    if not keep.strip():
+                        continue  # a bare "viudo, 70 anos" is the declarant, not a nameless age
                 name = ' '.join(keep.split())
                 start = m.start(1) + (len(raw) - len(keep))  # the quote names no one else
             used.append(span)
@@ -143,9 +149,16 @@ def name_points_at(name, person):
     whole, and a given name before it is compatible with the person's."""
     surname = surname_of(person)
     words = name.split()
-    if not surname or not words or words[-1] != surname:
+    if not surname or not words:
         return False
-    given = next((w for w in words[:-1] if w not in SKIP_WORDS), '')
+    parts = surname.split()
+    if words[-len(parts):] == parts:
+        cut = len(words) - len(parts)  # the full compound surname closes the name
+    elif words[-1] in parts:
+        cut = len(words) - 1  # one word of a compound surname, as the acts often keep
+    else:
+        return False
+    given = next((w for w in words[:cut] if w not in SKIP_WORDS), '')
     if not given:
         return True  # the surname alone contradicts no one
     own = given_of(person)
@@ -173,6 +186,8 @@ def windows_for(tree, pid):
             found = mentions(event.get('description'))
             own = named_for(found, person) or [m for m in found if not m['name']]
             for m in own:
+                if m['age'] < MIN_PARENT and tree.spouse_families(person):
+                    continue  # a parent does not die at 5: the number is a misread
                 out.append(dict(edad=m['age'], anio=year_of(event), quote=m['quote'],
                                 nombre=bare_name(m['name']), acto=str(event.get('type'))))
     for family in tree.spouse_families(person):
