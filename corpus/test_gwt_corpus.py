@@ -443,7 +443,7 @@ class SweepTest(Base):
         rows = [l.split('\t') for l in open(ledger, encoding='utf-8').read().splitlines()[1:]]
         got = {(r[0], r[3], r[5]) for r in rows}
         self.assertIn(('k-xerol', '"jose xerol zornal"', 'partial'), got)  # a lead to read, never a finding
-        self.assertIn(('k-mervex', '"tomas mervex santos"', 'partial'), got)
+        self.assertIn(('k-mervex', '"tomas mervex santvex"', 'partial'), got)
         self.assertIn(('k-absent', '"elena zubvex calvex"', 'none'), got)
         self.assertIn(('k-absent', '"zubvex calvex"', 'none'), got)
         self.assertTrue(all(r[2] == 'corpus' and r[7] == 'lane-a' for r in rows))
@@ -506,7 +506,7 @@ class SweepTest(Base):
         run('update', '--db', self.db, *self.roots)
         names = os.path.join(self.dir, 'n.tsv')
         with open(names, 'w', encoding='utf-8') as f:
-            f.write('\ufeffkey\tgiven\tsurname\r\nk-torre\tLuis\tde la Torre\r\nk-juan\tJuan\tGarcía\r\n')
+            f.write('\ufeffkey\tgiven\tsurname\r\nk-torre\tLuis\tde la Torre\r\nk-juan\tJuan\tXolmar\r\n')
         code, out, err = self.sweep('--names', names, '--control', 'Ana Ibarvex Zubvex')
         self.assertNotIn('\tpair\t', out)  # «de la Torre» is one surname: no pair «la torre»
         self.assertNotIn('k-juan', out)  # on 8 pages: too common to be a lead
@@ -519,7 +519,7 @@ class SweepTest(Base):
     def test_a_sweep_that_finds_nobody_exits_1(self):
         names = os.path.join(self.dir, 'n.tsv')
         with open(names, 'w', encoding='utf-8') as f:
-            f.write('key\tgiven\tsurname\nk-absent\tElena\tZubiri Calvex\n')
+            f.write('key\tgiven\tsurname\nk-absent\tElena\tZubvex Calvex\n')
         code, out, err = self.sweep('--names', names, '--control', 'Ana Ibarvex Zubvex')
         self.assertEqual(code, 1, err)
         self.assertIn('0 of 2 phrases found', err)
@@ -584,7 +584,7 @@ class XrefTest(unittest.TestCase):
         self.assertFalse([c for c in cands if c['match'] == 'place'])
 
     def test_a_heading_needs_a_capitalised_surname_block(self):
-        self.assertIn('José Xerol Zornal', C.flip_headings('OLMEDO QUIROGA, José 12'))
+        self.assertIn('José Xerol Zornal', C.flip_headings('XEROL ZORNAL, José 12'))
         self.assertEqual(C.flip_headings('Xerol Zornal, José'), 'Xerol Zornal, José')
 
     def test_tsv_format(self):
