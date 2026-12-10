@@ -121,6 +121,15 @@ class TableTest(unittest.TestCase):
         self.assertIn('larosa', out)
         self.assertEqual(err, '')
 
+    def test_cli_sweep_js_basic_marks_a_partial_negative(self):
+        code, out, err = run('sweep-js', '--group', GROUP, '--name', 'Rosa', '--variants-basic')
+        self.assertEqual(code, 0)
+        self.assertIn('PARTIAL', err)
+        self.assertNotIn('larosa', out)
+        code, out, err = run('sweep-js', '--group', GROUP, '--name', 'Rosa')
+        self.assertEqual(code, 0)
+        self.assertEqual(err, '')
+
     def test_the_name_stays_first_and_is_never_merged_with_a_variant(self):
         got = F.variants('Siefre')
         self.assertEqual(got[0], 'siefre')
