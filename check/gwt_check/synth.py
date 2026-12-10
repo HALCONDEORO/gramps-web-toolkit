@@ -43,12 +43,12 @@ def big_tree(n_people: int, seed: int = 1) -> dict:
     def event(kind, year):
         counters["E"] += 1
         counters["C"] += 1
-        eid, cidvex = f"E{counters['E']:06d}", f"C{counters['C']:06d}"
-        d["citations"].append(_base(cidvex, source_handle=f"hS{rnd.randint(1, n_src):04d}", page=f"folio {counters['C']}",
+        eid, cid = f"E{counters['E']:06d}", f"C{counters['C']:06d}"
+        d["citations"].append(_base(cid, source_handle=f"hS{rnd.randint(1, n_src):04d}", page=f"folio {counters['C']}",
                                     confidence=2, date=_date(), attribute_list=[], media_list=[], note_list=[]))
         d["events"].append(_base(eid, type=kind, date=_date(year, rnd.randint(1, 12), rnd.randint(1, 28)),
                                  place=f"hP{rnd.randint(1, n_places):04d}", description="", attribute_list=[],
-                                 media_list=[], note_list=[], citation_list=["h" + cidvex]))
+                                 media_list=[], note_list=[], citation_list=["h" + cid]))
         return "h" + eid
 
     people: list[dict] = []
