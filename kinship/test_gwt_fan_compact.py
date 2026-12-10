@@ -1,0 +1,37 @@
+import contextlib
+import io
+import os
+import xml.etree.ElementTree as ET
+
+from test_gwt_fan import Base, chain
+
+
+class CompactFan(Base):
+    def test_compact_keeps_20_rings_one_image_and_escapes_owner_supplied_label(self):
+        path = self.path('new.txt')
+        with open(path, 'w') as stream:
+            stream.write('I13\n')
+        self.assertEqual(self.run_fan('--compact', '--generations', '20', '--new', path,
+                                      '--root-label', 'Root <&> Label', data=chain(21)), 0)
+        svg = self.svg()
+        xml = ET.fromstring(svg)
+        self.assertEqual(xml.get('viewBox'), '0 0 1080 1146')
+        self.assertFalse(os.path.exists(self.path('fan-1.svg')))
+        self.assertIn('Sosa 1048576', svg)
+        self.assertIn('Root &lt;&amp;&gt;', svg)
+        self.assertIn('1 nuevo · generación 12', svg)
+        self.assertIn('fill="#f59e0b"', svg)
+
+    def test_private_root_does_not_gain_a_name_implicitly(self):
+        from test_gwt_fan import build
+        d = build()
+        root = d['objects']['people'][0]
+        root.update(private=True, event_ref_list=[])
+        self.assertEqual(self.run_fan('--compact', data=d), 0)
+        self.assertNotIn('Ines', self.svg())
+
+    def test_cannot_combine_layouts_or_apply_label_to_legacy_layout(self):
+        for options in (('--compact', '--mobile'), ('--root-label', 'Explicit')):
+            with self.assertRaises(SystemExit) as outcome, contextlib.redirect_stderr(io.StringIO()):
+                self.run_fan(*options)
+            self.assertEqual(outcome.exception.code, 2)
