@@ -24,3 +24,6 @@ gwt_fulltext.py |     return [art + base for art in ARTICLES] |     return [] | 
 gwt_fulltext.py |     for f in fused: |     for f in []: | a doubled article form joins the queries
 gwt_fulltext.py |     if basic: |     if False: | the basic pass skips the article forms and their doubled spellings
 gwt_fulltext.py |     if args.variants and args.variants_basic: |     if False: | a basic url pass warns its negative is PARTIAL
+gwt_fulltext.py |         warn_basic_pass('variants') |         pass | the variants command warns its basic pass negative is PARTIAL
+gwt_fulltext.py |         warn_basic_pass('url') |         pass | the url basic pass warns its negative is PARTIAL
+gwt_fulltext.py |     print('variants: basic; a negative from this pass is PARTIAL, never firme (' + cmd + ')', file=sys.stderr) |     pass | the basic pass warning reaches stderr
