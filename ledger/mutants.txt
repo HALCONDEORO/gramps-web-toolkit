@@ -126,6 +126,13 @@ gwt_tablon.py |         print(f'gwt-tablon: {path}: no board yet (apuntar adds r
 gwt_tablon.py |         if args.abiertos and row[3] == 'ocupado': |         if args.abiertos and row[3] != 'ocupado': | --abiertos skips the branches somebody holds
 gwt_tablon.py |     return (datetime.datetime.now(datetime.timezone.utc) - hora) > datetime.timedelta(minutes=minutos) |     return (datetime.datetime.now(datetime.timezone.utc) - hora) < datetime.timedelta(minutes=minutos) | only a busy row older than the limit is stale
 gwt_tablon.py |     if len(row) < 4 or row[3] != 'ocupado': |     if len(row) < 4 or row[3] == 'ocupado': | only a busy row can go stale
+gwt_ledger.py | if text == 'full': | if False: | scope full is stored as an empty cell, a full reading
+gwt_ledger.py |     if not name: |     if False: | a scope with no name is refused
+gwt_ledger.py | if mark['scope'] != 'full': | if False: | a targeted reading closes no page for other names
+gwt_ledger.py | scope=row.get('scope') or 'full' | scope=row.get('scope') | an old row with no scope is a full reading
+gwt_ledger.py | if m['scope'] != 'full'] | if m['scope'] == 'full'] | targeted lists the targeted readings only
+gwt_ledger.py | any(r.get('scope') for r in rows): | any(True for r in rows): | the scope column is added only when a row carries a scope
+gwt_ledger.py | COLUMNS + READING_COLUMNS, COLUMNS + READING_COLUMNS + SCOPE_COLUMNS) if columns == COLUMNS else (columns,) | COLUMNS + READING_COLUMNS) if columns == COLUMNS else (columns,) | a ledger with the scope column is a supported header
 gwt_ledger.py |     if not found: |     if False: | an unknown finding id is refused
 gwt_ledger.py |     if len(found) > 1: |     if False: | an ambiguous id prefix is refused
 gwt_ledger.py |     if estado == 'descartado' and not motivo: |     if False: | a descartado carries its reason on the row
@@ -135,3 +142,6 @@ gwt_ledger.py |             if args.estado and cur.get('state') != args.estado: 
 gwt_ledger.py |             if args.sin_evidencia and any(s['evidence'] for s in states if s['id'] == r['id']): |             if False: | the verification queue keeps only findings with no evidence
 gwt_ledger.py |             if args.person and key(r['person_key']) != key(args.person): |             if False: | list --person keeps only that person
 gwt_ledger.py |             if not f.tell(): |             if False: | the header is written when the file is new
+gwt_ledger.py |     if len(prefix) < 4: |     if False: | an id prefix shorter than 4 characters is refused
+gwt_ledger.py |             if args.estado == 'confirmado' and row['source_type'] != 'acta': |             if False: | a confirmado stands on a primary acta, an index tree or text stays an indicio
+gwt_ledger.py |             cur = current.get(r['id'], {'state': 'indicio'}) |             cur = current.get(r['id'], {}) | a finding with no state row lists as an indicio
