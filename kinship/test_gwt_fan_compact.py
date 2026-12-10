@@ -76,3 +76,30 @@ class CompactFan(Base):
         titles = {path.findtext(f'{ns}title'): path.get('fill') for path in xml.iter(f'{ns}path')}
         for n in range(2048, 2052):
             self.assertEqual(titles[f'Sosa {n}'], '#f59e0b')
+
+    def test_explicit_label_rejects_blank_and_long_but_permits_exact_bound(self):
+        for text in (' \t ', 'Z' * 61):
+            with self.assertRaises(SystemExit) as outcome, contextlib.redirect_stderr(io.StringIO()):
+                self.run_fan('--compact', '--root-label', text)
+            self.assertEqual(outcome.exception.code, 2)
+        self.assertEqual(self.run_fan('--compact', '--root-label', 'Z' * 60), 0)
+        self.assertIn('Z' * 60, self.svg())
+
+    def test_compact_only_thins_borders_of_narrow_cells(self):
+        ns = '{http://www.w3.org/2000/svg}'
+        for compact in (True, False):
+            opts = ('--compact',) if compact else ()
+            self.assertEqual(self.run_fan(*opts, '--generations', '17', data=chain(18)), 0)
+            svg = ET.fromstring(self.svg())
+            paths = {p.findtext(ns + 'title'): p for p in svg.iter(ns + 'path')}
+            self.assertEqual(paths['Sosa 2'].get('stroke-width'), '1.5')
+            narrow = paths['Sosa 131072']
+            self.assertEqual(narrow.get('stroke-width'), None if compact else '1.5')
+            if compact:
+                self.assertEqual(narrow.get('stroke'), 'none')
+
+    def test_compact_auto_does_not_force_maximum_rings_on_short_tree(self):
+        ns = '{http://www.w3.org/2000/svg}'
+        self.assertEqual(self.run_fan('--compact', '--auto', data=chain(3)), 0)
+        svg = ET.fromstring(self.svg())
+        self.assertEqual(len(svg.findall(f'.//{ns}circle[@class="empty-ring"]')), 1)
