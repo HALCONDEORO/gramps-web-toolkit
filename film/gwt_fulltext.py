@@ -126,6 +126,11 @@ def table_variants(path, name):
     return out
 
 
+def warn_basic_pass(cmd):
+    """A first pass with --variants-basic never grounds a firm negative: say so on stderr."""
+    print('variants: basic; a negative from this pass is PARTIAL, never firme (' + cmd + ')', file=sys.stderr)
+
+
 def all_variants(name, table=None, basic=False):
     """The letter changes first, then the spellings from the table, each once."""
     found = variants(name, basic)
@@ -311,7 +316,7 @@ def cmd_sweep_js(args):
         raise ValueError('--page-pause is at least 2 seconds and --query-pause at least 10: the search throttles quick calls')
     queries = list(dict.fromkeys(all_variants(args.name, args.table, args.variants_basic)))
     if args.variants_basic:
-        print('variants: basic; a negative from this pass is PARTIAL, never firme', file=sys.stderr)
+        warn_basic_pass('sweep-js')
     print(sweep_js(args.group, queries, args.pages, args.page_pause, args.query_pause))
     return 0
 
@@ -530,7 +535,7 @@ def cmd_url(args):
         if args.table:
             texts.extend(table_variants(args.table, args.variants))
     if args.variants and args.variants_basic:
-        print('variants: basic; a negative from this pass is PARTIAL, never firme', file=sys.stderr)
+        warn_basic_pass('url')
     for text in dict.fromkeys(texts):
         print(query_url(args.group, text))
     return 0
@@ -539,7 +544,7 @@ def cmd_url(args):
 def cmd_variants(args):
     print('\n'.join(all_variants(args.name, args.table, args.variants_basic)))
     if args.variants_basic:
-        print('variants: basic; a negative from this pass is PARTIAL, never firme', file=sys.stderr)
+        warn_basic_pass('variants')
     return 0
 
 
