@@ -19,7 +19,7 @@ class CompactFan(Base):
         self.assertFalse(os.path.exists(self.path('fan-1.svg')))
         self.assertIn('Sosa 1048576', svg)
         self.assertIn('Root &lt;&amp;&gt;', svg)
-        self.assertIn('1 nuevo · generación 12', svg)
+        self.assertIn('1 nuevo · generación 13', svg)
         self.assertIn('fill="#f59e0b"', svg)
 
     def test_private_root_does_not_gain_a_name_implicitly(self):
@@ -45,3 +45,34 @@ class CompactFan(Base):
         self.assertIn('data-count="2"', marks[1])
         self.assertIn('<path', marks[0])
         self.assertNotIn('new-callout', marks[2])
+
+    def test_requested_empty_outer_rings_and_grouped_mark_are_kept(self):
+        d = chain(15)
+        people = d['objects']['people']
+        families = d['objects']['families']
+        # At depth 11 the four adjacent positions 2048..2051 are real entries.
+        family = next(row for row in families if row['handle'] == 'f10')
+        family['mother_handle'] = 'PX1'
+        family = next(row for row in families if row['handle'] == 'f11')
+        family['mother_handle'] = 'PX2'
+        people.extend({'handle': pid, 'gramps_id': pid, 'parent_family_list': parents}
+                      for pid, parents in [('PX1', ['fx']), ('PX2', []), ('PX3', []), ('PX4', [])])
+        families.append({'handle': 'fx', 'father_handle': 'PX3', 'mother_handle': 'PX4'})
+        new = self.path('new.txt')
+        with open(new, 'w') as stream:
+            stream.write('2048\n2049\n2050\n2051\n')
+        self.assertEqual(self.run_fan('--compact', '--generations', '20', '--new', new, data=d), 0)
+        svg = self.svg()
+        ns = '{http://www.w3.org/2000/svg}'
+        xml = ET.fromstring(svg)
+        self.assertEqual(xml.get('viewBox'), '0 0 1080 1175')
+        guides = xml.findall(f'.//{ns}circle[@class="empty-ring"]')
+        self.assertEqual(len(guides), 6)
+        self.assertEqual(guides[-1].get('r'), '528.00')
+        self.assertNotIn('Sosa 65536', svg)
+        self.assertIn('6 anillos sin datos', svg)
+        self.assertIn('4 nuevos · generación 12', svg)
+        self.assertEqual(svg.count('data-count="4"'), 1)
+        titles = {path.findtext(f'{ns}title'): path.get('fill') for path in xml.iter(f'{ns}path')}
+        for n in range(2048, 2052):
+            self.assertEqual(titles[f'Sosa {n}'], '#f59e0b')
