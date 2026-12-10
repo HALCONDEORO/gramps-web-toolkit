@@ -24,6 +24,7 @@ def test_stops_batch_at_first_refusal(tmp_path, monkeypatch, capsys, status, nat
         return response
 
     monkeypatch.setattr(requests.Session, 'get', get)
+    monkeypatch.setattr('gwt_fetch.net.time.sleep', lambda _seconds: None)
     args = ['--delay', '0', '--stop-on-refusal', 'iiif', manifest_url, '--out', str(tmp_path)]
     if native:
         args.append('--native')
@@ -60,6 +61,7 @@ def test_without_the_flag_a_403_fails_only_its_page(tmp_path, monkeypatch, capsy
         return _resp(url, 200, b'\xff\xd8\xff\xe0fake-jpeg')
 
     monkeypatch.setattr(requests.Session, 'get', get)
+    monkeypatch.setattr('gwt_fetch.net.time.sleep', lambda _seconds: None)
     rc = cli.main(['--delay', '0', 'iiif', manifest_url, '--out', str(tmp_path)])
     assert rc == 1
     assert any('/A/' in u for u in calls)          # the refused page was tried
@@ -84,8 +86,20 @@ def test_without_the_flag_a_429_is_retried(tmp_path, monkeypatch):
         return _resp(url, 200, b'\xff\xd8\xff\xe0fake-jpeg')
 
     monkeypatch.setattr(requests.Session, 'get', get)
+    monkeypatch.setattr('gwt_fetch.net.time.sleep', lambda _seconds: None)
     rc = cli.main(['--delay', '0', 'iiif', manifest_url, '--out', str(tmp_path)])
     assert rc == 0
     first_a = next(u for u in calls if '/A/' in u)
     assert calls.count(first_a) == 2               # the refused URL was retried once
     assert len([f for f in tmp_path.iterdir() if f.name != 'manifest.tsv']) == 3
+
+
+def test_stop_on_refusal_is_rejected_outside_iiif(monkeypatch, capsys):
+    def unexpected(*args, **kwargs):
+        pytest.fail('a non-IIIF command tried to create a client')
+
+    monkeypatch.setattr('gwt_fetch.net.Client', unexpected)
+    with pytest.raises(SystemExit) as exc:
+        cli.main(['--stop-on-refusal', 'viewmap'])
+    assert exc.value.code == 2
+    assert '--stop-on-refusal is only supported for iiif' in capsys.readouterr().err
