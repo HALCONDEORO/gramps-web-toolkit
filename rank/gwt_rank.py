@@ -398,6 +398,8 @@ def score(c, given, surnames, facts, spouse='', window=3):
         if have[0] - window <= w <= have[1] + window:
             agree += 1; exact = have[0] == have[1] == w
             pts += 3 if exact else 2; why.append('%s %s%s%s' % (key_label, have[0], '=' if exact else '~', w))
+        elif source != kind:
+            why.append('%s %s outside search window; review' % (key_label, have[0]))
         else:
             conflict = True; why.append('%s %s contradicts %s' % (key_label, have[0], w))
     for key, kind in (('bp', 'birth'), ('dp', 'death')):   # each place against its own event, never across
