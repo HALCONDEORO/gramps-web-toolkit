@@ -248,3 +248,47 @@ def test_locators_private_person_is_like_missing_json(tmp_path, capsys):
     out, err = captured.out, captured.err
     assert out == ""
     assert err.strip() == "no person I9001"
+
+
+def _locators_private_link_data():
+    data = _locators_tree_data()
+    data["events"].append({"handle": "e4", "gramps_id": "E9004", "type": {"string": "Marriage"},
+                           "date": {"text": "1720-02-02"}, "place": "pl1", "citation_list": ["c6"]})
+    data["citations"].append({"handle": "c6", "gramps_id": "C9006", "page": "imagen 45",
+                              "confidence": 2, "source_handle": "s1", "note_list": []})
+    # vínculo privado persona->evento aunque persona y evento sean públicos: no sale
+    data["people"][0]["event_ref_list"].append({"ref": "e4", "role": "Primary", "private": True})
+    return data
+
+
+def test_locators_text_private_link_hides_public_event(tmp_path, capsys):
+    dump = tmp_path / "tree.json"
+    dump.write_text(json.dumps(_locators_private_link_data()), encoding="utf-8")
+    assert main(["show", "I9001", str(dump), "--locators"]) == 0
+    out = capsys.readouterr().out
+    assert "event E9001" in out and "C9001" in out   # control público intacto
+    assert "E9004" not in out                        # el vínculo privado oculta el evento
+    assert "C9006" not in out                        # y su cita, aunque sea pública
+
+
+def test_locators_json_private_link_hides_public_event(tmp_path, capsys):
+    dump = tmp_path / "tree.json"
+    dump.write_text(json.dumps(_locators_private_link_data()), encoding="utf-8")
+    assert main(["show", "I9001", str(dump), "--locators", "--json"]) == 0
+    rec = json.loads(capsys.readouterr().out)
+    assert [e["id"] for e in rec["events"]] == ["E9001"]
+    assert "E9004" not in json.dumps(rec) and "C9006" not in json.dumps(rec)
+
+
+def test_locators_public_link_control_text_and_json(tmp_path, capsys):
+    data = _locators_private_link_data()
+    data["people"][0]["event_ref_list"][-1] = {"ref": "e4", "role": "Primary"}  # vínculo público
+    dump = tmp_path / "tree.json"
+    dump.write_text(json.dumps(data), encoding="utf-8")
+    assert main(["show", "I9001", str(dump), "--locators"]) == 0
+    out = capsys.readouterr().out
+    assert "event E9004" in out and "cite C9006 source S9001 page imagen 45" in out
+    assert main(["show", "I9001", str(dump), "--locators", "--json"]) == 0
+    rec = json.loads(capsys.readouterr().out)
+    assert [e["id"] for e in rec["events"]] == ["E9001", "E9004"]
+    assert {"id": "C9006", "source": "S9001", "page": "imagen 45"} in rec["events"][1]["citation_rows"]
