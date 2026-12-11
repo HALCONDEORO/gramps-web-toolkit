@@ -113,6 +113,29 @@ class GedcomX(unittest.TestCase):
         r = R.rank(rows(doc), 'Ana', ['Perez'], R.parse_facts('by=1901 dy=1971'))[0]
         self.assertEqual((r['by'], r['dy'], r['tier']), (1901, 1970, 'strong'))
 
+    def test_a_normalized_baptism_stands_in_for_a_birth(self):
+        doc = {'candidates': [{'source': 'genae', 'id': 'b1', 'name': 'Ana Perez', 'role': 'B', 'principal': True,
+                               'events': {'baptism': {'year': 1851, 'year_to': 1851, 'place': 'Villazul'}},
+                               'relatives': []}]}
+        res = R.rank(R.normalized_rows(doc), 'Ana', ['Perez'], R.parse_facts('by=1851 bp=Villazul'))[0]
+        self.assertEqual((res['by'], res['bp'], res['tier']), (None, '', 'strong'))
+        self.assertEqual(res['scoring_proxy']['birth'], {'year': 1851, 'year_to': 1851, 'place': 'Villazul', 'kind': 'baptism'})
+        self.assertTrue(any('baptism proxy' in reason for reason in res['why']))
+        old = doc['candidates'][0]
+        old['id'] = 'bautismos-9000001'
+        old['events']['birth'] = old['events'].pop('baptism')
+        old_result = R.rank(R.normalized_rows(doc), 'Ana', ['Perez'], R.parse_facts('by=1851 bp=Villazul'))[0]
+        self.assertEqual(old_result['scoring_proxy'], res['scoring_proxy'])
+        self.assertIsNone(old_result['by'])
+
+    def test_a_declared_birth_wins_over_the_baptism_stand_in(self):
+        doc = {'candidates': [{'source': 'genae', 'id': 'b1', 'name': 'Ana Perez', 'role': 'B', 'principal': True,
+                               'events': {'birth': {'year': 1850, 'year_to': 1850, 'place': 'Velio'},
+                                          'baptism': {'year': 1851, 'year_to': 1851, 'place': 'Villazul'}},
+                               'relatives': []}]}
+        c = R.normalized_rows(doc)[0]
+        self.assertEqual(c['events']['birth'], {'year': 1850, 'year_to': 1850, 'place': 'Velio'})
+
     def test_converts_to_the_normalized_record(self):
         kid = person('p1', 'Ana', 'Perez Lopez', True, facts=[('Birth', '1901', 'Villazul'), ('Burial', '1970', '')], ark='A1')
         dad = person('f1', 'Luis', 'Perez', role='Father')
