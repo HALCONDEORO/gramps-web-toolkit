@@ -77,8 +77,28 @@ class Grandparents(unittest.TestCase):
     def test_exit_codes_and_output(self):
         code, out, _ = run('--rows', write(ROWS))
         self.assertEqual(code, 1)
-        self.assertIn('Juan Roda x Maria Soler\t1735-1780', out.splitlines()[0])
+        self.assertIn('Juan Roda x Maria Soler\theuristic 1735-1780', out.splitlines()[0])   # a sift, never a bound
         self.assertEqual(run('--rows', '/nonexistent/x.tsv')[0], 2)
+
+    def test_distinct_declared_origins_are_kept_per_appearance_and_flagged(self):
+        header = HEADER.rstrip('\n') + '\tmaternal_grandmother_origin\n'
+        rows = [('Ana', 'Luis Roda', 'Eva Gil', '1800-03-04', 'B1', '10', 'Juan Roda', 'Maria Soler', 'Pedro Gil', 'Rosa Cano', 'Villa Cobre'),
+                ('Beto', 'Luis Roda', 'Eva Gil', '1803-05-01', 'B1', '33', 'Juan Roda', 'Maria Soler', 'Pedro Gil', 'Rosa Cano', 'Puerto Tinta')]
+        gil = by_names(write(rows, header))[('Pedro Gil', 'Rosa Cano')]
+        self.assertEqual(gil['group_basis'], 'names-only')
+        self.assertEqual([c['child'] for c in gil['grandchildren']], ['Ana', 'Beto'])
+        self.assertTrue(gil['origins_differ'])
+        self.assertEqual(gil['origins']['grandmother'], ['Villa Cobre', 'Puerto Tinta'])
+        self.assertEqual(gil['origins']['grandfather'], [])
+        self.assertEqual([c['grandmother_origin'] for c in gil['grandchildren']], ['Villa Cobre', 'Puerto Tinta'])
+
+    def test_a_missing_origin_stays_unknown_and_is_never_filled(self):
+        header = HEADER.rstrip('\n') + '\tmaternal_grandmother_origin\n'
+        rows = [('Ana', 'Luis Roda', 'Eva Gil', '1800-03-04', 'B1', '10', 'Juan Roda', 'Maria Soler', 'Pedro Gil', 'Rosa Cano', ''),
+                ('Beto', 'Luis Roda', 'Eva Gil', '1803-05-01', 'B1', '33', 'Juan Roda', 'Maria Soler', 'Pedro Gil', 'Rosa Cano', 'Villa Cobre')]
+        gil = by_names(write(rows, header))[('Pedro Gil', 'Rosa Cano')]
+        self.assertFalse(gil['origins_differ'])
+        self.assertEqual([c['grandmother_origin'] for c in gil['grandchildren']], ['', 'Villa Cobre'])   # the empty act stays empty
 
     def test_json_output(self):
         code, out, _ = run('--rows', write(ROWS), '--json')
