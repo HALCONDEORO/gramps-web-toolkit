@@ -1,17 +1,20 @@
 """gwt-grandparents: from the baptisms of grandchildren, the marriages of the grandparents to look for, read offline.
 
 A baptism row that names the parents also names, in many books, the grandparents: the paternal grandparents
-(of the father) and the maternal grandparents (of the mother). Each grandparent couple married before their child
-was born, so the earliest grandchild baptism gives the latest year to look for that marriage. This reads a TSV of
-baptism rows and lists each couple of grandparents once, with the grandchildren that name them and a window of
+(of the father) and the maternal grandparents (of the mother). This reads a TSV of baptism rows and groups the
+names as search leads, without asserting that identical names denote identical people. Each group gives the
+appearances and a tentative window of
 years to search. It never touches the tree or the network; `gwt-novelty` says whether a couple is already known.
 
     gwt-grandparents --rows acts.tsv [--span 45] [--min-parent-age 15] [--json]
 
 The rows are the same TSV as `gwt-sponsors` (child, father, mother, date, book, image, ark) with up to four more
 columns: paternal_grandfather (abuelo paterno), paternal_grandmother (abuela paterna), maternal_grandfather
-(abuelo materno), maternal_grandmother (abuela materna). Standard library only. Exit 1 when it lists a couple,
-0 when none, 2 on bad input.
+(abuelo materno), maternal_grandmother (abuela materna). Four optional columns keep the literal origin of each
+grandparent as the act states it (paternal_grandfather_origin and so on): the origin travels with each appearance,
+different declared origins are flagged, and a missing one stays unknown, never filled from another act or from the
+parish of the baptism. The search window is a heuristic to start looking, never a documentary bound. Standard
+library only. Exit 1 when it lists a couple, 0 when none, 2 on bad input.
 """
 import argparse, json, sys
 
@@ -33,7 +36,8 @@ def couples(rows):
             g = groups.setdefault((fold(gf), fold(gm)), dict(grandfather=gf, grandmother=gm, grandchildren=[]))
             g['grandfather'] = g['grandfather'] or gf
             g['grandmother'] = g['grandmother'] or gm
-            g['grandchildren'].append(dict(S.appear(r), side=side, parent=S.split_doubt(r[parent_col])[0]))
+            g['grandchildren'].append(dict(S.appear(r), side=side, parent=S.split_doubt(r[parent_col])[0],
+                                           grandfather_origin=r[gf_col + '_origin'], grandmother_origin=r[gm_col + '_origin']))
     return groups
 
 
@@ -53,21 +57,40 @@ def rank(group):
     return (not both, -len(group['grandchildren']), fold(group['grandfather'] + group['grandmother']))
 
 
+def origins(group):
+    """The distinct literal origins declared for each grandparent across the appearances, in order."""
+    out = {}
+    for slot in ('grandfather', 'grandmother'):
+        vals = []
+        for c in group['grandchildren']:
+            v = c.get(slot + '_origin') or ''
+            if v and v not in vals:
+                vals.append(v)
+        out[slot] = vals
+    return out
+
+
 def listing(rows, span, min_parent_age):
     out = []
     for g in sorted(couples(rows).values(), key=rank):
         win = window(g, span, min_parent_age)
+        org = origins(g)
         out.append(dict(grandfather=g['grandfather'], grandmother=g['grandmother'],
-                        partial=not (g['grandfather'] and g['grandmother']),
-                        window=list(win) if win else None, grandchildren=g['grandchildren']))
+                        group_basis='names-only', partial=not (g['grandfather'] and g['grandmother']),
+                        window=list(win) if win else None, window_heuristic=True,
+                        origins=org, origins_differ=any(len(v) > 1 for v in org.values()),
+                        grandchildren=g['grandchildren']))
     return out
 
 
 def line(item):
     names = ' x '.join(n for n in (item['grandfather'], item['grandmother']) if n)
-    win = f"{item['window'][0]}-{item['window'][1]}" if item['window'] else 'no year'
+    win = f"heuristic {item['window'][0]}-{item['window'][1]}" if item['window'] else 'no year'
     kids = '; '.join(f"{c['child']} ({c['side']}, via {c['parent']}, {c['year'] or c['date']})" for c in item['grandchildren'])
-    return '\t'.join((str(len(item['grandchildren'])), names, win, 'one name only' if item['partial'] else '', kids))
+    diff = 'origins differ: ' + '; '.join(f"{k} {' | '.join(v)}" for k, v in item['origins'].items() if len(v) > 1) \
+        if item['origins_differ'] else ''
+    return '\t'.join((str(len(item['grandchildren'])), names, win, 'one name only' if item['partial'] else '', kids,
+                      'name group only' + ('; ' + diff if diff else '')))
 
 
 def main(argv=None):
