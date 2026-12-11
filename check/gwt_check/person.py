@@ -78,7 +78,20 @@ def _parents(tree: Tree, p: dict) -> list[str]:
     return out
 
 
-def show(tree: Tree, gid: str) -> dict | None:
+def _cite_rows(tree: Tree, clist) -> list[dict]:
+    """The minimal citation locators of one handle list: id, source title and page."""
+    rows = []
+    for ch in clist or []:
+        c = tree.objs["citations"].get(ch)
+        if not c:
+            continue
+        src = tree.objs["sources"].get(c.get("source_handle") or "") or {}
+        rows.append({"id": c.get("gramps_id"), "source": src.get("title") or "",
+                     "page": c.get("page") or ""})
+    return rows
+
+
+def show(tree: Tree, gid: str, include_cites: bool = False) -> dict | None:
     p = tree.by_gid("people", gid)
     if not p:
         return None
@@ -86,9 +99,12 @@ def show(tree: Tree, gid: str) -> dict | None:
     for r in p.get("event_ref_list") or []:
         e = tree.objs["events"].get(r.get("ref"))
         if e:
-            events.append({"id": e.get("gramps_id"), "type": _text(e.get("type")), "date": date_of(e),
-                           "place": _place(tree, e), "citations": len(e.get("citation_list") or []),
-                           "role": r.get("role") or "Primary"})
+            row = {"id": e.get("gramps_id"), "type": _text(e.get("type")), "date": date_of(e),
+                   "place": _place(tree, e), "citations": len(e.get("citation_list") or []),
+                   "role": r.get("role") or "Primary"}
+            if include_cites:
+                row["citation_rows"] = _cite_rows(tree, e.get("citation_list"))
+            events.append(row)
     parents = []
     for fh in p.get("parent_family_list") or []:
         f = tree.objs["families"].get(fh) or {}
@@ -106,8 +122,12 @@ def show(tree: Tree, gid: str) -> dict | None:
         n = tree.objs["notes"].get(nh) or {}
         t = _text((n.get("text") or {}).get("string") if isinstance(n.get("text"), dict) else n.get("text"))
         notes.append({"id": n.get("gramps_id"), "start": " ".join(t.split())[:120]})
-    return {"id": p.get("gramps_id"), "name": name_of(p), "gender": p.get("gender"), "events": events,
-            "parents": parents, "families": spouses, "citations": len(p.get("citation_list") or []), "notes": notes}
+    out = {"id": p.get("gramps_id"), "name": name_of(p), "gender": p.get("gender"), "events": events,
+           "parents": parents, "families": spouses, "citations": len(p.get("citation_list") or []),
+           "notes": notes}
+    if include_cites:
+        out["citation_rows"] = _cite_rows(tree, p.get("citation_list"))
+    return out
 
 
 def print_find(rows: list[dict]) -> None:
@@ -117,11 +137,17 @@ def print_find(rows: list[dict]) -> None:
     print(f"{len(rows)} found")
 
 
+def _print_cites(rows: list[dict], indent: str) -> None:
+    for cr in rows:
+        print(f"{indent}cite {cr['id']}: {cr['source']}, {cr['page']}")
+
+
 def print_show(r: dict) -> None:
     print(f"{r['id']} {r['name']}")
     for e in r["events"]:
         print(f"  {e['type']:10} {e['date'] or '?':12} {e['place']}  [{e['citations']} citation(s)]"
               + ("" if e["role"] == "Primary" else f"  ({e['role']})"))
+        _print_cites(e.get("citation_rows") or [], "    ")
     for f in r["parents"]:
         print(f"  parents {f['family']}: " + ", ".join(f"{x['id']} {x['name']}" for x in (f["father"], f["mother"]) if x))
     for f in r["families"]:
@@ -131,3 +157,4 @@ def print_show(r: dict) -> None:
             print(f"    child {k['id']} {k['name']}")
     for n in r["notes"]:
         print(f"  note {n['id']}: {n['start']}")
+    _print_cites(r.get("citation_rows") or [], "  ")
