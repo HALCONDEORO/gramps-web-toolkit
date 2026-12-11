@@ -394,3 +394,31 @@ def test_locators_defensive_false_marks_stay_visible(tmp_path, capsys):
     assert main(["show", "I9001", str(dump), "--locators"]) == 0
     out = capsys.readouterr().out
     assert "event E9001" in out and "cite C9001 source S9001 page vista 12" in out
+
+
+def test_locators_defensive_container_types(tmp_path, capsys):
+    data = _locators_defensive_data()
+    data["events"].append({"handle": "e9", "gramps_id": "E9009", "type": {"string": "Census"},
+                           "date": {"text": "1722-01-01"}, "place": "pl1",
+                           "citation_list": "c1"})              # contenedor no lista: el evento no sale
+    data["people"][0]["event_ref_list"].append({"ref": "e9", "role": "Primary"})
+    data["people"][0]["citation_list"] = {"handle": "c2"}      # contenedor no lista: sin filas de persona
+    dump = tmp_path / "tree.json"
+    dump.write_text(json.dumps(data), encoding="utf-8")
+    assert main(["show", "I9001", str(dump), "--locators", "--json"]) == 0
+    rec = json.loads(capsys.readouterr().out)
+    assert [e["id"] for e in rec["events"]] == ["E9001", "E9008"]   # controles públicos intactos
+    assert "E9009" not in json.dumps(rec)
+    assert rec["citation_rows"] == []
+
+
+def test_locators_defensive_event_ref_container_not_list(tmp_path, capsys):
+    data = _locators_defensive_data()
+    data["people"][0]["event_ref_list"] = {"ref": "e1"}        # contenedor no lista: ninguna asociación
+    dump = tmp_path / "tree.json"
+    dump.write_text(json.dumps(data), encoding="utf-8")
+    assert main(["show", "I9001", str(dump), "--locators", "--json"]) == 0
+    rec = json.loads(capsys.readouterr().out)
+    assert rec["id"] == "I9001"                                # la persona sigue saliendo
+    assert rec["events"] == []                                 # sin asociaciones publicadas
+    assert rec["citation_rows"] == []                          # c2 es privada
