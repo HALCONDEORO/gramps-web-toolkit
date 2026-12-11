@@ -106,6 +106,8 @@ def _locator_rows(tree: Tree, clist) -> list[dict]:
     """The transferable locators of one handle list: citation id, source id and a strict page locator."""
     rows = []
     for ch in clist or []:
+        if not isinstance(ch, str):  # a malformed reference is unverifiable: hide it
+            continue
         c = tree.objs["citations"].get(ch)
         if not c or c.get("private"):
             continue
@@ -126,13 +128,16 @@ def locators(tree: Tree, gid: str) -> dict | None:
     Privacy follows the repo rule (an object or sub-reference marked private is hidden) for every link the
     output walks: a private person is reported like a missing one, a private person-to-event link or private
     event is left out, private citations and sources never appear, and an event without locators is omitted:
-    the output never hints that a private record exists."""
+    the output never hints that a private record exists.
+    The input is NOT schema-validated beyond the top-level dump shape, so any truthy `private` mark hides
+    the record (a foreign dump with "yes" or 1 instead of true still hides it) and a malformed reference
+    is omitted as unverifiable: when in doubt the record stays out."""
     p = tree.by_gid("people", gid)
     if not p or p.get("private"):
         return None
     events = []
     for r in p.get("event_ref_list") or []:
-        if r.get("private") is True:  # a private link hides the event even when both records are public
+        if not isinstance(r, dict) or r.get("private"):  # a private or unverifiable link hides the event
             continue
         e = tree.objs["events"].get(r.get("ref"))
         if not e or e.get("private"):

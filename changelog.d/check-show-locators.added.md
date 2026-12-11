@@ -1,1 +1,1 @@
-- `gwt-check show --locators` saca una vista mínima y transferible de citas: identificadores de cita y fuente, páginas solo cuando son localizadores estrictos, y sin notas, títulos de fuente, confianza ni objetos privados.
+- `gwt-check show --locators` saca una vista mínima de citas: conserva los identificadores públicos de cita y fuente aunque no haya página válida; la página solo aparece cuando es un localizador estricto, y nunca salen notas, títulos de fuente, confianza ni registros o vínculos privados. La salida por sí sola no está autorizada para compartirse.
