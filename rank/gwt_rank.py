@@ -27,6 +27,7 @@ import json
 import re
 import sys
 import unicodedata
+import urllib.parse
 
 YEAR = re.compile(r'(?<!\d)(1[0-9]{3}|20[0-9]{2})(?!\d)')
 GX = 'http://gedcomx.org/'
@@ -218,6 +219,24 @@ def _bad_record(r):
     return ''
 
 
+def normalized_event_kind(candidate, kind):
+    """Classify Genae's old birth-only export using its block evidence, never a short row code alone."""
+    events = candidate.get('events') or {}
+    if kind != 'birth' or candidate.get('source') != 'genae' or 'baptism' in events:
+        return kind
+    if str(candidate.get('id') or '').startswith('bautismos-') or candidate.get('role') == 'bautismos':
+        return 'baptism'
+    url = candidate.get('url')
+    if isinstance(url, str):
+        try:
+            p = urllib.parse.urlsplit(url)
+            if p.scheme == 'https' and p.netloc in ('genae.org', 'www.genae.org') and p.path == '/buscar/resultados':
+                return 'baptism'  # the previous exporter used this endpoint only for its baptism block
+        except ValueError:
+            pass
+    return 'unclassified'  # no documentary event type: keep as a lead but never score or cross as a birth
+
+
 def normalized_rows(doc):
     """Records another normalizer already wrote, checked for the fields the scorer reads."""
     rows = []
@@ -230,9 +249,7 @@ def normalized_rows(doc):
         for kind in ('birth', 'baptism', 'christening', 'death', 'burial'):
             e = (r.get('events') or {}).get(kind)
             if e:
-                # Earlier Genae exports put an indexed baptism in `birth`.
-                indexed_kind = 'baptism' if kind == 'birth' and r.get('source') == 'genae' and (
-                    c['id'].startswith('bautismos-') or c['role'] == 'bautismos') else kind
+                indexed_kind = normalized_event_kind(r, kind)
                 _set_event(c, indexed_kind, _year_range(e), e.get('place'))
         c['relatives'] = [{'role': x.get('role', ''), 'name': x.get('name', '')} for x in r.get('relatives') or []]
         rows.append(c)
@@ -414,6 +431,8 @@ def score(c, given, surnames, facts, spouse='', window=3):
             why.append('spouse needs a given name and a surname')
         elif m:
             agree += 1; pts += 2; why.append('spouse ' + m)
+    if 'unclassified' in (c.get('events') or {}):
+        why.append('Genae event type unclassified; review original; not scored as birth')
     if not c['principal']:
         why.append('matched as %s, not the principal' % (c['role'] or 'a relative'))
 
