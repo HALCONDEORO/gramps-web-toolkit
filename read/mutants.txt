@@ -107,3 +107,6 @@ gwt_reader.py | raise Unreadable(f"empty or unreadable page, but the source's co
 gwt_read.py | return len(gwt_pares.search_candidates(body.decode('utf-8', 'replace'))) >= ctl['min_count'] | return len(gwt_pares.search_candidates(body.decode('utf-8', 'replace'))) > ctl['min_count'] | a control that reads exactly its minimum clears an empty page
 gwt_read.py | return False    # no proof the site is fine: the empty page keeps its wall | return True | a control that cannot be reached (a 5xx, a dropped connection) keeps the empty page's wall
 gwt_read.py | if url == probe: | if False: | an empty canary page is a wall: a canary never proves itself
+gwt_genae.py | ev = 'baptism' if block == 'bautismos' else 'death' | ev = 'birth' if block == 'bautismos' else 'death' | a baptism row's date stays a baptism, never relabeled as a birth the index does not declare
+gwt_genae.py | pair = ' / '.join(v for v in (c.get(gf_col, ''), c.get(gm_col, '')) if v) | pair = '' | grandparents the index names travel as literal pairs, never dropped
+gwt_read.py | if not c.get('locality'): | if False: | a filtered search that omits the Localidad column marks place_filter instead of leaving no trace
