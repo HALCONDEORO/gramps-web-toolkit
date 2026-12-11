@@ -123,13 +123,17 @@ def _locator_rows(tree: Tree, clist) -> list[dict]:
 
 def locators(tree: Tree, gid: str) -> dict | None:
     """One person's transferable citation locators, with no notes, titles, confidence or private objects.
-    A private person is reported like a missing one, private events are left out, and an event without
-    locators is omitted: the output never hints that a private record exists."""
+    Privacy follows the repo rule (an object or sub-reference marked private is hidden) for every link the
+    output walks: a private person is reported like a missing one, a private person-to-event link or private
+    event is left out, private citations and sources never appear, and an event without locators is omitted:
+    the output never hints that a private record exists."""
     p = tree.by_gid("people", gid)
     if not p or p.get("private"):
         return None
     events = []
     for r in p.get("event_ref_list") or []:
+        if r.get("private") is True:  # a private link hides the event even when both records are public
+            continue
         e = tree.objs["events"].get(r.get("ref"))
         if not e or e.get("private"):
             continue
