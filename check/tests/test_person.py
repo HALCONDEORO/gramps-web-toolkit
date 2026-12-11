@@ -422,3 +422,39 @@ def test_locators_defensive_event_ref_container_not_list(tmp_path, capsys):
     assert rec["id"] == "I9001"                                # la persona sigue saliendo
     assert rec["events"] == []                                 # sin asociaciones publicadas
     assert rec["citation_rows"] == []                          # c2 es privada
+
+
+def test_locators_defensive_output_id_contract(tmp_path, capsys):
+    data = _locators_defensive_data()
+    data["events"].append({"handle": "e10", "gramps_id": "Bautismo de Lucia Zorvalo, texto libre",
+                           "type": {"string": "Baptism"}, "date": {"text": "1699-04-21"},
+                           "place": "pl1", "citation_list": ["c13"]})
+    data["citations"].append({"handle": "c13", "gramps_id": {"id": "C9013"},  # estructura: no sale
+                              "page": "acta 1", "confidence": 2,
+                              "source_handle": "s1", "note_list": []})
+    data["citations"].append({"handle": "c14", "gramps_id": "C9014", "page": "acta 3",
+                              "confidence": 2, "source_handle": "s5", "note_list": []})
+    data["sources"].append({"handle": "s5", "gramps_id": "fuente del archivo municipal"})  # texto libre
+    data["events"][0]["citation_list"] += ["c14"]
+    data["people"][0]["event_ref_list"].append({"ref": "e10", "role": "Primary"})
+    dump = tmp_path / "tree.json"
+    dump.write_text(json.dumps(data), encoding="utf-8")
+    assert main(["show", "I9001", str(dump), "--locators", "--json"]) == 0
+    rec = json.loads(capsys.readouterr().out)
+    assert rec["id"] == "I9001"
+    assert [e["id"] for e in rec["events"]] == ["E9001", "E9008"]   # controles intactos
+    blob = json.dumps(rec)
+    assert "texto libre" not in blob and "archivo municipal" not in blob
+    assert "C9013" not in blob and "C9014" not in blob
+    assert all(set(r) <= {"id", "source", "page"} for e in rec["events"] for r in e["citation_rows"])
+
+
+def test_locators_defensive_bad_person_id_is_like_missing(tmp_path, capsys):
+    data = _locators_tree_data()
+    data["people"][0]["gramps_id"] = ["I9001"]                 # estructura en el id pedido
+    dump = tmp_path / "tree.json"
+    dump.write_text(json.dumps(data), encoding="utf-8")
+    assert main(["show", "I9001", str(dump), "--locators"]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err.strip() == "no person I9001"
