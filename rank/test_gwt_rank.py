@@ -1,3 +1,4 @@
+from pathlib import Path
 import io, json, os, subprocess, sys, tempfile, unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gwt_rank as R
@@ -136,13 +137,27 @@ class GedcomX(unittest.TestCase):
         self.assertIn('by (baptism proxy) 1810 outside search window; review', res['why'])
         self.assertNotIn('contradicts', ' '.join(res['why']))
 
+    def test_an_old_b_row_uses_the_search_block_not_the_letter(self):
+        fixture = Path(__file__).with_name('fixtures') / 'genae-legacy-b.json'
+        c = json.loads(fixture.read_text(encoding='utf-8'))['candidates'][0]
+        url = c.pop('url')
+        def get():
+            return R.rank(R.normalized_rows({'candidates': [c]}), 'Ana', ['Perez'], R.parse_facts('by=1851'))[0]
+        out = get()
+        self.assertEqual((out['tier'], out['by']), ('weak', None))
+        self.assertTrue(any('unclassified' in reason for reason in out['why']))
+        c['url'] = url
+        self.assertEqual(get()['scoring_proxy']['birth']['kind'], 'baptism')
+        self.assertIsNone(get()['by'])
+
     def test_a_declared_birth_wins_over_the_baptism_stand_in(self):
-        doc = {'candidates': [{'source': 'genae', 'id': 'b1', 'name': 'Ana Perez', 'role': 'B', 'principal': True,
+        doc = {'candidates': [{'source': 'genae', 'id': 'bautismos-9000002', 'name': 'Ana Perez', 'role': 'bautismos', 'principal': True,
                                'events': {'birth': {'year': 1850, 'year_to': 1850, 'place': 'Velio'},
                                           'baptism': {'year': 1851, 'year_to': 1851, 'place': 'Villazul'}},
                                'relatives': []}]}
         c = R.normalized_rows(doc)[0]
         self.assertEqual(c['events']['birth'], {'year': 1850, 'year_to': 1850, 'place': 'Velio'})
+        self.assertEqual(c['events']['baptism']['year'], 1851)
 
     def test_converts_to_the_normalized_record(self):
         kid = person('p1', 'Ana', 'Perez Lopez', True, facts=[('Birth', '1901', 'Villazul'), ('Burial', '1970', '')], ark='A1')
