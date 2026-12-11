@@ -102,8 +102,9 @@ def read_rows(path):
         for raw in rd:
             row = {canon: '' for canon in COLUMNS}
             for col, canon in mapping.items():
-                if raw.get(col):
-                    row[canon] = raw[col].strip()
+                value = raw.get(col)
+                if value:
+                    row[canon] = (value if value.strip() else '') if canon.endswith('_origin') else value.strip()
             rows.append(row)
     if not rows:
         raise ValueError(f'{path}: a header but no rows')
