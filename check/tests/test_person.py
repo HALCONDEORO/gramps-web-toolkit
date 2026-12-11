@@ -294,66 +294,103 @@ def test_locators_public_link_control_text_and_json(tmp_path, capsys):
     assert {"id": "C9006", "source": "S9001", "page": "imagen 45"} in rec["events"][1]["citation_rows"]
 
 
-def _locators_malformed_marks_data():
-    data = _locators_tree_data()
+def _locators_defensive_data():
+    """One dump with every defensive case: valid public rows beside malformed marks, empty marks,
+    malformed references and malformed pages. The valid rows must still come out, alone."""
+    data = _locators_tree_data()  # e1 con C9001 "vista 12" publica: la fila valida de control
     data["events"].append({"handle": "e4", "gramps_id": "E9004", "type": {"string": "Marriage"},
                            "date": {"text": "1720-02-02"}, "place": "pl1", "citation_list": ["c6"]})
     data["events"].append({"handle": "e5", "gramps_id": "E9005", "type": {"string": "Death"},
                            "date": {"text": "1721-03-03"}, "place": "pl1", "citation_list": ["c7"],
-                           "private": 1})  # marca mal formada: 1 en vez de true
+                           "private": 1})                       # marca con numero: oculta
+    data["events"].append({"handle": "e6", "gramps_id": "E9006", "type": {"string": "Burial"},
+                           "date": {"text": "1721-03-05"}, "place": "pl1", "citation_list": ["c7"],
+                           "private": ""})                      # marca vacia: oculta
+    data["events"].append({"handle": "e8", "gramps_id": "E9008", "type": {"string": "Baptism"},
+                           "date": {"text": "1699-04-21"}, "place": "pl1", "citation_list": ["c9"],
+                           "private": False})                   # falso booleano exacto: visible
     data["citations"].append({"handle": "c6", "gramps_id": "C9006", "page": "imagen 45",
                               "confidence": 2, "source_handle": "s1", "note_list": []})
     data["citations"].append({"handle": "c7", "gramps_id": "C9007", "page": "acta 8",
                               "confidence": 2, "source_handle": "s1", "note_list": []})
     data["citations"].append({"handle": "c8", "gramps_id": "C9008", "page": "folio 9",
                               "confidence": 2, "source_handle": "s1", "note_list": [],
-                              "private": "TRUE"})  # marca mal formada: texto
+                              "private": "TRUE"})               # marca con texto: oculta
+    data["citations"].append({"handle": "c9", "gramps_id": "C9009", "page": "vista 3",
+                              "confidence": 2, "source_handle": "s4", "note_list": []})
+    data["citations"].append({"handle": "c10", "gramps_id": "C9010", "page": "acta 2",
+                              "confidence": 2, "source_handle": "s1", "note_list": [],
+                              "private": None})                 # marca nula: oculta
+    data["citations"].append({"handle": "c11", "gramps_id": "C9011", "page": "acta 5",
+                              "confidence": 2, "source_handle": "s3", "note_list": []})
+    data["citations"].append({"handle": "c12", "gramps_id": "C9012", "page": 77,  # pagina no texto: se omite
+                              "confidence": 2, "source_handle": "s1", "note_list": []})
+    data["sources"].append({"handle": "s3", "gramps_id": "S9003",
+                            "title": "Fuente cero inventada", "private": 0})   # marca 0: oculta
+    data["sources"].append({"handle": "s4", "gramps_id": "S9004",
+                            "title": "Fuente valida inventada", "private": False})
+    data["events"][0]["citation_list"] += ["c8", "c10", "c11", "c12", {"handle": "cx"}, 7]
     data["people"][0]["event_ref_list"] = [
         {"ref": "e1", "role": "Primary"},
-        {"ref": "e4", "role": "Primary", "private": "yes"},   # vínculo con marca mal formada
+        {"ref": "e4", "role": "Primary", "private": "yes"},    # vinculo con marca de texto: oculta
         {"ref": "e5", "role": "Primary"},
-        "e4",                                                 # referencia mal formada: no es objeto
+        {"ref": "e6", "role": "Primary"},
+        {"ref": "e8", "role": "Primary", "private": False},    # vinculo visible de control
+        {"ref": ["e1"]},                                       # referencia mal formada: se omite, no interrumpe
+        "e1",                                                  # referencia no objeto: idem
+        {"role": "Primary"},                                   # sin ref: idem
     ]
-    data["people"][0]["citation_list"] = ["c8"]
     return data
 
 
-def test_locators_text_malformed_privacy_marks_still_hide(tmp_path, capsys):
+_HIDDEN_DEFENSIVE = ("E9004", "E9005", "E9006", "C9006", "C9007", "C9008", "C9010", "C9011", "S9003")
+
+
+def test_locators_defensive_text_valid_rows_survive(tmp_path, capsys):
     dump = tmp_path / "tree.json"
-    dump.write_text(json.dumps(_locators_malformed_marks_data()), encoding="utf-8")
+    dump.write_text(json.dumps(_locators_defensive_data()), encoding="utf-8")
     assert main(["show", "I9001", str(dump), "--locators"]) == 0
     out = capsys.readouterr().out
-    assert "event E9001" in out and "C9001" in out   # control público intacto
-    for hidden in ("E9004", "C9006", "E9005", "C9007", "C9008"):
+    assert "event E9001" in out and "cite C9001 source S9001 page vista 12" in out
+    assert "event E9008" in out and "cite C9009 source S9004 page vista 3" in out
+    assert "cite C9012 source S9001" in out                     # pagina mal formada: fila sin pagina
+    assert " 77" not in out
+    for hidden in _HIDDEN_DEFENSIVE:
         assert hidden not in out, hidden
 
 
-def test_locators_json_malformed_privacy_marks_still_hide(tmp_path, capsys):
+def test_locators_defensive_json_valid_rows_survive(tmp_path, capsys):
     dump = tmp_path / "tree.json"
-    dump.write_text(json.dumps(_locators_malformed_marks_data()), encoding="utf-8")
+    dump.write_text(json.dumps(_locators_defensive_data()), encoding="utf-8")
     assert main(["show", "I9001", str(dump), "--locators", "--json"]) == 0
     rec = json.loads(capsys.readouterr().out)
-    assert [e["id"] for e in rec["events"]] == ["E9001"]
-    assert rec["citation_rows"] == []
-    assert all(h not in json.dumps(rec) for h in ("E9004", "C9006", "E9005", "C9007", "C9008"))
+    assert [e["id"] for e in rec["events"]] == ["E9001", "E9008"]
+    rows1 = rec["events"][0]["citation_rows"]
+    assert {"id": "C9001", "source": "S9001", "page": "vista 12"} in rows1
+    assert {"id": "C9012", "source": "S9001"} in rows1          # sin pagina: la pagina no era texto
+    assert rec["events"][1]["citation_rows"] == [{"id": "C9009", "source": "S9004", "page": "vista 3"}]
+    assert all(h not in json.dumps(rec) for h in _HIDDEN_DEFENSIVE)
 
 
-def test_locators_malformed_person_mark_is_like_missing(tmp_path, capsys):
+def test_locators_defensive_person_marks_close(tmp_path, capsys):
+    for mark in (1, "", None, "yes"):
+        data = _locators_tree_data()
+        data["people"][0]["private"] = mark
+        dump = tmp_path / "tree.json"
+        dump.write_text(json.dumps(data), encoding="utf-8")
+        assert main(["show", "I9001", str(dump), "--locators"]) == 1, repr(mark)
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert captured.err.strip() == "no person I9001"
+
+
+def test_locators_defensive_false_marks_stay_visible(tmp_path, capsys):
     data = _locators_tree_data()
-    data["people"][0]["private"] = 1
-    dump = tmp_path / "tree.json"
-    dump.write_text(json.dumps(data), encoding="utf-8")
-    assert main(["show", "I9001", str(dump), "--locators"]) == 1
-    captured = capsys.readouterr()
-    assert captured.out == ""
-    assert captured.err.strip() == "no person I9001"
-
-
-def test_locators_false_mark_still_shows(tmp_path, capsys):
-    data = _locators_tree_data()
-    data["events"][0]["private"] = False   # falso booleano real: visible
+    data["events"][0]["private"] = False
+    data["citations"][0]["private"] = False
+    data["sources"][0]["private"] = False
     dump = tmp_path / "tree.json"
     dump.write_text(json.dumps(data), encoding="utf-8")
     assert main(["show", "I9001", str(dump), "--locators"]) == 0
     out = capsys.readouterr().out
-    assert "event E9001" in out and "C9001" in out
+    assert "event E9001" in out and "cite C9001 source S9001 page vista 12" in out
