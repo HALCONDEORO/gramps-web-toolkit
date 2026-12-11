@@ -1,1 +1,2 @@
 gwt_rank.py | ('birth', ('baptism', 'christening')) | ('birth', ()) | a baptism can contribute to the score, without being output as a birth
+gwt_rank.py | elif source != kind: | elif False: | a date proxy outside the scoring window does not contradict the birth or death
