@@ -102,4 +102,4 @@ gwt_novelty.py | clean = lambda v: re.sub(r'[\t\r\n]+', ' ', str(v)) | clean = l
 gwt_novelty.py | or rows[0][:3] != ['name', 'years', 'father'] | or False | a file that is not a persons.tsv is refused
 gwt_novelty.py | rows = [r for r in rows if r['answer'] == 'new'] | rows = rows | --only-new keeps only the new persons
 gwt_grandparents.py | grandfather_origin=r[gf_col + '_origin'], grandmother_origin=r[gm_col + '_origin'])) | grandfather_origin='', grandmother_origin='')) | each appearance keeps its own literal origins
-gwt_grandparents.py | win = f"heuristic {item['window'][0]}-{item['window'][1]}" if item['window'] else 'no year' | win = f"{item['window'][0]}-{item['window'][1]}" if item['window'] else 'no year' | the search window is labeled a heuristic, never a documentary bound
+gwt_grandparents.py | if heuristic and item['window']: | if item['window']: | the default TSV stays compatible and only the extended TSV labels the window
