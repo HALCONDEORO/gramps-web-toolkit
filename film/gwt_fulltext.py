@@ -867,6 +867,9 @@ def normalized_rows(data):
                 skipped += 1
                 continue
             date = iso_date(cand.get('date'), int(year)) if len(events) == 1 else ''
+            if kind == 'birth' and cand.get('source') == 'genae' and (
+                    str(cand.get('id') or '').startswith('bautismos-') or cand.get('role') == 'bautismos'):
+                kind = 'baptism'  # Older Genae exports mislabeled the indexed baptism.
             rows.append({'persona': name, 'evento': str(kind).capitalize(), 'anio': year, 'fecha': date,
                          'lugar': str(ev.get('place') or '').strip(), 'evento_id': ''})
     return rows, skipped
@@ -987,7 +990,7 @@ def cmd_nuevo(args):
     print('gwt-fulltext: ' + str(len(cands)) + ' candidates: ' + str(tally['ya consta']) + ' ya consta, '
           + str(tally['revisar']) + ' revisar, ' + str(tally['nuevo']) + ' nuevo', file=sys.stderr)
     if from_json and tally['ya consta']:
-        print('gwt-fulltext: note: a Genae baptism is crossed as Birth, so a ya consta may be against the Birth of the tree and not against the baptism', file=sys.stderr)
+        print('gwt-fulltext: note: a candidate match is a reading lead; verify the original before treating it as the same act', file=sys.stderr)
     if skipped:
         print('gwt-fulltext: ' + str(skipped) + ' events skipped: no name, no events or no four-digit year', file=sys.stderr)
     return 0
