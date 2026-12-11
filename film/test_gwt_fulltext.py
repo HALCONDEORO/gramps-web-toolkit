@@ -1127,6 +1127,15 @@ class NuevoJsonTest(unittest.TestCase):
         self.assertEqual(rows, [{'persona': 'Juan Sefra', 'evento': 'Birth', 'anio': '1850', 'fecha': '',
                                  'lugar': 'Villa Uno', 'evento_id': ''}])
 
+    def test_new_and_legacy_genae_baptisms_are_never_crossed_as_birth(self):
+        known = index_file(ya('I1', 'Juan Sefra', 'Birth', '1850'), head=YA_HEAD)
+        for kind in ('baptism', 'birth'):
+            path = cj(gcand('Juan Sefra', {kind: {'year': 1850}}, source='genae', id='bautismos-9000001'))
+            code, out, _ = run('nuevo', path, known)
+            self.assertEqual(code, 0)
+            self.assertTrue(out.splitlines()[1].startswith('revisar,'))
+            self.assertIn(',Baptism,1850,', out)
+
     def test_a_candidate_with_two_events_gives_two_rows_and_no_date(self):
         rows, _ = self.rows(gcand('Juan Sefra', {'birth': {'year': 1850}, 'death': {'year': 1900}}, '01/02/1850'))
         self.assertEqual([(r['evento'], r['anio'], r['fecha']) for r in rows], [('Birth', '1850', ''), ('Death', '1900', '')])
@@ -1175,7 +1184,7 @@ class NuevoJsonTest(unittest.TestCase):
         self.assertTrue(lines[1].startswith('ya consta,'))
         self.assertTrue(lines[2].startswith('nuevo,'))
         self.assertIn('2 candidates: 1 ya consta, 0 revisar, 1 nuevo', err)
-        self.assertIn('a Genae baptism is crossed as Birth', err)
+        self.assertIn('a candidate match is a reading lead', err)
 
     def test_cli_says_how_many_events_were_skipped(self):
         known = index_file(ya('I1', 'Juan Sefra', 'Birth', '1850'), head=YA_HEAD)
