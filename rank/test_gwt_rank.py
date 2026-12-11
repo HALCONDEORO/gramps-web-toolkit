@@ -128,6 +128,14 @@ class GedcomX(unittest.TestCase):
         self.assertEqual(old_result['scoring_proxy'], res['scoring_proxy'])
         self.assertIsNone(old_result['by'])
 
+    def test_baptism_a_decade_later_does_not_contradict_birth(self):
+        doc = {'candidates': [{'source': 'genae', 'id': 'bautismos-9000001', 'name': 'Ana Perez',
+                               'principal': True, 'events': {'baptism': {'year': 1810, 'place': 'Villazul'}}}]}
+        res = R.rank(R.normalized_rows(doc), 'Ana', ['Perez'], R.parse_facts('by=1800'))[0]
+        self.assertEqual((res['tier'], res['by']), ('weak', None))
+        self.assertIn('by (baptism proxy) 1810 outside search window; review', res['why'])
+        self.assertNotIn('contradicts', ' '.join(res['why']))
+
     def test_a_declared_birth_wins_over_the_baptism_stand_in(self):
         doc = {'candidates': [{'source': 'genae', 'id': 'b1', 'name': 'Ana Perez', 'role': 'B', 'principal': True,
                                'events': {'birth': {'year': 1850, 'year_to': 1850, 'place': 'Velio'},
