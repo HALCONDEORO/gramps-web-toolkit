@@ -186,3 +186,65 @@ def test_locators_json_omits_free_text_page_and_person_notes(tmp_path, capsys):
     assert "notes" not in rec
     assert "Nota directa inventada" not in json.dumps(rec)
     assert "nota marginal inventada" not in json.dumps(rec)
+
+
+def _locators_private_records_data():
+    data = _locators_tree_data()
+    data["events"].append({"handle": "e2", "gramps_id": "E9002", "type": {"string": "Death"},
+                           "date": {"text": "1701-01-01"}, "place": "pl1",
+                           "citation_list": ["c5"], "private": True})  # evento privado: no sale
+    data["events"].append({"handle": "e3", "gramps_id": "E9003", "type": {"string": "Burial"},
+                           "date": {"text": "1701-01-03"}, "place": "pl1",
+                           "citation_list": ["c2"]})  # solo citas privadas: el evento no sale
+    data["citations"].append({"handle": "c5", "gramps_id": "C9005", "page": "acta 7",
+                              "confidence": 2, "source_handle": "s1", "note_list": []})
+    data["people"][0]["event_ref_list"].append({"ref": "e2", "role": "Primary"})
+    data["people"][0]["event_ref_list"].append({"ref": "e3", "role": "Primary"})
+    return data
+
+
+def test_locators_text_omit_private_events_and_hintless(tmp_path, capsys):
+    dump = tmp_path / "tree.json"
+    dump.write_text(json.dumps(_locators_private_records_data()), encoding="utf-8")
+    assert main(["show", "I9001", str(dump), "--locators"]) == 0
+    out = capsys.readouterr().out
+    assert "event E9001" in out and "C9001" in out
+    assert "E9002" not in out                     # evento privado sin rastro
+    assert "C9005" not in out                     # sus citas tampoco salen
+    assert "E9003" not in out                     # evento sin localizadores omitido
+    assert "C9002" not in out
+    assert "private" not in out                   # ningún indicio indirecto
+
+
+def test_locators_json_omit_private_events_and_hintless(tmp_path, capsys):
+    dump = tmp_path / "tree.json"
+    dump.write_text(json.dumps(_locators_private_records_data()), encoding="utf-8")
+    assert main(["show", "I9001", str(dump), "--locators", "--json"]) == 0
+    rec = json.loads(capsys.readouterr().out)
+    assert [e["id"] for e in rec["events"]] == ["E9001"]
+    assert "E9002" not in json.dumps(rec) and "C9005" not in json.dumps(rec)
+    assert "E9003" not in json.dumps(rec)
+
+
+def test_locators_private_person_is_like_missing_text(tmp_path, capsys):
+    data = _locators_tree_data()
+    data["people"][0]["private"] = True
+    dump = tmp_path / "tree.json"
+    dump.write_text(json.dumps(data), encoding="utf-8")
+    assert main(["show", "I9001", str(dump), "--locators"]) == 1
+    captured = capsys.readouterr()
+    out, err = captured.out, captured.err
+    assert out == ""                              # nada en la salida transferible
+    assert err.strip() == "no person I9001"       # igual que una persona inexistente
+
+
+def test_locators_private_person_is_like_missing_json(tmp_path, capsys):
+    data = _locators_tree_data()
+    data["people"][0]["private"] = True
+    dump = tmp_path / "tree.json"
+    dump.write_text(json.dumps(data), encoding="utf-8")
+    assert main(["show", "I9001", str(dump), "--locators", "--json"]) == 1
+    captured = capsys.readouterr()
+    out, err = captured.out, captured.err
+    assert out == ""
+    assert err.strip() == "no person I9001"

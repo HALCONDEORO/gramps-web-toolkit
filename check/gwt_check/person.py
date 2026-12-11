@@ -122,16 +122,20 @@ def _locator_rows(tree: Tree, clist) -> list[dict]:
 
 
 def locators(tree: Tree, gid: str) -> dict | None:
-    """One person's transferable citation locators, with no notes, titles, confidence or private objects."""
+    """One person's transferable citation locators, with no notes, titles, confidence or private objects.
+    A private person is reported like a missing one, private events are left out, and an event without
+    locators is omitted: the output never hints that a private record exists."""
     p = tree.by_gid("people", gid)
-    if not p:
+    if not p or p.get("private"):
         return None
     events = []
     for r in p.get("event_ref_list") or []:
         e = tree.objs["events"].get(r.get("ref"))
-        if e:
-            events.append({"id": e.get("gramps_id"),
-                           "citation_rows": _locator_rows(tree, e.get("citation_list"))})
+        if not e or e.get("private"):
+            continue
+        rows = _locator_rows(tree, e.get("citation_list"))
+        if rows:
+            events.append({"id": e.get("gramps_id"), "citation_rows": rows})
     return {"id": p.get("gramps_id"), "events": events,
             "citation_rows": _locator_rows(tree, p.get("citation_list"))}
 
