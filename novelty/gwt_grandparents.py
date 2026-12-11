@@ -6,7 +6,7 @@ names as search leads, without asserting that identical names denote identical p
 appearances and a tentative window of
 years to search. It never touches the tree or the network; `gwt-novelty` says whether a couple is already known.
 
-    gwt-grandparents --rows acts.tsv [--span 45] [--min-parent-age 15] [--json]
+    gwt-grandparents --rows acts.tsv [--span 45] [--min-parent-age 15] [--json | --with-origins]
 
 The rows are the same TSV as `gwt-sponsors` (child, father, mother, date, book, image, ark) with up to four more
 columns: paternal_grandfather (abuelo paterno), paternal_grandmother (abuela paterna), maternal_grandfather
@@ -83,14 +83,27 @@ def listing(rows, span, min_parent_age):
     return out
 
 
-def line(item):
+def text_columns(item, heuristic=False):
     names = ' x '.join(n for n in (item['grandfather'], item['grandmother']) if n)
-    win = f"heuristic {item['window'][0]}-{item['window'][1]}" if item['window'] else 'no year'
+    win = f"{item['window'][0]}-{item['window'][1]}" if item['window'] else 'no year'
+    if heuristic and item['window']:
+        win = 'heuristic ' + win
     kids = '; '.join(f"{c['child']} ({c['side']}, via {c['parent']}, {c['year'] or c['date']})" for c in item['grandchildren'])
-    diff = 'origins differ: ' + '; '.join(f"{k} {' | '.join(v)}" for k, v in item['origins'].items() if len(v) > 1) \
-        if item['origins_differ'] else ''
-    return '\t'.join((str(len(item['grandchildren'])), names, win, 'one name only' if item['partial'] else '', kids,
-                      'name group only' + ('; ' + diff if diff else '')))
+    return str(len(item['grandchildren'])), names, win, 'one name only' if item['partial'] else '', kids
+
+
+def line(item):
+    return '\t'.join(text_columns(item))
+
+
+def origin_line(item):
+    """One physical TSV line; the last field is JSON, and legacy fields escape separators in this mode."""
+    def escape(value):
+        return value.replace('\\', '\\\\').replace('\t', '\\t').replace('\r', '\\r').replace('\n', '\\n')
+    evidence = dict(group_basis=item['group_basis'], origins_differ=item['origins_differ'], origins=item['origins'],
+                    appearances=[{k: c[k] for k in ('child', 'side', 'parent', 'grandfather_origin', 'grandmother_origin')}
+                                 for c in item['grandchildren']])
+    return '\t'.join((*map(escape, text_columns(item, heuristic=True)), json.dumps(evidence, ensure_ascii=True)))
 
 
 def main(argv=None):
@@ -98,7 +111,9 @@ def main(argv=None):
     ap.add_argument('--rows', required=True)
     ap.add_argument('--span', type=int, default=45, help='years before the latest year to start the window')
     ap.add_argument('--min-parent-age', type=int, default=15, help='youngest age a parent has a child')
-    ap.add_argument('--json', action='store_true')
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument('--json', action='store_true')
+    mode.add_argument('--with-origins', action='store_true', help='extended TSV with origin evidence in a JSON column')
     a = ap.parse_args(argv)
     try:
         rows = S.read_rows(a.rows)
@@ -110,7 +125,7 @@ def main(argv=None):
         print(json.dumps(got, ensure_ascii=False, indent=1))
     else:
         for item in got:
-            print(line(item))
+            print(origin_line(item) if a.with_origins else line(item))
     return 1 if got else 0
 
 
