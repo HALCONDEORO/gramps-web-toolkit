@@ -118,7 +118,9 @@ def _locator_rows(tree: Tree, clist) -> list[dict]:
     """The transferable locators of one handle list: citation id, source id and a strict page locator.
     Malformed references are skipped, never fatal, so valid public rows still come out."""
     rows = []
-    for ch in clist or []:
+    if not isinstance(clist, list):  # a malformed container publishes no association
+        return rows
+    for ch in clist:
         if not isinstance(ch, str):  # a malformed reference is unverifiable: hide it
             continue
         c = tree.objs["citations"].get(ch)
@@ -150,7 +152,10 @@ def locators(tree: Tree, gid: str) -> dict | None:
     if not p or _hidden(p):
         return None
     events = []
-    for r in p.get("event_ref_list") or []:
+    erl = p.get("event_ref_list")
+    if not isinstance(erl, list):  # a malformed container publishes no association
+        erl = []
+    for r in erl:
         if not isinstance(r, dict) or _hidden(r):  # a private or unverifiable link hides the event
             continue
         ref = r.get("ref")
