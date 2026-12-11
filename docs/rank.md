@@ -68,7 +68,7 @@ Each agreement beyond the name counts once: birth year within 3 years, death yea
 | `weak` | Everything else. Still a row worth reading |
 | `conflict` | A birth or death year more than 3 years from the tree's. Listed last, never hidden |
 
-Within a tier, rows go by points, then by the search's own order. Tabs and line breaks inside a field print as a space, so every row is one TSV line. TSV columns are tier, points, record id, name, role, birth year, birth place, death year, death place and the reasons. `--format json` prints one object per row with the spouses too. A normalized substitute is named in the reasons and does not fill the birth or death columns; JSON exposes its value and kind under `scoring_proxy`. Earlier Genae exports recognizable as baptism rows get the same handling. A summary of the counts per tier goes to stderr.
+Within a tier, rows go by points, then by the search's own order. Tabs and line breaks inside a field print as a space, so every row is one TSV line. TSV columns are tier, points, record id, name, role, birth year, birth place, death year, death place and the reasons. `--format json` prints one object per row with the spouses too. For normalized candidates (including Genae), a substitute is named in the reasons and does not fill the birth or death columns; JSON exposes its value and kind under `scoring_proxy`. Outside the scoring window, its year does not score or produce a conflict by itself. Earlier Genae exports recognizable as baptism rows get the same handling. The GEDCOM X and page-text readers are unchanged here and can still put baptism in the birth slot before ranking; do not read that slot as proof of birth. A summary of the counts per tier goes to stderr.
 
 ## Exit codes and the ledger
 
