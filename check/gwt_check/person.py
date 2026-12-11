@@ -96,26 +96,40 @@ def _cite_rows(tree: Tree, clist) -> list[dict]:
 _SAFE_LOCATOR = re.compile(r"^(?:acta|folio|imagen|p[aá]gina|vista)\s+\d+(?:\s*-\s*\d+)?$", re.IGNORECASE)
 
 
-def _locator_page(page: str) -> str:
+def _hidden(o) -> bool:
+    """A record stays out unless it is a dict whose private mark is absent or exactly boolean false:
+    any other mark, empty or malformed ("yes", 1, "", null), closes it, and a non-dict is unverifiable."""
+    if not isinstance(o, dict):
+        return True
+    if "private" not in o:
+        return False
+    return o["private"] is not False
+
+
+def _locator_page(page) -> str:
     """Return a page only when it is one short locator, never free text."""
-    page = " ".join((page or "").split())
+    if not isinstance(page, str):
+        return ""
+    page = " ".join(page.split())
     return page if _SAFE_LOCATOR.fullmatch(page) else ""
 
 
 def _locator_rows(tree: Tree, clist) -> list[dict]:
-    """The transferable locators of one handle list: citation id, source id and a strict page locator."""
+    """The transferable locators of one handle list: citation id, source id and a strict page locator.
+    Malformed references are skipped, never fatal, so valid public rows still come out."""
     rows = []
     for ch in clist or []:
         if not isinstance(ch, str):  # a malformed reference is unverifiable: hide it
             continue
         c = tree.objs["citations"].get(ch)
-        if not c or c.get("private"):
+        if _hidden(c):
             continue
-        src = tree.objs["sources"].get(c.get("source_handle") or "") or {}
-        if src.get("private"):
+        sh = c.get("source_handle")
+        src = tree.objs["sources"].get(sh) if isinstance(sh, str) else None
+        if _hidden(src):
             continue
         row = {"id": c.get("gramps_id"), "source": src.get("gramps_id")}
-        page = _locator_page(c.get("page") or "")
+        page = _locator_page(c.get("page"))
         if page:
             row["page"] = page
         if row["id"] and row["source"]:
@@ -129,18 +143,21 @@ def locators(tree: Tree, gid: str) -> dict | None:
     output walks: a private person is reported like a missing one, a private person-to-event link or private
     event is left out, private citations and sources never appear, and an event without locators is omitted:
     the output never hints that a private record exists.
-    The input is NOT schema-validated beyond the top-level dump shape, so any truthy `private` mark hides
-    the record (a foreign dump with "yes" or 1 instead of true still hides it) and a malformed reference
-    is omitted as unverifiable: when in doubt the record stays out."""
+    The input is NOT schema-validated beyond the top-level dump shape: a private mark closes the record
+    unless it is absent or exactly boolean false (empty or malformed marks hide), and a malformed reference
+    is omitted without interrupting the valid public rows. When in doubt the record stays out."""
     p = tree.by_gid("people", gid)
-    if not p or p.get("private"):
+    if not p or _hidden(p):
         return None
     events = []
     for r in p.get("event_ref_list") or []:
-        if not isinstance(r, dict) or r.get("private"):  # a private or unverifiable link hides the event
+        if not isinstance(r, dict) or _hidden(r):  # a private or unverifiable link hides the event
             continue
-        e = tree.objs["events"].get(r.get("ref"))
-        if not e or e.get("private"):
+        ref = r.get("ref")
+        if not isinstance(ref, str):
+            continue
+        e = tree.objs["events"].get(ref)
+        if _hidden(e):
             continue
         rows = _locator_rows(tree, e.get("citation_list"))
         if rows:
