@@ -116,3 +116,73 @@ def test_cli_cites_json_carries_rows(tmp_path, capsys):
     assert rows[0]["id"] == "C9001"
     assert all(set(r) == {"id", "source", "page"} for r in rows)
     assert "Asiento inventado" not in json.dumps(rows)
+
+
+def _locators_tree_data():
+    data = _cited_tree_data()
+    data["citations"][1]["private"] = True          # C9002 privada: no sale
+    data["citations"].append({"handle": "c3", "gramps_id": "C9003", "page": "vista 99",
+                              "confidence": 2, "source_handle": "s2", "note_list": []})
+    data["sources"].append({"handle": "s2", "gramps_id": "S9002",
+                            "title": "Fuente privada inventada", "private": True})
+    data["events"][0]["citation_list"].append("c3")  # fuente privada: no sale
+    return data
+
+
+def test_locators_text_minimal(tmp_path, capsys):
+    dump = tmp_path / "tree.json"
+    dump.write_text(json.dumps(_locators_tree_data()), encoding="utf-8")
+    assert main(["show", "I9001", str(dump), "--locators"]) == 0
+    out = capsys.readouterr().out
+    assert "C9001" in out and "S9001" in out and "vista 12" in out
+    assert "Libro inventado" not in out          # sin título de fuente
+    assert "Asiento inventado" not in out        # sin nota de cita
+    assert "C9002" not in out                    # cita privada excluida
+    assert "C9003" not in out                    # fuente privada excluida
+    assert "confidence" not in out
+
+
+def test_locators_json_minimal(tmp_path, capsys):
+    dump = tmp_path / "tree.json"
+    dump.write_text(json.dumps(_locators_tree_data()), encoding="utf-8")
+    assert main(["show", "I9001", str(dump), "--locators", "--json"]) == 0
+    rec = json.loads(capsys.readouterr().out)
+    rows = rec["events"][0]["citation_rows"]
+    assert rows == [{"id": "C9001", "source": "S9001", "page": "vista 12"}]
+    assert "notes" not in rec or rec["notes"] == []
+    assert all(set(r) == {"id", "source", "page"} for r in rec.get("citation_rows", []))
+
+
+def _locators_free_text_data():
+    data = _locators_tree_data()
+    data["citations"].append({"handle": "c4", "gramps_id": "C9004",
+                              "page": "vista 12 y nota marginal inventada",
+                              "confidence": 2, "source_handle": "s1", "note_list": []})
+    data["events"][0]["citation_list"].append("c4")
+    data["people"][0]["note_list"] = ["n2"]
+    data["notes"].append({"handle": "n2", "gramps_id": "N9002",
+                          "text": {"string": "Nota directa inventada de la persona"}})
+    return data
+
+
+def test_locators_omit_free_text_page_and_person_note_text(tmp_path, capsys):
+    dump = tmp_path / "tree.json"
+    dump.write_text(json.dumps(_locators_free_text_data()), encoding="utf-8")
+    assert main(["show", "I9001", str(dump), "--locators"]) == 0
+    out = capsys.readouterr().out
+    assert "C9004" in out
+    assert "nota marginal inventada" not in out
+    assert "N9002" not in out
+    assert "Nota directa inventada" not in out
+
+
+def test_locators_json_omits_free_text_page_and_person_notes(tmp_path, capsys):
+    dump = tmp_path / "tree.json"
+    dump.write_text(json.dumps(_locators_free_text_data()), encoding="utf-8")
+    assert main(["show", "I9001", str(dump), "--locators", "--json"]) == 0
+    rec = json.loads(capsys.readouterr().out)
+    rows = rec["events"][0]["citation_rows"]
+    assert {"id": "C9004", "source": "S9001"} in rows
+    assert "notes" not in rec
+    assert "Nota directa inventada" not in json.dumps(rec)
+    assert "nota marginal inventada" not in json.dumps(rec)

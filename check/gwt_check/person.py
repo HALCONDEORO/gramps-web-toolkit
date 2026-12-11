@@ -7,6 +7,8 @@ and citation count, and the first words of each note. Both read the dump; neithe
 
 from __future__ import annotations
 
+import re
+
 from .checks import norm
 from .tree import Tree
 
@@ -79,7 +81,7 @@ def _parents(tree: Tree, p: dict) -> list[str]:
 
 
 def _cite_rows(tree: Tree, clist) -> list[dict]:
-    """The minimal citation locators of one handle list: id, source title and page."""
+    """The local citation rows of one handle list: id, source title and page."""
     rows = []
     for ch in clist or []:
         c = tree.objs["citations"].get(ch)
@@ -89,6 +91,49 @@ def _cite_rows(tree: Tree, clist) -> list[dict]:
         rows.append({"id": c.get("gramps_id"), "source": src.get("title") or "",
                      "page": c.get("page") or ""})
     return rows
+
+
+_SAFE_LOCATOR = re.compile(r"^(?:acta|folio|imagen|p[aá]gina|vista)\s+\d+(?:\s*-\s*\d+)?$", re.IGNORECASE)
+
+
+def _locator_page(page: str) -> str:
+    """Return a page only when it is one short locator, never free text."""
+    page = " ".join((page or "").split())
+    return page if _SAFE_LOCATOR.fullmatch(page) else ""
+
+
+def _locator_rows(tree: Tree, clist) -> list[dict]:
+    """The transferable locators of one handle list: citation id, source id and a strict page locator."""
+    rows = []
+    for ch in clist or []:
+        c = tree.objs["citations"].get(ch)
+        if not c or c.get("private"):
+            continue
+        src = tree.objs["sources"].get(c.get("source_handle") or "") or {}
+        if src.get("private"):
+            continue
+        row = {"id": c.get("gramps_id"), "source": src.get("gramps_id")}
+        page = _locator_page(c.get("page") or "")
+        if page:
+            row["page"] = page
+        if row["id"] and row["source"]:
+            rows.append(row)
+    return rows
+
+
+def locators(tree: Tree, gid: str) -> dict | None:
+    """One person's transferable citation locators, with no notes, titles, confidence or private objects."""
+    p = tree.by_gid("people", gid)
+    if not p:
+        return None
+    events = []
+    for r in p.get("event_ref_list") or []:
+        e = tree.objs["events"].get(r.get("ref"))
+        if e:
+            events.append({"id": e.get("gramps_id"),
+                           "citation_rows": _locator_rows(tree, e.get("citation_list"))})
+    return {"id": p.get("gramps_id"), "events": events,
+            "citation_rows": _locator_rows(tree, p.get("citation_list"))}
 
 
 def show(tree: Tree, gid: str, include_cites: bool = False) -> dict | None:
@@ -140,6 +185,20 @@ def print_find(rows: list[dict]) -> None:
 def _print_cites(rows: list[dict], indent: str) -> None:
     for cr in rows:
         print(f"{indent}cite {cr['id']}: {cr['source']}, {cr['page']}")
+
+
+def _print_locator_rows(rows: list[dict], indent: str) -> None:
+    for cr in rows:
+        page = f" page {cr['page']}" if cr.get("page") else ""
+        print(f"{indent}cite {cr['id']} source {cr['source']}{page}")
+
+
+def print_locators(r: dict) -> None:
+    print(r["id"])
+    for e in r["events"]:
+        print(f"  event {e['id']}")
+        _print_locator_rows(e["citation_rows"], "    ")
+    _print_locator_rows(r["citation_rows"], "  ")
 
 
 def print_show(r: dict) -> None:
