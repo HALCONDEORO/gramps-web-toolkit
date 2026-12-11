@@ -22,8 +22,8 @@ Findings, one line each, by row number (the header is row 1):
   velacion     a row whose tipo is velacion with the same groom, bride and year as another row: the match
                is only a lead, and both act/image references are kept in the detail for checking
   parents-sides two rows of the same seat (image and act) that give the same parents to different sides;
-               the side of a row marked origen=original is named, and when no row is marked as read from the
-               original the side is not declared
+               every pair of rows of the seat is checked, rows marked origen=original are named only when
+               they agree, and when they disagree or none is marked the side is not declared
   act-order    an act number is lower than the one before it on a later image, in the same year
                (numbering restarts each year, so a row with another or no year is not compared)
 
@@ -110,38 +110,47 @@ def repeats(rows):
 
 
 def parents_sides(rows):
-    """Rows of one seat (image and act) that give the same parents to different sides. The side of a row
-    marked origen=original is named; with no such row the side is not declared."""
+    """Rows of one seat (image and act) that give the same parents to different sides. Every pair of
+    rows of the seat is checked. Rows marked origen=original are named only while they agree; when they
+    disagree, or no row is marked, the side is not declared."""
     out, seats = [], {}
     for n, row in rows:
         if not (row.get('acta') and row.get('imagen')):
             continue
         key = (fold(row['imagen']), fold(row['acta']))
-        first = seats.get(key)
-        if first is None:
-            seats[key] = (n, row)
-            continue
-        first_n, first_row = first
-        swap = None
-        if row.get('padres_novio') and first_row.get('padres_novia') and \
-                fold(row['padres_novio']) == fold(first_row['padres_novia']):
-            swap = ('groom', 'bride')
-        elif row.get('padres_novia') and first_row.get('padres_novio') and \
-                fold(row['padres_novia']) == fold(first_row['padres_novio']):
-            swap = ('bride', 'groom')
-        if swap:
-            marked = first_n if fold(first_row.get('origen')) == 'original' else None
-            if fold(row.get('origen')) == 'original':
-                marked = n if marked is None else 'conflict'
-            if marked == 'conflict':
-                tail = '; two rows are marked as read from the original: the side is not declared'
-            elif marked is not None:
-                tail = f'; row {marked} is marked as read from the original'
-            else:
-                tail = '; no row is marked as read from the original: the side is not declared'
-            out.append((n, 'parents-sides',
-                        f'gives to the {swap[0]} the parents row {first_n} gives to the {swap[1]} '
-                        f'({cite_of(row)})' + tail))
+        seats.setdefault(key, []).append((n, row))
+    for items in seats.values():
+        originals = {}
+        for n, row in items:
+            if fold(row.get('origen')) != 'original':
+                continue
+            for side, field in (('groom', 'padres_novio'), ('bride', 'padres_novia')):
+                value = fold(row.get(field))
+                if value:
+                    originals.setdefault(value, {}).setdefault(side, []).append(n)
+        for pos, (first_n, first_row) in enumerate(items):
+            for n, row in items[pos + 1:]:
+                for later_field, first_field, later_side, first_side in (
+                        ('padres_novio', 'padres_novia', 'groom', 'bride'),
+                        ('padres_novia', 'padres_novio', 'bride', 'groom')):
+                    later = fold(row.get(later_field))
+                    first = fold(first_row.get(first_field))
+                    if not later or later != first:
+                        continue
+                    sides = originals.get(later) or {}
+                    if len(sides) > 1:
+                        tail = '; rows marked as read from the original disagree: the side is not declared'
+                    elif sides:
+                        marked = sorted({mark for marks in sides.values() for mark in marks})
+                        label = 'row' if len(marked) == 1 else 'rows'
+                        tail = f'; {label} {", ".join(str(mark) for mark in marked)} '
+                        tail += 'is marked as read from the original' if len(marked) == 1 else \
+                                'are marked as read from the original'
+                    else:
+                        tail = '; no row is marked as read from the original: the side is not declared'
+                    out.append((n, 'parents-sides',
+                                f'gives to the {later_side} the parents row {first_n} gives to the '
+                                f'{first_side} ({cite_of(row)})' + tail))
     return out
 
 
