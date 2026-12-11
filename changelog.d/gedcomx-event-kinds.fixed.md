@@ -1,0 +1,1 @@
+GEDCOM X candidates keep Baptism, Christening, Burial and Cremation under their own event keys, and page-text candidates keep Baptism, Christening and Burial separate too. Ranking and read-side novelty use them as named birth or death substitutes without relabeling them.
