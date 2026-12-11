@@ -3,13 +3,14 @@ no request ever leaves this machine. Run: cd read && python3 -m unittest -v test
 import contextlib, io, json, os, re, signal, stat, sys, tempfile, threading, unittest, unittest.mock, urllib.error, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-for sub in ('rank', 'fscache', 'gate'):
+for sub in ('rank', 'fscache', 'gate', 'novelty'):
     sys.path.insert(0, os.path.join(HERE, '..', sub))
 sys.path.insert(0, HERE)
 
 import gwt_read  # noqa: E402
 import gwt_reader  # noqa: E402
 import gwt_rank  # noqa: E402
+import gwt_novelty  # noqa: E402
 from gwt_gate import Paused  # noqa: E402
 
 GX = 'http://gedcomx.org/'
@@ -1223,10 +1224,39 @@ class Novelty(Base):
                 'events': {'baptism': {'year': 1851, 'year_to': 1851, 'place': 'Villazul'},
                            'burial': {'year': 1901, 'year_to': 1901, 'place': 'Velio'}}}
         row = gwt_read.novelty_rows([cand])[0]
-        self.assertEqual((row['year'], row['place'], row['death_year']), (1851, 'Villazul', 1901))
+        self.assertEqual((row['year'], row['year_kind'], row['place'], row['place_kind'],
+                          row['death_year'], row['death_year_kind']),
+                         (1851, 'baptism', 'Villazul', 'baptism', 1901, 'burial'))
         self.assertEqual(gwt_read._typed_places(cand), ['Villazul', 'Velio'])
         self.assertEqual(gwt_read.person_rows([cand])[0]['years'], '1851')
         self.assertEqual(list(cand['events']), ['baptism', 'burial'])
+
+    def test_novelty_keeps_the_person_row_substitute_order(self):
+        cand = {'id': 'QZZ7-CCD', 'name': 'Ana Zorvalo', 'role': 'Principal', 'relatives': [],
+                'events': {'christening': {'year': 1800, 'year_to': 1800, 'place': 'Villazul'},
+                           'baptism': {'year': 1810, 'year_to': 1810, 'place': 'Otra'},
+                           'burial': {'year': 1900, 'year_to': 1900, 'place': 'Velio'},
+                           'cremation': {'year': 1901, 'year_to': 1901, 'place': 'Lejos'}}}
+        row = gwt_read.novelty_rows([cand])[0]
+        self.assertEqual((row['year'], row['year_kind'], row['place'], row['death_year'], row['death_year_kind']),
+                         (1800, 'christening', 'Villazul', 1900, 'burial'))
+        self.assertEqual(gwt_read.person_rows([cand])[0]['years'], '1800')
+
+    def test_a_named_baptism_proxy_does_not_judge_as_a_birth_conflict(self):
+        cand = {'id': 'QZZ7-CCE', 'name': 'Ana Fota', 'role': 'Principal',
+                'relatives': [{'role': 'father', 'name': 'Luis Fota'},
+                              {'role': 'mother', 'name': 'Rosa Tolle'}],
+                'events': {'baptism': {'year': 1810, 'year_to': 1810, 'place': 'Villazul'}}}
+        row = gwt_read.novelty_rows([cand])[0]
+        people = [{'gramps_id': 'I1', 'handle': 'h1', 'name_given': 'Ana', 'name_surname': 'Fota',
+                   'birth': {'date': '1800-01-01'}},
+                  {'gramps_id': 'I2', 'handle': 'h2', 'name_given': 'Luis', 'name_surname': 'Fota'},
+                  {'gramps_id': 'I3', 'handle': 'h3', 'name_given': 'Rosa', 'name_surname': 'Tolle'}]
+        fams = [{'handle': 'f1', 'father_handle': 'h2', 'mother_handle': 'h3', 'child_ref_list': [{'ref': 'h1'}]}]
+        verdict = gwt_novelty.judge(gwt_novelty.Tree(people, fams), row)
+        self.assertEqual((row['year'], row['year_kind']), (1810, 'baptism'))
+        self.assertEqual(verdict['verdict'], 'present')
+        self.assertIn('approximation, not a birth contradiction', verdict['why'])
 
     def test_a_blank_near_word_marks_nothing(self):
         rows, _ = self.rows('--near', ' ')
