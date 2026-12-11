@@ -15,9 +15,9 @@ it is flagged as cut, and the lane narrows the search instead of paging. A block
 records for these years in this place" is a real answer with no rows. Standard library only.
 
 A baptism row's date is the baptism date: the event is `baptism`, never relabeled as a birth the index does not
-declare. Grandparents the index names are kept as literal pairs (`paternal_grandparents`,
-`maternal_grandparents`), as typed, with the index as their provenance: they are never split into full names or
-promoted to relatives. When a filtered search omits the Localidad column the place stays empty; the search command
+declare. Grouped grandparents (`paternal_grandparents`, `maternal_grandparents`) stay as written, with the index as
+provenance. A position is populated only by its own explicitly named column, never by splitting a pair.
+No grandparent entry is promoted to a relative. When a filtered search omits the Localidad column the place stays empty; the search command
 marks it as `place_filter` instead of filling it in.
 """
 import html, re, unicodedata, urllib.parse
@@ -171,8 +171,9 @@ def _rel(role, value):
 
 
 # Grandparent columns of a baptism or burial row, kept as literal pairs exactly as the index types them.
-GRANDPARENTS = (('paternal_grandparents', 'Abuelo paterno', 'Abuela paterna'),
-                ('maternal_grandparents', 'Abuelo materno', 'Abuela materna'))
+GRANDPARENT_GROUPS = (('paternal_grandparents', 'Abuelos paternos'), ('maternal_grandparents', 'Abuelos maternos'))
+GRANDPARENT_POSITIONS = (('paternal_grandfather', 'Abuelo paterno'), ('paternal_grandmother', 'Abuela paterna'),
+                         ('maternal_grandfather', 'Abuelo materno'), ('maternal_grandmother', 'Abuela materna'))
 
 
 def candidates(page, block, url=HOST + '/buscar'):
@@ -196,10 +197,8 @@ def candidates(page, block, url=HOST + '/buscar'):
             cand = dict(base, name=_name(c.get('Nombre'), *sur), given=c.get('Nombre') or None,
                         surnames=sur or None, events={ev: {'year': y, 'year_to': y, 'place': place}},
                         relatives=rel)
-            for key, gf_col, gm_col in GRANDPARENTS:
-                pair = ' / '.join(v for v in (c.get(gf_col, ''), c.get(gm_col, '')) if v)
-                if pair:
-                    cand[key] = pair
+            for key, column in GRANDPARENT_GROUPS + GRANDPARENT_POSITIONS:
+                cand[key] = c.get(column) or None
             out.append(cand)
         else:
             for who, other, parents in (('Esposo', 'Esposa', 'Padres esposo'), ('Esposa', 'Esposo', 'Padres esposa')):
