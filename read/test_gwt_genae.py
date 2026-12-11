@@ -111,9 +111,29 @@ class Parse(unittest.TestCase):
         c = gwt_genae.candidates(page, 'bautismos')
         self.assertEqual(c[0]['events'], {'baptism': {'year': 1753, 'year_to': 1753, 'place': ''}})   # never relabeled birth
         self.assertEqual(c[0]['locality'], '')
-        self.assertEqual(c[0]['paternal_grandparents'], 'Toribio / Rosa')
-        self.assertEqual(c[0]['maternal_grandparents'], 'Miguel / Ynes')
+        self.assertEqual([c[0][key] for key, _ in gwt_genae.GRANDPARENT_POSITIONS], ['Toribio', 'Rosa', 'Miguel', 'Ynes'])
+        self.assertIsNone(c[0]['paternal_grandparents'])
+        self.assertIsNone(c[0]['maternal_grandparents'])
         self.assertEqual([r['role'] for r in c[0]['relatives']], ['father', 'mother'])   # never promoted to relatives
+
+    def test_grouped_source_columns_stay_literal_and_do_not_fill_positions(self):
+        cells = '<td data-col="Abuelos paternos">Talo / Mir [duda]</td><td data-col="Abuelos maternos">Cira y Teso</td>'
+        c = self.grandparent_cells(cells)
+        self.assertEqual((c['paternal_grandparents'], c['maternal_grandparents']), ('Talo / Mir [duda]', 'Cira y Teso'))
+        self.assertEqual([c[key] for key, _ in gwt_genae.GRANDPARENT_POSITIONS], [None] * 4)
+
+    def grandparent_cells(self, cells):
+        page = ('<section id="bloque-bautismos" data-categoria="bautismos"><table><tbody>'
+                '<tr class="" data-registro-tipo="bautismos" data-registro-id="9000123" data-registro-ano="1753">'
+                '<td data-col="Nombre">Zim Boral</td>' + cells + '</tr></tbody></table></section>')
+        return gwt_genae.candidates(page, 'bautismos')[0]
+
+    def test_a_single_named_position_is_never_confused_with_another(self):
+        for i, column in enumerate(('Abuelo paterno', 'Abuela paterna', 'Abuelo materno', 'Abuela materna')):
+            c = self.grandparent_cells(f'<td data-col="{column}">Ari</td>')
+            self.assertEqual([c[key] for key in ('paternal_grandfather', 'paternal_grandmother',
+                                                'maternal_grandfather', 'maternal_grandmother')],
+                             [None] * i + ['Ari'] + [None] * (3 - i))
 
     def test_phonetic_suggestion_is_kept_and_marked(self):
         c = gwt_genae.candidates(PAGE['bautismos'].decode(), 'bautismos')
