@@ -983,7 +983,7 @@ def cj(*cands):
 
 
 def gcand(name, events, date='', **extra):
-    return dict(dict(name=name, events=events, date=date, source='genae'), **extra)
+    return dict(dict(name=name, events=events, date=date, source='synthetic'), **extra)
 
 
 class NuevoPersonsTest(unittest.TestCase):
@@ -1135,6 +1135,25 @@ class NuevoJsonTest(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertTrue(out.splitlines()[1].startswith('revisar,'))
             self.assertIn(',Baptism,1850,', out)
+
+    def test_unknown_old_b_row_is_review_and_block_identifies_baptism(self):
+        fixture = os.path.join(os.path.dirname(__file__), '..', 'rank', 'fixtures', 'genae-legacy-b.json')
+        with open(fixture, encoding='utf-8') as f:
+            c = json.load(f)['candidates'][0]
+        url = c.pop('url')
+        known = index_file(ya('I1', c['name'], 'Birth', '1851'), head=YA_HEAD)
+        code, out, _ = run('nuevo', cj(c), known)
+        self.assertEqual(code, 0)
+        self.assertTrue(out.splitlines()[1].startswith('revisar,'))
+        self.assertIn(',Unclassified,1851,', out)
+        c['url'] = url
+        rows, skipped = self.rows(c)
+        self.assertEqual(([row['evento'] for row in rows], skipped), (['Baptism'], 0))
+
+    def test_explicit_birth_and_baptism_remain_two_distinct_events(self):
+        rows, skipped = self.rows(gcand('Juan Sefra', {'birth': {'year': 1850}, 'baptism': {'year': 1851}},
+                                         source='genae', id='bautismos-9000002', role='bautismos'))
+        self.assertEqual(([row['evento'] for row in rows], skipped), (['Birth', 'Baptism'], 0))
 
     def test_a_candidate_with_two_events_gives_two_rows_and_no_date(self):
         rows, _ = self.rows(gcand('Juan Sefra', {'birth': {'year': 1850}, 'death': {'year': 1900}}, '01/02/1850'))
