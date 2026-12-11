@@ -1226,13 +1226,13 @@ class NuevoJsonTest(unittest.TestCase):
         cands = index_file('Juan Sefra,Birth,1850,,,', head=CAND_HEAD)
         code, _, err = run('nuevo', cands, known)
         self.assertEqual(code, 0)
-        self.assertNotIn('Genae', err)
+        self.assertNotIn('a candidate match is a reading lead', err)
 
     def test_cli_a_json_with_no_ya_consta_has_no_genae_note(self):
         known = index_file(ya('I1', 'Juan Sefra', 'Birth', '1850'), head=YA_HEAD)
         code, _, err = run('nuevo', cj(gcand('Ana Lando', {'birth': {'year': 1850}})), known)
         self.assertEqual(code, 0)
-        self.assertNotIn('Genae', err)
+        self.assertNotIn('a candidate match is a reading lead', err)
 
 
 class VariantsTest(unittest.TestCase):
