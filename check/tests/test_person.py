@@ -292,3 +292,68 @@ def test_locators_public_link_control_text_and_json(tmp_path, capsys):
     rec = json.loads(capsys.readouterr().out)
     assert [e["id"] for e in rec["events"]] == ["E9001", "E9004"]
     assert {"id": "C9006", "source": "S9001", "page": "imagen 45"} in rec["events"][1]["citation_rows"]
+
+
+def _locators_malformed_marks_data():
+    data = _locators_tree_data()
+    data["events"].append({"handle": "e4", "gramps_id": "E9004", "type": {"string": "Marriage"},
+                           "date": {"text": "1720-02-02"}, "place": "pl1", "citation_list": ["c6"]})
+    data["events"].append({"handle": "e5", "gramps_id": "E9005", "type": {"string": "Death"},
+                           "date": {"text": "1721-03-03"}, "place": "pl1", "citation_list": ["c7"],
+                           "private": 1})  # marca mal formada: 1 en vez de true
+    data["citations"].append({"handle": "c6", "gramps_id": "C9006", "page": "imagen 45",
+                              "confidence": 2, "source_handle": "s1", "note_list": []})
+    data["citations"].append({"handle": "c7", "gramps_id": "C9007", "page": "acta 8",
+                              "confidence": 2, "source_handle": "s1", "note_list": []})
+    data["citations"].append({"handle": "c8", "gramps_id": "C9008", "page": "folio 9",
+                              "confidence": 2, "source_handle": "s1", "note_list": [],
+                              "private": "TRUE"})  # marca mal formada: texto
+    data["people"][0]["event_ref_list"] = [
+        {"ref": "e1", "role": "Primary"},
+        {"ref": "e4", "role": "Primary", "private": "yes"},   # vínculo con marca mal formada
+        {"ref": "e5", "role": "Primary"},
+        "e4",                                                 # referencia mal formada: no es objeto
+    ]
+    data["people"][0]["citation_list"] = ["c8"]
+    return data
+
+
+def test_locators_text_malformed_privacy_marks_still_hide(tmp_path, capsys):
+    dump = tmp_path / "tree.json"
+    dump.write_text(json.dumps(_locators_malformed_marks_data()), encoding="utf-8")
+    assert main(["show", "I9001", str(dump), "--locators"]) == 0
+    out = capsys.readouterr().out
+    assert "event E9001" in out and "C9001" in out   # control público intacto
+    for hidden in ("E9004", "C9006", "E9005", "C9007", "C9008"):
+        assert hidden not in out, hidden
+
+
+def test_locators_json_malformed_privacy_marks_still_hide(tmp_path, capsys):
+    dump = tmp_path / "tree.json"
+    dump.write_text(json.dumps(_locators_malformed_marks_data()), encoding="utf-8")
+    assert main(["show", "I9001", str(dump), "--locators", "--json"]) == 0
+    rec = json.loads(capsys.readouterr().out)
+    assert [e["id"] for e in rec["events"]] == ["E9001"]
+    assert rec["citation_rows"] == []
+    assert all(h not in json.dumps(rec) for h in ("E9004", "C9006", "E9005", "C9007", "C9008"))
+
+
+def test_locators_malformed_person_mark_is_like_missing(tmp_path, capsys):
+    data = _locators_tree_data()
+    data["people"][0]["private"] = 1
+    dump = tmp_path / "tree.json"
+    dump.write_text(json.dumps(data), encoding="utf-8")
+    assert main(["show", "I9001", str(dump), "--locators"]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err.strip() == "no person I9001"
+
+
+def test_locators_false_mark_still_shows(tmp_path, capsys):
+    data = _locators_tree_data()
+    data["events"][0]["private"] = False   # falso booleano real: visible
+    dump = tmp_path / "tree.json"
+    dump.write_text(json.dumps(data), encoding="utf-8")
+    assert main(["show", "I9001", str(dump), "--locators"]) == 0
+    out = capsys.readouterr().out
+    assert "event E9001" in out and "C9001" in out

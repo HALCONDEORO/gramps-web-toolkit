@@ -669,7 +669,9 @@ def main(argv: list[str] | None = None) -> int:
     cites_mode = p.add_mutually_exclusive_group()
     cites_mode.add_argument("--cites", action="store_true", help="also print each citation: id, source title and page")
     cites_mode.add_argument("--locators", action="store_true",
-                            help="print only transferable citation locators: citation id, source id and strict page")
+                            help="print only citation locators: public citation and source ids are kept even "
+                                 "without a valid page; the page appears only when it is one strict locator. "
+                                 "Private records and links never appear. The output alone is not cleared for sharing")
     p.add_argument("--json", action="store_true", help="print the result as JSON")
     live_opts(p)
 
