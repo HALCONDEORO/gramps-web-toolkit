@@ -509,7 +509,7 @@ def _command_show(args):
     tree = load(args.tree) if args.tree else Tree(live_dump(args)["objects"], source="live tree")
     if tree.partial:
         raise BadInput(f"{tree.source}: a .gramps backup has no event details; use a dump")
-    rec = show(tree, args.gramps_id)
+    rec = show(tree, args.gramps_id, include_cites=args.cites)
     if rec is None:
         print(f"no person {args.gramps_id}", file=sys.stderr)
         return 1
@@ -661,6 +661,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("show", help="one person with parents, spouses, children, events, citations and notes; reads a dump, changes nothing")
     p.add_argument("gramps_id", help="the person's Gramps ID")
     p.add_argument("tree", nargs="?", help="dump file; without it the live tree is read")
+    p.add_argument("--cites", action="store_true", help="also print each citation: id, source title and page")
     p.add_argument("--json", action="store_true", help="print the result as JSON")
     live_opts(p)
 
