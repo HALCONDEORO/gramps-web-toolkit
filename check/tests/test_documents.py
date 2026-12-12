@@ -170,3 +170,86 @@ def test_only_the_highest_explicitly_reviewed_eligible_citation_counts(tmp_path,
     code, out, err = run(tmp_path, capsys, d, entries)
     assert code == 0 and not err
     assert row(out, 'persona', 'I0001', 'nacimiento') == [{'evento': 'E0001', 'estado': 'indice'}]
+
+
+@pytest.mark.parametrize('bucket', ['people', 'families', 'events', 'citations', 'sources'])
+@pytest.mark.parametrize('reverse', [False, True])
+@pytest.mark.parametrize('different_id', [False, True])
+def test_duplicate_handles_fail_before_a_hidden_row_can_be_overwritten(tmp_path, capsys, bucket, reverse, different_id):
+    d = selftest.clean_tree()
+    pair = [dict(d[bucket][0], private=True), dict(d[bucket][0], private=False)]
+    if different_id:
+        pair[0].update(gramps_id=pair[1]['gramps_id'][0] + '9999', private=False)
+        if bucket == 'events':
+            pair[0]['type'] = 'Death'
+    d[bucket][:1] = pair[::-1] if reverse else pair
+    review = [{'evento': 'E0001', 'cita': 'C0001', 'nivel': 'original_cotejado'}]
+    code, out, err = run(tmp_path, capsys, d, review)
+    assert (code, out) == (2, None) and 'no válidos' in err
+
+
+@pytest.mark.parametrize('reverse', [False, True])
+def test_repeated_json_keys_are_rejected_in_both_manifest_and_dump(tmp_path, capsys, reverse):
+    data = {'tree': 'invented', 'objects': selftest.clean_tree()}
+    path = tmp_path / 'dump.json'
+    payload = json.dumps(data)
+    path.write_text(payload)
+    manifest = tmp_path / 'review.json'
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    one, two = ('original_cotejado', 'pista') if reverse else ('pista', 'original_cotejado')
+    manifest.write_text('{"dump_sha256": "%s", "revisiones": [{"evento":"E0001", "cita":"C0001", '
+                        '"nivel":"%s", "nivel":"%s"}]}' % (digest, one, two))
+    assert main(['documentos', str(path), '--evidencia', str(manifest)]) == 2
+    out, err = capsys.readouterr()
+    assert not out and 'no válidos' in err
+    path.write_text(payload.replace('"tree": "invented"', '"tree": "invented", "tree": "also invented"', 1))
+    assert main(['documentos', str(path)]) == 2
+    out, err = capsys.readouterr()
+    assert not out and 'no válidos' in err
+
+
+@pytest.mark.parametrize('field,value', [('role', []), ('role', {'string': 1}), ('type', ['Birth'])])
+def test_malformed_role_or_type_is_not_absence(tmp_path, capsys, field, value):
+    d = selftest.clean_tree()
+    if field == 'role':
+        d['people'][0]['event_ref_list'][0][field] = value
+    else:
+        d['events'][0][field] = value
+    code, out, err = run(tmp_path, capsys, d)
+    assert code == 0 and not err
+    assert row(out, 'persona', 'I0001', 'nacimiento') == [{'estado': 'no_verificada'}]
+    assert row(out, 'pareja', 'F0001', 'matrimonio')[0]['evento'] == 'E0201'
+
+
+def test_compressed_snapshot_is_checked_against_its_exact_bytes(tmp_path, capsys):
+    import gzip
+    from gwt_check.tree import APPLY_CLASSES, APPLY_SNAPSHOT
+    d = selftest.clean_tree()
+    payload = gzip.compress(json.dumps({'format': APPLY_SNAPSHOT,
+                                        'objects': {k: d[v] for k, v in APPLY_CLASSES.items()}}).encode())
+    path = tmp_path / 'dump.json.gz'
+    path.write_bytes(payload)
+    manifest = tmp_path / 'review.json'
+    manifest.write_text(json.dumps({'dump_sha256': hashlib.sha256(payload).hexdigest(),
+                                    'revisiones': [{'evento': 'E0001', 'cita': 'C0001', 'nivel': 'indice'}]}))
+    assert main(['documentos', str(path), '--evidencia', str(manifest)]) == 0
+    out, err = capsys.readouterr()
+    assert not err and row(json.loads(out), 'persona', 'I0001', 'nacimiento') == [
+        {'evento': 'E0001', 'estado': 'indice'}]
+
+
+@pytest.mark.parametrize('private_index,visible_parent,visible_grandparents', [(2, 'I0002', ['I0004', 'I0005']),
+                                                                                (1, 'I0003', ['I0006', 'I0007'])])
+def test_directs_keep_the_visible_branch_without_returning_the_mixed_family(tmp_path, capsys, private_index,
+                                                                          visible_parent, visible_grandparents):
+    d = selftest.clean_tree()
+    d['people'][private_index]['private'] = True
+    code, out, err = run(tmp_path, capsys, d, None, '--directos', 'I0001')
+    assert code == 0 and not err
+    ids = {p['persona']: p['generacion'] for p in out['personas']}
+    assert ids == {'I0001': 0, visible_parent: 1, **dict.fromkeys(visible_grandparents, 2)}
+    assert 'F0001' not in {f['pareja'] for f in out['parejas']}
+    assert 'E0201' not in json.dumps(out)
+    d['families'][0]['child_ref_list'][0]['private'] = []
+    code, out, _ = run(tmp_path, capsys, d, None, '--directos', 'I0001')
+    assert code == 0 and [p['persona'] for p in out['personas']] == ['I0001']
