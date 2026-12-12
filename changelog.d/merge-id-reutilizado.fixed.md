@@ -1,0 +1,1 @@
+Al repetir una fusión, contrasta el identificador interno del objeto absorbido para no confundirlo con otro que reutilizó su ID; los reintentos no vuelven a crear objetos absorbidos cuando faltan dependencias. Adaptado de GeiserX #292.

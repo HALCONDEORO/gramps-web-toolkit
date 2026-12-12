@@ -70,7 +70,7 @@ def merge_place(applier, op, conflict, fold, referrers, merge_done, merge_note, 
     holders = _moving(loser, conflict, referrers, applier.merge_note_handle(op))
     # Keep the whole loser record in the research note, not only its display name.
     record = {k: v for k, v in loser.items() if k not in ('_read', '_snap', 'backlinks', 'extended', 'profile')}
-    merge_note(op, 'Place', f'Place {applier.label(loser)}: {json.dumps(record, ensure_ascii=False)}')
+    merge_note(op, 'Place', f'Place {applier.label(loser)}: {json.dumps(record, ensure_ascii=False)}', loser['handle'])
     winner = applier.obj('Place', op['winner'])
     winner.setdefault('_class', 'Place')
     loser.setdefault('_class', 'Place')

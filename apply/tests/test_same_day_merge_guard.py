@@ -12,11 +12,14 @@ class Memory:
     """Return live objects deliberately: even adding _class must be detected."""
 
     def __init__(self):
-        self.data = {kind: {} for kind in ("Person", "Family", "Event", "Citation")}
+        self.data = {kind: {} for kind in ("Person", "Family", "Event", "Citation", "Note")}
         self.calls = []
 
     def get(self, kind, handle):
         return self.data[kind].get(handle)
+
+    def exists(self, kind, handle):
+        return self.get(kind, handle) is not None
 
     def handle_for_gramps_id(self, kind, gid):
         return next((h for h, obj in self.data[kind].items() if obj.get("gramps_id") == gid), None)
