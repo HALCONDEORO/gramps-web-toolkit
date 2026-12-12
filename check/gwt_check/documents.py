@@ -1,13 +1,13 @@
 """Offline inventory of event and document gaps; no image interpretation."""
 from collections import Counter, deque
+import gzip
 import hashlib
 import json
 from pathlib import Path
 import sys
 
-from .dates import kind
 from .person import _clean_id, _hidden
-from .tree import BadInput, load
+from .tree import APPLY_CLASSES, APPLY_SNAPSHOT, BadInput, Tree
 
 KINDS = {'birth': 'nacimiento', 'baptism': 'bautismo', 'christening': 'bautismo',
          'marriage': 'matrimonio', 'death': 'defuncion', 'burial': 'entierro'}
@@ -32,7 +32,40 @@ def _refs(values):
 
 
 def _safe_kind(value):
-    return kind(value) if isinstance(value, (str, dict)) else ''
+    if isinstance(value, dict):
+        value = value.get('string')
+    return (value.strip().lower() or None) if isinstance(value, str) else None
+
+
+def _no_duplicate_keys(pairs):
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError('duplicate JSON key')
+        obj[key] = value
+    return obj
+
+
+def _document_tree(payload):
+    data = json.loads(payload, object_pairs_hook=_no_duplicate_keys)
+    if not isinstance(data, dict):
+        raise ValueError('invalid dump')
+    rows = data.get('objects', data)
+    if not isinstance(rows, dict):
+        raise ValueError('invalid objects')
+    if data.get('format') == APPLY_SNAPSHOT:
+        rows = {plural: rows.get(cls) for cls, plural in APPLY_CLASSES.items()}
+    for label in ('people', 'families', 'events', 'citations', 'sources'):
+        records = rows.get(label)
+        if not isinstance(records, list):
+            raise ValueError('invalid record list')
+        seen = set()
+        for record in records:
+            handle = record.get('handle') if isinstance(record, dict) else None
+            if not isinstance(handle, str) or not handle or handle in seen:
+                raise ValueError('invalid or duplicate handle')
+            seen.add(handle)
+    return Tree(rows)
 
 
 def scope(people, families, root):
@@ -67,7 +100,7 @@ def scope(people, families, root):
 def evidence(path, digest):
     if not path:
         return {}
-    data = json.loads(Path(path).read_text(encoding='utf-8'))
+    data = json.loads(Path(path).read_text(encoding='utf-8'), object_pairs_hook=_no_duplicate_keys)
     if not isinstance(data, dict) or set(data) != {'dump_sha256', 'revisiones'} or data['dump_sha256'] != digest:
         raise ValueError('invalid or stale evidence manifest')
     if not isinstance(data['revisiones'], list):
@@ -103,14 +136,22 @@ def _group(events, attached, o, keys, role, reviewed):
         if _hidden(ref):
             unknown = True
             continue
-        if _safe_kind(ref.get('role')) != role:
+        ref_role = _safe_kind(ref.get('role'))
+        if ref_role is None:
+            unknown = True
+            continue
+        if ref_role != role:
             continue
         handle = ref.get('ref')
         event = events.get(handle) if isinstance(handle, str) else None
         if event is None:
             unknown = True
             continue
-        key = KINDS.get(_safe_kind(event.get('type')))
+        event_kind = _safe_kind(event.get('type'))
+        if event_kind is None:
+            unknown = True
+            continue
+        key = KINDS.get(event_kind)
         if key in groups:
             row = _event_row(event, attached[event['gramps_id']], reviewed)
             if row not in groups[key]:
@@ -135,7 +176,7 @@ def report(tree, root, reviewed):
     if tree.partial:
         raise ValueError('incomplete dump')
     people = _visible(tree.objs['people'], 'I')
-    families = {h: f for h, f in _visible(tree.objs['families'], 'F').items() if _safe_partners(f, people)}
+    families = _visible(tree.objs['families'], 'F')
     events = _visible(tree.objs['events'], 'E')
     sources = _visible(tree.objs['sources'], 'S')
     citations = {h: c['gramps_id'] for h, c in _visible(tree.objs['citations'], 'C').items()
@@ -150,7 +191,7 @@ def report(tree, root, reviewed):
         'personas': [dict(persona=people[h]['gramps_id'], generacion=gen[h],
                      documentos=_group(events, attached, people[h], PERSON, 'primary', reviewed)) for h in gen],
         'parejas': [dict(pareja=f['gramps_id'], documentos=_group(events, attached, f, ('matrimonio',), 'family', reviewed))
-                    for h, f in families.items() if h in family_ids],
+                    for h, f in families.items() if h in family_ids and _safe_partners(f, people)],
     }
 
 
@@ -162,13 +203,11 @@ def arguments(parser):
 
 def run(args):
     try:
-        path = Path(args.volcado)
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()
-        tree = load(args.volcado)
-        if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
-            raise ValueError('dump changed during read')
-        out = report(tree, args.directos, evidence(args.evidencia, digest))
-    except (OSError, ValueError, BadInput, KeyError, TypeError):
+        raw = Path(args.volcado).read_bytes()
+        digest = hashlib.sha256(raw).hexdigest()
+        payload = gzip.decompress(raw) if raw.startswith(b'\x1f\x8b') else raw
+        out = report(_document_tree(payload), args.directos, evidence(args.evidencia, digest))
+    except (OSError, ValueError, EOFError, BadInput, KeyError, TypeError):
         print('gwt-check documentos: volcado o evidencia no válidos', file=sys.stderr)
         return 2
     print(json.dumps(out, ensure_ascii=False))
