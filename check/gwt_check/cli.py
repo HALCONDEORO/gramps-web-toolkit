@@ -596,6 +596,10 @@ def _print_check_report(args, report):
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ['documentos']:
+        from .documents import main as document_main
+        return document_main(argv[1:])
     ap = argparse.ArgumentParser(prog="gwt-check", description="Read-only checks of a whole Gramps Web tree.")
     sub = ap.add_subparsers(dest="cmd", required=True)
 

@@ -1,0 +1,7 @@
+gwt_check/documents.py | or data['dump_sha256'] != digest: | : | stale human review cannot be applied to a different dump
+gwt_check/documents.py | or (event, citation) in result: | : | conflicting duplicate review rows fail closed
+gwt_check/documents.py | or ref.get('private') or event.get('private'): | or event.get('private'): | a private event reference does not expose an event identifier
+gwt_check/documents.py | 'no_verificada' if unknown else 'sin_evento' | 'sin_evento' | a hidden event is not proof of absence
+gwt_check/documents.py | state = max(levels, key=LEVELS.get) if levels else 'no_verificada' | state = 'original_cotejado' | the mere existence of a citation does not verify an original
+gwt_check/documents.py | or by_citation[citation] not in (by_event[event].get('citation_list') or []): | : | evidence for an unrelated citation cannot verify an event
+gwt_check/documents.py | if kind(ref.get('role')) != role: | if False: | a godparent reference does not supply the person's baptism

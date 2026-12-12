@@ -625,3 +625,11 @@ gwt-check show I1989 dump.json.gz --json
 ```
 
 Names are compared as `gwt-check` compares them everywhere else (accents and case gone, b/v and i/y folded, «de» dropped), so "Zorvalo" also finds "Zorbalo" spelled with a v. `find` exits 1 when nobody matches and `show` exits 1 for an ID the tree does not have. A `.gramps` backup is refused: it keeps no event details.
+
+## Ficha de documentos por persona y pareja
+
+`gwt-check documentos VOLCADO [--directos ID] [--evidencia REVISION.json]` lee solo un volcado local de Gramps o una instantánea de `gwt-apply`. No acepta copias XML parciales, no consulta la red ni lee imágenes. `--directos` selecciona la persona raíz y sus ascendientes biológicos, y las familias parentales de ese recorrido; sin ese filtro examina todas las personas y familias no privadas. Hay una fila por persona y otra por familia: nacimiento, bautismo, defunción y entierro son categorías distintas; el matrimonio pertenece a la pareja. Si consta más de un evento, no se elige uno en su lugar.
+
+Un evento sin cita da `sin_cita`; sin evento visible da `sin_evento`, o `no_verificada` si una referencia no se pudo comprobar. Una cita o imagen adjunta nunca se toma como prueba por sí sola y queda `no_verificada`. Para distinguir `pista`, `indice` y `original_cotejado`, una persona revisora aporta un JSON privado con `dump_sha256` (huella del mismo archivo local) y `revisiones`, lista de objetos `evento`, `cita`, `nivel`. Cada cita debe pertenecer al evento. `original_cotejado` solo se introduce tras inspeccionar el original; el comando no lo autentica, tampoco confirma filiación ni propone cambios. Si el volcado cambió, coteja los pares y actualiza el fichero de revisión; no reutilices marcas por coincidencia de nombres o IDs.
+
+La salida contiene IDs y estados, sin nombres, citas literales, URL o notas, pero sigue siendo privada. No se publica ni se pasa a búsquedas externas. Los estados describen el volcado y el cotejo aportados, no la inexistencia de un documento ni un mandato de buscar registros de personas vivas.
