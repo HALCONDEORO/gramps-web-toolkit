@@ -61,6 +61,15 @@ class Independent(unittest.TestCase):
                      'H1\tc\tVilla\t1805-05-02\tmatrimonio\t12\tacta\n')
         assert '3 clues, 1 acts' in out
 
+    def test_ambiguous_index_never_bridges_different_folios(self):
+        from itertools import permutations
+        clues = ('H1\ta\tVillazul\t1805-05-02\tmatrimonio\t12r\tacta\n',
+                 'H1\tb\tVillazul\t1805-05-02\tmatrimonio\t12v\tacta\n',
+                 'H1\tc\tVillazul\t1805-05-02\tmatrimonio\t12\tindice\n')
+        for order in permutations(clues):
+            _, out = run(''.join(order))
+            assert '2 acts, 2 checked' in out, order
+
     def test_two_spellings_of_one_folio_are_one_act_and_do_not_corroborate(self):
         for one, other in (('f. 12 recto', '12r'), ('f. 12', '12'), ('12 vto', '12v'), ('12', '12r'), ('12v', '12'),
                            ('f\u00ba 12 r', '12 r\u00ba'), ('12\u00ba r', 'fol. 12 ro'), ('folio 012 vuelto', '12 v\u00ba')):
