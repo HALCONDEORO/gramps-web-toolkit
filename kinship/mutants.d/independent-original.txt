@@ -7,3 +7,9 @@ gwt_independent.py | if value and not ORIGINAL_ID.fullmatch(value): | if False: 
 gwt_independent.py | if 'original_id' in fields and (None in row or value is None): | if False: | no se aceptan filas truncadas o con columnas desplazadas
 gwt_independent.py | if len(set(fields)) != len(fields): | if False: | no se aceptan cabeceras duplicadas
 gwt_independent.py | clean['original_id'] = (value or '').lower() | clean['original_id'] = value or '' | un identificador ASCII normalizado no convierte dos copias en originales distintos
+gwt_independent.py | if match := re.fullmatch(r'([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})', value): | if match := re.search(r'([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})', value): | fechas dudosas o aproximadas no acreditan un día
+gwt_independent.py | conflicts = conflicting_ids(rows) | conflicts = set() | IDs conflictivos en el TSV impiden corroboración
+gwt_independent.py | firm, groups = evidence(clues, conflicts) | firm, groups = evidence(clues, conflicting_ids(clues)) | conflictos de metadatos se detectan también entre hipótesis
+gwt_independent.py | (ark, folio_ref(folio) or folio) if ark and folio else None | (ark, folio) if ark and folio else None | un mismo localizador con dos grafías recto genera conflicto
+gwt_independent.py | (ark, folio_ref(folio) or folio) if ark and folio else None | (ark,) if ark else None | compartir solo ARK de tomo no es compartir asiento
+gwt_independent.py | if len(ids) > 1: | if False: | dos IDs en un mismo localizador van a revisión
