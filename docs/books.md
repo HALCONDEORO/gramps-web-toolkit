@@ -84,7 +84,9 @@ The state file is JSON: `--state`, else `$GWT_SWEEP`, else `./barrido.json`.
 
 ```
 gwt-book-gaps --books books.tsv [--kind baptisms] [--place Beniel] [--from 1700] [--to 1900] [--map] [--json]
-``` An effective backwards range (whether the reversed years come from both options or from one option combined with the books) fails with exit 2 and no report.
+```
+
+An effective backwards range (whether the reversed years come from both options or from one option combined with the books) fails with exit 2 and no report.
 
 Without `--from` and `--to` the range is the first to the last covered year. `--map` draws the coverage by decade, one character per year (`#` covered, `.` not). Places and kinds match without case or accents. It exits 1 when it lists a gap, 0 when there is none. The sheet says what the books cover, not what a volume really holds: a volume with missing leaves still counts as covering its years.
 
