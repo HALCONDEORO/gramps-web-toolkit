@@ -54,15 +54,13 @@ MONTHS = {'january': 1, 'jan': 1, 'enero': 1, 'ene': 1, 'february': 2, 'feb': 2,
 
 def iso_date(text):
     """The date as YYYY-MM-DD, or None when it cannot be read with certainty. Day first for 02/05/1805."""
-    words = re.findall(r'[a-z]+|\d+', fold(text).replace('de ', ' '))
-    nums = [w for w in words if w.isdigit()]
-    names = [MONTHS[w] for w in words if w in MONTHS]
-    if len(nums) == 3 and not names and len(nums[0]) == 4:
-        year, month, day = (int(n) for n in nums)
-    elif len(nums) == 3 and not names and len(nums[2]) == 4:
-        day, month, year = (int(n) for n in nums)
-    elif len(nums) == 2 and len(names) == 1 and len(nums[1]) == 4:
-        day, month, year = int(nums[0]), names[0], int(nums[1])
+    value = fold(text)
+    if match := re.fullmatch(r'([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})', value):
+        year, month, day = map(int, match.groups())
+    elif match := re.fullmatch(r'([0-9]{1,2})/([0-9]{1,2})/([0-9]{4})', value):
+        day, month, year = map(int, match.groups())
+    elif match := re.fullmatch(r'([0-9]{1,2}) (?:de )?([a-z]+)\.? (?:de )?([0-9]{4})', value):
+        day, month, year = int(match[1]), MONTHS.get(match[2], 0), int(match[3])
     else:
         return None
     try:
@@ -150,7 +148,30 @@ def original(row):
     return row.get('original_id', '') if fold(row['nivel']) == 'acta' else ''
 
 
-def evidence(rows):
+def exact_location(row):
+    """An archive identifier alone may name a whole book; require its local locator too."""
+    ark = row['ark'].strip()
+    folio = fold(row['folio'])
+    return (ark, folio_ref(folio) or folio) if ark and folio else None
+
+
+def conflicting_ids(rows):
+    """Check original identity assertions across the whole worksheet, before counting hypotheses."""
+    locations, metadata = {}, {}
+    for row in rows:
+        if not (identity := original(row)):
+            continue
+        metadata.setdefault(identity, set()).add(act_key(row))
+        if loc := exact_location(row):
+            locations.setdefault(loc, set()).add(identity)
+    conflicts = {identity for identity, keys in metadata.items() if len(keys) != 1}
+    for ids in locations.values():
+        if len(ids) > 1:
+            conflicts.update(ids)
+    return conflicts
+
+
+def evidence(rows, conflicts):
     named, other = {}, []
     explicit = any('original_id' in row for row in rows)
     for row in rows:
@@ -160,9 +181,9 @@ def evidence(rows):
             other.append(row)
 
     counts, groups = 0, []
-    for copies in named.values():
+    for identity, copies in named.items():
         keys = {act_key(row) for row in copies}
-        conflict = len(keys) != 1
+        conflict = identity in conflicts
         usable = not conflict and None not in keys
         counts += int(usable)
         groups.append({'arks': [r['ark'] for r in copies], 'checked': None not in keys,
@@ -181,9 +202,10 @@ def evidence(rows):
 
 def judge(rows):
     out = {}
+    conflicts = conflicting_ids(rows)
     for name in dict.fromkeys(r['hypothesis'] for r in rows):
         clues = [r for r in rows if r['hypothesis'] == name]
-        firm, groups = evidence(clues)
+        firm, groups = evidence(clues, conflicts)
         out[name] = {'verdict': 'corroborada' if firm >= NEED else 'hipotesis', 'clues': len(clues),
                      'acts': len(groups), 'checked': sum(g['checked'] for g in groups),
                      'independent': firm, 'groups': groups}
