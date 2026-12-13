@@ -122,7 +122,9 @@ def _locator_fields(canvas, id_field):
     """Keep an opaque canvas id as written; keep a locator URL only if safe to show."""
     identifier = canvas.get(id_field, "")
     permalink = _http_locator(canvas.get("ligeoPermalink"))
-    if identifier:
+    if not isinstance(identifier, str) or any(ord(c) < 32 or ord(c) == 127 for c in identifier):
+        identifier = ""
+    elif identifier:
         try:
             url = urlsplit(identifier)
             scheme, netloc = url.scheme, url.netloc
@@ -134,6 +136,7 @@ def _locator_fields(canvas, id_field):
             elif any(separator in identifier for separator in (":", "/", "\\")):
                 identifier = ""
     return identifier, permalink
+
 
 
 
@@ -156,7 +159,8 @@ def canvases(manifest: dict) -> list[Canvas]:
                     if isinstance(body, list):
                         body = body[0] if body else {}
                     break
-                break
+                if body:
+                    break
             sid, v3 = _service(body)
             out.append(Canvas(i, _label(c.get("label")), sid, v3, body.get("id", ""), *_locator_fields(c, "id")))
     return out
