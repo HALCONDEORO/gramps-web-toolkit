@@ -135,6 +135,46 @@ class Independent(unittest.TestCase):
                             (base, start + '\tok\textra'), (base + '\toriginal_id', start + '\tx\ty')):
             self.assertEqual(run(row + '\n', '--json', header=header + '\n'), (2, ''))
 
+    def test_same_ark_and_exact_folio_cannot_assert_two_distinct_originals(self):
+        clues = [('H1', 'book-7', 'Villazul', '1805-05-02', 'boda', 'f. 12 recto', 'acta', 'id-a'),
+                 ('H1', 'book-7', 'Villazul', '1805-05-02', 'boda', '12r', 'acta', 'id-b')]
+        for order in permutations(clues):
+            result = self.outcome(order)
+            self.assertEqual((result['checked'], result['independent'], result['verdict']), (2, 0, 'hipotesis'))
+            self.assertTrue(all(g.get('identity_conflict') for g in result['groups']))
+
+    def test_sharing_a_book_ark_with_different_folios_is_not_a_conflict(self):
+        clues = [('H1', 'book-7', 'Villazul', '1805-05-02', 'boda', '12r', 'acta', 'id-a'),
+                 ('H1', 'book-7', 'Villazul', '1805-05-02', 'boda', '12v', 'acta', 'id-b')]
+        self.assertEqual(self.outcome(clues)['independent'], 2)
+        self.assertEqual(self.outcome([(*row[:5], '', *row[6:]) for row in clues])['independent'], 2)
+        self.assertEqual(self.outcome([(*row[:5], f'folio 12r acta {i}', *row[6:])
+                                       for i, row in enumerate(clues, 4)])['independent'], 2)
+
+    def test_exact_written_dates_still_parse(self):
+        for value in ('1805-5-2', '02/05/1805', '2 de mayo de 1805', '2 may. 1805'):
+            self.assertEqual(I.iso_date(value), '1805-05-02', value)
+
+    def test_doubtful_days_never_become_exact(self):
+        for value in ('circa 1805-05-02', '1805-05-02?', '1805-05-02 (approx)', '2 May 1805?',
+                      '1805-05-02 a 1805-05-03', 'c. 2 mayo 1805'):
+            with self.subTest(value=value):
+                self.assertIsNone(I.iso_date(value))
+                clues = [('H1', 'copy-a', 'Villazul', value, 'boda', '12r', 'acta', 'id-a'),
+                         ('H1', 'copy-b', 'Villazul', '1810-05-02', 'bautismo', '21', 'acta', 'id-b')]
+                self.assertEqual(self.outcome(clues)['independent'], 1)
+
+    def test_id_is_consistent_across_hypotheses(self):
+        first = ('H1', 'book-a', 'Villazul', '1805-05-02', 'boda', '12r', 'acta', 'id-a')
+        other = ('H1', 'book-b', 'Villazul', '1810-05-02', 'bautismo', '21', 'acta', 'id-b')
+        for date, expected in (('1805-05-03', (1, 0)), ('1805-05-02', (2, 1))):
+            last = ('H2', *first[1:3], date, *first[4:])
+            for rows in permutations((first, other, last)):
+                header = HEAD.rstrip() + '\toriginal_id\n'
+                _, out = run(''.join('\t'.join(row) + '\n' for row in rows), '--json', header=header)
+                result = json.loads(out)
+                self.assertEqual(tuple(result[name]['independent'] for name in ('H1', 'H2')), expected)
+
     def test_two_spellings_of_one_folio_are_one_act_and_do_not_corroborate(self):
         for one, other in (('f. 12 recto', '12r'), ('f. 12', '12'), ('12 vto', '12v'), ('12', '12r'), ('12v', '12'),
                            ('f\u00ba 12 r', '12 r\u00ba'), ('12\u00ba r', 'fol. 12 ro'), ('folio 012 vuelto', '12 v\u00ba')):
