@@ -581,6 +581,31 @@ def test_invalid_locator_output_does_not_enter_rawstore(monkeypatch, capsys):
 
 
 @pytest.mark.parametrize('bad', ['https://user:secret@example.invalid/path', 'https://[invalid',
-                                  'https://example.invalid/path\nmore', '/relative'])
-def test_permalinks_are_never_repaired_or_accepted_with_credentials(bad):
-    assert iiif._locator_fields({'id': 'canvas-a', 'ligeoPermalink': bad}, 'id') == ('canvas-a', '')
+                                  'https://example.invalid/path\nmore', '/relative',
+                                  'https://user:TOKEN@example.invalid/view/1', 'javascript:alert(1)'])
+@pytest.mark.parametrize('version', ['v2', 'v3'])
+def test_neither_locator_field_leaks_credentials(capsys, bad, version):
+    identifier = bad
+    canvas = {'ligeoPermalink': bad}
+    if version == 'v2':
+        canvas['@id'] = identifier
+        canvas['images'] = [{'resource': {'@id': f'https://archive.example.invalid/img/{bad}'}}]
+        manifest = {'sequences': [{'canvases': [canvas]}]}
+    else:
+        canvas['id'] = identifier
+        canvas['items'] = [{'items': [{'body': {'id': f'https://archive.example.invalid/img/{bad}'}}]}]
+        manifest = {'items': [canvas]}
+    url = 'https://archive.example.invalid/manifest'
+    client = FakeClient({url: Resp(json.dumps(manifest).encode(), 'application/json')})
+    assert iiif.run(ns(url=url, list=True, locators=True), client) == 0
+    out = capsys.readouterr()
+    assert bad not in out.out + out.err
+    got = json.loads(out.out)
+    assert got == [{'index': 1, 'label': '', 'canvas_id': '', 'permalink': ''}]
+    assert [x[0] for x in client.calls] == [url]
+
+
+def test_opaque_non_url_identifiers_are_preserved():
+    for identifier in ('canvas-a', 'libro.7', 'id_12', ''):
+        assert iiif._locator_fields({'id': identifier}, 'id') == (identifier, '')
+        assert iiif._locator_fields({'@id': identifier}, '@id') == (identifier, '')
