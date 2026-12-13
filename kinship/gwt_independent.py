@@ -108,18 +108,22 @@ def same_act(a, b):
 
 
 def group_acts(rows):
-    """Union of every pair that is the same act, so a row that bridges two groups joins them."""
+    """Combine groups only if every pair is compatible, not just the bridging rows."""
     parent = list(range(len(rows)))
+    members = {i: [i] for i in range(len(rows))}
 
     def find(i):
         while parent[i] != i:
             parent[i] = parent[parent[i]]
             i = parent[i]
         return i
-    for i, a in enumerate(rows):
+
+    for i in range(len(rows)):
         for j in range(i):
-            if same_act(a, rows[j]):
-                parent[find(i)] = find(j)
+            ri, rj = find(i), find(j)
+            if ri != rj and all(same_act(rows[u], rows[v]) for u in members[ri] for v in members[rj]):
+                parent[ri] = rj
+                members[rj].extend(members.pop(ri))
     groups = {}
     for i, row in enumerate(rows):
         groups.setdefault(find(i), []).append(row)
