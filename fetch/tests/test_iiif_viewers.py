@@ -655,3 +655,19 @@ def test_locator_identifiers_with_controls_do_not_stop_valid_rows(capsys):
                    {'index': 2, 'label': 'View two', 'canvas_id': 'canvas-b',
                     'permalink': 'https://archive.example.invalid/view/2'}]
     assert [x[0] for x in client.calls] == [url]
+
+
+def test_v3_locators_do_not_change_the_existing_first_annotation_page_policy(tmp_path, capsys):
+    url = 'https://archive.example.invalid/manifest'
+    image = 'https://archive.example.invalid/image/2.jpg'
+    manifest = {'items': [{'id': 'canvas-a', 'label': 'View one', 'items': [
+        {'items': []}, {'items': [{'body': {'id': image}}]}]}]}
+    client = FakeClient({url: Resp(json.dumps(manifest), 'application/json'), image: Resp(b'fixture', 'image/jpeg')})
+    out = tmp_path / 'out'
+    assert iiif.run(ns(url=url, list=True, locators=True), client) == 0
+    assert json.loads(capsys.readouterr().out)[0]['canvas_id'] == 'canvas-a'
+    assert iiif.run(ns(url=url, list=True), client) == 0
+    assert capsys.readouterr().out == '1\tView one\t\n'
+    assert iiif.run(ns(url=url, out=str(out)), client) == 1
+    assert [call[0] for call in client.calls] == [url, url, url]
+    assert not list(out.glob('*'))
