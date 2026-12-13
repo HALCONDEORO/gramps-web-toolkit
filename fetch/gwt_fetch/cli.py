@@ -46,6 +46,8 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--region", metavar="X,Y,W,H",
                    help="cut a region server-side (IIIF), e.g. pct:50,0,50,100 for the right half: "
                         "much less time and bandwidth for one column; a static image arrives whole")
+    s.add_argument("--locators", action="store_true",
+                   help="with --list, print JSON canvas IDs and archive permalinks observed in the manifest")
     pick(s)
 
     s = sub.add_parser("viewmap", help="map a downloaded folder: file sizes, ratio to median, suspect_blank flags (reads no network)")
@@ -237,6 +239,8 @@ def main(argv=None, bucket=None) -> int:
     args = p.parse_args(argv)
     if args.stop_on_refusal and args.cmd != "iiif":
         p.error("--stop-on-refusal is only supported for iiif")
+    if args.cmd == "iiif" and args.locators and (not args.list or args.image_base):
+        p.error("--locators requires --list with an IIIF Presentation manifest or viewer URL")
     if args.cmd == "leads":
         try:
             return leads.run(args, None)
