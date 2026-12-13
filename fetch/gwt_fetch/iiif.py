@@ -107,17 +107,36 @@ def _service(obj) -> tuple[str, bool]:
     return sid.rstrip("/"), v3
 
 
-def _locator_fields(canvas, id_field):
-    identifier = canvas.get(id_field)
-    permalink = canvas.get("ligeoPermalink")
-    if not isinstance(permalink, str) or any(ord(c) < 33 or ord(c) == 127 for c in permalink):
-        return identifier if isinstance(identifier, str) else "", ""
+def _http_locator(text):
+    """A locator URL, only when it is safe to show: absolute http(s), no credentials or controls."""
+    if not isinstance(text, str) or any(ord(c) < 33 or ord(c) == 127 for c in text):
+        return ""
     try:
-        url = urlsplit(permalink)
-        human = permalink if url.scheme in ("https", "http") and url.hostname and url.username is None else ""
+        url = urlsplit(text)
     except ValueError:
-        human = ""
-    return identifier if isinstance(identifier, str) else "", human
+        return ""
+    return text if url.scheme in ("https", "http") and url.hostname and url.username is None else ""
+
+
+def _locator_fields(canvas, id_field):
+    """Keep an opaque canvas id as written; keep a locator URL only if safe to show."""
+    identifier = canvas.get(id_field, "")
+    permalink = _http_locator(canvas.get("ligeoPermalink"))
+    if identifier:
+        try:
+            url = urlsplit(identifier)
+            scheme, netloc = url.scheme, url.netloc
+        except ValueError:
+            identifier = ""
+        else:
+            if scheme in ("https", "http"):
+                identifier = _http_locator(identifier)
+            elif any(separator in identifier for separator in (":", "/", "\\")):
+                identifier = ""
+    return identifier, permalink
+
+
+
 
 
 def canvases(manifest: dict) -> list[Canvas]:

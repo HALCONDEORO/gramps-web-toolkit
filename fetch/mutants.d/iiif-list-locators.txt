@@ -1,6 +1,7 @@
 gwt_fetch/iiif.py | if locators and (not args.list or getattr(args, "image_base", None)): | if False: | no se piden imágenes en el modo de localizadores
 gwt_fetch/iiif.py | if locators: | if False: | modo explícito emite localizadores en vez del TSV clásico
-gwt_fetch/iiif.py | *_locator_fields(c, "@id") | "", "" | los localizadores de lienzos v2 se conservan
-gwt_fetch/iiif.py | *_locator_fields(c, "id") | "", "" | conserva identificadores de lienzos v3
-gwt_fetch/iiif.py | and url.username is None else "" | else "" | no mostrar un permalink con credenciales
+gwt_fetch/iiif.py | and url.username is None | and True | no se muestran localizadores con credenciales
+gwt_fetch/iiif.py | if identifier: | if False: | se limpian los canvas ID con sintaxis de URL
+gwt_fetch/iiif.py | elif any(separator in identifier for separator in (":", "/", "\\")): | elif False: | IDs opacos válidos no se desechan por llevar punto
+gwt_fetch/iiif.py | return text if url.scheme in ("https", "http") and url.hostname and url.username is None else "" | return text if url.hostname else "" | se omiten localizadores no HTTP(S)
 gwt_fetch/cli.py | if args.cmd == "iiif" and args.locators and (not args.list or args.image_base): | if False: | se rechaza antes de inicializar rawstore
