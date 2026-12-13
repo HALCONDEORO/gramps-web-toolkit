@@ -138,10 +138,6 @@ def _locator_fields(canvas, id_field):
     return identifier, permalink
 
 
-
-
-
-
 def canvases(manifest: dict) -> list[Canvas]:
     out: list[Canvas] = []
     if "sequences" in manifest:  # v2
@@ -159,8 +155,7 @@ def canvases(manifest: dict) -> list[Canvas]:
                     if isinstance(body, list):
                         body = body[0] if body else {}
                     break
-                if body:
-                    break
+                break
             sid, v3 = _service(body)
             out.append(Canvas(i, _label(c.get("label")), sid, v3, body.get("id", ""), *_locator_fields(c, "id")))
     return out
