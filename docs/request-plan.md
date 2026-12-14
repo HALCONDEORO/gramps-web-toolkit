@@ -10,7 +10,7 @@ gwt-request-plan gaps.json --leads leads.jsonl
 gwt-request-plan gaps.json --leads leads.jsonl --cases cases.tsv --sent sent.tsv
 ```
 
-Use the same tree and snapshot for both reports, and keep one private set of cases and correspondences per tree. IDs can coincide across trees. Do not enable private-person output when generating the inputs. The tool joins by exact event kind and tree ID, never by surname, approximate date, shared archive domain or subject. It keeps the source report's meaning: missing from this tree as a cited act, not necessarily missing from the archive or unseen by the researcher. The optional [catalogue](archives.md) only suggests series and access, not a verified custodian, folio or permission. It does not suggest marriage custody. A couple with only one recorded member stays unresolved. Multiple slots for the same pair collapse to one tree gap; review separately if the same pair had more than one marriage.
+Use the same tree and snapshot for both reports, and keep one private set of cases and correspondences per tree. IDs can coincide across trees. Use only reports produced from an authorized dump. Do not enable private-person output when generating the inputs. The planner receives reports, not the tree, and cannot verify their provenance, privacy filters, or which tree produced them. The tool joins by exact event kind and tree ID, never by surname, approximate date, shared archive domain or subject. It keeps the source report's meaning: missing from this tree as a cited act, not necessarily missing from the archive or unseen by the researcher. The optional [catalogue](archives.md) only suggests series and access, not a verified custodian, folio or permission. It does not suggest marriage custody. A couple with only one recorded member stays unresolved. Multiple slots for the same pair collapse to one tree gap; review separately if the same pair had more than one marriage.
 
 ### Checked cases (optional)
 
@@ -28,7 +28,17 @@ birth:I0042	Archivo de Ejemplo	archivo@example.org	mail	Libro X, folio 17v	2026-
 
 ### Requests already made
 
-`--sent` accepts the [mailcheck](ledger.md#before-sending-gwt-mailcheck) formats. A row needs a real message ID, recipient and sent date. Use `topic`/`tema` equal to `acta/<key>` **only after opening the real sent message and checking that this exact act was requested**. Mark a request regardless of whether it is pending, answered or delivered. For an email that requested multiple acts, use one annotated row per checked act with the same message ID. Do not reuse an older label from a different tree or turn a question about opening hours, access or catalogue coverage into a request tag. The join deliberately treats address, domain, reference and subject by themselves as insufficient; related-mail counts are review cues. Continue to use `gwt-mailcheck` before any authorized send.
+`--sent` accepts the [mailcheck](ledger.md#before-sending-gwt-mailcheck) formats: tab- or comma-separated tables, a list of JSON objects, or one JSON object per line. A table needs destination, subject, message ID and sent date columns. Each row must have the same number of cells as its header. Ambiguous columns such as both `tema` and `topic`, invalid quoting and malformed rows are refused with exit 2 and no plan. The optional topic column can be omitted entirely or explicitly blank on a row. A row needs a real message ID, recipient and sent date. Example with one invented request and an orientation email (the `orientacion` value is not an act tag):
+
+```tsv
+destino	asunto	id_gmail	fecha	tema
+archivo@example.org	Solicitud de acta	m123	2026-12-12	acta/birth:I0042
+archivo@example.org	Horario de sala	m124	2026-12-12	orientacion
+```
+
+`--as-of` sets the reference date for the report. An exact tag dated later is not evidence that the act was already requested on that date. If it is the only exact hit, the row stays `unverified-history` rather than becoming a new candidate. A same-day or earlier tagged request still counts; later related mail remains a cue to recheck unconfirmed rows.
+
+Use `topic`/`tema` equal to `acta/<key>` **only after opening the real sent message and checking that this exact act was requested**. Mark a request regardless of whether it is pending, answered or delivered. For an email that requested multiple acts, use one annotated row per checked act with the same message ID. Do not reuse an older label from a different tree or turn a question about opening hours, access or catalogue coverage into a request tag. The join deliberately treats address, domain, reference and subject by themselves as insufficient; related-mail counts are review cues. Continue to use `gwt-mailcheck` before any authorized send.
 
 | Status | Meaning |
 |---|---|

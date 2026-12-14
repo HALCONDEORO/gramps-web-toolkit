@@ -2,6 +2,7 @@
 import argparse
 import csv
 import datetime
+import io
 import json
 import re
 import sys
@@ -91,15 +92,71 @@ def load_cases(path):
         return rows
 
 
+def history_columns(names):
+    if any(not name.strip() for name in names):
+        raise ValueError('blank sent-mail column')
+    keys = [M.fold(name).replace(' ', '_') for name in names]
+    normalized = [M.COLUMNS.get(key, key) for key in keys]
+    if len(set(normalized)) != len(normalized):
+        raise ValueError('ambiguous sent-mail columns')
+    return normalized
+
+
+def table_history(data):
+    header_text = data.partition('\n')[0]
+    delimiter = '\t' if '\t' in header_text else ','
+    reader = csv.reader(io.StringIO(data, newline=''), delimiter=delimiter, strict=True)
+    fields = history_columns(next(reader, []))
+    if not {'to', 'subject', 'id', 'date'} <= set(fields):
+        raise ValueError('sent-mail table needs destination, subject, message id and date columns')
+    for row in reader:
+        if not row:
+            continue
+        if len(row) != len(fields):
+            raise ValueError(f'sent-mail row width differs from header at line {reader.line_num}')
+        yield dict(zip(fields, row))
+
+
+def json_history_object(pairs):
+    keys = history_columns([key for key, _ in pairs])
+    return dict(zip(keys, (value for _, value in pairs)))
+
+
+def read_history(data):
+    if not data.strip():
+        raise ValueError('empty sent-mail file; supply a header or an explicit empty JSON list')
+    head = data.lstrip()[0]
+    options = {'object_pairs_hook': json_history_object}
+    if head == '[':
+        return json.loads(data, **options)
+    if head == '{':
+        try:
+            return [json.loads(data, **options)]
+        except json.JSONDecodeError as error:
+            if error.msg != 'Extra data':
+                raise
+        return [json.loads(line, **options) for line in data.splitlines() if line.strip()]
+    return list(table_history(data))
+
+
 def load_history(paths):
     if not paths:
         return None
-    history = M.load(paths)
-    for row in history:
-        addresses = M.addresses(row.get('to', ''))
-        if not addresses or not all(map(ADDRESS.fullmatch, addresses)) or not valid_id(row.get('id')) \
-                or M.parse_day(row.get('date')) is None:
-            raise ValueError('sent-mail row without a usable destination, message id or date')
+    history = []
+    for index, path in enumerate(paths, 1):
+        try:
+            rows = read_history(path.read_text(encoding='utf-8-sig'))
+            for row in rows:
+                if not isinstance(row, dict):
+                    raise ValueError('sent-mail row must be an object')
+                addresses = M.addresses(row.get('to', ''))
+                if not addresses or not all(map(ADDRESS.fullmatch, addresses)) or not valid_id(row.get('id')) \
+                        or not isinstance(row.get('date'), str) or M.parse_day(row['date']) is None \
+                        or ('topic' in row and not isinstance(row['topic'], str)):
+                    raise ValueError('sent-mail row without a usable destination, id, date or topic')
+            history.extend(rows)
+        except (OSError, ValueError, csv.Error):
+            raise ValueError(f'unreadable or malformed sent-mail file #{index}; no plan produced') from None
     return history
 
 
@@ -144,11 +201,13 @@ def history_for(history):
     return exact
 
 
-def status(row, case, history, related, exact, as_of):
+def status(row, case, history, related, exact, later, as_of):
     if row.get('complete_pair') is False:
         return 'unresolved-couple'
     if exact:
         return 'already-requested'
+    if later:
+        return 'unverified-history'
     route = case.get('route')
     if route in ('wait', 'review', 'blocked'):
         return route
@@ -171,8 +230,10 @@ def plan(gaps, cases, history, hints, as_of):
         case = cases.get(key, {})
         to = case.get('to')
         related = [mail for mail in history or [] if to and M.same_archive(to, mail['to'])]
-        exact = exact_by_key.get(key, ()) if row.get('complete_pair') is not False else ()
-        row['status'] = status(row, case, history, related, exact, as_of)
+        matches = exact_by_key.get(key, ()) if row.get('complete_pair') is not False else ()
+        exact = [pair for pair in matches if pair[1] <= as_of.isoformat()]
+        later = len(matches) > len(exact)
+        row['status'] = status(row, case, history, related, exact, later, as_of)
         row.update({n: case[n] for n in ('custodian', 'route', 'reference', 'reviewed_through') if case.get(n)})
         row['sent'] = [{'id': mid, 'date': day} for mid, day in sorted(exact, key=lambda pair: (pair[1], pair[0]))]
         row['related_count'] = len({mail['id'] for mail in related})
@@ -198,7 +259,10 @@ def main(argv=None):
         hints = load_hints(args.leads) if args.leads else {}
         history = load_history(args.sent)
         rows = plan(gaps, cases, history, hints, as_of)
-    except (OSError, ValueError, csv.Error) as error:
+    except OSError:
+        print('gwt-request-plan: an input could not be read; no plan produced', file=sys.stderr)
+        return 2
+    except (ValueError, csv.Error) as error:
         print(f'gwt-request-plan: {error}', file=sys.stderr)
         return 2
     print(json.dumps({'schema_version': 1, 'scope': 'local review only; nothing sent',

@@ -10,3 +10,8 @@ gwt_request_plan.py | if set(cases) - set(rows): | if False: | a stale case key 
 gwt_request_plan.py | if route != 'mail' or not (case.get('custodian') and case.get('to')): | if route != 'mail' or not case.get('custodian'): | mail without a verified address does not qualify
 gwt_request_plan.py | ('archive', 'series', 'access') | ('archive', 'series', 'access', 'url') | candidate catalogue links can contain private names
 gwt_request_plan.py | if not key or key in rows or case['route'] not in ROUTES: | if not key or case['route'] not in ROUTES: | duplicate case rows must not overwrite a restriction
+gwt_request_plan.py | if len(set(normalized)) != len(normalized): | if False: | normalized column aliases must not overwrite the exact act tag
+gwt_request_plan.py | if len(row) != len(fields): | if False: | malformed rows never lose a tag and become candidates
+gwt_request_plan.py | if pair[1] <= as_of.isoformat() | if True | a later exact date is not already requested at the cutoff
+gwt_request_plan.py | if later: | if False: | a later exact request does not become a new candidate even for another address
+gwt_request_plan.py | 'gwt-request-plan: an input could not be read; no plan produced' | str(args.missing_acts) | an unreadable input never prints its local path
