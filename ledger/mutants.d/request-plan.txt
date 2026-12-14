@@ -1,0 +1,12 @@
+gwt_request_plan.py | if topic.startswith('acta/'): | if topic: | bare topic keys are not confirmed requests
+gwt_request_plan.py | if exact: | if False: | an exact prior request pre-empts a new candidate
+gwt_request_plan.py | if route in ('wait', 'review', 'blocked'): | if False: | a restricted route stays held
+gwt_request_plan.py | if not case.get('reference'): | if False: | a checked reference is required
+gwt_request_plan.py | if history is None or through != as_of or any(M.parse_day(mail['date']) > through for mail in related): | if history is None or through != as_of: | later related mail invalidates a review cutoff
+gwt_request_plan.py | if history is None or through != as_of or any(M.parse_day(mail['date']) > through for mail in related): | if history is None or any(M.parse_day(mail['date']) > through for mail in related): | an empty export without a manual review is insufficient
+gwt_request_plan.py | if history is None or through != as_of or any(M.parse_day(mail['date']) > through for mail in related): | if through != as_of or any(M.parse_day(mail['date']) > through for mail in related): | a missing export is not checked history
+gwt_request_plan.py | key = 'marriage:' + ('+'.join(sorted(pair)) if complete else f'slot-{slot}') | key = 'marriage:' + ('+'.join(pair) if complete else f'slot-{slot}') | reversed couple IDs must collapse to one gap
+gwt_request_plan.py | if set(cases) - set(rows): | if False: | a stale case key cannot silently disappear
+gwt_request_plan.py | if route != 'mail' or not (case.get('custodian') and case.get('to')): | if route != 'mail' or not case.get('custodian'): | mail without a verified address does not qualify
+gwt_request_plan.py | ('archive', 'series', 'access') | ('archive', 'series', 'access', 'url') | candidate catalogue links can contain private names
+gwt_request_plan.py | if not key or key in rows or case['route'] not in ROUTES: | if not key or case['route'] not in ROUTES: | duplicate case rows must not overwrite a restriction
