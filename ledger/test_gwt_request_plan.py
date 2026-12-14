@@ -244,3 +244,36 @@ def test_cli_never_prints_missing_input_paths(tmp_path, capsys):
         result = capsys.readouterr()
         assert not result.out
         assert missing.name not in result.err
+
+
+@pytest.mark.parametrize('filename,row', [
+    ('mail.tsv', f'{ADDRESS}\tActa\tm1\t2026-12-12\tacta/{BIRTH}"'),
+    ('mail.tsv', f'{ADDRESS}\tAc"ta\tm1\t2026-12-12\torientation'),
+    ('mail.tsv', f'{ADDRESS}\tActa\tm1\t2026-12-12\t"acta/{BIRTH}"""'),
+    ('mail.json', json.dumps([sent(BIRTH, topic=f'acta/{BIRTH}"')])),
+    ('mail.json', json.dumps([sent(BIRTH, topic='acta/')])),
+    ('mail.json', json.dumps([sent(BIRTH, topic='acta/marriage:I-Z9+I-Y8')])),
+    ('mail.json', json.dumps([sent(BIRTH, topic='acta/marriage:slot-4')])),
+])
+def test_loose_quotes_and_malformed_reserved_tags_fail_without_plan(tmp_path, capsys, filename, row):
+    gaps = tmp_path / 'gaps.json'
+    gaps.write_text(json.dumps(GAPS))
+    history = tmp_path / filename
+    history.write_text(('destino\tasunto\tid_gmail\tfecha\ttema\n' if filename.endswith('.tsv') else '') + row)
+    assert P.main([str(gaps), '--sent', str(history)]) == 2
+    result = capsys.readouterr()
+    assert not result.out
+    assert ADDRESS not in result.err
+
+
+def test_valid_quoted_csv_and_stale_exact_key_keep_orientation_separate(tmp_path):
+    history = tmp_path / 'sent.csv'
+    history.write_bytes(('destino,asunto,id_gmail,fecha,tema\r\n'
+                         f'{ADDRESS},"Preguntas, con ""comillas""\r\ny otra línea",m0,2026-12-11,orientacion "sala"\r\n'
+                         f'{ADDRESS},Incidente,m1,2026-12-12,acta/birth:I-cited\r\n'
+                         f'{ADDRESS},Acta,m2,2026-12-12,"acta/{BIRTH}"\r\n')
+                        .replace('orientacion "sala"', '"orientacion ""sala"""').encode())
+    rows = build(mail=P.load_history([history]), cases={DEATH: CASE})
+    assert rows[BIRTH]['sent'] == [{'id': 'm2', 'date': '2026-12-12'}]
+    assert rows[DEATH]['status'] == 'candidate-for-review'
+    assert 'birth:I-cited' not in rows
