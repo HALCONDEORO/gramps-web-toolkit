@@ -117,7 +117,7 @@ def main(argv=None):
     s.add_argument('--book', default='')
     s.add_argument('--ark', default='')
     s.add_argument('--images', default='')
-    s.add_argument('--readings-only', action='store_true', help='list only declared readings with a known overlapping range')
+    s.add_argument('--readings-only', action='store_true', help='list declared readings with a known overlap; check Ledger full-page coverage before skipping images')
     a2 = ap.parse_args(argv)
     if a2.cmd == 'convert':
         old = ['date', 'agent', 'branch', 'book', 'ark', 'images', 'years', 'place', 'result', 'note']
