@@ -278,3 +278,32 @@ def test_unsided_reference_does_not_resolve_id_claiming_both_sides():
         result = json.loads(output)['H1']
         assert code == 0 and result['independent'] == 0
         assert all(g.get('identity_conflict') for g in result['groups'])
+
+
+def test_incompatible_or_unreadable_act_cannot_anchor_unsided_copy():
+    base = ('Villazul', '1805-01-01', 'boda')
+    for metadata in (('Villazul', '1805-01-02', 'boda'),
+                     ('Almarzo', '1805-01-01', 'boda'),
+                     ('Villazul', '1805-01-01', 'bautismo'),
+                     ('Villazul', '1805-01-01?', 'boda')):
+        for anchored, opposite in (('12r', '12v'), ('12v', '12r')):
+            clues = [('H1', 'example-book', *base, '12', 'acta', 'id-a'),
+                     ('H1', 'example-book', *metadata, anchored, 'acta', 'id-a'),
+                     ('H1', 'example-book', *base, opposite, 'acta', 'id-b'),
+                     ('H1', 'example-book', *base, '13r', 'acta', 'id-c')]
+            for ordered in permutations(clues):
+                code, output = run(''.join('\t'.join(row) + '\n' for row in ordered), '--json',
+                                   header=HEAD.rstrip() + '\toriginal_id\n')
+                result = json.loads(output)['H1']
+                assert code == 0 and result['independent'] == 1, metadata
+                assert result['verdict'] == 'hipotesis'
+
+
+def test_identically_unreadable_events_cannot_anchor_a_side():
+    clues = [('H1', 'example-book', 'Villazul', date, 'boda', folio, 'acta', identity)
+             for date, folio, identity in [('1805-01-01?', '12', 'id-a'), ('1805-01-01?', '12r', 'id-a'),
+                                            ('1805-01-01', '12v', 'id-b'), ('1805-01-01', '13r', 'id-c')]]
+    code, output = run(''.join('\t'.join(row) + '\n' for row in clues), '--json',
+                       header=HEAD.rstrip() + '\toriginal_id\n')
+    result = json.loads(output)['H1']
+    assert code == 0 and result['independent'] == 1 and result['verdict'] == 'hipotesis'

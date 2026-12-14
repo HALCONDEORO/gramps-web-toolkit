@@ -159,6 +159,7 @@ def conflicting_ids(rows):
         if ark and folio:
             locations.setdefault(ark, {}).setdefault(folio_ref(folio) or folio, set()).add(identity)
     conflicts = {identity for identity, keys in metadata.items() if len(keys) != 1}
+    can_anchor = {identity for identity, keys in metadata.items() if len(keys) == 1 and None not in keys}
     for by_folio in locations.values():
         for locator, ids in by_folio.items():
             if not isinstance(locator, tuple) or locator[1] is not None:
@@ -167,9 +168,9 @@ def conflicting_ids(rows):
                 continue
             recto = by_folio.get((locator[0], 'r'), set())
             verso = by_folio.get((locator[0], 'v'), set())
-            # The same ID on exactly one explicit side resolves its unsided copy.
-            # An ID on neither or both sides is still compatible with both.
-            unresolved = ids - (recto ^ verso)
+            # Only a consistently attributed ID on one explicit side resolves its unsided copy.
+            # Incompatible, unreadable, or unanchored IDs are still compatible with both sides.
+            unresolved = ids - ((recto ^ verso) & can_anchor)
             for side_ids in (recto, verso):
                 overlapping = unresolved | side_ids
                 if unresolved and len(overlapping) > 1:
