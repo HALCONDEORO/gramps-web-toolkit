@@ -10,7 +10,7 @@ gwt_fetch/touraine.py | if r.status_code != 200 or not ctype.startswith("image/"
 gwt_fetch/touraine.py | if message == NOT_EDEPOT: | if False: | an E-depot register is not reported as one
 gwt_fetch/touraine.py | if message == END_OF_REGISTER: | if message: | any 400 message is taken for the end of the register
 gwt_fetch/touraine.py | if r.status_code == 400: | if r.status_code >= 400: | a 403 or 500 with a string body is taken for the end of the register
-gwt_fetch/touraine.py | if store.done(stem, f"page {n}", image_url, manifest_url): | if False: | a re-run downloads the pages it already has
+gwt_fetch/touraine.py | if store.done(stem, label, image_url, manifest_url): | if False: | a re-run downloads the pages it already has
 gwt_fetch/cli.py | if not 1 <= n <= touraine.MAX_IMAGES: | if n < 1: | --max accepts any number above 30
 gwt_fetch/coverage.py | if not 1 <= lo <= hi <= total: | if not 1 <= lo <= total: | a backwards range of views is accepted
 gwt_fetch/coverage.py | if len(missing) >= 3 and len(read) >= 3: | if len(missing) >= 1 and len(read) >= 1: | two missing views are called a pattern
@@ -134,9 +134,9 @@ gwt_fetch/leads.py | r"(?<!\w)n['’]|"  # elided negation: n'est, n'a | r"(?<!\
 gwt_fetch/leads.py | r"(?<!\w)(?:ne|pas|jamais|sans|non|ni|aucune?|"  # negation | r"(?<!\w)(?:zzz|"  # negation | ne fut pas is not read as a negation
 gwt_fetch/leads.py | r"probabl\w*|peut[- ]?[eê]tre|vraisemblabl\w*|possibl\w*|suppos\w*|semble\w*|" | r"zzz|" | probable and peut-être are not read as uncertainty
 gwt_fetch/leads.py | r"ou|soit)(?!\w)|\?", re.I)  # alternatives | r"soit)(?!\w)|\?", re.I)  # alternatives | "Paul Beta ou Luc Gamma" affirms the first name alone
-gwt_fetch/leads.py | return bool(DOUBT.search(clause.replace('(?)', ' '))) | return bool(DOUBT.search(clause)) | a (?) mark is treated as clause doubt and the role is lost
-gwt_fetch/leads.py | clause_end = end + stop.start() | clause_end = end | doubt after the name is outside the clause evidence
-gwt_fetch/leads.py | and not _doubtful(_clause(body, found.start(), end)) | and True | subject filtering silently drops negated or doubtful parent clues
+gwt_fetch/leads.py | return bool(DOUBT.search(wording.replace('(?)', ' '))) | return bool(DOUBT.search(wording)) | a (?) mark is treated as clause doubt and the role is lost
+gwt_fetch/leads.py | clause_end = stops[next_stop] if next_stop < len(stops) else len(body) | clause_end = end | doubt after the name is outside the clause evidence
+gwt_fetch/leads.py | and not _doubtful(_clause(body, stops, found.start(), end)) | and True | subject filtering silently drops negated or doubtful parent clues
 gwt_fetch/notarial.py | if not math.isfinite(number): | if False: | overflowing JSON exponents must not produce Infinity in preserved metadata
 # Mutations the fetch tests must catch. One row each: file | exact text | replacement | why
 # `python3 .github/scripts/run_tests.py --mutants --only fetch` applies each row to a scratch copy
@@ -210,7 +210,7 @@ gwt_fetch/murcia.py |     rounds = 1 + getattr(args, "page_retries", 2) |     ro
 gwt_fetch/murcia.py |     return 1 if pending else 0 |     return 0 | pages that never recover are reported as done
 gwt_fetch/murcia.py |     if len(data) in (0, ERROR_IMAGE_BYTES): |     if len(data) == ERROR_IMAGE_BYTES: | an empty body is a failure too
 gwt_fetch/murcia.py |     if prev_md5 is not None and hashlib.md5(data, usedforsecurity=False).hexdigest() == prev_md5: |     if False: | a page byte-identical to the previous one is a gap, not a scan
-gwt_fetch/iiif.py | if not REGION.fullmatch(text.strip()): | if False: | a malformed --region such as "half" goes into the image URL and fetches a wrong or whole page
+gwt_fetch/iiif.py | if not REGION.fullmatch(value): | if False: | a malformed --region such as "half" goes into the image URL and fetches a wrong or whole page
 gwt_fetch/iiif.py | if region and c.service: | if False: | a region cut reuses the whole page's stem, so a folder that already has the page reports done and the cut is never downloaded
 gwt_fetch/iiif.py | if got not in want: | if False: | a region the server rescaled is saved as if it were at full scale
 gwt_fetch/iiif.py | slot = region or "full" | slot = "full" | --region asks for a server-side cut and the whole page is downloaded instead
@@ -229,13 +229,12 @@ gwt_fetch/viewmap.py | if not names: | if False: | a manifest with no names stop
 gwt_fetch/viewmap.py | if manifest.exists(): | if False: | the manifest is never read
 gwt_fetch/viewmap.py | if row.get("file")] | if True] | an empty name in the manifest reaches the folder as a path
 gwt_fetch/viewmap.py | if not folder.is_dir(): | if False: | a missing folder is not reported
-gwt_fetch/viewmap.py | return 2 | return 0 | a missing folder exits 0
+gwt_fetch/viewmap.py | return 2  # invalid folder | return 0 | a missing folder exits 0
 gwt_fetch/viewmap.py | if args.write: | if True: | viewmap.tsv is written without --write
 gwt_fetch/viewmap.py | if args.write: | if False: | --write writes nothing
 gwt_fetch/viewmap.py | flagged = sum(1 for row in data if row["flag"]) | flagged = 0 | the count of flagged views on stderr is always 0
 gwt_fetch/cli.py | if args.cmd == "viewmap": | if False: | viewmap goes through the network client path and builds a network client it never uses
 gwt_fetch/viewmap.py | for name in dict.fromkeys(names): | for name in names: | a name repeated in the manifest is measured once
-gwt_fetch/viewmap.py | "file": " ".join(p.name.split()), | "file": p.name, | a tab in a file name stays out of the row
 gwt_fetch/viewmap.py | if not median: | if False: | a median of zero leaves a non-empty file flagged with a ratio of 0
 gwt_fetch/viewmap.py | if row["bytes"] != "0": | if True: | an empty file stays flagged when the median is zero
 gwt_fetch/viewmap.py | row["flag"] = "" | row["flag"] = row["flag"] | a non-empty file is not flagged when the median is zero
@@ -251,4 +250,4 @@ gwt_fetch/gazeta.py | if not 1 <= args.limit <= HITS[-1]:  # 0 asked for everyth
 gwt_fetch/europeana.py | if getattr(args, "rows", 20) < 1: | if False: | europeana --rows must be 1 or more
 gwt_fetch/geo.py | if limit < 1:  # a limit of 0 used to return one row: the break below fires after the first append | if False: | geo --limit must be 1 or more
 gwt_fetch/murcia.py | if getattr(args, "page_retries", 2) < 0: | if False: | --page-retries must be 0 or more
-gwt_fetch/murcia.py | if getattr(args, "retry_wait", 10.0) < 0:  # time.sleep of a negative wait raises instead of waiting | if False: | --retry-wait must be 0 or more
+gwt_fetch/murcia.py | if not math.isfinite(wait) or wait < 0: | if not math.isfinite(wait): | --retry-wait must be 0 or more

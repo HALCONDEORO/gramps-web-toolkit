@@ -5,10 +5,12 @@ info.json gives, for archives that serve no Presentation manifest.
 """
 from __future__ import annotations
 
+import json
 import math
 import re
 import sys
 from dataclasses import dataclass
+from fractions import Fraction
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from .net import ArchiveRefused
@@ -22,6 +24,8 @@ class Canvas:
     service: str        # Image API base URL, or "" when the canvas only has a static image
     service_v3: bool
     image: str          # the static image URL from the manifest (fallback)
+    canvas_id: str = ""
+    permalink: str = ""
 
 
 # ---------------------------------------------------------------- viewer URL -> manifest
@@ -103,6 +107,37 @@ def _service(obj) -> tuple[str, bool]:
     return sid.rstrip("/"), v3
 
 
+def _http_locator(text):
+    """A locator URL, only when it is safe to show: absolute http(s), no credentials or controls."""
+    if not isinstance(text, str) or any(ord(c) < 33 or ord(c) == 127 for c in text):
+        return ""
+    try:
+        url = urlsplit(text)
+    except ValueError:
+        return ""
+    return text if url.scheme in ("https", "http") and url.hostname and url.username is None else ""
+
+
+def _locator_fields(canvas, id_field):
+    """Keep an opaque canvas id as written; keep a locator URL only if safe to show."""
+    identifier = canvas.get(id_field, "")
+    permalink = _http_locator(canvas.get("ligeoPermalink"))
+    if not isinstance(identifier, str) or any(ord(c) < 32 or ord(c) == 127 for c in identifier):
+        identifier = ""
+    elif identifier:
+        try:
+            url = urlsplit(identifier)
+            scheme, netloc = url.scheme, url.netloc
+        except ValueError:
+            identifier = ""
+        else:
+            if scheme in ("https", "http"):
+                identifier = _http_locator(identifier)
+            elif any(separator in identifier for separator in (":", "/", "\\")):
+                identifier = ""
+    return identifier, permalink
+
+
 def canvases(manifest: dict) -> list[Canvas]:
     out: list[Canvas] = []
     if "sequences" in manifest:  # v2
@@ -110,7 +145,7 @@ def canvases(manifest: dict) -> list[Canvas]:
         for i, c in enumerate(items, 1):
             res = ((c.get("images") or [{}])[0]).get("resource", {}) or {}
             sid, v3 = _service(res)
-            out.append(Canvas(i, _label(c.get("label")), sid, v3, res.get("@id", "")))
+            out.append(Canvas(i, _label(c.get("label")), sid, v3, res.get("@id", ""), *_locator_fields(c, "@id")))
     else:  # v3
         for i, c in enumerate(manifest.get("items", []), 1):
             body = {}
@@ -122,7 +157,7 @@ def canvases(manifest: dict) -> list[Canvas]:
                     break
                 break
             sid, v3 = _service(body)
-            out.append(Canvas(i, _label(c.get("label")), sid, v3, body.get("id", "")))
+            out.append(Canvas(i, _label(c.get("label")), sid, v3, body.get("id", ""), *_locator_fields(c, "id")))
     return out
 
 
@@ -154,7 +189,8 @@ def select(cs: list[Canvas], pages: str | None, labels: str | None) -> list[Canv
     return cs
 
 
-REGION = re.compile(r"(?:pct:)?\d+(?:\.\d+)?(?:,\d+(?:\.\d+)?){3}")
+MAX_REGION_CHARS = 1024
+REGION = re.compile(r"(?:pct:)?[0-9]+(?:\.[0-9]+)?(?:,[0-9]+(?:\.[0-9]+)?){3}")
 
 
 def check_region(text: str | None) -> str | None:
@@ -162,10 +198,23 @@ def check_region(text: str | None) -> str | None:
     sending it would fetch a wrong or whole page and cost the archive a pointless request."""
     if text is None:
         return None
-    if not REGION.fullmatch(text.strip()):
-        raise SystemExit("gwt-fetch: --region wants x,y,w,h or pct:x,y,w,h, e.g. pct:50,0,50,100 "
-                         f"for the right half, got {text!r}")
-    return text.strip()
+    value = text.strip()
+    message = 'gwt-fetch: --region wants a non-empty rectangle in whole pixels or pct:x,y,w,h'
+    if len(value) > MAX_REGION_CHARS:
+        raise SystemExit(f'gwt-fetch: --region exceeds the {MAX_REGION_CHARS}-character input limit')
+    if not REGION.fullmatch(value):
+        raise SystemExit(message)
+    percent = value.startswith('pct:')
+    fields = value.removeprefix('pct:').split(',')
+    if not percent and any('.' in field for field in fields):
+        raise SystemExit(message)
+    x, y, w, h = map(Fraction if percent else int, fields)
+    if w <= 0 or h <= 0:
+        raise SystemExit(message)
+    if percent and (x + w > 100 or y + h > 100):
+        raise SystemExit(message)
+    return value
+
 
 
 def region_widths(region: str, full: int) -> set[int]:
@@ -187,8 +236,8 @@ def region_widths(region: str, full: int) -> set[int]:
 def candidates(c: Canvas, region: str | None = None) -> list[str]:
     """Image URLs to try, best first: the largest size the Image API serves, then the static image.
 
-    With `region` the Image API URLs cut it server-side; a static image has no server to cut it,
-    so it still arrives whole.
+    A service-backed crop only tries cropped URLs. A canvas with no service can only
+    supply its whole static image.
     """
     urls = []
     if c.service:
@@ -196,7 +245,7 @@ def candidates(c: Canvas, region: str | None = None) -> list[str]:
         urls.append(f"{c.service}/{slot}/max/0/default.jpg")
         if not c.service_v3:
             urls.append(f"{c.service}/{slot}/full/0/default.jpg")
-    if c.image:
+    if c.image and not (region and c.service):
         urls.append(_unwrap_thumbnail(c.image))
     return list(dict.fromkeys(urls))
 
@@ -214,10 +263,14 @@ def _unwrap_thumbnail(url: str) -> str:
 # ---------------------------------------------------------------- command
 
 def run(args, client) -> int:
+    locators = getattr(args, "locators", False)
+    if locators and (not args.list or getattr(args, "image_base", None)):
+        raise SystemExit("gwt-fetch: --locators requires --list with an IIIF Presentation manifest or viewer URL")
     if getattr(args, "image_base", None):
         return run_image_base(args, client)
     if not args.url:
         raise SystemExit("gwt-fetch: give a manifest or viewer URL, or --image-base URL")
+    region = check_region(getattr(args, "region", None))
     manifest_url, referer = resolve(args.url, client)
     if _is_canadiana(urlsplit(manifest_url).hostname or "") and client.delay < CANADIANA_DELAY:
         print(f"gwt-fetch: Canadiana asks for {CANADIANA_DELAY:.0f} s between requests; waiting that long",
@@ -227,10 +280,13 @@ def run(args, client) -> int:
     if _is_image_info(manifest):
         raise SystemExit(f"gwt-fetch: {manifest_url} is a IIIF Image API info.json, not a manifest; "
                          f"use --image-base {manifest_url}")
-    region = check_region(getattr(args, "region", None))
     cs = select(canvases(manifest), args.pages, args.labels)
     title = _label(manifest.get("label"))
     print(f"gwt-fetch: {title or manifest_url}: {len(cs)} canvas(es) selected", file=sys.stderr)
+    if locators:
+        print(json.dumps([dict(index=c.index, label=c.label, canvas_id=c.canvas_id, permalink=c.permalink)
+                          for c in cs], ensure_ascii=False))
+        return 0
     if args.list:
         _list_canvases(args, cs, region)
         return 0
@@ -280,6 +336,8 @@ def _is_image_info(doc) -> bool:
 
 
 PAGE = re.compile(r"\{page(?::0?(\d+)d?)?\}")
+NEGATIVE_PAGE_PAD = re.compile(r"\{page:-\d+d?\}")
+MAX_PAGE_PAD = 32
 
 
 def image_bases(spec: str, pages: str | None, pad: int = 0) -> list[tuple[int, str]]:
@@ -287,6 +345,9 @@ def image_bases(spec: str, pages: str | None, pad: int = 0) -> list[tuple[int, s
     `{page:04}` or `{page:04d}` by the number padded with zeros to 4 digits, and a plain `{page}`
     pads to --pad digits when --pad is given; an explicit width in the URL always wins over --pad."""
     base = re.sub(r"/info\.json$", "", spec.strip()).rstrip("/")
+    padding_error = f"gwt-fetch: page padding must be 0 to {MAX_PAGE_PAD}"
+    if NEGATIVE_PAGE_PAD.search(base):
+        raise SystemExit(padding_error)
     if not PAGE.search(base):
         if pages:
             raise SystemExit("gwt-fetch: --pages needs {page} in --image-base; the URL has no {page}")
@@ -298,7 +359,12 @@ def image_bases(spec: str, pages: str | None, pad: int = 0) -> list[tuple[int, s
         raise SystemExit(f"gwt-fetch: --pages {pages} selects no page")
 
     def repl(m, page):
-        width = int(m.group(1)) if m.group(1) else pad
+        try:
+            width = int(m.group(1)) if m.group(1) else pad
+        except ValueError:
+            raise SystemExit(padding_error) from None
+        if not 0 <= width <= MAX_PAGE_PAD:
+            raise SystemExit(padding_error)
         return f"{page:0{width}d}" if width else str(page)
 
     return [(n, PAGE.sub(lambda m, page=n: repl(m, page), base)) for n in want]
