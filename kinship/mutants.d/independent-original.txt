@@ -13,4 +13,5 @@ gwt_independent.py | firm, groups = evidence(clues, conflicts) | firm, groups = 
 gwt_independent.py | setdefault(folio_ref(folio) or folio, set()) | setdefault(folio, set()) | un mismo localizador con dos grafías recto genera conflicto
 gwt_independent.py | if ark and folio: | if ark: | compartir solo ARK de tomo no es compartir asiento
 gwt_independent.py | if len(ids) > 1: | if False: | dos IDs en un mismo localizador van a revisión
-gwt_independent.py | if len(overlapping) > 1: | if False: | an unsided folio overlaps recto and verso on the same ARK
+gwt_independent.py | if unresolved and len(overlapping) > 1: | if False: | an unsided folio overlaps recto and verso on the same ARK
+gwt_independent.py | unresolved = ids - (recto ^ verso) | unresolved = ids | a same-ID unsided reference anchored to one side cannot invalidate the other side
