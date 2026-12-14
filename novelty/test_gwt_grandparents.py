@@ -137,5 +137,35 @@ class Grandparents(unittest.TestCase):
         self.assertIn(('Gil Mar', 'Ana Sol'), got)
 
 
+    def test_structured_output_preserves_doubt_per_appearance_without_changing_default_tsv(self):
+        rows = [('A', 'B', 'C', '1800', 'DEMO', '1', 'Zorvalo?', 'Quirell', '', ''),
+                ('D', 'B', 'C', '1801', 'DEMO', '2', 'Zorvalo', 'Quirell (doubt)', '', '')]
+        path = write(rows)
+        clean = write([r[:6] + ('Zorvalo', 'Quirell', '', '') for r in rows])
+        self.assertEqual(run('--rows', path), run('--rows', clean))
+        pairs = [('A', True, False), ('D', False, True)]
+        def flags(appearances):
+            return [(a['child'], a['grandfather_doubtful'], a['grandmother_doubtful']) for a in appearances]
+        self.assertEqual(flags(json.loads(run('--rows', path, '--json')[1])[0]['grandchildren']), pairs)
+        self.assertEqual(flags(json.loads(run('--rows', path, '--with-origins')[1].split('\t')[-1])['appearances']), pairs)
+
+    def test_negative_window_parameters_rejected_before_input_is_read(self):
+        from unittest.mock import patch
+        for option in ('--span', '--min-parent-age'):
+            with self.subTest(option=option), patch.object(g.S, 'read_rows', return_value=g.S.read_rows(write(ROWS))) as reader:
+                code, out, err = run('--rows', 'fixture.tsv', option, '-1', '--json')
+                self.assertEqual((code, out), (2, ''))
+                self.assertIn(option, err)
+                reader.assert_not_called()
+
+    def test_zero_and_defaults_keep_the_documented_window(self):
+        path = write(ROWS)
+        for opts, expected in (((), [1735, 1780]), (('--span', '0'), [1780, 1780]),
+                               (('--min-parent-age', '0'), [1750, 1795])):
+            with self.subTest(opts=opts):
+                code, out, err = run('--rows', path, '--json', *opts)
+                self.assertEqual((code, err), (1, ''))
+                self.assertEqual(json.loads(out)[0]['window'], expected)
+
 if __name__ == '__main__':
     unittest.main()

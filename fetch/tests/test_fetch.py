@@ -555,6 +555,21 @@ def test_touraine_parse_range():
             touraine.parse_range(bad, 10)
 
 
+def test_touraine_clips_before_enumerating_out_of_bounds_ranges(monkeypatch):
+    bounds = []
+
+    def checked_range(start, stop):
+        bounds.append((start, stop))
+        assert len(range(start, stop)) <= 7
+        return range(start, stop)
+
+    monkeypatch.setattr(touraine, 'range', checked_range, raising=False)
+    assert touraine.parse_range('0-1000000000,2-4,6-,24-30,7,0', 7) == list(range(1, 8))
+    assert bounds[0] == (1, 8)
+    assert touraine.parse_range('1-1000000000', 0) == []
+    assert touraine.parse_range('7-2,10-,0,18', 7) == []
+
+
 def _targs(tmp_path, **kw):
     base = dict(action="pages", ark="abc123def", pages=None, max=30, out=str(tmp_path), list=False)
     base.update(kw)
@@ -811,6 +826,18 @@ def test_touraine_search_refuses_bad_options_with_exit_2_and_asks_nothing(kw, ca
     assert "gwt-fetch:" in capsys.readouterr().err
 
 
+def test_touraine_negative_list_limit_fails_before_request(capsys):
+    from types import SimpleNamespace
+
+    class NoRequests:
+        def get(self, *_args, **_kwargs):
+            raise AssertionError('invalid options never make a request')
+
+    args = SimpleNamespace(action='search', query='Tiza', table=False, limit=-1)
+    assert touraine.run(args, NoRequests()) == 2
+    assert capsys.readouterr() == ('', 'gwt-fetch: --limit counts from 0\n')
+
+
 def test_touraine_search_list_mode_keeps_its_own_defaults_and_a_zero_limit(capsys):
     rows = "".join(f'<li class="element-list"><a href="/ark:/{touraine.NAAN}/ab{i}cdef12">x</a></li>' for i in range(3))
     c = FakeClient({touraine.BASE + "/search/results": Resp(rows)})
@@ -828,6 +855,7 @@ def test_touraine_old_shifted_or_unrecorded_file_refuses_without_relabelling(tmp
         from gwt_fetch.store import Store
         Store(tmp_path).record(target, "page 2", f"{touraine.BASE}/images/{UUID_A % 3}.jpg",
                                f"{touraine.BASE}/ark:/37621/abc123def")
+        (tmp_path / "manifest.tsv").chmod(0o600)
     before = {p.name:p.read_bytes() for p in tmp_path.iterdir()}
     c = FakeClient({touraine.BASE + "/visualizer/api": visualizer(3)})
     assert touraine.run(_targs(tmp_path, pages="1-2"), c) == 1
@@ -868,3 +896,167 @@ def test_murcia_negative_retries_and_wait(capsys):
     assert murcia.run_pages(_ns(page_retries=-1), None) == 2
     assert murcia.run_pages(_ns(retry_wait=-1), None) == 2
     assert '--page-retries must be 0 or more' in capsys.readouterr().err
+
+
+def test_touraine_interrupted_manifest_recovers_only_matching_bytes(tmp_path, monkeypatch):
+    import hashlib
+    import stat
+    routes = {touraine.BASE + '/visualizer/api': visualizer(3),
+              touraine.BASE + '/images/*': Resp(b'fictitious original image', 'image/jpeg')}
+    args = _targs(tmp_path, pages='1')
+    c = FakeClient(routes)
+    manifest = tmp_path / 'manifest.tsv'
+    target = tmp_path / 'abc123def_p0001.jpg'
+    note = touraine._receipt(tmp_path, 'abc123def_p0001')
+    real_replace = touraine.os.replace
+
+    def fail_at_manifest(src, dst):
+        if dst == manifest:
+            raise OSError('fictional interrupted write')
+        return real_replace(src, dst)
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(touraine.os, 'replace', fail_at_manifest)
+        assert touraine.run(args, c) == 1
+    assert not manifest.exists() and target.read_bytes() == b'fictitious original image'
+    assert stat.S_IMODE(note.stat().st_mode) == 0o600
+    assert json.loads(note.read_text())['sha256'] == hashlib.sha256(target.read_bytes()).hexdigest()
+    target.write_bytes(b'fictitious replacement')
+    c = FakeClient(routes)
+    assert touraine.run(args, c) == 1 and not _images(c)
+    assert not manifest.exists() and note.exists() and target.read_bytes() == b'fictitious replacement'
+    target.write_bytes(b'fictitious original image')
+    replacement = tmp_path / 'different-inode.jpg'
+    replacement.write_bytes(target.read_bytes())
+    backup = tmp_path / 'original-inode.jpg'
+    target.rename(backup)
+    replacement.rename(target)
+    assert touraine.run(args, c) == 1 and not _images(c)
+    backup.replace(target)
+    assert touraine.run(args, c) == 0 and not _images(c)
+    with manifest.open(newline='') as f:
+        records = list(csv.DictReader(f, delimiter='\t'))
+    assert [(r['file'], r['sha256']) for r in records] == [(target.name, hashlib.sha256(target.read_bytes()).hexdigest())]
+    assert not note.exists()
+
+
+def test_touraine_legacy_url_only_receipt_does_not_demonstrate_ownership(tmp_path):
+    target = tmp_path / 'abc123def_p0001.jpg'
+    target.write_bytes(b'fictitious legacy image')
+    note = touraine._receipt(tmp_path, 'abc123def_p0001')
+    note.write_text(json.dumps({'image_url': f'{touraine.BASE}/images/{UUID_A % 1}.jpg',
+                                'manifest_url': f'{touraine.BASE}/ark:/37621/abc123def'}))
+    note.chmod(0o600)
+    c = FakeClient({touraine.BASE + '/visualizer/api': visualizer(3)})
+    assert touraine.run(_targs(tmp_path, pages='1'), c) == 1 and not _images(c)
+    assert not (tmp_path / 'manifest.tsv').exists()
+    assert target.read_bytes() == b'fictitious legacy image' and note.exists()
+
+
+def test_touraine_distinguishes_missing_saved_bytes_and_never_duplicates_row(tmp_path):
+    routes = {touraine.BASE + '/visualizer/api': visualizer(3),
+              touraine.BASE + '/images/*': Resp(b'fictitious image', 'image/jpeg')}
+    args = _targs(tmp_path, pages='1')
+    assert touraine.run(args, FakeClient(routes)) == 0
+    (tmp_path / 'abc123def_p0001.jpg').unlink()
+    manifest = tmp_path / 'manifest.tsv'
+    original = manifest.read_bytes()
+    for _ in range(2):
+        c = FakeClient(routes)
+        assert touraine.run(args, c) == 1 and not _images(c)
+        assert manifest.read_bytes() == original
+
+
+def test_touraine_pending_receipt_requires_match_after_manifest_publication(tmp_path, monkeypatch):
+    routes = {touraine.BASE + '/visualizer/api': visualizer(3),
+              touraine.BASE + '/images/*': Resp(b'fictitious image', 'image/jpeg')}
+    args = _targs(tmp_path, pages='1')
+    manifest = tmp_path / 'manifest.tsv'
+    target = tmp_path / 'abc123def_p0001.jpg'
+    note = touraine._receipt(tmp_path, 'abc123def_p0001')
+    real_sync = touraine.os.fsync
+
+    def interrupt_after_manifest(fd):
+        if manifest.exists():
+            raise OSError('fictitious interruption')
+        real_sync(fd)
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(touraine.os, 'fsync', interrupt_after_manifest)
+        assert touraine.run(args, FakeClient(routes)) == 1
+    original = manifest.read_bytes()
+    assert note.exists()
+    target.write_bytes(b'different fictitious image')
+    c = FakeClient(routes)
+    assert touraine.run(args, c) == 1 and not _images(c)
+    assert note.exists() and manifest.read_bytes() == original
+    target.write_bytes(b'fictitious image')
+    assert touraine.run(args, c) == 0 and not _images(c)
+    assert not note.exists() and manifest.read_bytes() == original
+
+
+def test_touraine_output_and_manifest_privacy_is_enforced_on_noop(tmp_path, capsys):
+    import os
+    import stat
+    routes = {touraine.BASE + '/visualizer/api': visualizer(3),
+              touraine.BASE + '/images/*': Resp(b'fictitious image', 'image/jpeg')}
+    folder = tmp_path / 'private-fictitious-folder'
+    args = _targs(folder, pages='1')
+    old = os.umask(0o022)
+    try:
+        assert touraine.run(args, FakeClient(routes)) == 0
+    finally:
+        os.umask(old)
+    assert stat.S_IMODE(folder.stat().st_mode) == 0o700
+    manifest = folder / 'manifest.tsv'
+    before = manifest.read_bytes()
+    folder.chmod(0o755)
+    capsys.readouterr()
+    c = FakeClient(routes)
+    assert touraine.run(args, c) == 1 and not _images(c)
+    assert 'private-fictitious-folder' not in capsys.readouterr().err
+    assert stat.S_IMODE(folder.stat().st_mode) == 0o755
+    folder.chmod(0o700)
+    manifest.chmod(0o644)
+    assert touraine.run(args, c) == 1 and not _images(c)
+    assert 'private-fictitious-folder' not in capsys.readouterr().err
+    assert manifest.read_bytes() == before and stat.S_IMODE(manifest.stat().st_mode) == 0o644
+
+
+def test_names_keeps_bucket_only_ocr_hit_without_fetching_it(monkeypatch, tmp_path, capsys):
+    from gwt_fetch import cli
+
+    ref = 'BOE-A-1900-999901'
+    pdf, text = f'{ref}.pdf', f'{ref}_text.txt'
+    manifest = tmp_path / 'rawstore.tsv'
+    original = f'sha256\tsize\tkey\tpath\nxx\t4\tx\t{pdf}\nyy\t5\ty\t{text}\n'
+    manifest.write_text(original, encoding='utf-8')
+    assert Store(tmp_path).find(f'{ref}_text') == tmp_path / text
+    doc_url = gazeta.DOC + ref
+    client = FakeClient({doc_url: Resp(NAMES_DOC)})
+    monkeypatch.setattr(names, 'collect', lambda *_: {'BOE-A-1900-999901': (
+        'gazeta', {'date': '1900-01-01'}, 'Alma Zorvalo Quirell')})
+    args = cli.parser().parse_args(['names', 'Alma/Zorvalo Quirell', '--out', str(tmp_path)])
+    assert names.run(args, client) == 0
+    result = capsys.readouterr()
+    fields = list(csv.DictReader(io.StringIO(result.out), delimiter='\t'))
+    assert len(fields) == 1 and fields[0]['ref'] == ref
+    assert fields[0]['context'] == '(no text: open the PDF)'
+    assert 'not proof of kinship' in result.err
+    assert [url for url, *_ in client.calls] == [doc_url]
+    assert {p.name for p in tmp_path.iterdir()} == {'rawstore.tsv'}
+    assert manifest.read_text(encoding='utf-8') == original
+
+
+def test_names_does_not_hide_other_ocr_read_errors(monkeypatch, tmp_path):
+    from gwt_fetch import cli
+
+    ref = 'BOE-A-1900-999901'
+    path = tmp_path / f'{ref}_text.txt'
+    path.mkdir()
+    monkeypatch.setattr(names.gazeta, 'fetch', lambda *a: 0)
+    monkeypatch.setattr(names, 'collect', lambda *_: {ref: (
+        'gazeta', {'date': '1900-01-01'}, 'Alma Zorvalo Quirell')})
+    args = cli.parser().parse_args(['names', 'Alma/Zorvalo Quirell', '--out', str(tmp_path)])
+    with pytest.raises(IsADirectoryError):
+        names.run(args, None)
