@@ -14,4 +14,5 @@ gwt_independent.py | setdefault(folio_ref(folio) or folio, set()) | setdefault(f
 gwt_independent.py | if ark and folio: | if ark: | compartir solo ARK de tomo no es compartir asiento
 gwt_independent.py | if len(ids) > 1: | if False: | dos IDs en un mismo localizador van a revisión
 gwt_independent.py | if unresolved and len(overlapping) > 1: | if False: | an unsided folio overlaps recto and verso on the same ARK
-gwt_independent.py | unresolved = ids - (recto ^ verso) | unresolved = ids | a same-ID unsided reference anchored to one side cannot invalidate the other side
+gwt_independent.py | unresolved = ids - ((recto ^ verso) & can_anchor) | unresolved = ids | a same-ID unsided reference anchored to one side cannot invalidate the other side
+gwt_independent.py | unresolved = ids - ((recto ^ verso) & can_anchor) | unresolved = ids - (recto ^ verso) | incompatible or unreadable metadata cannot anchor a folio side
