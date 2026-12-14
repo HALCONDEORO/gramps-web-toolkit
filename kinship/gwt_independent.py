@@ -161,13 +161,18 @@ def conflicting_ids(rows):
     conflicts = {identity for identity, keys in metadata.items() if len(keys) != 1}
     for by_folio in locations.values():
         for locator, ids in by_folio.items():
-            if len(ids) > 1:
-                conflicts.update(ids)
             if not isinstance(locator, tuple) or locator[1] is not None:
+                if len(ids) > 1:
+                    conflicts.update(ids)
                 continue
-            for side in ('r', 'v'):
-                overlapping = ids | by_folio.get((locator[0], side), set())
-                if len(overlapping) > 1:
+            recto = by_folio.get((locator[0], 'r'), set())
+            verso = by_folio.get((locator[0], 'v'), set())
+            # The same ID on exactly one explicit side resolves its unsided copy.
+            # An ID on neither or both sides is still compatible with both.
+            unresolved = ids - (recto ^ verso)
+            for side_ids in (recto, verso):
+                overlapping = unresolved | side_ids
+                if unresolved and len(overlapping) > 1:
                     conflicts.update(overlapping)
     return conflicts
 

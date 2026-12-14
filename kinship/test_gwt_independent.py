@@ -243,3 +243,38 @@ def test_unsided_folio_cannot_certify_two_distinct_originals_on_same_ark():
             result = json.loads(output)['H1']
             assert code == 0 and result['independent'] == 0
             assert all(g.get('identity_conflict') for g in result['groups'])
+
+
+def test_unsided_reference_with_same_id_as_one_side_does_not_conflict_with_other_side():
+    for a, b in (('12r', '12v'), ('12v', '12r')):
+        clues = [('H1', 'example-book', 'Villazul', '1805-05-02', 'boda', a, 'acta', 'id-a'),
+                 ('H1', 'example-book', 'Villazul', '1805-05-02', 'boda', b, 'acta', 'id-b'),
+                 ('H1', 'example-book', 'Villazul', '1805-05-02', 'boda', '12', 'acta', 'id-a')]
+        for ordered in permutations(clues):
+            code, output = run(''.join('\t'.join(row) + '\n' for row in ordered), '--json',
+                               header=HEAD.rstrip() + '\toriginal_id\n')
+            result = json.loads(output)['H1']
+            assert code == 0 and result['independent'] == 2
+            assert not any(g.get('identity_conflict') for g in result['groups'])
+
+
+def test_unresolved_unsided_id_still_conflicts_with_both_sides_and_another_unsided_id():
+    clues = [('H1', 'example-book', 'Villazul', '1805-05-02', 'boda', folio, 'acta', identity)
+             for folio, identity in [('12r', 'id-a'), ('12v', 'id-b'), ('12', 'id-c'), ('12', 'id-d')]]
+    for ordered in permutations(clues):
+        code, output = run(''.join('\t'.join(row) + '\n' for row in ordered), '--json',
+                           header=HEAD.rstrip() + '\toriginal_id\n')
+        result = json.loads(output)['H1']
+        assert code == 0 and result['independent'] == 0
+        assert all(g.get('identity_conflict') for g in result['groups'])
+
+
+def test_unsided_reference_does_not_resolve_id_claiming_both_sides():
+    clues = [('H1', 'example-book', 'Villazul', '1805-05-02', 'boda', folio, 'acta', identity)
+             for folio, identity in [('12r', 'id-a'), ('12v', 'id-a'), ('12', 'id-a'), ('12v', 'id-b')]]
+    for ordered in permutations(clues):
+        code, output = run(''.join('\t'.join(row) + '\n' for row in ordered), '--json',
+                           header=HEAD.rstrip() + '\toriginal_id\n')
+        result = json.loads(output)['H1']
+        assert code == 0 and result['independent'] == 0
+        assert all(g.get('identity_conflict') for g in result['groups'])
