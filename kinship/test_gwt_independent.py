@@ -231,3 +231,15 @@ class Independent(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def test_unsided_folio_cannot_certify_two_distinct_originals_on_same_ark():
+    for side in ('f. 12 recto', '12v'):
+        clues = [('H1', 'example-book', 'Villazul', '1805-05-02', 'boda', '12', 'acta', 'id-a'),
+                 ('H1', 'example-book', 'Villazul', '1805-05-02', 'boda', side, 'acta', 'id-b')]
+        for ordered in permutations(clues):
+            code, output = run(''.join('\t'.join(row) + '\n' for row in ordered), '--json',
+                               header=HEAD.rstrip() + '\toriginal_id\n')
+            result = json.loads(output)['H1']
+            assert code == 0 and result['independent'] == 0
+            assert all(g.get('identity_conflict') for g in result['groups'])

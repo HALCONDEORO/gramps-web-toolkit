@@ -1,0 +1,1 @@
+`gwt-independent` ya no cuenta como pruebas distintas un folio sin cara y su recto o verso cuando comparten ARK y se les asignan originales distintos. Recto y verso explícitos siguen diferenciados. Adaptación de Sergio Fernández (GeiserX/gramps-web-toolkit#312).
