@@ -15,3 +15,6 @@ gwt_request_plan.py | if len(row) != len(fields): | if False: | malformed rows n
 gwt_request_plan.py | if pair[1] <= as_of.isoformat() | if True | a later exact date is not already requested at the cutoff
 gwt_request_plan.py | if later: | if False: | a later exact request does not become a new candidate even for another address
 gwt_request_plan.py | 'gwt-request-plan: an input could not be read; no plan produced' | str(args.missing_acts) | an unreadable input never prints its local path
+gwt_request_plan.py |     validate_table_quotes(data=data, delimiter=delimiter) |     pass | a bare-field quote is malformed even when csv.reader accepts it
+gwt_request_plan.py | if not valid_act_topic(text(row.get('topic'))): | if False: | reserved tags must use complete act keys, including in JSON
+gwt_request_plan.py | and left < right | and left != right | a marriage tag must use the canonical pair order

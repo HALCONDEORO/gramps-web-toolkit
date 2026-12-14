@@ -102,9 +102,39 @@ def history_columns(names):
     return normalized
 
 
+def validate_table_quotes(data, delimiter):
+    """Unlike csv.reader(strict=True), reject quotes inside a bare field."""
+    state = 'start'
+    for char in data:
+        if state == 'quoted':
+            if char == '"':
+                state = 'closed'
+        elif char == delimiter or char in '\r\n':
+            state = 'start'
+        elif char == '"' and state in ('start', 'closed'):
+            state = 'quoted'  # initial quote, or a doubled quote inside the field
+        elif char == '"' or state == 'closed':
+            raise ValueError('invalid sent-mail table quoting')
+        else:
+            state = 'bare'
+    if state == 'quoted':
+        raise ValueError('unclosed sent-mail table quote')
+
+
+def valid_act_topic(topic):
+    if not topic.startswith('acta/'):
+        return True
+    kind, _, person = topic.removeprefix('acta/').partition(':')
+    if kind in ('birth', 'death'):
+        return valid_id(person)
+    left, _, right = person.partition('+')
+    return kind == 'marriage' and valid_id(left) and valid_id(right) and left < right
+
+
 def table_history(data):
     header_text = data.partition('\n')[0]
     delimiter = '\t' if '\t' in header_text else ','
+    validate_table_quotes(data=data, delimiter=delimiter)
     reader = csv.reader(io.StringIO(data, newline=''), delimiter=delimiter, strict=True)
     fields = history_columns(next(reader, []))
     if not {'to', 'subject', 'id', 'date'} <= set(fields):
@@ -154,6 +184,8 @@ def load_history(paths):
                         or not isinstance(row.get('date'), str) or M.parse_day(row['date']) is None \
                         or ('topic' in row and not isinstance(row['topic'], str)):
                     raise ValueError('sent-mail row without a usable destination, id, date or topic')
+                if not valid_act_topic(text(row.get('topic'))):
+                    raise ValueError('invalid reserved act tag')
             history.extend(rows)
         except (OSError, ValueError, csv.Error):
             raise ValueError(f'unreadable or malformed sent-mail file #{index}; no plan produced') from None
