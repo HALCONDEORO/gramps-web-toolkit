@@ -158,3 +158,89 @@ def test_a_bare_key_is_not_an_attestation_of_a_request():
 def test_stale_history_review_does_not_read_as_current():
     assert build(cases={BIRTH: CASE}, mail=[], as_of=datetime.date(2026, 12, 14))[BIRTH]['status'] == \
         'unverified-history'
+
+
+@pytest.mark.parametrize('filename,contents', [
+    ('sent.tsv', 'destino\tasunto\tid_gmail\tfecha\ttema\n'
+     'archivo@example.org\tActa\tm1\t2026-12-12\t\tacta/birth:I-ab01\n'),
+    ('sent.tsv', 'destino\tasunto\tid_gmail\tfecha\ttema\n'
+     'archivo@example.org\tActa\tm1\t2026-12-12\n'),
+    ('sent.tsv', 'destino\tasunto\tid_gmail\tfecha\ttopic\ttema\n'
+     'archivo@example.org\tActa\tm1\t2026-12-12\tacta/birth:I-ab01\torientacion\n'),
+    ('sent.tsv', 'destino\tto\tasunto\tid_gmail\tfecha\n'
+     'archivo@example.org\totro@example.org\tActa\tm1\t2026-12-12\n'),
+    ('sent.csv', 'destino,asunto,id_gmail,fecha,tema\n'
+     'archivo@example.org,"Acta,m1,2026-12-12,acta/birth:I-ab01\n'),
+    ('sent.json', '[{"to":"archivo@example.org","id":"m1","date":"2026-12-12",'
+     '"topic":"acta/birth:I-ab01","topic":"orientacion"}]'),
+    ('sent.json', '[{"to":"archivo@example.org","id":"m1","date":"2026-12-12",'
+     '"topic":"acta/birth:I-ab01","tema":"orientacion"}]'),
+    ('sent.tsv', 'destino\tasunto\tid_gmail\tfecha\t \n'
+     'archivo@example.org\tActa\tm1\t2026-12-12\t\n'),
+])
+def test_malformed_history_cli_fails_closed_without_echoing_mail(tmp_path, capsys, filename, contents):
+    gaps = tmp_path / 'gaps.json'
+    gaps.write_text(json.dumps(GAPS))
+    history = tmp_path / filename
+    history.write_text(contents)
+    assert P.main([str(gaps), '--sent', str(history), '--as-of', '2026-12-13']) == 2
+    result = capsys.readouterr()
+    assert not result.out
+    assert ADDRESS not in result.err
+
+
+def test_valid_exact_tag_and_explicit_blank_topic_in_a_well_formed_table(tmp_path):
+    history = tmp_path / 'sent.csv'
+    history.write_text('destino,asunto,id_gmail,fecha,tema\n'
+                       'archivo@example.org,"Orientación, previa",m0,12/12/2026,\n'
+                       f'{ADDRESS},Petición,m1,12/12/2026,acta/{BIRTH}\n')
+    rows = build(mail=P.load_history([history]), cases={DEATH: CASE})
+    assert rows[BIRTH]['status'] == 'already-requested'
+    assert rows[DEATH]['status'] == 'candidate-for-review'
+
+
+def test_later_exact_not_counted_or_released_in_historical_run():
+    future = sent(BIRTH, date='2026-12-14', to='archivo@example.net')
+    row = build(cases={BIRTH: CASE}, mail=[future])[BIRTH]
+    assert (row['status'], row['sent']) == ('unverified-history', [])
+    assert build(mail=[future])[BIRTH]['status'] == 'unverified-history'
+    row = build(mail=[future, sent(BIRTH)])[BIRTH]
+    assert (row['status'], row['sent']) == ('already-requested', [{'id': 'm1', 'date': '2026-12-12'}])
+
+
+def test_omitted_optional_topic_column_is_valid_and_does_not_claim_a_match(tmp_path):
+    history = tmp_path / 'sent.tsv'
+    history.write_text('destino\tasunto\tid_gmail\tfecha\n'
+                       'archivo@example.org\tOrientación\tm0\t12/12/2026\n')
+    rows = build(mail=P.load_history([history]), cases={BIRTH: CASE})
+    assert rows[BIRTH]['status'] == 'candidate-for-review'
+    assert rows[BIRTH]['sent'] == []
+
+
+def test_header_only_table_and_explicit_empty_json_are_valid(tmp_path):
+    history = tmp_path / 'sent.tsv'
+    history.write_text('destino\tasunto\tid_gmail\tfecha\n')
+    empty = tmp_path / 'empty.json'
+    empty.write_text('[]')
+    assert P.load_history([history, empty]) == []
+
+
+def test_jsonl_history_accepts_aliases_and_explicit_blank_topic(tmp_path):
+    history = tmp_path / 'sent.jsonl'
+    tagged = {'destino': ADDRESS, 'asunto': 'Acta', 'id_gmail': 'm1', 'fecha': '2026-12-12', 'tema': f'acta/{BIRTH}'}
+    lines = [{**tagged, 'tema': '', 'id_gmail': 'm0'}, tagged]
+    history.write_text('\n'.join(map(json.dumps, lines)))
+    assert build(mail=P.load_history([history]))[BIRTH]['sent'] == [{'id': 'm1', 'date': '2026-12-12'}]
+
+
+def test_cli_never_prints_missing_input_paths(tmp_path, capsys):
+    gaps = tmp_path / 'gaps.json'
+    missing = tmp_path / 'private-identifier.tsv'
+    assert P.main([str(gaps)]) == 2
+    assert str(gaps) not in capsys.readouterr().err
+    gaps.write_text(json.dumps(GAPS))
+    for flag in ('--cases', '--leads', '--sent'):
+        assert P.main([str(gaps), flag, str(missing)]) == 2
+        result = capsys.readouterr()
+        assert not result.out
+        assert missing.name not in result.err
