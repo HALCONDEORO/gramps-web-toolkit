@@ -75,6 +75,20 @@ class QueueTest(unittest.TestCase):
         self.assertEqual(parked, [('a', 'manual_hold'), ('b', 'bridge_needs_reviewed_target'), ('c','not_privacy_cleared')])
         self.assertNotIn('I-fixture', repr((active, parked)))
 
+    def test_bridge_evidence_cannot_be_relabelled_as_another_kind(self):
+        no_basis = draft('blank', open_act(A), kind='reviewed_bridge')
+        self.assertEqual(run((no_basis,)), ([], [('blank', 'bridge_needs_reviewed_target')]))
+        kinds = ('missing_parent', 'incompatible_reviewed', 'no_support', 'warning')
+        for kind in kinds:
+            with self.subTest(kind=kind):
+                shared = draft('shared', open_act(A), kind=kind, bridge='shared_evidence_only')
+                specific = draft('specific', open_act(B), kind=kind, bridge='specific_reviewed_target')
+                ordinary = draft('ordinary', open_act(C), kind=kind)
+                self.assertEqual(run((shared, specific, ordinary)),
+                                 ([('ordinary', C, 'own_original')],
+                                  [('shared', 'bridge_needs_reviewed_target'),
+                                   ('specific', 'bridge_basis_kind_mismatch')]))
+
     def test_partial_not_its_absence_and_firm_negative_cannot_hide_other_questions(self):
         a = draft('a', open_act(A), open_act(C, 'sibling_original'))
         b = draft('b', open_act(A))

@@ -81,8 +81,12 @@ def _hold_reason(case, scope):
         return 'manual_hold'
     if case.disposition != 'admitted':
         return 'insufficient_evidence'
+    if case.bridge_basis == 'shared_evidence_only':
+        return 'bridge_needs_reviewed_target'
     if case.kind == 'reviewed_bridge' and case.bridge_basis != 'specific_reviewed_target':
         return 'bridge_needs_reviewed_target'
+    if case.kind != 'reviewed_bridge' and case.bridge_basis is not None:
+        return 'bridge_basis_kind_mismatch'
     if case.subject not in scope:
         return 'outside_unambiguous_birth_scope'
     return None
