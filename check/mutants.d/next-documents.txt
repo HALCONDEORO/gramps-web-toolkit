@@ -7,3 +7,5 @@ gwt_check/next_documents.py | len({access for access, _ in versions}) != 1 | Fal
 gwt_check/next_documents.py | if access == 'open_verified': | if True: | unavailable documents do not enter the active queue
 gwt_check/next_documents.py | 'firm_negative' in statuses[act] | bool(statuses[act]) | only adjudicated scoped negatives remove a route
 gwt_check/next_documents.py | rec.status not in READINGS | False | never accept a raw none
+gwt_check/next_documents.py | if case.bridge_basis == 'shared_evidence_only': | if case.kind == 'reviewed_bridge' and case.bridge_basis == 'shared_evidence_only': | shared evidence is not probatory in any category
+gwt_check/next_documents.py | if case.kind != 'reviewed_bridge' and case.bridge_basis is not None: | if False: | do not route a reviewed bridge basis under a different category
