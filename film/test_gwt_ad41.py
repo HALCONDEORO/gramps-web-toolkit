@@ -3,12 +3,16 @@ from email.message import Message
 from importlib.util import find_spec
 from io import BytesIO, StringIO
 import json
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 from urllib.parse import urlencode
 from urllib.error import HTTPError
+
+# CI runs this package from film/ without installing the wheel.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'gate'))
 
 import gwt_ad41 as a
 
