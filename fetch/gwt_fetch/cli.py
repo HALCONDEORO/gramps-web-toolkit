@@ -35,6 +35,18 @@ def parser() -> argparse.ArgumentParser:
         sp.add_argument("--list", action="store_true", help="print what would be fetched, download nothing")
         sp.add_argument("--rawstore", action="store_true", help=RAWSTORE_HELP)
 
+    s = sub.add_parser("archive-meta", help="read one Gallica or MDC IIIF manifest; no images", allow_abbrev=False)
+    s.add_argument("manifest", help="exact official manifest URL")
+    s.add_argument("--vista", type=int, required=True, help="one-based position in the manifest")
+
+    s = sub.add_parser("archive-route", help="identify a supported archive route offline", allow_abbrev=False)
+    s.add_argument("url", help="exact official viewer or manifest URL")
+
+    s = sub.add_parser("ad37-iiif", help="identify one public AD37 IIIF view; no image download",
+                       allow_abbrev=False)
+    s.add_argument("manifest", help="exact manifest URL copied from the official viewer")
+    s.add_argument("--vista", type=int, required=True, help="one-based position in the manifest")
+
     s = sub.add_parser("iiif", help="download canvases from a IIIF manifest or a known viewer URL")
     s.add_argument("url", nargs="?", help="manifest URL or viewer URL (omit with --image-base)")
     s.add_argument("--image-base", metavar="URL",
@@ -161,6 +173,11 @@ def parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("murcia", help="page images of the Murcia city archive demographic registers (archivo.murcia.es)")
     m = s.add_subparsers(dest="action", required=True)
+    mc = m.add_parser("cite", help="record the official book viewer and one page, offline", allow_abbrev=False)
+    mc.add_argument("--visor", required=True, help="exact official viewer URL copied from the catalogue")
+    mc.add_argument("--cota", required=True, help="call number displayed by the catalogue, e.g. RD 123")
+    mc.add_argument("--pagina", type=int, required=True, help="one-based ordinal shown in the viewer")
+    mc.add_argument("--total", type=int, required=True, help="total pages shown in the viewer")
     mp = m.add_parser("pages", help="download page images of one book")
     mp.add_argument("id", help="book id, e.g. 0001417464")
     mp.add_argument("--pages", required=True, help="1-based pages, e.g. 55-60,70")
@@ -240,6 +257,18 @@ def main(argv=None, bucket=None) -> int:
     args = p.parse_args(argv)
     if args.stop_on_refusal and args.cmd != "iiif":
         p.error("--stop-on-refusal is only supported for iiif")
+    if args.cmd == "archive-meta":
+        from . import public_iiif_meta
+        return public_iiif_meta.run(args.manifest, args.vista)
+    if args.cmd == "archive-route":
+        from . import archive_route
+        return archive_route.run(args.url)
+    if args.cmd == "ad37-iiif":
+        from . import iiif_ad37
+        return iiif_ad37.run(args.manifest, args.vista)
+    if args.cmd == "murcia" and args.action == "cite":
+        from . import murcia_cite
+        return murcia_cite.run(args)
     if args.cmd == "archive-map":
         return catalogo_fuentes.run(args)
     if args.cmd == "iiif" and args.locators and (not args.list or args.image_base):
