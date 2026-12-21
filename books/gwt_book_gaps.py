@@ -41,11 +41,27 @@ def sheet_row(header, cells, n, path):
     return row
 
 
-def read_sheet(path):
+REQUIRED_HEADER = ('book', 'place', 'first_year', 'last_year')
+COVERAGE_HEADER = REQUIRED_HEADER + ('tipo', 'kind', 'parish')
+
+
+def validate_header(header, path):
+    missing = [name for name in REQUIRED_HEADER if name not in header]
+    if missing:
+        raise SystemExit(f'{path} line 1: missing catalogue columns: {", ".join(missing)}')
+    duplicate = [name for name in COVERAGE_HEADER if header.count(name) > 1]
+    if duplicate:
+        raise SystemExit(f'{path} line 1: duplicate catalogue columns: {", ".join(duplicate)}')
+
+
+def read_sheet(path, require_header=False):
     """The sheet's rows (book, place, first_year, last_year, kind) by the header's column names."""
-    with open(path, encoding='utf-8') as fh:  # skipcq: PTC-W6004
+    encoding = 'utf-8-sig' if require_header else 'utf-8'
+    with open(path, encoding=encoding) as fh:  # skipcq: PTC-W6004
         lines = fh.read().splitlines()
     header = [Q.fold(h).replace(' ', '_') for h in (lines[0].split('\t') if lines else [])]
+    if require_header:
+        validate_header(header, path)
     tipo = tipo_column(header, lines)
     out = []
     for n, line in enumerate(lines[1:], 2):
@@ -83,15 +99,28 @@ def gaps_between(covered, lo, hi):
     return out
 
 
+REGISTER_ALIASES = {
+    'bautismos': 'baptisms', 'entierros': 'burials', 'defunciones': 'deaths',
+    'nacimientos': 'births', 'matrimonios': 'marriages',
+}
+
+
+def register_key(label):
+    folded = Q.fold(label)
+    return REGISTER_ALIASES.get(folded, folded)
+
+
 def groups(books, place=None, kind=None):
-    """{(place, kind): [books]} for the books that match the filters, case and accents ignored."""
+    """{(place, kind): [books]} for matching books; group exact bilingual register aliases together."""
     out = {}
+    wanted_kind = register_key(kind) if kind else ''
     for b in books:
         if place and Q.fold(b['place']) != Q.fold(place):
             continue
-        if kind and Q.fold(b['kind']) != Q.fold(kind):
+        row_kind = register_key(b['kind'])
+        if kind and row_kind != wanted_kind:
             continue
-        out.setdefault((Q.fold(b['place']), Q.fold(b['kind'])), []).append(b)
+        out.setdefault((Q.fold(b['place']), row_kind), []).append(b)
     return out
 
 
@@ -102,6 +131,9 @@ def report(books, place=None, kind=None, lo=None, hi=None):
         covered = merge([(b['first_year'], b['last_year']) for b in group])
         a = lo if lo is not None else covered[0][0]
         z = hi if hi is not None else covered[-1][1]
+        if a > z:  # one bound given, the other taken from the books: the range can still come out backwards
+            raise ValueError(f'{pl or "-"} {kd or "-"}: the range {a}-{z} is backwards (--from after the last book, '
+                             f'or --to before the first)')
         out.append(dict(place=pl, kind=kd, books=[b['book'] for b in group], covered=[list(c) for c in covered],
                         gaps=[list(g) for g in gaps_between(covered, a, z)], range=[a, z]))
     return out
@@ -117,6 +149,16 @@ def parish_report(books, place, kind, parish, lo, hi):
     item = items[0]
     item.update(parish=parish, status='gap' if item['gaps'] else 'covered')
     return item
+
+
+def town_report(books, place, kind, lo, hi):
+    """One explicitly scoped town result, even when the sheet has no matching books."""
+    items = report(books, place, kind, lo, hi)
+    if items:
+        item = items[0]
+        item['status'] = 'gap' if item['gaps'] else 'covered'
+        return item
+    return dict(place=place, kind=kind, status='unknown', books=[], covered=[], gaps=[], range=[lo, hi])
 
 
 def draw(item):
@@ -140,6 +182,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog='gwt-book-gaps', description=__doc__.split('\n\n')[0])
     ap.add_argument('--books', required=True)
     ap.add_argument('--kind')
+    ap.add_argument('--require-match', action='store_true',
+                    help='report unknown for a scoped town with no matching books; requires place, kind and years')
     ap.add_argument('--place')
     ap.add_argument('--parish', help='coverage for one named parish; needs --place, --kind, --from and --to')
     ap.add_argument('--from', dest='lo', type=int)
@@ -150,18 +194,32 @@ def main(argv=None):
     if a.parish is not None and (not a.parish.strip() or not a.place or not a.kind or
                                  a.lo is None or a.hi is None or a.lo > a.hi):
         ap.error('--parish needs a named parish, --place, --kind and an ordered --from/--to range')
+    if a.require_match and not (Q.fold(a.place) and Q.fold(a.kind) and
+                                a.lo is not None and a.hi is not None and a.lo <= a.hi):
+        ap.error('--require-match needs --place, --kind and an ordered --from/--to range')
     try:
-        books = read_sheet(a.books)
-    except (OSError, SystemExit) as e:
+        books = read_sheet(a.books, require_header=a.require_match)
+    except (OSError, UnicodeError, SystemExit) as e:
         print(f'gwt-book-gaps: {e}', file=sys.stderr)
         return 2
-    got = ([parish_report(books, a.place, a.kind, a.parish, a.lo, a.hi)] if a.parish is not None
-           else report(books, a.place, a.kind, a.lo, a.hi))
+    try:
+        if a.parish is not None:
+            got = [parish_report(books, a.place, a.kind, a.parish, a.lo, a.hi)]
+        elif a.require_match:
+            got = [town_report(books, a.place, a.kind, a.lo, a.hi)]
+        else:
+            got = report(books, a.place, a.kind, a.lo, a.hi)
+    except ValueError as e:
+        print(f'gwt-book-gaps: {e}', file=sys.stderr)
+        return 2
     if a.json:
         print(json.dumps(got, ensure_ascii=False, indent=1))
     for item in ([] if a.json else got):
         if item.get('status') == 'unknown':
-            print(f"{item['place']}\t{item['parish']}\t{item['kind']}\t{a.lo}-{a.hi}\tcoverage unknown (no named parish books)")
+            if 'parish' in item:
+                print(f"{item['place']}\t{item['parish']}\t{item['kind']}\t{a.lo}-{a.hi}\tcoverage unknown (no named parish books)")
+            else:
+                print(f"{item['place']}\t{item['kind']}\t{a.lo}-{a.hi}\tcoverage unknown (no matching books)")
             continue
         prefix = f"{item['parish']}\t" if 'parish' in item else ''
         print(prefix + text(item))

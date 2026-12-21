@@ -47,7 +47,24 @@ FamilySearch's terms of use forbid robots, spiders or other automatic devices on
 
 ## What it does not do
 
-It does not read the image for you, and it does not know whether the register is sorted by date. Baptisms are usually sorted; a register that mixes years will mislead the interpolation, and the landmarks will show that when the dates stop rising.
+It does not read the image for you. If dates go backwards between two recorded images, `next`, `status --target`, and `show --target` identify the first reversed pair and do not estimate an image or a remaining zone. Equal dates are allowed. `next` exits 1 because it has no suggestion, not because the target is missing. Check the noted dates or split the book into sections with their own landmarks. A log with no observed reversal does not prove the entire book is in date order.
+
+## Which of two adjacent volumes to read first
+
+When consecutive volumes share a year, `gwt-books order-volumes --seam SEAM.json --from 1840-09-20 --to 1840-09-27` reads a locally checked JSON pair. It prints one JSON result and never opens a viewer, writes a log, decides coverage, or excludes a volume. Example (invented):
+
+```json
+{
+  "schema_version": 1,
+  "adjacency_verified": true,
+  "left": {"book": "A", "series": "DEMO-1", "parish": "Villazul", "kind": "baptisms", "image": 120, "date": "1840-08-29", "evidence": "read-entry", "boundary_verified": true},
+  "right": {"book": "B", "series": "DEMO-1", "parish": "Villazul", "kind": "baptisms", "image": 1, "date": "1840-09-02", "evidence": "read-entry", "boundary_verified": true}
+}
+```
+
+Only mark boundaries verified when a reader has checked the dated last and first entries of those volumes in the same series, parish and register kind. `heading`, `catalogue` and `unknown` do not qualify as `read-entry`. Image numbers refer to their own volume. Coordinate with the reader and keep source references privately. Short target dates represent the entire month or year; a short date at a boundary cannot establish a day. Do not turn a birth estimate into a date window for a different act.
+
+`start-with` (exit 0) gives both volumes in suggested order, only when the entire target window is on one side of the two exact, ordered entry dates in their shared year. `review-both` (exit 1) keeps both in input order when evidence is insufficient, dates overlap, or the window straddles the boundary. An invalid file or reversed target returns exit 2 without JSON. The suggested order proves neither an act nor a gap. Without this subcommand, existing tools keep their previous behaviour.
 
 ## Which book and image for each missing act
 
@@ -58,9 +75,11 @@ gwt-book-queue --missing missing.json --books books.tsv --log libros.tsv
 
 `gwt-book-queue` joins the list of acts still missing with the books you have indexed. `books.tsv` is yours: a tab-separated sheet with a header and the columns `book`, `place`, `first_year`, `last_year` and `total` (images in the book; leave it empty if unknown). For each person with a year hint it lists every book whose years cover that year with a margin of five, and the image `gwt-books next` would open next in that book for the first day of the year. A book with an empty `place`, or a person with no place hint, matches every place; otherwise the places must match without case or accents. Rows come in the order of `missing-acts`: unproven parent links first, then dead ends, then other acts, by generation. People with no year hint are listed on stderr. `--json` prints the rows as JSON.
 
+Register kind: use the optional `tipo` column (also read by `gwt-book-gaps`) to distinguish which acts a book is declared to contain. `baptisms` / `births` (`bautismos` / `nacimientos`) are candidates for a missing birth, and `burials` / `deaths` (`entierros` / `defunciones`) for a missing death. `marriages` (`matrimonios`) does not match a missing birth or death. `tipo` is independent of `kind` (index, transcription or images). When a known declared type matches only one of several missing acts, the row lists only that act. An empty, mixed or unrecognized type stays eligible as an unclassified lead, as with sheets without the column. This does not verify what the book contains or add couple rows to the queue.
+
 Name index first: the books sheet may have a sixth column `kind`: `indice` (a name index), `transcripcion` or `imagen` (the default). For each person the queue lists the name indexes and transcriptions that cover the hinted year before the images, with no image number: search the name there first, and open an image only when the index does not answer. A person with only image books is listed as before.
 
-It reads three local files and writes nothing. It never fetches an image and never touches the tree. A row is a place to look, not a finding: the act stays a lead until someone reads it.
+If recorded dates go backwards, the queue keeps the candidate book but leaves its suggested image empty and explains which landmarks need checking. It reads three local files and writes nothing. It never fetches an image and never touches the tree. A row is a place to look, not a finding: the act stays a lead until someone reads it.
 
 
 ## gwt-sweep: a whole book in small batches
@@ -86,9 +105,14 @@ The state file is JSON: `--state`, else `$GWT_SWEEP`, else `./barrido.json`.
 gwt-book-gaps --books books.tsv [--kind baptisms] [--place Beniel] [--from 1700] [--to 1900] [--map] [--json]
 ```
 
-Without `--from` and `--to` the range is the first to the last covered year. `--map` draws the coverage by decade, one character per year (`#` covered, `.` not). Places and kinds match without case or accents. It exits 1 when it lists a gap, 0 when there is none. The sheet says what the books cover, not what a volume really holds: a volume with missing leaves still counts as covering its years.
+An effective backwards range (whether the reversed years come from both options or from one option combined with the books) fails with exit 2 and no report.
+
+Without `--from` and `--to` the range is the first to the last covered year. `--map` draws the coverage by decade, one character per year (`#` covered, `.` not). Places and kinds match without case or accents. The exact pairs `baptisms`/`bautismos`, `births`/`nacimientos`, `burials`/`entierros`, `deaths`/`defunciones` and `marriages`/`matrimonios` match and group together; the report shows the first matching book's original label. A `defunciones` book matches `--kind deaths`, not `--kind burials`. Mixed and other labels only match their own wording. It exits 1 when it lists a gap, 0 when there is none. The sheet says what the books cover, not what a volume really holds: a volume with missing leaves still counts as covering its years.
 
 When a town has several parishes, the town report merges their ranges. Add an optional `parish` column and use `--parish NAME` together with `--place`, `--kind`, `--from` and `--to` to check a particular parish. Unlabelled rows and other parishes do not fill its gaps. No matching parish rows means unknown coverage, not an empty register or a negative result. This mode adds `parish` and `status` (`covered`, `gap` or `unknown`) to its JSON and exits 1 for `gap` or `unknown`.
+
+
+For automation that must tell an empty inventory from a known covered range, add `--require-match` with a specific `--place`, `--kind`, `--from` and `--to`. Without `--parish` this checks the whole town. It returns one result with `status`: `covered` (exit 0), `gap` (exit 1) or `unknown` (exit 1, no matching books); `unknown` is not an empty register or a partial reading. For unknown coverage it prints no map. With `--require-match`, a blank or malformed header is an input error (exit 2, no coverage JSON), not `unknown`. The header needs `book`, `place`, `first_year` and `last_year` exactly once after normalization; if present, `tipo`, legacy `kind` and `parish` cannot be duplicated. A valid header without rows still returns `unknown`. Without the option, the old town listing, JSON shape and exit codes stay the same. Named parish mode already reports unknown coverage. Neither mode verifies an original or claims that any image was read.
 
 ## gwt-fsrestrict: which books FamilySearch will not show
 
@@ -112,3 +136,64 @@ gwt-fsrestrict apuntar --registro fs.csv --pueblo Villaverde --parroquia 'San Ju
 
 
 `--comprobado-fecha` defaults to today. The default register path is `$GWT_FSRESTRICT`, or `fs-restringidos.csv` in the working directory, and the warning about a missing register names the path being read.
+
+## Review a possible folio discontinuity
+
+`gwt-books review-views JSON` reads two observations from the same volume, viewer edition and section. Choose the two views around the search yourself. It reads only the manifest, without consulting the log or changing the next image, the coverage, or a negative search result.
+
+```json
+{
+  "schema_version": 1,
+  "book_id": "DEMO-B", "edition_id": "DEMO-E", "section_id": "DEMO-S",
+  "pagination": "verified-folio-sequence",
+  "views": [
+    {"image": 210, "legibility": "legible", "whole_view_checked": true, "surfaces": [{"folio": 88, "side": "v"}]},
+    {"image": 211, "legibility": "legible", "whole_view_checked": true, "surfaces": [{"folio": 90, "side": "r"}]}
+  ]
+}
+```
+
+`image` is the viewer ordinal, not the written folio. The IDs are opaque labels, not URLs. Only include folio faces you could actually read, in reading order. `whole_view_checked` means the full view was inspected, not just a crop. Set pagination to `unknown` unless the original numbering for this section really runs from recto to verso to the next recto. Do not combine two editions or sections in one manifest.
+
+The example produces `review-folio-run` with inclusive endpoints 89r and 89v to check. If both endpoints are the same, there is just one face to check. It does not certify that a leaf is missing, unphotographed or destroyed. Mark an explicitly unreadable view `partial` or `illegible` for a `review-copy` cue; `unknown` or an unchecked full view cannot support a folio inference. Nonconsecutive viewer ordinals or unverified pagination yield `insufficient`; repeated or reversed faces, irregular pairs, and jumps of more than two unseen faces yield `ambiguous`. `no-discontinuity-detected` means only that these checked faces follow each other, not that the whole register is covered. A valid manifest produces JSON and exits 0, including when the evidence is insufficient; invalid input exits 2 with no JSON. No action is sent to the archive or viewer.
+
+## Review old access checks for outstanding acts
+
+`gwt-fsrestrict recheck --registro fs.csv --pending pending.json --as-of 2026-12-17 --older-than-days 180` compares a local register with explicitly attested outstanding targets. It does not open the site, update the CSV or say that a restriction has lifted.
+
+```json
+{
+  "schema_version": 1,
+  "demands": [{"dgs": "000000042", "film": "900008", "parish": "P-DEMO", "kind": "Bautismos",
+               "from_year": 1810, "to_year": 1815, "pending": true, "scope_verified": true}]
+}
+```
+
+Use invented IDs in examples and omit people and notes. Preserve all DGS digits, including leading zeros. Supply the film, the full parish and book kind, and the complete year span from a verified local plan. Do not use this shortcut if you cannot tell which item or series the DGS identifies. A matching row must cover the whole span within one explicit year range; qualified or ambiguous ranges are not treated as proof of scope. When repeated observations describe the same range, use the latest exact date. A conflict at that date, malformed or future check date, incomplete scope, fresh date, resolved target or recorded open access yields no candidate.
+
+The JSON returns dated **recorded** access for each matching `restricted` or explicitly `sin comprobar` book older than the threshold. An empty list does not establish access. This is a shortlist for a human's separately authorized check, not a network or booking action. Exit 0 with the structured result (including an empty list), or 2 on malformed input with no JSON.
+
+## Blind controls for a sweep batch
+
+After a batch is read, the operator can run `gwt-sweep check-controls --controls controls.json --observations read.json`. Give the reader the normal batch, not the control file. Use private local files. Each manifest has `schema_version: 1` and the same `book`, `edition`, `batch`, `first_image` and `last_image`. The three identifiers are opaque and the image bounds are inclusive. Do not give away, generate or change control positions during the batch.
+
+The operator's `controls` list gives an `image`, `side` (`left`, `right` or `single`) and exact one-based `entry` on that side. Include explicit booleans `legible` and `verified_before_batch`. The reader's `observations` list uses the same three position fields, without any controls or names. For example, view 42, right side, entry 3 is not matched by view 42, right side, entry 4, even when both have the same date. Align the entry positions before the batch, independently of the controls.
+
+The operator's result gives counts only. `controls-observed` means all eligible controls were detected, `review-needed` means at least one was not, and `no-control` means none qualified. `scope-mismatch` gives no score. Repeated records count once and contradictory control attestations are invalid. An unreadable or late control cannot score. It does not read or write `--state`, reopen a negative, make a person-specific finding, or measure which other entries were read. Exit 0 with JSON for a valid comparison and exit 2 with no JSON for malformed input.
+
+## Check a citation view against known anchors
+
+`gwt-books review-locator JSON` compares one visible locator row from the existing `gwt-check show --locators --json` output with a manually checked bracket. Extract just the `locator` row (`id`, `source`, `page`), not the whole person's export. It supports exact `vista N` or `imagen N`, not folios, printed pages, ranges or free text. Use only the same attested book, viewer edition, section and source for the date and anchors. It never guesses an archive URL, moves a citation or opens a viewer.
+
+```json
+{
+  "schema_version":1,
+  "locator":{"id":"C0021","source":"S0007","page":"vista 212"},
+  "target":{"book":"B-DEMO","edition":"E-DEMO","section":"S-DEMO","source":"S0007",
+            "date":"1825-05-12","date_verified":true},
+  "log":{"book":"B-DEMO","edition":"E-DEMO","section":"S-DEMO","source":"S0007","order_verified":true,
+         "anchors":[{"image":200,"date":"1826-02-01","verified":true},{"image":220,"date":"1826-06-01","verified":true}]}
+}
+```
+
+Attest the exact date of the cited act itself, not a date of birth quoted in a baptism or a date of death stated in a burial. Only assert `order_verified` when this section has checked chronological order. An earlier and a later view are both required; the closest anchors must both have verified exact dates. Here `review-view` suggests checking the recorded number, not a replacement view. A date on a bracket edge is `compatible`, which does not confirm the reference. Insufficient provenance, missing exact dates, absent brackets, inverted dates or non-view locators give `insufficient`. No citation IDs or supplied prose are echoed. The tool reads only the given JSON; a valid report exits 0 and malformed input exits 2 with no JSON.

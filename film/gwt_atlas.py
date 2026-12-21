@@ -22,19 +22,56 @@ ACCESO = ('legible', 'restringida', 'bloqueada')
 
 COLUMNS = ('film', 'item', 'imagen_desde', 'imagen_hasta', 'anio_desde', 'anio_hasta', 'nota')
 
+def numbered_rows(reader):
+    """Yield each nonblank CSV record with its physical starting line."""
+    while True:
+        start = reader.line_num + 1
+        cells = next(reader, None)
+        if cells is None:
+            return
+        if cells:
+            yield start, cells
+
+
 def read_atlas(path, columns=None):
     if not os.path.exists(path):
-        print(f'gwt-atlas: {path}: no such file', file=sys.stderr)
+        print('gwt-atlas: no such file', file=sys.stderr)
         return None
-    with open(path, encoding='utf-8', newline='') as fh:  # skipcq: PTC-W6004
-        rows = list(csv.DictReader(fh, delimiter='\t'))
-    if not rows:
-        print(f'gwt-atlas: {path}: a header with no rows', file=sys.stderr)
+    try:
+        with open(path, encoding='utf-8', newline='') as fh:  # skipcq: PTC-W6004
+            reader = csv.reader(fh, delimiter='\t')
+            header = next(reader, [])
+            records = list(numbered_rows(reader))
+    except UnicodeDecodeError:
+        print('gwt-atlas: input is not UTF-8', file=sys.stderr)
         return None
-    missing = [c for c in (columns or COLUMNS[:-1]) if c not in rows[0]]
+    except OSError:
+        print('gwt-atlas: could not read input', file=sys.stderr)
+        return None
+    if not records:
+        print('gwt-atlas: a header with no rows', file=sys.stderr)
+        return None
+    required = columns or COLUMNS[:-1]
+    missing = [c for c in required if c not in header]
     if missing:
-        print(f'gwt-atlas: {path}: missing column(s): {", ".join(missing)}', file=sys.stderr)
+        print(f'gwt-atlas: missing column(s): {", ".join(missing)}', file=sys.stderr)
         return None
+    rows = []
+    for start, cells in records:
+        row = dict(zip(header, cells + [None] * max(0, len(header) - len(cells))))
+        if len(cells) > len(header):
+            row[None] = cells[len(header):]
+        empty = [c for c in required if not (row[c] or '').strip()]
+        if empty:
+            print(f'gwt-atlas: line {start}: missing required value(s): {", ".join(empty)}', file=sys.stderr)
+            return None
+        if columns is None:
+            for label, first, last in (('image', 'imagen_desde', 'imagen_hasta'), ('year', 'anio_desde', 'anio_hasta')):
+                lo, hi = year(row[first]), year(row[last])
+                if lo is None or hi is None or lo < 1 or hi < lo:
+                    print(f'gwt-atlas: line {start}: invalid {label} interval', file=sys.stderr)
+                    return None
+        rows.append(row)
     return rows
 
 def year(text):
@@ -49,7 +86,7 @@ def covers(row, anio):
 
 def line(row):
     return (f"{row.get('imagen_desde')}-{row.get('imagen_hasta')}\t{row.get('item')}"
-            f"\t{row.get('anio_desde')}-{row.get('anio_hasta')}\t{row.get('nota', '')}".rstrip())
+            f"\t{row.get('anio_desde')}-{row.get('anio_hasta')}\t{row.get('nota') or ''}".rstrip())
 
 def plain(text):
     """Lower case, no accents, single spaces: 'Saint-Étienne' and 'saint etienne' compare equal."""
@@ -67,7 +104,7 @@ def registros(args):
         return 2
     extra = tuple(c for c in EXTRA if c in rows[0])
     if args.acceso and 'acceso' not in extra:
-        print(f'gwt-atlas: {args.atlas}: no acceso column to filter on', file=sys.stderr)
+        print('gwt-atlas: no acceso column to filter on', file=sys.stderr)
         return 2
     rows = [r for r in rows if plain(r.get('parroquia')) == plain(args.parroquia)]
     if args.acceso:

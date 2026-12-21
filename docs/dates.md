@@ -44,3 +44,63 @@ gwt-calendario dia 1783-04-20  -> pascua de resurreccion
 ```
 
 `--juliana` switches to the Julian computus for registers before the Gregorian reform; the date then comes out in the Julian calendar, as the scribe wrote it. A Gregorian year before 1583 is refused. Offline, by calculation only.
+
+## Check a landmark written with an old-style month
+
+`gwt-dates review-landmark JSON` checks one saved book landmark against the checked literal of that same entry or header. It reuses the existing old-style date parser. It does not change the date, any reading order, or a negative search.
+
+```json
+{
+  "schema_version": 1,
+  "recorded": {"book":"DEMO-B","edition":"DEMO-E","section":"DEMO-S","anchor":"A-3","image":42,"role":"entry",
+               "date":"1812-07-30"},
+  "reading": {"book":"DEMO-B","edition":"DEMO-E","section":"DEMO-S","anchor":"A-3","image":42,"role":"entry",
+               "literal":"30 7bre 1812","calendar":"gregorian","whole_date_checked":true}
+}
+```
+
+The example returns `review-date` and the read month `1812-09`. The tool only returns this cue for a discrepancy confined to the month. Give both records the same opaque book, edition, section, view and anchor identifiers. Enter just the complete date read, not an act transcription. `entry` needs a precise saved day and a complete day/month/year literal; `header` treats a month and year as exactly that, never as a claimed day. A compatible reading returns `compatible`. Another entry or calendar, partial reading, additional dates, uncertain text, or a precision mismatch returns `insufficient`, without suggesting a resolved date. The literal is not echoed. A valid manifest always returns JSON and exits 0; malformed input exits 2 with no JSON.
+
+
+## Compare two calendars written in the same act
+
+`gwt-dates dual-date JSON` compares the two independently read, complete dates that an act gives for one fact. It uses the existing Republican and Gregorian converters and keeps both sides of the comparison. It does not choose a date, change a landmark or infer chronology from one date alone.
+
+```json
+{
+  "schema_version":1, "same_act_verified":true,
+  "republican":{"role":"marriage","literal":"14 germinal an XIII","exact":true},
+  "gregorian":{"role":"marriage","literal":"4 avril 1805","exact":true}
+}
+```
+
+The result is `agree` because both indicate 1805-04-04. A difference is `review-disagreement`, with both interpreted Gregorian days and no preference. Check that the two clauses describe the same fact, not a birth and a baptism or a death and a burial. Roles are `birth`, `baptism`, `marriage`, `death`, `burial` and `registration`. If the pairing is not verified, the roles differ, one date is incomplete or doubtful, or one literal does not parse, the result is `insufficient` and supplies no interpreted date. The command does not echo the literals. Valid input returns JSON and exits 0; malformed input exits 2 with no JSON.
+
+## Check a written double year against a local March 25 convention
+
+`gwt-dates dual-year JSON` checks notations like `1731/32` only against a documented convention supplied by the reader. It does not assume a place followed this rule, change the Julian or Gregorian calendar, or write a date.
+
+```json
+{
+  "schema_version":1,
+  "reading":{"book":"DEMO-B","edition":"DEMO-E","calendar":"julian","literal_year":"1731/32",
+             "month":2,"day":18,"exact":true},
+  "convention":{"book":"DEMO-B","edition":"DEMO-E","calendar":"julian","new_year":"march-25",
+                "effective_from":"1700-01-01","effective_to":"1749-12-31","evidence_verified":true}
+}
+```
+
+The effective bounds use the **new-year numbering in the stated calendar**, so their year and the read year's comparison use the same convention. An exact consecutive pair within the attested interval is compatible only before March 25. The example returns both interpretations (`1731`, `1732`) and leaves the calendar Julian; it does not produce a Gregorian date. A nonconsecutive pair or a date from March 25 onward in that attested scope returns `review-disagreement`. Unknown or differing scope, a doubtful literal, an invalid day for that calendar or an uncovered interval returns `insufficient`, with no guessed year. Valid input returns JSON and exits 0; malformed input exits 2 with no JSON.
+
+## Supplemental search windows
+
+`gwt-dates search-windows JSON` reads a local manifest. It keeps the event window and earlier search windows from the input and supplies only supplemental research priorities. It never writes a record, a queue entry or a reading mark. It emits no source text and treats a late filing or roster absence as evidence to look in a series, not proof of an act or a date of death.
+
+The manifest has `schema_version: 1`, a `target` object and a `signals` list. The target contains `target_key`, `act_kind` (`birth`, `baptism`, `marriage`, `death`, `burial`), `direct_status` (`confirmed`/`unresolved`), `event_window` (`null` or `act_kind`, `from`, `to`, `evidence_id`) and `prior_search_windows` (list of objects with `kind`, `from`, `to`, optional `series_id` and `evidence_id`). IDs are opaque exact identifiers, not names, paths or URLs. Dates retain the supplied Gregorian `YYYY`, `YYYY-MM` or `YYYY-MM-DD` precision.
+
+All signals specify `rule`, `evidence_id`, `identity_status` (`confirmed`/`unresolved`) and boolean `linked_to_target`. The signal-specific fields are:
+
+- `late-filing`: boolean `delay_attested` and `registration_window` (`null` or `from`, `to`, `series_id`). An attested registration starting after the latest possible date of the same event adds a `registration` window. An uncertain filing date, overlapping ranges, a missing documentary cue or a birth window under a death target does not.
+- `roster-transition`: `observed_before` and `observed_after` (dated observations or `null`); booleans `same_perimeter`, `coverage_complete`, `present_before`, `household_persists`, `continuity_expected`; `household_identity` (`confirmed`/`unresolved`), `absence_scope` (`person`, `whole-household`, `unknown`) and `corroboration` (`widowhood-change`, `other-checked`, `none`). A targeted disappearance while a confirmed household persists, with comparable rosters and supporting context, adds `search-priority` for a death or burial. A move, missing pages, a change of perimeter or the absence of an adult with no corroboration does not.
+
+The returned arrays `proposed` and `held` distinguish suggested windows and reasons for abstaining. A window covered by the union of overlapping or contiguous planned windows of the same kind and series is held as `already-planned`, not called negative or complete. A real gap still needs review. A roster window wholly outside the existing range for the same act is returned under `held` with both its proposed window and the conflict reason; the event window stays unchanged. Earlier routes remain in the result. Invalid JSON, invalid dates or conflicting evidence IDs exit 2, without a partial report. This tool consumes reader attestations, not independent proof that those attestations are correct.

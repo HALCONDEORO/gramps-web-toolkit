@@ -184,6 +184,7 @@ def print_report(report: dict, limit: int) -> None:
             print(f"{k}: " + ", ".join(f"{len(v)} {t}" for t, v in d[k].items() if v) or f"{k}: none")
         if d["last change"]:
             print(f"last change: {d['last change']['gramps_id']} at {d['last change']['change']}")
+    sosa_partial = False
     if "ahnentafel" in report:
         a = report["ahnentafel"]
         if "before" in a:
@@ -192,11 +193,23 @@ def print_report(report: dict, limit: int) -> None:
         else:
             print(f"Ahnentafel: {a['numbers']} numbers, {a['people']} people"
                   + (f" (truncated: {a['truncated']})" if "truncated" in a else ""))
+        if a.get('policy') == 'explicit_reciprocal_birth_unique_per_side':
+            print('Ahnentafel policy: explicit reciprocal Birth, one candidate per side.')
+            blocked = a['blocked_sosa_due_to_competing_birth']
+            if blocked:
+                sosa_partial = True
+                shown = ', '.join(map(str, blocked[:max(1, limit)]))
+                if len(blocked) > max(1, limit):
+                    shown += ' (more in --json)'
+                verb = 'compared' if 'before' in a else 'assigned'
+                print(f'Ahnentafel incomplete: competing Birth parents at Sosa {shown}. '
+                      f'These sides and their upstream branches were not {verb}; this does not show a loss.')
     for name, count in report.get("ignored", {}).items():
         print(f"ignored {name}: {count} finding(s), not counted (--ignore-check)")
     n = len(report["new"])
     n_info = sum(1 for f in report["findings"] if f["info"] and not f["known"])
-    print(f"\n{'FAIL' if n else 'OK'}: {n} new finding(s), {len(report['findings']) - n - n_info} known"
+    status = 'FAIL' if n else 'PARTIAL' if sosa_partial else 'OK'
+    print(f"\n{status}: {n} new finding(s), {len(report['findings']) - n - n_info} known"
           + (f", {n_info} for information only" if n_info else ""))
 
 
@@ -322,6 +335,27 @@ def _command_links(args):
     else:
         print_links(rep, args.limit, args.level)
     return 0
+
+def _command_parent_note_conflicts(args):
+    from .parent_note_conflicts import parent_note_report
+    tree = load(args.tree)
+    if tree.partial:
+        raise BadInput("parent-note-conflicts necesita un volcado JSON con notas")
+    report = parent_note_report(tree)
+    if args.json:
+        print(json.dumps(report, ensure_ascii=False, indent=1))
+    else:
+        for status, count in report["counts"].items():
+            print(f"{status}: {count}")
+        for row in report["rows"]:
+            if row["status"] == "descarte_explicito":
+                sides = ", ".join(row["family_ruling_sides"]) or "sin lado determinado por la nota familiar"
+                mark = " + marca [wrong link] en el vínculo" if row["child_link_wrong_mark"] else ""
+                confirmed = " + marca [confirmed] en el vínculo" if row["child_link_confirmed_mark"] else ""
+                print(f"{row['family']} {row['child']}: {sides}{mark}{confirmed}")
+        print("Revisar la discordancia: este control no prueba ni cambia parentescos.")
+    return 0
+
 
 def _command_act(args):
     from .act import compare_act, load_act, print_act
@@ -537,6 +571,7 @@ COMMAND_HANDLERS = {
     'mark-known': _command_mark_known,
     'dump': _command_dump,
     'links': _command_links,
+    'parent-note-conflicts': _command_parent_note_conflicts,
     'act': _command_act,
     'act-media': _command_act_media,
     'republican': _command_republican,
@@ -596,6 +631,12 @@ def _print_check_report(args, report):
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    from . import documents, dossier, surname_audit
+    if argv[:1] == ["documentos"] and documents.private_requested(argv[1:]):
+        return documents.private_main(argv[1:])
+    if argv[:1] == ["apellidos-directos"] and documents.private_requested(argv[1:]):
+        return surname_audit.private_main(argv[1:])
     ap = argparse.ArgumentParser(prog="gwt-check", description="Read-only checks of a whole Gramps Web tree.")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
@@ -606,10 +647,19 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--live", action="store_true",
                        help="the old strict read: stop when the tree changes mid-read instead of reading again what moved")
 
+    documents.arguments(sub.add_parser("documentos", help="offline inventory of vital document gaps",
+                                       description=documents.__doc__))
+    dossier.arguments(sub.add_parser("ficha", help="private offline profiles, relationships and vital act status"))
+
+    surname_audit.arguments(sub.add_parser("apellidos-directos", allow_abbrev=False,
+                                           help="private offline direct surname audit"))
+
     p = sub.add_parser("component-review", help="offline component and evidence review; never a deletion plan")
     p.add_argument("tree", help="full saved JSON dump, no live requests")
     p.add_argument("--root", required=True, help="exact Gramps person ID; no largest-component fallback")
     p.add_argument("--holds", help="reviewer hold manifest bound to the tree fingerprint")
+    p.add_argument("--bridge-audit", action="store_true", help="private overview and queue for separate family components")
+    p.add_argument("--bridges", help="optional reviewed bridges JSON bound to this dump and root")
 
     p = sub.add_parser("dump", help="save the live tree to a JSON file (.gz to compress)")
     p.add_argument("out")
@@ -624,6 +674,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--since", help="earlier dump, gwt-apply snapshot or .gramps backup: diff, and new objects are the scope")
     p.add_argument("--tag", help="scope is the objects carrying this tag (a run tag)")
     p.add_argument("--root", help="Gramps ID of the Ahnentafel root; with --since, numbers lost or changed fail")
+    p.add_argument("--birth-conservative", action="store_true",
+                   help="compare Sosa by explicit reciprocal Birth, skipping competing sides (offline JSON only)")
     p.add_argument("--known", help="earlier --json output (or list of {check, key}) to accept as known")
     p.add_argument("--baseline", help="earlier dump: its own findings count as known, so only what is new since then fails")
     p.add_argument("--ignore-check", action="append", default=[], metavar="NAME",
@@ -689,6 +741,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--json", action="store_true", help="print the result as JSON")
     p.add_argument("--limit", type=int, default=30, help="rows printed (default 30)")
     live_opts(p)
+
+    p = sub.add_parser("parent-note-conflicts", help="explicit Birth labels and scoped discard notes; offline")
+    p.add_argument("tree", help="volcado JSON con notas; no hay modo en vivo")
+    p.add_argument("--json", action="store_true", help="imprime el resultado en JSON")
 
     p = sub.add_parser("component-evidence", help="citations, notes and media that two unconnected family groups share; a report that changes nothing")
     p.add_argument("tree", help="dump file (gwt-check dump, or check --save-dump)")
@@ -769,10 +825,18 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--config", help="KEY=VALUE file with GWT_URL, GWT_USERNAME and GWT_PASSWORD (or GWT_TOKEN), GWT_TREE")
 
     args = ap.parse_args(argv)
+    if args.cmd == "documentos":
+        return documents.run(args)
+    if args.cmd == "ficha":
+        return dossier.run(args)
+    if args.cmd == "apellidos-directos":
+        return surname_audit.command(args)
     try:
         handler = COMMAND_HANDLERS.get(args.cmd)
         if handler is not None:
             return handler(args)
+        if args.birth_conservative and (not args.tree or not args.root or args.from_tree or args.live):
+            raise BadInput('--birth-conservative requires a saved complete JSON dump and --root')
         check_names(set(args.ignore_check))  # before a dump that can take minutes
         if args.download and args.tree:
             raise BadInput("--download reads the thumbnails from the live tree; it takes no TREE (save one with "
@@ -781,7 +845,7 @@ def main(argv: list[str] | None = None) -> int:
         known, seed = _known_and_seed(args)
         since = load(args.since) if args.since else None
         run = lambda tree: check(tree, since=since, tag=args.tag, root=args.root, known=known,  # noqa: E731
-                                 ignore=set(args.ignore_check))
+                                 ignore=set(args.ignore_check), birth_conservative=args.birth_conservative)
         if args.tree:
             tree = load(args.tree)
         else:

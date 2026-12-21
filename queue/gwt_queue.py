@@ -21,7 +21,7 @@ The queue path comes from --queue, else $GWT_QUEUE, else ./cola.tsv. Keep the fi
 host: every command rewrites it whole under a local flock, which does not hold across clones or machines.
 Standard library only.
 """
-import argparse, collections, datetime, fcntl, json, os, re, sys, unicodedata, uuid
+import argparse, collections, datetime, fcntl, hashlib, json, os, re, stat, sys, unicodedata, uuid
 
 COLUMNS = ('id', 'person_key', 'person_label', 'kind', 'source', 'query', 'priority', 'status',
            'lane', 'claimed_at', 'done_at', 'result', 'evidence', 'tries', 'next_at', 'note', 'token',
@@ -30,10 +30,16 @@ RESULTS = ('hit', 'none', 'partial', 'blocked', 'denied', 'restricted', 'paid', 
            'unproven')  # same words as gwt-ledger
 SEARCHED = ('hit', 'none', 'partial', 'out-of-coverage')  # results of a search that ran, as in gwt-ledger
 KINDS = ('search', 'sweep', 'verify', 'followup')
-STATUS = ('open', 'claimed', 'done', 'failed')
+STATUS = ('open', 'claimed', 'done', 'failed', 'parked')
 DEFAULT_LEASE_MINUTES = 120
 DEFAULT_MAX_TRIES = 5
 DEFAULT_BACKOFF_MINUTES = 60
+MAX_RESERVED_MINUTES = 10
+MAX_RESERVED_KEYS = 8
+RESERVED_CLAIM_PREFIX = 'r1.'
+RESERVATION_DIGEST = re.compile(r'[0-9a-f]{64}')
+RESERVATION_REQUEST_ID = re.compile(r'[0-9a-f]{32}')
+RESERVATION_UNCERTAIN = 3
 
 
 def normalize(text):
@@ -104,41 +110,117 @@ def read_file(path):
         return []
 
 
-def write_rows(path, rows):
-    """Replace the file atomically: write a temp file next to it, fsync, rename over it, fsync the directory.
-    A crash leaves the old queue or the new one, never half of either."""
-    directory = os.path.dirname(os.path.abspath(path))
-    tmp = f'{os.path.abspath(path)}.tmp.{os.getpid()}'
-    with open(tmp, 'w', encoding='utf-8') as f:
-        f.write('\t'.join(COLUMNS) + '\n')
-        for r in rows:
-            f.write('\t'.join(clean(r.get(c)) for c in COLUMNS) + '\n')
-        f.flush()
-        os.fsync(f.fileno())
+def strict_rows(text):
+    lines = text.splitlines()
+    if not lines or lines[0] != '\t'.join(COLUMNS):
+        raise ValueError('invalid queue header')
+    rows, ids = [], set()
+    for line in lines[1:]:
+        fields = line.split('\t')
+        if len(fields) != len(COLUMNS):
+            raise ValueError('invalid queue row width')
+        if not re.fullmatch(r'q[1-9][0-9]*', fields[0]):
+            raise ValueError('non-canonical queue task ID')
+        if fields[0] in ids:
+            raise ValueError('duplicate queue task ID')
+        ids.add(fields[0])
+        rows.append(dict(zip(COLUMNS, fields)))
+    return rows
+
+
+def read_seed_queue(path):
     try:
-        os.replace(tmp, path)
-    except OSError:
-        os.unlink(tmp)
-        raise
-    fd = os.open(directory, os.O_RDONLY)
+        with open(path, encoding='utf-8', newline='') as f:
+            return strict_rows(f.read())
+    except FileNotFoundError:
+        return []
+
+
+class QueueReplaceUncertain(OSError):
+    """The queue replacement returned, but syncing its directory did not."""
+
+
+def sync_queue_directory(path):
+    fd = os.open(os.path.dirname(os.path.abspath(path)), os.O_RDONLY)
     try:
         os.fsync(fd)
     finally:
         os.close(fd)
 
 
-def with_queue(path, fn, write=True):
+def write_rows(path, rows, *, strict=False):
+    """Atomically replace the queue after writing and syncing an exclusive private temporary."""
+    if strict:
+        if any(row.keys() != set(COLUMNS) or any(type(value) is not str for value in row.values()) for row in rows):
+            raise ValueError('queue row cannot be saved losslessly')
+        body = '\t'.join(COLUMNS) + '\n' + ''.join('\t'.join(row[c] for c in COLUMNS) + '\n' for row in rows)
+        if strict_rows(body) != rows:
+            raise ValueError('queue row cannot be saved losslessly')
+    directory = os.path.dirname(os.path.abspath(path))
+    try:
+        previous_mode = stat.S_IMODE(os.stat(path).st_mode)
+    except FileNotFoundError:
+        previous_mode = None
+    tmp = os.path.join(directory, f'.gwt-queue-{uuid.uuid4().hex}.tmp')
+    fd = os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o666 if previous_mode is None else 0o600)
+    try:
+        with open(fd, 'w', encoding='utf-8', newline='') as f:
+            if strict:
+                f.write(body)
+            else:
+                f.write('\t'.join(COLUMNS) + '\n')
+                for r in rows:
+                    f.write('\t'.join(clean(r.get(c)) for c in COLUMNS) + '\n')
+            f.flush()
+            if previous_mode is not None:
+                os.fchmod(f.fileno(), previous_mode)
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+    try:
+        sync_queue_directory(path)
+    except OSError as error:
+        raise QueueReplaceUncertain() from error
+
+
+def check_seed_files(path, source):
+    """Refuse to replace the seed input through the same path or an alias."""
+    try:
+        if os.path.samefile(path, source):
+            raise ValueError('overlapping seed input and queue')
+    except FileNotFoundError:
+        return
+
+
+def with_queue(path, fn, write=True, *, seed_source=None, reconcile=None):
     """Run fn(rows) under an exclusive lock on <queue>.lock (a file that is never replaced, so the lock
     survives the atomic rename) and save the rows; fn returns (rows, exit_code).
+    An ordinary callback may return (None, status) to certify it did not change the queue.
     A refused command (exit 2) leaves the queue file unchanged or absent. The
     parent directory and sidecar lock may still be created to coordinate access."""
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     with open(path + '.lock', 'a', encoding='utf-8') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         try:
-            rows, code = fn(read_file(path))
-            if write and code != 2:
-                write_rows(path, rows)
+            if seed_source is not None:
+                check_seed_files(path, seed_source)
+                before = read_seed_queue(path)
+                rows, code = fn([r.copy() for r in before])
+                if write and code != 2 and rows != before:
+                    try:
+                        write_rows(path, rows, strict=True)
+                    except QueueReplaceUncertain:
+                        if reconcile is None:
+                            raise
+                        if not reconcile(path, rows):
+                            return RESERVATION_UNCERTAIN
+            else:
+                rows, code = fn(read_file(path))
+                if write and code != 2:
+                    if rows is not None:
+                        write_rows(path, rows)
             return code
         finally:
             fcntl.flock(lock, fcntl.LOCK_UN)
@@ -161,7 +243,7 @@ def new_id(rows):
 def lease_end(r):
     """When the claim on r runs out: its own lease_until, else claimed_at plus the default lease."""
     until = parse_iso(r['lease_until'])
-    if until:
+    if until or r.get('token', '').startswith(RESERVED_CLAIM_PREFIX):
         return until
     claimed = parse_iso(r['claimed_at'])
     return claimed + datetime.timedelta(minutes=DEFAULT_LEASE_MINUTES) if claimed else None
@@ -215,6 +297,10 @@ def owned(rows, task_id, token, action):
         return None, f"{task_id} is {r['status']}, not claimed: cannot {action}"
     if not token or r['token'] != token:
         return None, f'{task_id} is held under another claim (stale or wrong token): cannot {action}'
+    if token.startswith(RESERVED_CLAIM_PREFIX):
+        end = parse_iso(r['lease_until'])
+        if end is None or end <= ready_pair_clock():
+            return None, f'{task_id} reservation expired: cannot {action}'
     return r, ''
 
 
@@ -293,7 +379,7 @@ def add_rows(rows, wanted, dedupe, retry_failed):  # skipcq: PY-R1000 - pre-exis
     if dedupe:
         statuses = ('open', 'claimed', 'done') if retry_failed else ('open', 'claimed', 'done', 'failed')
         for r in rows:
-            if r['status'] in statuses and (r['status'] != 'done' or r['result'] in SEARCHED):
+            if (r['status'] in statuses or r['status'] == 'parked') and (r['status'] != 'done' or r['result'] in SEARCHED):
                 index(r)
     top = None
     shown = []
@@ -417,17 +503,99 @@ def frontier(dump, root, max_gen=12, this_year=None, dead_from_gen=None):  # ski
     return tasks
 
 
+def book_key(book, pending):
+    """Separate exact book identity from the current sorted set of outstanding images."""
+    identity = hashlib.sha256(book.encode('utf-8')).hexdigest()
+    images = hashlib.sha256(','.join(map(str, pending)).encode('ascii')).hexdigest()
+    return f'book-v2:{identity}:{images}'
+
+
+def seed_book_rows(rows, wanted, empty_books=(), max_tries=DEFAULT_MAX_TRIES):
+    live, completed, parked, failed = collections.defaultdict(list), {}, {}, {}
+    empty_keys = {book_key(book, ()).rpartition(':')[0] for book in empty_books}
+    wanted = list(wanted)
+    affected = empty_keys | {row['dedupe_key'].rpartition(':')[0] for _, row in wanted}
+    shown, remaining = [], []
+    for row in rows:
+        dedupe = row['dedupe_key']
+        if dedupe.startswith('book-v2:'):
+            key = dedupe.rpartition(':')[0]
+        elif dedupe.startswith('book:'):
+            key = book_key(dedupe[5:], ()).rpartition(':')[0]
+        else:
+            continue
+        if key in affected and row['status'] == 'claimed':
+            reopen_stale([row], max_tries)
+        if row['status'] == 'done' and row['result'] in SEARCHED:
+            completed.setdefault(dedupe, row)
+        elif row['status'] == 'parked':
+            parked.setdefault(dedupe, row)
+        elif row['status'] == 'failed':
+            failed.setdefault(dedupe, row)
+        elif row['status'] in ('open', 'claimed'):
+            live[key].append(row)
+
+    for key in affected:
+        if sum(row['status'] == 'claimed' for row in live[key]) > 1:
+            raise ValueError('multiple active book claims')
+
+    def park_open(matches, keep=None):
+        for item in matches:
+            if item is not keep and item['status'] == 'open':
+                item['status'] = 'parked'
+                shown.append(item)
+
+    for key in empty_keys:
+        park_open(live[key])
+    for _, row in wanted:
+        key = row['dedupe_key'].rpartition(':')[0]
+        matches = live[key]
+        active = next((item for item in matches if item['status'] == 'claimed'), None)
+        if active is not None:
+            park_open(matches)
+            shown.append(active)
+            continue
+        terminal = completed.get(row['dedupe_key']) or failed.get(row['dedupe_key'])
+        if terminal is not None:
+            park_open(matches)
+            shown.append(terminal)
+            continue
+        current = parked.get(row['dedupe_key']) or next(
+            (item for item in matches if item['dedupe_key'] == row['dedupe_key']), None)
+        if current is None:
+            current = next(iter(matches), None)
+        park_open(matches, current)
+        if current is None:
+            remaining.append(row)
+            continue
+        if current['status'] == 'parked':
+            current['status'] = 'open'
+        for column in ('person_label', 'query', 'note', 'priority', 'dedupe_key'):
+            if row[column]:
+                current[column] = row[column]
+        shown.append(current)
+    shown.extend(add_rows(rows, remaining, True, False))
+    return shown
+
+
 def book_tasks(path, kind='sweep'):
     """One task per book that still has views without their acts recorded, from a gwt-books log
     (tab-separated: book, image, date, note, seen, acts, priest; the latest row of an image wins).
     The least recorded book claims first: priority is the share of views still without acts, in
     percent (100 = nothing recorded, 1 = one view short). A fully recorded book gets no task.
     Returns dicts for read_jsonl."""
+    return scan_book_tasks(path, kind)[0]
+
+
+def scan_book_tasks(path, kind):
+    """Return seedable tasks and books explicitly present with no pending images."""
     try:
         with open(path, encoding='utf-8') as fh:  # skipcq: PTC-W6004 - a command line tool reads the file its user names
             lines = fh.read().splitlines()
-    except OSError as e:
-        raise ValueError(f'cannot read the books log: {e}') from e
+    except (OSError, UnicodeError):
+        raise ValueError('cannot read the books log') from None
+    if not lines or lines[0] != 'book\timage\tdate\tnote\tseen\tacts\tpriest':
+        raise ValueError('invalid books log header')
     books = {}
     for n, line in enumerate(lines[1:], 2):
         if not line.strip():
@@ -439,23 +607,321 @@ def book_tasks(path, kind='sweep'):
         try:
             books.setdefault(book, {})[int(image)] = acts
         except ValueError:
-            raise ValueError(f'line {n}: image {image!r} is not a number') from None
-    tasks = []
+            raise ValueError(f'line {n}: image is not a number') from None
+    tasks, empty_books = [], []
     for book in sorted(books):
         views = books[book]
         done = sum(1 for a in views.values() if a)
         if done >= len(views):
+            empty_books.append(book)
             continue
         span = sorted(views)
+        pending = [image for image in span if not views[image]]
         tasks.append({'person': book, 'label': f'book {book}', 'kind': kind,
                       'priority': max(1, round(100 * (len(views) - done) / len(views))),
                       'note': f'{done}/{len(views)} views with acts; images {span[0]}..{span[-1]}',
-                      'dedupe_key': f'book:{book}'})
-    return tasks
+                      'dedupe_key': book_key(book, pending)})
+    return tasks, empty_books
+
+
+READY_STATES = ('ready', 'blocked', 'unverified', 'claimed', 'closed')
+READY_FIELDS = {'id', 'priority', 'state', 'unit_key'}
+READY_OPTIONAL = {'dependencies', 'dependencies_complete'}
+READY_TIME = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z')
+READY_TOKEN = re.compile(r'[a-z0-9][a-z0-9_-]{0,63}')
+READY_ID = re.compile(r'q[1-9][0-9]{0,8}')
+READY_RESERVED = {'unknown', 'none', 'null', 'any', 'all', 'na', 'n-a', 'tbd', 'unverified'}
+READY_MAX_BYTES = 512 * 1024
+
+
+def ready_pair_error():
+    return ValueError('invalid or unreadable readiness snapshot')
+
+
+def ready_pair_keyed(pairs):
+    """Do not let JSON silently overwrite an earlier declaration."""
+    result = {}
+    for name, value in pairs:
+        if name in result:
+            raise ready_pair_error()
+        result[name] = value
+    return result
+
+
+def ready_pair_token(value):
+    return isinstance(value, str) and READY_TOKEN.fullmatch(value) is not None and value not in READY_RESERVED
+
+
+def ready_pair_timestamp(value):
+    if not isinstance(value, str) or not READY_TIME.fullmatch(value):
+        raise ready_pair_error()
+    try:
+        return datetime.datetime.fromisoformat(value.replace('Z', '+00:00'))
+    except ValueError:
+        raise ready_pair_error() from None
+
+
+def ready_pair_clock():
+    return datetime.datetime.now(datetime.timezone.utc)
+
+
+def ready_pair_report(snapshot):
+    """Rank a declared snapshot, without checking archives, claiming tasks or reading a queue."""
+    if (not isinstance(snapshot, dict) or set(snapshot) != {'schema_version', 'observed_at', 'valid_until', 'candidates'}
+            or type(snapshot['schema_version']) is not int or snapshot['schema_version'] != 1
+            or not isinstance(snapshot['candidates'], list) or len(snapshot['candidates']) > 4096):
+        raise ready_pair_error()
+    observed = ready_pair_timestamp(snapshot['observed_at'])
+    expiry = ready_pair_timestamp(snapshot['valid_until'])
+    if not datetime.timedelta(0) < expiry - observed <= datetime.timedelta(hours=1):
+        raise ready_pair_error()
+    now = ready_pair_clock()
+    freshness = 'future' if now < observed else 'expired' if now >= expiry else 'current'
+    incomplete_ready, incomplete_claimed = 0, 0
+    counts = dict.fromkeys(READY_STATES, 0)
+    ids, scopes, held_units, claimed_deps, ready = set(), {}, set(), set(), []
+    for index, row in enumerate(snapshot['candidates']):
+        if not isinstance(row, dict) or not READY_FIELDS <= row.keys() <= READY_FIELDS | READY_OPTIONAL:
+            raise ready_pair_error()
+        qid, priority, state, unit = (row[k] for k in ('id', 'priority', 'state', 'unit_key'))
+        deps, disclosed = row.get('dependencies', []), row.get('dependencies_complete', False)
+        if (not isinstance(qid, str) or not READY_ID.fullmatch(qid) or qid in ids
+                or type(priority) is not int or not 0 <= priority <= 1000
+                or not isinstance(state, str) or state not in counts or not ready_pair_token(unit)
+                or type(disclosed) is not bool or not isinstance(deps, list) or len(deps) > 64
+                or not all(map(ready_pair_token, deps))):
+            raise ready_pair_error()
+        shared = frozenset(deps)
+        complete = disclosed and bool(shared)
+        if len(shared) != len(deps) or (complete and scopes.setdefault(unit, shared) != shared):
+            raise ready_pair_error()
+        ids.add(qid)
+        counts[state] += 1
+        if state == 'ready' and complete:
+            ready.append((-priority, index, qid, unit, shared))
+        elif state == 'ready':
+            incomplete_ready += 1
+        if state in ('blocked', 'claimed'):
+            held_units.add(unit)
+        if state == 'claimed':
+            claimed_deps.update(shared)
+            if not complete:
+                incomplete_claimed += 1
+    result = {'primary': None, 'backup': None, 'snapshot_status': freshness, 'counts': counts,
+              'incomplete_ready': incomplete_ready, 'incomplete_claimed': incomplete_claimed}
+    if freshness != 'current' or incomplete_claimed:
+        return result
+    eligible = sorted(r for r in ready if r[3] not in held_units and r[4].isdisjoint(claimed_deps))
+    primary = eligible[0] if eligible else None
+    backup = next((r for r in eligible[1:] if r[3] != primary[3] and r[4].isdisjoint(primary[4])), None)
+    result.update(primary=primary[2] if primary else None, backup=backup[2] if backup else None)
+    return result
+
+
+def run_ready_pair(path):
+    try:
+        with open(path, 'rb') as stream:
+            raw = stream.read(READY_MAX_BYTES + 1)
+        if len(raw) > READY_MAX_BYTES:
+            raise ready_pair_error()
+        snapshot = json.loads(raw.decode('utf-8'), object_pairs_hook=ready_pair_keyed)
+        report = ready_pair_report(snapshot)
+    except (OSError, ValueError, RecursionError):
+        print('gwt-queue ready-pair: invalid or unreadable readiness snapshot', file=sys.stderr)
+        return 2
+    print(json.dumps(report, ensure_ascii=True))
+    return 0
+
+
+def _invalid_reservation_constant(_value):
+    raise ValueError('invalid reservation JSON constant')
+
+
+def _reservation_keys(reservation_file):
+    with open(reservation_file, 'rb') as stream:
+        raw = stream.read(4097)
+    if len(raw) > 4096:
+        raise ValueError('reservation input too large')
+    request = json.loads(raw.decode('utf-8'), object_pairs_hook=ready_pair_keyed,
+                         parse_constant=_invalid_reservation_constant)
+    if (not isinstance(request, dict) or set(request) != {'id', 'unit_key', 'resource_keys', 'complete', 'request_id'}
+            or not isinstance(request['id'], str) or not READY_ID.fullmatch(request['id'])
+            or not ready_pair_token(request['unit_key']) or request['complete'] is not True
+            or not isinstance(request['request_id'], str) or not RESERVATION_REQUEST_ID.fullmatch(request['request_id'])):
+        raise ValueError('invalid reservation request')
+    keys = request['resource_keys']
+    if (not isinstance(keys, list) or not 1 <= len(keys) < MAX_RESERVED_KEYS
+            or not all(map(ready_pair_token, keys)) or len(set(keys)) != len(keys)):
+        raise ValueError('invalid resource keys')
+    scoped = ['unit:' + request['unit_key'], *('resource:' + key for key in keys)]
+    bound = hashlib.sha256(request['request_id'].encode('ascii')).hexdigest()
+    return request['id'], bound, frozenset(hashlib.sha256(key.encode('ascii')).hexdigest() for key in scoped)
+
+
+def _held_resources(token):
+    if not token.startswith(RESERVED_CLAIM_PREFIX):
+        raise ValueError('active claim has no resource reservation')
+    parts = token.split('.')
+    keys = parts[3:]
+    if (len(parts) < 5 or not RESERVATION_REQUEST_ID.fullmatch(parts[1])
+            or not RESERVATION_DIGEST.fullmatch(parts[2]) or not 2 <= len(keys) <= MAX_RESERVED_KEYS
+            or not all(RESERVATION_DIGEST.fullmatch(b) for b in keys) or len(set(keys)) != len(keys)):
+        raise ValueError('active reservation is invalid')
+    return parts[2], frozenset(keys)
+
+
+def _reservation_occupancy(rows, now):
+    """Never infer that a malformed paired token or lease has expired."""
+    held, requests = set(), set()
+    for row in rows:
+        if row['status'] not in STATUS or (row['status'] != 'claimed' and row['token']):
+            raise ValueError('resource occupancy is ambiguous')
+        if row['status'] != 'claimed':
+            continue
+        paired = row['token'].startswith(RESERVED_CLAIM_PREFIX)
+        end = parse_iso(row['lease_until']) if paired else lease_end(row)
+        if end is None:
+            raise ValueError('unverifiable claim expiry')
+        if end < now:
+            continue
+        request, active = _held_resources(row['token'])
+        if held & active or request in requests:
+            raise ValueError('resource occupancy is ambiguous')
+        held.update(active)
+        requests.add(request)
+    return held, requests
+
+
+def _live_reservation(rows, now):
+    for row in rows:
+        if row['status'] == 'claimed' and row['token'].startswith(RESERVED_CLAIM_PREFIX):
+            end = parse_iso(row['lease_until'])
+            if end is None or end >= now:
+                return True
+    return False
+
+
+def guard_unscoped_claim(rows, callback):
+    if _live_reservation(rows, ready_pair_clock()):
+        print('gwt-queue: unscoped claim refused while resources are reserved', file=sys.stderr)
+        return rows, 2
+    return callback(rows)
+
+
+def reconcile_queue_replace(path, expected):
+    """Still under the queue lock: never acknowledge a different or unsynced state."""
+    try:
+        if read_seed_queue(path) != expected:
+            return False
+        sync_queue_directory(path)
+    except (ValueError, OSError):
+        return False
+    return True
+
+
+def _reservation_uncertain():
+    print('gwt-queue: reservation outcome uncertain; reconcile before retry or use', file=sys.stderr)
+    return RESERVATION_UNCERTAIN
+
+
+def reconcile_reservation(args):
+    """Read back the very same private request without issuing or renewing any claim."""
+    found = None
+
+    def check(rows):
+        nonlocal found
+        os.stat(args.queue)  # a missing queue cannot establish that the pending claim is absent
+        task_id, request, keys = _reservation_keys(args.reserve_file)
+        now = ready_pair_clock()
+        _, live_requests = _reservation_occupancy(rows, now)
+        if request not in live_requests:
+            return rows, 1
+        task = find_row(rows, task_id)
+        if (task is None or task['status'] != 'claimed' or task['lane'] != clean(args.lane)
+                or not task['token'].startswith(RESERVED_CLAIM_PREFIX)
+                or _held_resources(task['token']) != (request, keys)
+                or parse_iso(task['lease_until']) <= now):
+            return rows, 2
+        if not reconcile_queue_replace(args.queue, rows):
+            return rows, RESERVATION_UNCERTAIN
+        found = task
+        return rows, 0
+
+    try:
+        code = with_queue(args.queue, check, write=False, seed_source=args.reserve_file)
+    except (OSError, ValueError, RecursionError):
+        # A failed read cannot establish absence. Preserve the pending decision.
+        return _reservation_uncertain()
+    if code == RESERVATION_UNCERTAIN:
+        return _reservation_uncertain()
+    if code == 2:
+        print('gwt-queue: reservation does not match the live claim', file=sys.stderr)
+    if code == 0:
+        if parse_iso(found['lease_until']) <= ready_pair_clock():
+            return _reservation_uncertain()
+        print_row(found)
+    return code
+
+
+def claim_with_resources(args):
+    """Reserve the exact due task and all declared resources in its existing fenced claim row."""
+    if args.lease_minutes > MAX_RESERVED_MINUTES or not clean(args.lane):
+        print('gwt-queue: reserved claim needs a lane and a lease of 1 to 10 minutes', file=sys.stderr)
+        return 2
+    result = None
+
+    def reserve(rows):
+        nonlocal result
+        task_id, request, keys = _reservation_keys(args.reserve_file)
+        now = ready_pair_clock()
+        held, live_requests = _reservation_occupancy(rows, now)
+        if request in live_requests:
+            return rows, RESERVATION_UNCERTAIN
+        reopen_stale(rows, args.max_tries)
+        task = find_row(rows, task_id)
+        if task is None or not claimable(task, now, args.kind, args.source) or keys & held:
+            return rows, 1
+        task['status'], task['lane'], task['claimed_at'] = 'claimed', clean(args.lane), utc_iso(now)
+        task['lease_until'] = utc_iso(now + datetime.timedelta(minutes=args.lease_minutes))
+        task['token'] = RESERVED_CLAIM_PREFIX + '.'.join((uuid.uuid4().hex, request, *sorted(keys)))
+        task['tries'] = str(as_int(task['tries']) + 1)
+        result = task
+        return rows, 0
+
+    try:
+        # The existing strict reader/writer keeps exact row structure and rejects queue/input aliases.
+        code = with_queue(args.queue, reserve, seed_source=args.reserve_file, reconcile=reconcile_queue_replace)
+    except (OSError, ValueError, RecursionError):
+        print('gwt-queue: invalid or incomplete reservation state', file=sys.stderr)
+        return 2
+    if code == RESERVATION_UNCERTAIN:
+        return _reservation_uncertain()
+    if code == 0:
+        if parse_iso(result['lease_until']) <= ready_pair_clock():
+            return _reservation_uncertain()
+        print_row(result)  # a receipt is only printed after the queue commit
+    return code
 
 
 def main(argv=None):  # skipcq: PY-R1000 - a dispatch table: its complexity is the count of subcommands
-    p = argparse.ArgumentParser(prog='gwt-queue', description=__doc__.split('\n')[0])
+    argv = sys.argv[1:] if argv is None else argv
+    # Parse failures can occur before argparse resolves an abbreviated option.
+    claim_args = 'claim' in argv
+    sanitize_arguments = 'seed-books' in argv or 'ready-pair' in argv or claim_args
+    parsing = True
+
+    class QueueParser(argparse.ArgumentParser):
+        def error(self, message):
+            if parsing and sanitize_arguments:
+                if claim_args:
+                    message = 'claim: invalid reservation arguments'
+                elif 'ready-pair' in argv:
+                    message = 'ready-pair: invalid arguments'
+                else:
+                    message = 'seed-books: invalid arguments'
+            super().error(message)
+
+    p = QueueParser(prog='gwt-queue', description=__doc__.split('\n')[0])
     p.add_argument('--queue', default=os.environ.get('GWT_QUEUE', 'cola.tsv'))
     p.add_argument('--max-tries', type=int, default=DEFAULT_MAX_TRIES,
                    help='attempts not given back by release before a task parks as failed: a fail or a lease '
@@ -492,6 +958,8 @@ def main(argv=None):  # skipcq: PY-R1000 - a dispatch table: its complexity is t
     c = sub.add_parser('claim', help='take the best due task for a lane; exit 1 if none is due')
     c.add_argument('--lane', required=True, help='lane name; recorded on the row')
     c.add_argument('--kind', choices=KINDS); c.add_argument('--source')
+    c.add_argument('--reserve-file', metavar='FILE', help='joint reservation for the exact task in private JSON')
+    c.add_argument('--reconcile-reservation', action='store_true', help='read back a matching live reservation')
     c.add_argument('--lease-minutes', type=at_least_one, default=DEFAULT_LEASE_MINUTES,
                    help='the claim reopens if neither renewed nor finished by then (default %(default)s)')
 
@@ -523,7 +991,12 @@ def main(argv=None):  # skipcq: PY-R1000 - a dispatch table: its complexity is t
     rep.add_argument('--limit', type=int, default=20)
 
     sub.add_parser('stats', help='counts by status, kind, source and lane')
+    pair = sub.add_parser('ready-pair', help='rank a local readiness snapshot, without claiming or changing the queue')
+    pair.add_argument('snapshot', help='local JSON snapshot, not a queue file')
     args = p.parse_args(argv)
+    parsing = False
+    if args.cmd == 'ready-pair':
+        return run_ready_pair(args.snapshot)
 
     def refuse(rows, why):
         sys.stderr.write(f'gwt-queue: {why}\n')
@@ -575,26 +1048,44 @@ def main(argv=None):  # skipcq: PY-R1000 - a dispatch table: its complexity is t
 
     if args.cmd == 'seed-books':
         try:
-            batch = [json.dumps(tk, ensure_ascii=False) for tk in book_tasks(args.log, args.kind)]
+            tasks, empty_books = scan_book_tasks(args.log, args.kind)
+            batch = [json.dumps(tk, ensure_ascii=False) for tk in tasks]
         except ValueError as e:
             p.error(f'seed-books: {e}')
-        if not batch:
-            print('seed-books: every book in the log is fully recorded, nothing to queue')
+        if not batch and (not empty_books or not os.path.exists(args.queue)):
+            print('seed-books: no pending images in the log, nothing to queue')
             return 1
 
+        counts = collections.Counter()
+
         def seed_books_fn(rows):
-            for row in add_rows(rows, read_jsonl(batch, rows), True, False):
-                print_row(row)
-            return rows, 0
-        return with_queue(args.queue, seed_books_fn)
+            wanted = zip((task['person'] for task in tasks), read_jsonl(batch, rows))
+            counts.update(row['status'] for row in seed_book_rows(rows, wanted, empty_books, args.max_tries))
+            return rows, 0 if batch or counts else 1
+
+        try:
+            code = with_queue(args.queue, seed_books_fn, seed_source=args.log)
+        except (OSError, ValueError):
+            p.error('seed-books: cannot access queue state')
+        print('seed-books: ' + ', '.join(f'{status}={counts[status]}' for status in STATUS))
+        return code
+
+    if args.cmd == 'claim' and args.reconcile_reservation:
+        if not args.reserve_file or not clean(args.lane):
+            print('gwt-queue: invalid reservation arguments', file=sys.stderr)
+            return 2
+        return reconcile_reservation(args)
+
+    if args.cmd == 'claim' and args.reserve_file is not None:
+        return claim_with_resources(args)
 
     if args.cmd == 'claim':
         def claim_fn(rows):
-            reopen_stale(rows, args.max_tries)
+            recovered = reopen_stale(rows, args.max_tries)
             now = datetime.datetime.now(datetime.timezone.utc)
             due = sorted((r for r in rows if claimable(r, now, args.kind, args.source)), key=by_priority)
             if not due:
-                return rows, 1
+                return (rows if recovered else None), 1
             r = due[0]
             r['status'], r['lane'], r['claimed_at'] = 'claimed', clean(args.lane), utc_iso(now)
             r['lease_until'] = utc_iso(now + datetime.timedelta(minutes=args.lease_minutes))
@@ -602,13 +1093,15 @@ def main(argv=None):  # skipcq: PY-R1000 - a dispatch table: its complexity is t
             r['tries'] = str(as_int(r['tries']) + 1)
             print_row(r)
             return rows, 0
-        return with_queue(args.queue, claim_fn)
+        return with_queue(args.queue, lambda rows: guard_unscoped_claim(rows, claim_fn))
 
     if args.cmd == 'renew':
         def renew_fn(rows):
             r, why = owned(rows, args.id, args.token, 'renew')
             if r is None:
                 return refuse(rows, why)
+            if r['token'].startswith(RESERVED_CLAIM_PREFIX) and args.lease_minutes > MAX_RESERVED_MINUTES:
+                return refuse(rows, 'reserved claim renewal needs a lease of 1 to 10 minutes')
             r['lease_until'] = utc_iso(datetime.datetime.now(datetime.timezone.utc)
                                        + datetime.timedelta(minutes=args.lease_minutes))
             print_row(r)

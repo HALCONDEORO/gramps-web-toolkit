@@ -1305,10 +1305,244 @@ def print_rows(rows, args):
             print('\t'.join(tsv_cell(r[c]) for c in ('priority', 'person', 'label', 'kind', 'what')))
 
 
+# Local, additive place-hint contract. Adapters check their own source and custody.
+PLACE_ACTS = ('birth', 'baptism', 'marriage', 'death', 'burial')
+PLACE_RULES = {
+    'witness-locality': ('witness-act', ('origin', 'residence', 'presence'), PLACE_ACTS),
+    'civil-death-origin': ('civil-death', ('origin',), ('birth', 'baptism')),
+    'bride-parish': ('bride-document', ('residence', 'presence'), ('marriage',)),
+    'padron-origin': ('household-register', ('origin',), PLACE_ACTS),
+    'institution-locality': ('institution-mention', ('institution',), ('death', 'burial')),
+    'historic-street-parish': ('historical-boundary', ('dated-jurisdiction',), PLACE_ACTS),
+}
+PLACE_ID = re.compile(r"[\w][\w.:+\-]{0,95}")
+OBSERVED_ON = re.compile(r"[0-9]{4}(?:-[0-9]{2}(?:-[0-9]{2})?)?")
+
+
+def place_id(value):
+    if not isinstance(value, str) or not PLACE_ID.fullmatch(value):
+        raise ValueError('expected an exact opaque identifier, not a name, locator or URL')
+    return value
+
+
+def place_ids(values, required=False):
+    if not isinstance(values, list) or (required and not values):
+        raise ValueError('expected a list of place identifiers')
+    ids = [place_id(value) for value in values]
+    if len(ids) != len(set(ids)):
+        raise ValueError('duplicate place identifiers')
+    return ids
+
+
+def place_date(value):
+    if value is None:
+        return None
+    if not isinstance(value, str) or not OBSERVED_ON.fullmatch(value):
+        raise ValueError('observed_on must be null or an ISO year, month or day')
+    # Only validate the possible date, never put the zero-filled result in evidence or output.
+    padded = value + {4: '-01-01', 7: '-01', 10: ''}[len(value)]
+    datetime.date.fromisoformat(padded)
+    return value
+
+
+def place_document(raw):
+    if not isinstance(raw, dict) or type(raw.get('schema_version')) is not int or raw['schema_version'] != 1:
+        raise ValueError('expected place-hints schema_version 1')
+    target, signals = raw.get('target'), raw.get('signals')
+    if not isinstance(target, dict) or not isinstance(signals, list):
+        raise ValueError('expected a target object and a signals list')
+    key = place_id(target.get('target_key'))
+    act, direct = target.get('act_kind'), target.get('direct_status')
+    if act not in PLACE_ACTS or direct not in ('confirmed', 'unresolved'):
+        raise ValueError('invalid target act or direct status')
+    return key, act, direct, place_ids(target.get('prior_places')), signals
+
+
+def apply_place_signal(signal, act, direct):
+    if not isinstance(signal, dict):
+        raise ValueError('expected a signal object')
+    rule = signal.get('rule')
+    if not isinstance(rule, str) or rule not in PLACE_RULES:
+        raise ValueError('unknown place hint rule')
+    source, relations, acts = PLACE_RULES[rule]
+    proof = place_id(signal.get('evidence_id'))
+    observed = place_date(signal.get('observed_on'))
+    places = place_ids(signal.get('place_ids'), required=True)
+    identity, linked, time_fit = signal.get('identity_status'), signal.get('linked_to_target'), signal.get('time_fit')
+    if identity not in ('confirmed', 'unresolved') or type(linked) is not bool or time_fit not in ('verified', 'unverified'):
+        raise ValueError('invalid signal attestation fields')
+    observation = dict(rule=rule, evidence_id=proof, observed_on=observed)
+    if direct != 'confirmed':
+        return observation, [], False, False, 'direct-line-unresolved'
+    if identity != 'confirmed':
+        return observation, [], False, False, 'identity-unresolved'
+    if not linked:
+        return observation, [], False, False, 'not-linked-to-target'
+    if observed is None:
+        return observation, [], False, False, 'date-not-recorded'
+    if signal.get('source_kind') != source or signal.get('place_relation') not in relations or act not in acts:
+        return observation, [], False, False, 'incompatible-signal'
+    eligible = rule in ('bride-parish', 'historic-street-parish') and time_fit == 'verified'
+    return observation, places, eligible and len(places) == 1, eligible, None
+
+
+def place_hints(raw):
+    """No joins by spelling, no writes, and no removal or reordering of established routes."""
+    target, act, direct, prior, signals = place_document(raw)
+    routes, priority, held, seen = {}, set(), [], {}
+    eligible_sets = []
+    for signal in signals:
+        obs, places, prefer, eligible, reason = apply_place_signal(signal, act, direct)
+        key = (obs['rule'], obs['evidence_id'])
+        checked = (obs, places, prefer, eligible, reason)
+        if key in seen:
+            if seen[key] != checked:
+                raise ValueError('conflicting place hints for one evidence identifier and rule')
+            continue
+        seen[key] = checked
+        if reason:
+            held.append(dict(evidence_id=obs['evidence_id'], reason=reason))
+            continue
+        if eligible:
+            eligible_sets.append(frozenset(places))
+        for place in places:
+            observations = routes.setdefault(place, [])
+            if obs not in observations:
+                observations.append(obs)
+            if prefer:
+                priority.add(place)
+    # A confirmed contemporary hint only prioritises when every such hint shares that one place.
+    common = frozenset.intersection(*eligible_sets) if eligible_sets else frozenset()
+    return dict(schema_version=1, target_key=target, act_kind=act, prior_places=prior,
+                place_ids=list(dict.fromkeys([*prior, *routes])),
+                routes=[dict(place_id=place, status='may-prioritise' if common == priority and place in priority else 'alternative',
+                             observations=obs) for place, obs in routes.items()], held=held,
+                scope='local research leads only; prior routes unchanged')
+
+
+def place_json_object(pairs):
+    out = {}
+    for key, value in pairs:
+        if key in out:
+            raise ValueError('duplicate key in place-hints JSON')
+        out[key] = value
+    return out
+
+
+def place_hints_main(argv):
+    parser = argparse.ArgumentParser(prog='gwt-leads place-hints', description='Add local place leads from checked evidence.')
+    parser.add_argument('manifest', metavar='JSON')
+    args = parser.parse_args(argv)
+    try:
+        with open(args.manifest, encoding='utf-8') as fh:  # skipcq: PTC-W6004
+            report = place_hints(json.load(fh, object_pairs_hook=place_json_object))
+    except (OSError, ValueError) as exc:
+        print(f'gwt-leads place-hints: {exc}', file=sys.stderr)
+        return 2
+    print(json.dumps(report, ensure_ascii=False))
+    return 0
+
+
+_CL_CIVIL_ARCHIVE = 'Registro Civil e Identificación'
+_CL_MARRIAGE_REFERENCE = 'https://www.chileatiende.gob.cl/fichas/4682'
+
+
+def chile_marriage_reference(rows):
+    """Return one checked catalogue reference, without opening it or looking up a person."""
+    candidates = [row for row in rows if row['archive'] == _CL_CIVIL_ARCHIVE
+                  and 'marriage' in row['record_types']]
+    if len(candidates) != 1:
+        raise BadInput('se requiere una única referencia civil de matrimonio')
+    row = candidates[0]
+    if (row['match_level'] != 'country' or 'chile' not in row['names']
+            or row['record_types'] != {'marriage'} or row['access'] != 'browser'
+            or row['url'] != _CL_MARRIAGE_REFERENCE):
+        raise BadInput('la fila no coincide con la ficha oficial de matrimonio de Chile')
+    return {'country': 'CL', 'record_type': 'marriage', 'archive': row['archive'],
+            'kind': 'official_reference', 'access': row['access'], 'url': row['url'],
+            'manual_only': True, 'online': False, 'historical_availability': 'unverified'}
+
+
+def chile_marriage_main(argv):
+    parser = argparse.ArgumentParser(prog='gwt-leads archives chile-marriage', allow_abbrev=False,
+                                     description='Muestra una ficha de orientación. No busca ni pide certificados.')
+    if argv and argv not in (['-h'], ['--help']):
+        # Do not echo unsupported arguments, which could contain a name or identifier.
+        print('gwt-leads archives chile-marriage: no acepta argumentos', file=sys.stderr)
+        return 2
+    parser.parse_args(argv)
+    try:
+        rows = read_catalogue(os.path.join(catalogue_dir(), 'CL.tsv'))
+        result = chile_marriage_reference(rows)
+    except BadInput:
+        print('gwt-leads archives chile-marriage: referencia oficial no verificable en el catálogo instalado',
+              file=sys.stderr)
+        return 2
+    print(json.dumps(result, ensure_ascii=False))
+    return 0
+
+
+CHILE_ANCUD_MUNICIPAL = 'https://www.ancud.cl/historia-de-ancud/'
+CHILE_ANCUD_ATTESTATION = 'https://coleccion.bcentral.cl/contenido/-/detalle/plaza-de-san-carlos-de-chilo-c3-a9'
+CHILE_DECREE_8582 = 'https://www.bcn.cl/leychile/navegar?idNorma=5656'
+
+
+def chile_historical_places_reference():
+    return {
+        'rewrites_places': False, 'manual_only': True,
+        'online': False, 'names': [
+            {
+                'label': 'San Carlos de Chiloé', 'place': 'Ancud', 'kind': 'renaming',
+                'date_kind': 'renamed_on', 'date': '1834-07-04',
+                'note': 'La fecha del cambio no acota todos los usos del rótulo anterior.',
+                'sources': [CHILE_ANCUD_MUNICIPAL, CHILE_ANCUD_ATTESTATION],
+            },
+            {
+                'label': 'Magallanes (Punta Arenas)', 'place': 'Punta Arenas', 'kind': 'decree_city_label',
+                'date_kind': 'decree_effective_from', 'date': '1928-02-01',
+                'note': 'Cabecera y capital en el decreto 8582. No se indica el fin de vigencia.',
+                'sources': [CHILE_DECREE_8582],
+            },
+            {
+                'label': 'Magallanes', 'place': None, 'kind': 'ambiguous',
+                'note': 'Puede designar territorio o departamento, entre otros usos. No basta para identificar una ciudad.',
+                'sources': [CHILE_DECREE_8582],
+            },
+        ],
+        'jurisdictions': [
+            {
+                'label': 'Provincia de Chiloé', 'capital': 'Puerto Montt',
+                'departments': ['Llanquihue', 'Ancud', 'Castro'],
+                'date_kind': 'decree_effective_from', 'date': '1928-02-01', 'end_date': None,
+                'note': 'División administrativa del decreto 8582, no jurisdicción parroquial ni cobertura de un archivo.',
+                'sources': [CHILE_DECREE_8582],
+            },
+        ],
+    }
+
+
+def chile_historical_places_main(argv):
+    parser = argparse.ArgumentParser(
+        prog='gwt-leads archives chile-historical-places', allow_abbrev=False,
+        description='Muestra referencias fechadas de topónimos chilenos sin buscar ni modificar lugares.')
+    if argv not in ([], ['-h'], ['--help']):
+        print('gwt-leads archives chile-historical-places: no acepta argumentos', file=sys.stderr)
+        return 2
+    parser.parse_args(argv)
+    print(json.dumps(chile_historical_places_reference(), ensure_ascii=False))
+    return 0
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
+    if argv[:2] == ['archives', 'chile-marriage']:
+        return chile_marriage_main(argv[2:])
+    if argv[:2] == ['archives', 'chile-historical-places']:
+        return chile_historical_places_main(argv[2:])
     if argv[:2] == ['archives', 'probe']:
         return probe_main(argv[2:])
+    if argv[:1] == ['place-hints']:
+        return place_hints_main(argv[1:])
     p = build_parser()
     args = p.parse_args(argv)
     kinds = resolve_kinds(p, args)

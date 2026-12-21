@@ -10,13 +10,14 @@ September as "7bre" (the seventh month of the old Roman year). Both are easy to 
   gwt-dates parse "30 7bre 1812"             -> 1812-09-30
   gwt-dates header "auril 1683"              -> 1683-04   (a page header: month and year, or the year alone)
   gwt-dates marriage --first-child 1881      -> between 1878 and 1881   (the years to search for the wedding)
+  gwt-dates search-windows JSON              -> supplemental windows, never dates of an event
 
 Years 1 to 14 only (22 September 1792 to 31 December 1805). Years 3, 7 and 11 had a sixth complementary day,
 as the calendar was applied. Output is one line; --as-note prints the "14 germinal an 13 = 04/04/1805" form
 that `gwt-check republican` reads back. Exit 0 on success, 2 on a date it cannot read or that does not exist.
 Standard library only.
 """
-import argparse, datetime, re, sys, unicodedata
+import argparse, calendar, datetime, json, re, sys, unicodedata
 
 MONTHS = ('vendemiaire', 'brumaire', 'frimaire', 'nivose', 'pluviose', 'ventose', 'germinal', 'floreal',
           'prairial', 'messidor', 'thermidor', 'fructidor')
@@ -232,6 +233,8 @@ def fits_age(start, end, years, months=None, days=None, baptism_lag=60, death_la
     `death_lag` days, which lets the birth be that much earlier. Returns (fits, text)."""
     if min(baptism_lag, death_lag) < 0:
         raise ValueError('a lag cannot be negative')
+    if years < 0:
+        raise ValueError('an age cannot be negative')
     if months is None and days is None:
         latest = minus_years(end, years)
         earliest = minus_years(end, years + 1) + datetime.timedelta(days=1)
@@ -246,6 +249,359 @@ def fits_age(start, end, years, months=None, days=None, baptism_lag=60, death_la
         gap = (earliest - start).days
         return False, f'does not fit: the stated age puts the birth from {earliest.isoformat()}, {gap} days after the baptism ({start.isoformat()})'
     return True, f'fits: the baptism on {start.isoformat()} and the stated age agree (birth between {max(earliest, born_from).isoformat()} and {min(latest, start).isoformat()})'
+
+
+LANDMARK_KEYS = ('book', 'edition', 'section', 'anchor', 'image', 'role')
+LANDMARK_ID = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}')
+_OLD_MONTH_TOKEN = '(?:' + '|'.join(OLD_STYLE) + ')'
+OLD_HEADER = re.compile(rf'{_OLD_MONTH_TOKEN}(?: (?:de|du))? [0-9]{{4}}')
+OLD_ENTRY = re.compile(rf'[0-9]{{1,2}}(?:er|e)? (?:de |du )?{_OLD_MONTH_TOKEN}(?: (?:de|du))? [0-9]{{4}}')
+
+
+def _landmark_scope(row):
+    if (not isinstance(row, dict) or type(row.get('image')) is not int or row['image'] < 1
+            or row.get('role') not in ('entry', 'header')
+            or any(not isinstance(row.get(key), str) or not LANDMARK_ID.fullmatch(row[key]) for key in LANDMARK_KEYS[:4])):
+        raise ValueError('expected an opaque landmark scope and positive image')
+    return tuple(row[key] for key in LANDMARK_KEYS)
+
+
+def review_landmark(raw):
+    if not isinstance(raw, dict) or type(raw.get('schema_version')) is not int or raw['schema_version'] != 1:
+        raise ValueError('expected landmark review schema_version 1')
+    old, new = raw.get('recorded'), raw.get('reading')
+    old_scope, new_scope = _landmark_scope(old), _landmark_scope(new)
+    saved, literal = old.get('date'), new.get('literal')
+    if not isinstance(saved, str) or not isinstance(literal, str) or type(new.get('whole_date_checked')) is not bool:
+        raise ValueError('expected string dates and explicit checked flag')
+    result = dict(schema_version=1, image=old['image'], status='insufficient', scope='advice only; no date changed')
+    if old_scope != new_scope or new.get('calendar') != 'gregorian' or not new['whole_date_checked']:
+        return result
+    if not literal.isprintable() or len(literal) > 80:
+        return result
+    value = fold(literal)
+    try:
+        if old['role'] == 'header' and OLD_HEADER.fullmatch(value) and re.fullmatch(r'[0-9]{4}-[0-9]{2}', saved):
+            stored = datetime.date.fromisoformat(saved + '-01')
+            read = datetime.date.fromisoformat(parse_header(value) + '-01')
+        elif old['role'] == 'entry' and OLD_ENTRY.fullmatch(value) and re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}', saved):
+            stored = datetime.date.fromisoformat(saved)
+            read = parse_gregorian_text(value)
+        else:
+            return result
+    except ValueError:
+        return result
+    if read.year != stored.year or read.day != stored.day:
+        return result
+    if read.month == stored.month:
+        return dict(result, status='compatible')
+    return dict(result, status='review-date', recorded=saved, read_month=read.isoformat()[:7])
+
+
+def _landmark_json(pairs):
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError('duplicate landmark JSON key')
+        obj[key] = value
+    return obj
+
+
+DUAL_YEAR_KIND = re.compile(r'([0-9]{4})/([0-9]{2}|[0-9]{4})')
+YEAR_SCOPE_KEY = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}')
+YEAR_BOUND = re.compile(r'([0-9]{4})-([0-9]{2})-([0-9]{2})')
+
+
+def _year_scope(row):
+    if (not isinstance(row, dict) or any(not isinstance(row.get(key), str) or not YEAR_SCOPE_KEY.fullmatch(row[key])
+                                        for key in ('book', 'edition'))
+            or row.get('calendar') not in ('julian', 'gregorian', 'unknown')):
+        raise ValueError('expected opaque book and edition and an explicit calendar')
+    return row['book'], row['edition'], row['calendar']
+
+
+def _year_day(year, month, day, calendar):
+    if not (1 <= year <= 9999 and 1 <= month <= 12 and day >= 1):
+        return False
+    leap = year % 4 == 0 and (calendar == 'julian' or year % 100 != 0 or year % 400 == 0)
+    return day <= (31, 29 if leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)[month - 1]
+
+
+def _year_bound(value, calendar):
+    m = YEAR_BOUND.fullmatch(value) if isinstance(value, str) else None
+    if m is None:
+        return None
+    parts = tuple(int(x) for x in m.groups())
+    return parts if _year_day(*parts, calendar) else None
+
+
+def dual_year(raw):
+    if not isinstance(raw, dict) or type(raw.get('schema_version')) is not int or raw['schema_version'] != 1:
+        raise ValueError('expected dual-year schema_version 1')
+    reading, convention = raw.get('reading'), raw.get('convention')
+    first, second = _year_scope(reading), _year_scope(convention)
+    written, month, day = (reading.get(key) for key in ('literal_year', 'month', 'day'))
+    if (not isinstance(written, str) or type(month) is not int or type(day) is not int
+            or type(reading.get('exact')) is not bool or type(convention.get('evidence_verified')) is not bool
+            or convention.get('new_year') not in ('march-25', 'unknown')):
+        raise ValueError('expected a literal year pair, known month/day and a convention attestation')
+    result = dict(schema_version=1, status='insufficient', scope='year numbering only; no calendar conversion or date written')
+    calendar = first[-1]
+    if first != second or calendar == 'unknown' or not reading['exact'] or not convention['evidence_verified'] or convention['new_year'] != 'march-25':
+        return result
+    m = DUAL_YEAR_KIND.fullmatch(written)
+    lower, upper = (_year_bound(convention.get(key), calendar) for key in ('effective_from', 'effective_to'))
+    if not m or not lower or not upper or lower > upper:
+        return result
+    old = int(m[1])
+    new = old + 1
+    date = (new, month, day)
+    if old == 0 or not _year_day(*date, calendar) or not lower <= date <= upper:
+        return result
+    paired = int(m[2]) == (new % 100 if len(m[2]) == 2 else new)
+    if not paired or (month, day) >= (3, 25):
+        return dict(result, status='review-disagreement')
+    return dict(result, status='compatible-year-numbering', literal_year=written, old_year=old, new_year=new,
+                calendar=calendar, month=month, day=day)
+
+
+def _year_json(pairs):
+    out = {}
+    for key, value in pairs:
+        if key in out:
+            raise ValueError('duplicate dual-year JSON key')
+        out[key] = value
+    return out
+
+
+DUAL_DATE_ROLES = ('birth', 'baptism', 'marriage', 'death', 'burial', 'registration')
+DUAL_ISO_DAY = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}')
+
+
+def _dual_reading(row):
+    if (not isinstance(row, dict) or row.get('role') not in DUAL_DATE_ROLES
+            or type(row.get('exact')) is not bool or not isinstance(row.get('literal'), str)):
+        raise ValueError('expected one date literal, its own event role and an exact-reading flag')
+    return row['role'], row['exact'], row['literal']
+
+
+def dual_date(raw):
+    if (not isinstance(raw, dict) or type(raw.get('schema_version')) is not int or raw['schema_version'] != 1
+            or type(raw.get('same_act_verified')) is not bool):
+        raise ValueError('expected dual-date schema_version 1 and a same-act attestation')
+    republic_role, republic_exact, republic = _dual_reading(raw.get('republican'))
+    gregorian_role, gregorian_exact, gregorian = _dual_reading(raw.get('gregorian'))
+    result = dict(schema_version=1, status='insufficient', scope='comparison only; neither date chosen or changed')
+    if not raw['same_act_verified'] or republic_role != gregorian_role or not (republic_exact and gregorian_exact):
+        return result
+    if any(not literal.isprintable() or len(literal) > 100 for literal in (republic, gregorian)):
+        return result
+    try:
+        rd = parse_republican(republic)
+        gd = datetime.date.fromisoformat(gregorian) if DUAL_ISO_DAY.fullmatch(gregorian) else parse_gregorian_text(gregorian)
+    except ValueError:
+        return result
+    return dict(result, status='agree' if rd == gd else 'review-disagreement',
+                republican_as_gregorian=rd.isoformat(), gregorian_date=gd.isoformat())
+
+
+def _dual_json(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError('duplicate dual-date JSON key')
+        result[key] = value
+    return result
+
+
+WINDOW_ACTS = ('birth', 'baptism', 'death', 'burial', 'marriage')
+WINDOW_ID = re.compile(r"[\w][\w.:+\-]{0,95}")
+WINDOW_DATE = re.compile(r"([0-9]{4})(?:-([0-9]{2})(?:-([0-9]{2}))?)?")
+
+
+def window_id(key):
+    if not isinstance(key, str) or not WINDOW_ID.fullmatch(key):
+        raise ValueError('invalid opaque identifier')
+    return key
+
+
+def window_date(value):
+    match = WINDOW_DATE.fullmatch(value) if isinstance(value, str) else None
+    if not match:
+        raise ValueError('expected an ISO year, month or day')
+    year, month, day = (int(part) if part is not None else None for part in match.groups())
+    low = datetime.date(year, month if month is not None else 1, day if day is not None else 1)
+    if day is not None:
+        return low, low
+    if month is None:
+        return low, datetime.date(year, 12, 31)
+    return low, datetime.date(year, month, calendar.monthrange(year, month)[1])
+
+
+def window_bounds(window, required, optional=()):
+    if not isinstance(window, dict) or not {'from', 'to', *required} <= set(window) <= {'from', 'to', *required, *optional}:
+        raise ValueError('invalid search window fields')
+    low, _ = window_date(window['from'])
+    _, high = window_date(window['to'])
+    if low > high:
+        raise ValueError('search window is backwards')
+    for field in ('series_id', 'evidence_id'):
+        if field in window:
+            window_id(window[field])
+    return low, high
+
+
+def window_bool(obj, field):
+    value = obj.get(field)
+    if type(value) is not bool:
+        raise ValueError(f'{field} must be a boolean')
+    return value
+
+
+def late_filing(signal, act, event, event_bounds):
+    delayed = window_bool(signal, 'delay_attested')
+    registration = signal.get('registration_window')
+    limits = window_bounds(registration, ('series_id',)) if registration is not None else None
+    if not delayed:
+        return None, 'delay-not-attested'
+    if limits is None:
+        return None, 'registration-window-unknown'
+    if event is None or event['act_kind'] != act:
+        return None, 'event-window-not-for-target'
+    if limits[0] <= event_bounds[1]:
+        return None, 'registration-not-proven-later'
+    return dict(registration, kind='registration'), None
+
+
+def roster_transition(signal, act):
+    fields = ('same_perimeter', 'coverage_complete', 'present_before', 'household_persists', 'continuity_expected')
+    same, covered, present, persists, expected = (window_bool(signal, k) for k in fields)
+    household = signal.get('household_identity')
+    absent = signal.get('absence_scope')
+    support = signal.get('corroboration')
+    if household not in ('confirmed', 'unresolved') or absent not in ('person', 'whole-household', 'unknown'):
+        raise ValueError('invalid household or absence state')
+    if support not in ('widowhood-change', 'other-checked', 'none'):
+        raise ValueError('invalid corroboration state')
+    before, after = signal.get('observed_before'), signal.get('observed_after')
+    first = window_date(before) if before is not None else None
+    second = window_date(after) if after is not None else None
+    if act not in ('death', 'burial'):
+        return None, 'wrong-act-for-roster-priority'
+    if not same or not covered or household != 'confirmed':
+        return None, 'incomparable-rosters'
+    if not present or not persists or absent != 'person':
+        return None, 'no-person-transition'
+    if not expected or support == 'none':
+        return None, 'no-continuity-support'
+    if first is None or second is None or first[1] >= second[0]:
+        return None, 'roster-order-uncertain'
+    return {'kind': 'search-priority', 'from': before, 'to': after}, None
+
+
+def window_key(window):
+    low, _ = window_date(window['from'])
+    _, high = window_date(window['to'])
+    return window['kind'], window.get('series_id'), low, high
+
+
+def already_planned(window, planned):
+    kind, series, low, high = window_key(window)
+    cursor, end = low.toordinal(), high.toordinal()
+    intervals = sorted((first, last) for k, s, first, last in planned if (kind, series) == (k, s))
+    for first, last in intervals:
+        if first.toordinal() > cursor:
+            break
+        cursor = max(cursor, last.toordinal() + 1)
+        if cursor > end:
+            return True
+    return False
+
+
+def roster_conflict(window, bounds):
+    _, _, low, high = window_key(window)
+    return high < bounds[0] or low > bounds[1]
+
+
+def search_windows(raw):
+    """Propose supplementary local search windows without asserting a date or disabling a route."""
+    if not isinstance(raw, dict) or type(raw.get('schema_version')) is not int or raw['schema_version'] != 1:
+        raise ValueError('expected search-windows schema_version 1')
+    target, signals = raw.get('target'), raw.get('signals')
+    if not isinstance(target, dict) or not isinstance(signals, list):
+        raise ValueError('expected target and signals')
+    key, act, direct = window_id(target.get('target_key')), target.get('act_kind'), target.get('direct_status')
+    if act not in WINDOW_ACTS or direct not in ('confirmed', 'unresolved'):
+        raise ValueError('invalid target act kind or direct status')
+    event, prior = target.get('event_window'), target.get('prior_search_windows')
+    event_bounds = None
+    if event is not None:
+        event_bounds = window_bounds(event, ('act_kind', 'evidence_id'))
+        if event['act_kind'] not in WINDOW_ACTS:
+            raise ValueError('invalid event window act kind')
+    if not isinstance(prior, list):
+        raise ValueError('expected a list of prior search windows')
+    for window in prior:
+        window_bounds(window, ('kind',), ('series_id', 'evidence_id'))
+        if window['kind'] not in ('registration', 'search-priority'):
+            raise ValueError('invalid prior search window kind')
+    seen, proposed, held = {}, {}, []
+    planned = {window_key(window) for window in prior}
+    for signal in signals:
+        if not isinstance(signal, dict):
+            raise ValueError('expected a signal object')
+        rule, evidence = signal.get('rule'), window_id(signal.get('evidence_id'))
+        identity = signal.get('identity_status')
+        linked = window_bool(signal, 'linked_to_target')
+        if identity not in ('confirmed', 'unresolved'):
+            raise ValueError('invalid identity status')
+        if rule == 'late-filing':
+            window, reason = late_filing(signal, act, event, event_bounds)
+        elif rule == 'roster-transition':
+            window, reason = roster_transition(signal, act)
+        else:
+            raise ValueError('unknown search-window rule')
+        sig_id = (rule, evidence)
+        detail = (identity, linked, window, reason)
+        if sig_id in seen:
+            if seen[sig_id] != detail:
+                raise ValueError('conflicting search-window evidence')
+            continue
+        seen[sig_id] = detail
+        if direct != 'confirmed':
+            reason = 'direct-line-unresolved'
+        elif identity != 'confirmed':
+            reason = 'identity-unresolved'
+        elif not linked:
+            reason = 'not-linked-to-target'
+        elif rule == 'roster-transition' and window is not None and event is not None and event['act_kind'] == act and roster_conflict(window, event_bounds):
+            held.append(dict(evidence_id=evidence, reason='conflicts-with-event-window', window=window))
+            continue
+        elif window is not None and already_planned(window, planned):
+            reason = 'already-planned'
+        if reason:
+            held.append(dict(evidence_id=evidence, reason=reason))
+            continue
+        row = proposed.setdefault(window_key(window), dict(window, evidence_ids=[]))
+        if evidence not in row['evidence_ids']:
+            row['evidence_ids'].append(evidence)
+    return dict(schema_version=1, target_key=key, act_kind=act, event_window=event, prior_search_windows=prior,
+                proposed=list(proposed.values()), held=held, scope='search windows only; no event date asserted')
+
+
+def window_json_object(pairs):
+    obj = {}
+    for name, value in pairs:
+        if name in obj:
+            raise ValueError('duplicate key in search-windows JSON')
+        obj[name] = value
+    return obj
+
+
+def print_search_windows(path):
+    with open(path, encoding='utf-8') as fh:  # skipcq: PTC-W6004
+        report = search_windows(json.load(fh, object_pairs_hook=window_json_object))
+    print(json.dumps(report, ensure_ascii=False))
 
 
 def main(argv=None):
@@ -278,9 +634,19 @@ def main(argv=None):
     f.add_argument('--days', type=int)
     f.add_argument('--baptism-lag', type=int, default=60, help='most days a baptism followed the birth (default 60)')
     f.add_argument('--death-lag', type=int, default=3, help='most days a burial followed the death (default 3)')
+    review = sub.add_parser('review-landmark', help='compare an old-style written month with a saved landmark date')
+    review.add_argument('manifest', metavar='JSON')
+    dual = sub.add_parser('dual-date', help='compare two complete dates of the same written act')
+    dual.add_argument('manifest', metavar='JSON')
+    year = sub.add_parser('dual-year', help='check a written year pair against an attested March 25 convention')
+    year.add_argument('manifest', metavar='JSON')
+    w = sub.add_parser('search-windows', help='suggest extra local search windows from documented signals')
+    w.add_argument('manifest', metavar='JSON')
     args = ap.parse_args(argv)
     try:
-        if args.cmd == 'r2g':
+        if args.cmd == 'search-windows':
+            print_search_windows(args.manifest)
+        elif args.cmd == 'r2g':
             d = parse_republican(args.text)
             print(note(d) if args.as_note else d.isoformat())
         elif args.cmd == 'g2r':
@@ -289,6 +655,18 @@ def main(argv=None):
             print(marriage_window(args.first_child, args.lag))
         elif args.cmd == 'header':
             print(parse_header(args.text))
+        elif args.cmd == 'review-landmark':
+            with open(args.manifest, encoding='utf-8') as fh:  # skipcq: PTC-W6004
+                report = review_landmark(json.load(fh, object_pairs_hook=_landmark_json))
+            print(json.dumps(report, ensure_ascii=False))
+        elif args.cmd == 'dual-date':
+            with open(args.manifest, encoding='utf-8') as fh:  # skipcq: PTC-W6004
+                report = dual_date(json.load(fh, object_pairs_hook=_dual_json))
+            print(json.dumps(report, ensure_ascii=False))
+        elif args.cmd == 'dual-year':
+            with open(args.manifest, encoding='utf-8') as fh:  # skipcq: PTC-W6004
+                report = dual_year(json.load(fh, object_pairs_hook=_year_json))
+            print(json.dumps(report, ensure_ascii=False))
         elif args.cmd == 'bef':
             print(before(args.text))
         elif args.cmd == 'age':
@@ -300,7 +678,7 @@ def main(argv=None):
             return 0 if ok else 1
         else:
             print(parse_gregorian_text(args.text).isoformat())
-    except ValueError as e:
+    except (OSError, ValueError) as e:
         print(f'gwt-dates: {e}', file=sys.stderr)
         return 2
     return 0

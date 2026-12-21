@@ -13,13 +13,15 @@ never talks to a site. A person opens the image, then types what it showed.
   gwt-books show --book B [--target D]                         the landmarks and the window still to search
   gwt-books status --book B [--target D] [--total N]           how far the search is and the zone left
   gwt-books export --book B [--out FILE]                       the landmarks as CSV
+  gwt-books order-volumes --seam JSON --from D --to D           suggest a first volume without excluding the other
+  gwt-books review-views JSON                                   review a possible folio discontinuity
   gwt-books books                                              every book in the log, one line each: how much
                                                                of it is indexed, to pick the next book to work
 
 Dates are YYYY, YYYY-MM or YYYY-MM-DD. The log is a TSV: --log, else $GWT_BOOKS, else ./libros.tsv.
 Standard library only.
 """
-import argparse, csv, datetime, os, re, sys, tempfile
+import argparse, calendar, csv, datetime, json, os, re, sys, tempfile
 
 COLUMNS = ('book', 'image', 'date', 'note', 'seen', 'acts', 'priest')
 
@@ -104,8 +106,19 @@ def _one_side(lo, hi, total):
     return max(hi[0] - max(hi[0] // 2, 1), 1), 'all landmarks are later than the target: look earlier'
 
 
+def chronology_issue(marks):
+    """First descending pair of dates in image order, or no known conflict."""
+    for (im1, date1, _), (im2, date2, _) in zip(marks, marks[1:]):
+        if date2 < date1:
+            return (f'dates go backwards from image {im1} ({date1}) to image {im2} ({date2}); '
+                    'review the landmarks or book sections before narrowing the search')
+    return None
+
+
 def suggest(marks, target, total=None):
-    """(image, why): the next image to open, never one already seen."""
+    """(image, why): the next image to open, or an explanation when it cannot be inferred."""
+    if navigation_warning := chronology_issue(marks):
+        return None, navigation_warning
     lo, hi = window(marks, target)
     if lo and hi and lo[1] == target:
         return lo[0], f'image {lo[0]} already shows the target date'
@@ -161,7 +174,9 @@ def cmd_add(args):
 def zone(marks, target, total=None):
     """The images still to review for the target, as (first, last, count). last is None when the book size is
     unknown; count 0 means nothing is left between the landmarks. None when no landmark is known yet or the
-    target is already on an image."""
+    target is already on an image or the order of dates is inconsistent."""
+    if chronology_issue(marks):
+        return None
     lo, hi = window(marks, target)
     if lo and hi:
         count = max(hi[0] - lo[0] - 1, 0)
@@ -206,7 +221,11 @@ def cmd_show(args):
         print(f"{int(r['image']):6d}  {parse_date(r['date'])}" + (f'  {extra}' if extra else ''))
     marks = [(int(r['image']), parse_date(r['date']), r['note']) for r in vrows]
     if args.target:
-        lo, hi = window(marks, parse_date(args.target))
+        target = parse_date(args.target)
+        if bracket_warning := chronology_issue(marks):
+            print(bracket_warning)
+            return 0  # the recorded landmarks were shown, but no reliable bracket can be calculated
+        lo, hi = window(marks, target)
         print(f"target {args.target}: from image {lo[0] if lo else '?'} to image {hi[0] if hi else '?'}")
     return 0
 
@@ -282,6 +301,234 @@ def write_csv(out, book, vrows):
         writer.writerow((book, r['image'], parse_date(r['date']).isoformat(), r['note'], r['acts'], r['priest']))
 
 
+def seam_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError('duplicate key in JSON file')
+        result[key] = value
+    return result
+
+
+def date_extent(text):
+    """A short date is an interval, unlike a single-book navigation landmark."""
+    match = DATE.fullmatch(text) if isinstance(text, str) else None
+    if not match:
+        raise ValueError('expected YYYY, YYYY-MM or YYYY-MM-DD')
+    year, month, day = (int(part) if part else None for part in match.groups())
+    lower = datetime.date(year, month if month is not None else 1, day if day is not None else 1)
+    if day is not None:
+        return lower, lower
+    if month is None:
+        return lower, datetime.date(year, 12, 31)
+    return lower, datetime.date(year, month, calendar.monthrange(year, month)[1])
+
+
+def seam_boundary(record):
+    if not isinstance(record, dict):
+        raise ValueError('each boundary needs a record')
+    scope = ('series', 'parish', 'kind')
+    for field in ('book', *scope):
+        label = record.get(field)
+        if not isinstance(label, str) or not label.strip() or label.strip() != label or any(ord(c) < 32 for c in label):
+            raise ValueError(f'invalid boundary {field}')
+    if type(record.get('image')) is not int or record['image'] < 1:
+        raise ValueError('invalid boundary image')
+    if type(record.get('boundary_verified')) is not bool:
+        raise ValueError('boundary_verified must be a boolean')
+    if record.get('evidence') not in ('read-entry', 'heading', 'catalogue', 'unknown'):
+        raise ValueError('invalid boundary evidence')
+    return tuple(record[k] for k in scope), date_extent(record.get('date'))
+
+
+def seam_priority(pair, lo, hi):
+    if not isinstance(pair, dict) or type(pair.get('schema_version')) is not int or pair['schema_version'] != 1:
+        raise ValueError('expected seam schema_version 1')
+    if type(pair.get('adjacency_verified')) is not bool:
+        raise ValueError('adjacency_verified must be a boolean')
+    left, right = pair.get('left'), pair.get('right')
+    left_scope, (last, last_high) = seam_boundary(left)
+    right_scope, (first, first_high) = seam_boundary(right)
+    order = [left['book'], right['book']]
+    if order[0] == order[1]:
+        raise ValueError('expected two distinct books')
+    if not pair['adjacency_verified']:
+        return order, 'adjacency-unverified'
+    if left_scope != right_scope:
+        return order, 'different-series'
+    if any(not row['boundary_verified'] or row['evidence'] != 'read-entry' for row in (left, right)):
+        return order, 'boundary-unverified'
+    if last != last_high or first != first_high:
+        return order, 'boundary-not-day-precise'
+    if last >= first:
+        return order, 'boundary-overlap'
+    if not lo.year == hi.year == last.year == first.year:
+        return order, 'different-year'
+    if hi <= last:
+        return order, 'before-boundary'
+    if lo >= first:
+        return order[::-1], 'after-boundary'
+    return order, 'target-crosses-boundary'
+
+
+def cmd_order_volumes(args):
+    try:
+        lo, _ = date_extent(args.from_date)
+        _, hi = date_extent(args.to_date)
+        if lo > hi:
+            raise ValueError('--from must not be after --to')
+        with open(args.seam, encoding='utf-8') as fh:  # skipcq: PTC-W6004
+            order, reason = seam_priority(json.load(fh, object_pairs_hook=seam_json_object), lo, hi)
+    except (ValueError, OSError) as error:
+        print(f'gwt-books order-volumes: {error}', file=sys.stderr)
+        return 2
+    preferred = reason in ('before-boundary', 'after-boundary')
+    print(json.dumps(dict(schema_version=1, status='start-with' if preferred else 'review-both',
+                          order=order, reason=reason, target=[lo.isoformat(), hi.isoformat()],
+                          scope='reading order only; neither book excluded'), ensure_ascii=False))
+    return 0 if preferred else 1
+
+
+VIEW_ID = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}')
+
+
+def _review_view(row):
+    if not isinstance(row, dict) or type(row.get('image')) is not int or row['image'] < 1:
+        raise ValueError('expected a positive view ordinal')
+    quality = row.get('legibility')
+    if quality not in ('legible', 'partial', 'illegible', 'unknown') or type(row.get('whole_view_checked')) is not bool:
+        raise ValueError('expected legibility and a whole-view attestation')
+    surfaces = row.get('surfaces')
+    if not isinstance(surfaces, list) or len(surfaces) > 2:
+        raise ValueError('expected a list of up to two folio faces')
+    faces = []
+    for face in surfaces:
+        if not isinstance(face, dict) or type(face.get('folio')) is not int or face['folio'] < 1 or face.get('side') not in ('r', 'v'):
+            raise ValueError('expected a positive folio and a recto or verso side')
+        # Same ordering as a two-page spread in gwt-film: n recto, n verso, then n+1 recto.
+        faces.append(2 * face['folio'] + (face['side'] == 'v'))
+    return (row['image'], quality, row['whole_view_checked'], faces)
+
+
+def _folio_face(index):
+    return dict(folio=index // 2, side='v' if index % 2 else 'r')
+
+
+def review_views(raw):
+    if not isinstance(raw, dict) or type(raw.get('schema_version')) is not int or raw['schema_version'] != 1:
+        raise ValueError('expected review-views schema_version 1')
+    keys = ('book_id', 'edition_id', 'section_id')
+    if any(not isinstance(raw.get(key), str) or not VIEW_ID.fullmatch(raw[key]) for key in keys):
+        raise ValueError('expected opaque book, edition and section identifiers')
+    if raw.get('pagination') not in ('verified-folio-sequence', 'unknown'):
+        raise ValueError('invalid pagination attestation')
+    views = raw.get('views')
+    if not isinstance(views, list) or len(views) != 2:
+        raise ValueError('expected exactly two views')
+    first, last = (_review_view(row) for row in views)
+    if first[0] >= last[0]:
+        raise ValueError('views must be distinct and in image order')
+    result = dict(schema_version=1, **{key: raw[key] for key in keys}, images=[first[0], last[0]],
+                  scope='review cues only; not evidence of coverage or an absent leaf')
+    copy = [image for image, quality, _, _ in (first, last) if quality in ('partial', 'illegible')]
+    if copy:
+        return dict(result, status='review-copy', copy_images=copy)
+    if (last[0] != first[0] + 1 or raw['pagination'] != 'verified-folio-sequence'
+            or any(quality != 'legible' or not whole or not faces for _, quality, whole, faces in (first, last))):
+        return dict(result, status='insufficient')
+    if any(len(faces) == 2 and faces[1] != faces[0] + 1 for faces in (first[3], last[3])) or first[3][-1] >= last[3][0]:
+        return dict(result, status='ambiguous')
+    low, high = first[3][-1] + 1, last[3][0] - 1
+    if high - low + 1 > 2:
+        return dict(result, status='ambiguous')
+    if low <= high:
+        return dict(result, status='review-folio-run', folio_run=[_folio_face(low), _folio_face(high)])
+    return dict(result, status='no-discontinuity-detected')
+
+
+def cmd_review_views(args):
+    try:
+        with open(args.manifest, encoding='utf-8') as fh:  # skipcq: PTC-W6004
+            result = review_views(json.load(fh, object_pairs_hook=seam_json_object))
+    except (ValueError, OSError) as error:
+        print(f'gwt-books review-views: {error}', file=sys.stderr)
+        return 2
+    print(json.dumps(result, ensure_ascii=False))
+    return 0
+
+
+LOCATOR_SCOPE = ('book', 'edition', 'section', 'source')
+LOCATOR_KEY = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}')
+VISIBLE_CITE_KEY = re.compile(r'[A-Za-z]{1,4}[0-9]{4,}')
+IMAGE_LOCATOR = re.compile(r'(?:imagen|vista) ([1-9][0-9]{0,8})', re.I)
+
+
+def _locator_scope(raw):
+    if not isinstance(raw, dict) or any(not isinstance(raw.get(key), str) or not LOCATOR_KEY.fullmatch(raw[key])
+                                        for key in LOCATOR_SCOPE):
+        raise ValueError('expected opaque book, edition, section and source keys')
+    return tuple(raw[key] for key in LOCATOR_SCOPE)
+
+
+def _locator_day(text):
+    if not isinstance(text, str) or len(text) != 10:
+        return None
+    try:
+        first, last = date_extent(text)
+    except ValueError:
+        return None
+    return first if first == last else None
+
+
+def review_locator(raw):
+    if not isinstance(raw, dict) or type(raw.get('schema_version')) is not int or raw['schema_version'] != 1:
+        raise ValueError('expected review-locator schema_version 1')
+    citation, target, log = (raw.get(key) for key in ('locator', 'target', 'log'))
+    a, b = _locator_scope(target), _locator_scope(log)
+    if (not isinstance(citation, dict) or any(not isinstance(citation.get(key), str) or not VISIBLE_CITE_KEY.fullmatch(citation[key])
+                                             for key in ('id', 'source'))
+            or type(target.get('date_verified')) is not bool or type(log.get('order_verified')) is not bool):
+        raise ValueError('expected one visible locator row and explicit date/order attestations')
+    result = dict(schema_version=1, status='insufficient', scope='citation review only; no relocation or new original verified')
+    text_page = citation.get('page')
+    exact_view = IMAGE_LOCATOR.fullmatch(text_page) if isinstance(text_page, str) else None
+    target_day = _locator_day(target.get('date'))
+    if a != b or citation['source'] != a[-1] or not target_day or not exact_view or not target['date_verified'] or not log['order_verified']:
+        return result
+    image = int(exact_view[1])
+    raw_anchors = log.get('anchors')
+    if not isinstance(raw_anchors, list) or len(raw_anchors) > 10000:
+        raise ValueError('expected a list of view anchors')
+    anchors = {}
+    for row in raw_anchors:
+        if not isinstance(row, dict) or type(row.get('image')) is not int or row['image'] <= 0 or type(row.get('verified')) is not bool:
+            raise ValueError('expected positive anchor ordinal and explicit verification')
+        if row['image'] in anchors:
+            raise ValueError('duplicate anchor ordinal')
+        anchors[row['image']] = _locator_day(row.get('date')) if row['verified'] else None
+    earlier = max((n for n in anchors if n < image), default=None)
+    later = min((n for n in anchors if n > image), default=None)
+    if earlier is None or later is None or anchors[earlier] is None or anchors[later] is None:
+        return result
+    known = [d for _, d in sorted(anchors.items()) if d is not None]
+    if any(left > right for left, right in zip(known, known[1:])):
+        return result
+    if anchors[earlier] <= target_day <= anchors[later]:
+        return dict(result, status='compatible')
+    return dict(result, status='review-view', image=image, lower_image=earlier, upper_image=later)
+
+
+def cmd_review_locator(args):
+    try:
+        with open(args.manifest, encoding='utf-8') as fh:  # skipcq: PTC-W6004
+            result = review_locator(json.load(fh, object_pairs_hook=seam_json_object))
+    except (OSError, ValueError) as exc:
+        print(f'gwt-books review-locator: {exc}', file=sys.stderr)
+        return 2
+    print(json.dumps(result, ensure_ascii=True))
+    return 0
+
+
 EPILOG = """examples:
   gwt-books add --book register-1 --image 120 --date 1905-03 --note baptisms
   gwt-books next --book register-1 --target 1926-05 --total 640
@@ -319,9 +566,18 @@ def main(argv=None):
     e = sub.add_parser('export', help='the landmarks as CSV')
     e.add_argument('--book', type=book_name, required=True)
     e.add_argument('--out')
+    v = sub.add_parser('order-volumes', help='suggest a first volume from two documented boundary entries')
+    v.add_argument('--seam', required=True, help='local JSON file with checked boundaries for the two volumes')
+    v.add_argument('--from', dest='from_date', required=True)
+    v.add_argument('--to', dest='to_date', required=True)
+    review = sub.add_parser('review-views', help='check two views for a possible folio discontinuity or an unreadable image')
+    review.add_argument('manifest', metavar='JSON')
+    check = sub.add_parser('review-locator', help='check a visible citation view against verified anchors')
+    check.add_argument('manifest', metavar='JSON')
     args = ap.parse_args(argv)
     return {'add': cmd_add, 'next': cmd_next, 'show': cmd_show, 'status': cmd_status,
-            'books': cmd_books, 'export': cmd_export}[args.cmd](args)
+            'books': cmd_books, 'export': cmd_export, 'order-volumes': cmd_order_volumes,
+            'review-views': cmd_review_views, 'review-locator': cmd_review_locator}[args.cmd](args)
 
 
 if __name__ == '__main__':

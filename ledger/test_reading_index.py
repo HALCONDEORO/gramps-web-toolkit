@@ -43,12 +43,114 @@ class ReadingScopeTest(unittest.TestCase):
         self.assertEqual(q['unread'], [[11, 30]])
         self.assertEqual([(m['image_from'], m['scope']) for m in q['targeted']], [(11, 'targeted:quarvan-delmor')])
 
+    def test_crops_remain_unread_and_do_not_count_as_independent_reads(self):
+        self.mark(3, 3, '--scope', 'crop')
+        self.mark(3, 4, '--scope', 'crop', reader='ReaderB')
+        self.mark(5, 5, '--scope', 'targeted:Quarvan Delmor')
+        before = self.path.read_bytes()
+        q = self.query()
+        self.assertEqual(self.path.read_bytes(), before)
+        self.assertEqual(q['covered'], [])
+        self.assertEqual(q['unread'], [[1, 30]])
+        self.assertEqual(q['double_read'], [])
+        self.assertEqual([(m['image_from'], m['reader']) for m in q['crops']], [(3, 'ReaderA'), (3, 'ReaderB')])
+        self.assertEqual([r['scope'] for r in q['targeted']], ['targeted:quarvan-delmor'])
+        self.assertEqual(self.query_name('Harlo')['crops'], q['crops'])
+        self.mark(3, 3, reader='ReaderC')
+        q = self.query()
+        self.assertEqual(q['covered'], [[3, 3]])
+        self.assertEqual(q['unread'], [[1, 2], [4, 30]])
+        self.assertEqual(q['double_read'], [])
+        self.assertEqual(len(q['crops']), 2)
+        self.mark(3, 3, reader='ReaderD')
+        self.assertEqual(self.query()['double_read'], [[3, 3]])
+
+    def test_transcription_is_visible_without_closing_images(self):
+        self.mark(1, 2)
+        self.mark(3, 8, '--scope', 'transcription')
+        self.mark(6, 9, '--scope', 'transcription', reader='ReaderB')
+        q = self.query_name('Villazul')
+        self.assertEqual([(r['image_from'], r['image_to'], r['scope']) for r in q['transcriptions']],
+                         [(3, 8, 'transcription'), (6, 9, 'transcription')])
+        self.assertEqual(q['covered'], [[1, 2]])
+        self.assertEqual(q['unread'], [[3, 30]])
+        self.assertEqual(q['double_read'], [])
+        self.assertEqual(q['crops'], [])
+        self.assertEqual(q['targeted'], [])
+        self.mark(3, 6, reader='ReaderC')
+        q = self.query()
+        self.assertEqual(q['covered'], [[1, 6]])
+        self.assertEqual(q['unread'], [[7, 30]])
+        self.assertEqual(q['double_read'], [])
+        self.assertEqual(len(q['transcriptions']), 2)
+        self.mark(5, 6, reader='ReaderD')
+        self.assertEqual(self.query()['double_read'], [[5, 6]])
+
+    def test_transcriptions_bound_known_unread_range_but_not_unknown_tail(self):
+        self.mark(10, 19, '--scope', 'transcription')
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(L.main(['--ledger', str(self.path), 'query', '--ark', 'ark:/fake/register-A']), 0)
+        q = json.loads(out.getvalue())
+        self.assertEqual(q['covered'], [])
+        self.assertEqual(q['unread'], [[1, 19]])
+        self.assertTrue(q['unknown_tail'])
+
+    def resume(self, total=None, *flags):
+        options = ['--total', str(total)] if total is not None else []
+        with redirect_stdout(io.StringIO()) as out:
+            code = L.main(['--ledger', str(self.path), 'query', '--ark', 'ark:/fake/register-A',
+                           '--resume', *options, *flags])
+        self.assertEqual(code, 0)
+        return json.loads(out.getvalue())
+
+    def test_resume_splits_unread_by_transcription_not_crops_or_targeted(self):
+        self.mark(3, 8, '--scope', 'transcription')
+        self.mark(6, 10, '--scope', 'transcription', reader='ReaderB')
+        self.mark(3, 6)
+        self.mark(9, 9, reader='ReaderB')
+        self.mark(11, 11, '--scope', 'crop')
+        self.mark(12, 12, '--scope', 'targeted:Villazul')
+        before = self.path.read_bytes()
+        q = self.resume(15, '--name', 'Quirell')
+        self.assertEqual(self.path.read_bytes(), before)
+        self.assertEqual(q['covered'], [[3, 6], [9, 9]])
+        self.assertEqual(q['double_read'], [])
+        self.assertEqual(q['resume'], {
+            'pending_visual_after_transcription': [[7, 8], [10, 10]],
+            'no_full_read_or_transcription': [[1, 2], [11, 15]],
+        })
+        q.pop('resume')
+        with redirect_stdout(io.StringIO()) as out:
+            L.main(['--ledger', str(self.path), 'query', '--ark', 'ark:/fake/register-A',
+                    '--total', '15', '--name', 'Quirell'])
+        self.assertEqual(q, json.loads(out.getvalue()))
+        self.assertNotIn('resume', self.query())
+
+    def test_resume_keeps_unknown_tail_and_does_not_expand_large_ranges(self):
+        n = 10**12
+        self.assertEqual(self.resume()['resume'], {
+            'pending_visual_after_transcription': [], 'no_full_read_or_transcription': [],
+        })
+        self.mark(n - 3, n, '--scope', 'transcription')
+        self.mark(n - 2, n - 2)
+        q = self.resume()
+        self.assertTrue(q['unknown_tail'])
+        self.assertIsNone(q['total'])
+        self.assertEqual(q['resume'], {
+            'pending_visual_after_transcription': [[n - 3, n - 3], [n - 1, n]],
+            'no_full_read_or_transcription': [[1, n - 4]],
+        })
+        q = self.resume(n + 5)
+        self.assertFalse(q['unknown_tail'])
+        self.assertEqual(q['resume']['no_full_read_or_transcription'], [[1, n - 4], [n + 1, n + 5]])
+
     def test_a_reading_with_no_scope_is_full(self):
         self.mark(1, 10)
         self.mark(11, 20, '--scope', 'full')
         q = self.query()
         self.assertEqual(q['covered'], [[1, 20]])
         self.assertEqual(q['targeted'], [])
+        self.assertNotIn('transcriptions', q)
         self.assertEqual({m['scope'] for m in q['rows']}, {'full'})
 
     def test_an_old_file_without_the_scope_column_keeps_its_rows_when_a_scope_is_added(self):

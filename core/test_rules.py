@@ -374,9 +374,10 @@ class Locales(unittest.TestCase):
         shape = None
         for code in rules.LOCALES:
             tab = self.raw(code)
-            self.assertEqual(tuple(tab), rules.SECTIONS, code)
+            tool_sections = ("leads",) if code == "fr" else ()
+            self.assertEqual(tuple(tab), rules.SECTIONS + tool_sections, code)
             self.assertEqual(tab["code"], code)
-            keys = {s: sorted(v) for s, v in tab.items() if isinstance(v, dict)}
+            keys = {s: sorted(tab[s]) for s in rules.SECTIONS if isinstance(tab[s], dict)}
             if shape is None:
                 shape = keys
             self.assertEqual(keys, shape, f"{code} has different keys from {rules.LOCALES[0]}")
@@ -385,7 +386,7 @@ class Locales(unittest.TestCase):
     def test_values_are_word_lists(self):
         for code in rules.LOCALES:
             tab = self.raw(code)
-            for sec in ("months", "roles", "events"):
+            for sec in ("months", "roles", "events", "acts"):
                 for key, words in tab[sec].items():
                     # «of» may be empty: a language that marks it with a suffix has no such word (Basque)
                     self.assertTrue((words or (sec, key) == ("roles", "of"))
