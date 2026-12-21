@@ -5,7 +5,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import boe, crop, coverage, digibib, europeana, gazeta, geo, geo_fr, iiif, index_locator, leads, murcia, names, notarial, touraine, variants, viewmap
+from . import boe, catalogo_fuentes, crop, coverage, digibib, europeana, gazeta, geo, geo_fr, iiif, index_locator, leads, murcia, names, notarial, touraine, variants, viewmap
 
 
 def _max_images(text: str) -> int:
@@ -35,6 +35,18 @@ def parser() -> argparse.ArgumentParser:
         sp.add_argument("--list", action="store_true", help="print what would be fetched, download nothing")
         sp.add_argument("--rawstore", action="store_true", help=RAWSTORE_HELP)
 
+    s = sub.add_parser("archive-meta", help="read one Gallica or MDC IIIF manifest; no images", allow_abbrev=False)
+    s.add_argument("manifest", help="exact official manifest URL")
+    s.add_argument("--vista", type=int, required=True, help="one-based position in the manifest")
+
+    s = sub.add_parser("archive-route", help="identify a supported archive route offline", allow_abbrev=False)
+    s.add_argument("url", help="exact official viewer or manifest URL")
+
+    s = sub.add_parser("ad37-iiif", help="identify one public AD37 IIIF view; no image download",
+                       allow_abbrev=False)
+    s.add_argument("manifest", help="exact manifest URL copied from the official viewer")
+    s.add_argument("--vista", type=int, required=True, help="one-based position in the manifest")
+
     s = sub.add_parser("iiif", help="download canvases from a IIIF manifest or a known viewer URL")
     s.add_argument("url", nargs="?", help="manifest URL or viewer URL (omit with --image-base)")
     s.add_argument("--image-base", metavar="URL",
@@ -46,6 +58,8 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--region", metavar="X,Y,W,H",
                    help="cut a region server-side (IIIF), e.g. pct:50,0,50,100 for the right half: "
                         "much less time and bandwidth for one column; a static image arrives whole")
+    s.add_argument("--locators", action="store_true",
+                   help="with --list, print JSON canvas IDs and archive permalinks observed in the manifest")
     pick(s)
 
     s = sub.add_parser("viewmap", help="map a downloaded folder: file sizes, ratio to median, suspect_blank flags (reads no network)")
@@ -159,6 +173,11 @@ def parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("murcia", help="page images of the Murcia city archive demographic registers (archivo.murcia.es)")
     m = s.add_subparsers(dest="action", required=True)
+    mc = m.add_parser("cite", help="record the official book viewer and one page, offline", allow_abbrev=False)
+    mc.add_argument("--visor", required=True, help="exact official viewer URL copied from the catalogue")
+    mc.add_argument("--cota", required=True, help="call number displayed by the catalogue, e.g. RD 123")
+    mc.add_argument("--pagina", type=int, required=True, help="one-based ordinal shown in the viewer")
+    mc.add_argument("--total", type=int, required=True, help="total pages shown in the viewer")
     mp = m.add_parser("pages", help="download page images of one book")
     mp.add_argument("id", help="book id, e.g. 0001417464")
     mp.add_argument("--pages", required=True, help="1-based pages, e.g. 55-60,70")
@@ -209,6 +228,7 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("reference", help="local JSON: book, folio/face or page, source and checked date")
     s.add_argument("--mapping", help="optional exact local JSON mapping with explicit zero/one image base")
     leads.add_parser(sub)
+    catalogo_fuentes.add_parser(sub)
     return p
 
 
@@ -237,6 +257,22 @@ def main(argv=None, bucket=None) -> int:
     args = p.parse_args(argv)
     if args.stop_on_refusal and args.cmd != "iiif":
         p.error("--stop-on-refusal is only supported for iiif")
+    if args.cmd == "archive-meta":
+        from . import public_iiif_meta
+        return public_iiif_meta.run(args.manifest, args.vista)
+    if args.cmd == "archive-route":
+        from . import archive_route
+        return archive_route.run(args.url)
+    if args.cmd == "ad37-iiif":
+        from . import iiif_ad37
+        return iiif_ad37.run(args.manifest, args.vista)
+    if args.cmd == "murcia" and args.action == "cite":
+        from . import murcia_cite
+        return murcia_cite.run(args)
+    if args.cmd == "archive-map":
+        return catalogo_fuentes.run(args)
+    if args.cmd == "iiif" and args.locators and (not args.list or args.image_base):
+        p.error("--locators requires --list with an IIIF Presentation manifest or viewer URL")
     if args.cmd == "leads":
         try:
             return leads.run(args, None)

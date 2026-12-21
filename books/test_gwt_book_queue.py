@@ -88,6 +88,36 @@ class Queue(unittest.TestCase):
         self.assertIsNone(rows[0]['image'])
 
 
+class RegisterType(unittest.TestCase):
+    def rows(self, tmp, lines, missing):
+        sheet = Path(tmp) / 'books.tsv'
+        sheet.write_text('book\tplace\tfirst_year\tlast_year\ttotal\tkind\ttipo\n'
+                         + '\n'.join(lines) + '\n', encoding='utf-8')
+        return Q.queue_rows(dict(people=[person('I-Demo1', 1850, 'Villazul', missing=missing)]),
+                            Q.read_books(str(sheet)), [])[0]
+
+    def test_only_known_compatible_kinds_narrow_the_candidates(self):
+        rows = ['B1\tVillazul\t1800\t1900\t100\tindice\tEntierros',
+                'B2\tVillazul\t1800\t1900\t100\timagen\tBautísmos',
+                'B3\tVillazul\t1800\t1900\t100\timagen\t',
+                'B4\tVillazul\t1800\t1900\t100\ttranscripcion\tColección mixta']
+        with tempfile.TemporaryDirectory() as tmp:
+            found = self.rows(tmp, rows, ('birth',))
+        self.assertEqual([r['book'] for r in found], ['B2', 'B3', 'B4'])
+        self.assertEqual([r['kind'] for r in found], ['image', 'image', 'transcription'])
+        self.assertIsNone(found[-1]['image'])
+
+    def test_a_typed_book_lists_only_its_matching_missing_act(self):
+        rows = ['B1\tVillazul\t1800\t1900\t100\tindice\tburials',
+                'B2\tVillazul\t1800\t1900\t100\timagen\tnacimientos',
+                'B3\tVillazul\t1800\t1900\t100\timagen\t',
+                'B4\tVillazul\t1800\t1900\t100\timagen\tmarriages']
+        with tempfile.TemporaryDirectory() as tmp:
+            found = self.rows(tmp, rows, ('birth', 'death'))
+        self.assertEqual([(r['book'], r['missing'], r['image']) for r in found],
+                         [('B1', 'death', None), ('B2', 'birth', 50), ('B3', 'birth+death', 50)])
+
+
 class IndexFirst(unittest.TestCase):
     @staticmethod
     def sheet(*lines):
@@ -152,3 +182,12 @@ class IndexFirst(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def test_book_queue_keeps_candidate_without_image_when_dates_decrease():
+    rows, _ = Q.queue_rows(dict(people=[person('I-Demo1', 1850)]), books(('B1', '', 1800, 1900, 100)),
+                           [dict(book='B1', image='10', date='1860', note='', seen=''),
+                            dict(book='B1', image='90', date='1840', note='', seen='')])
+    row, = rows
+    assert row['book'] == 'B1' and row['image'] is None
+    assert 'dates go backwards from image 10 (1860-01-01) to image 90 (1840-01-01)' in row['why']

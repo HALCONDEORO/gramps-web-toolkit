@@ -56,7 +56,7 @@ COLUMNS = ('person_key', 'person_label', 'source', 'query', 'date', 'result', 'e
            'control')
 READING_COLUMNS = ('ark', 'image_from', 'image_to', 'reader', 'ref')
 READING_RESULTS = ('negative', 'found', 'partial')
-SCOPE_COLUMNS = ('scope',)  # empty is a full reading; targeted:<name> is a reading made to find one name
+SCOPE_COLUMNS = ('scope',)  # empty means full; other scopes never close an image
 LEGACY_COLUMNS = COLUMNS[:-1]
 RESULTS = ('hit', 'none', 'partial', 'blocked', 'denied', 'restricted', 'paid', 'in-person', 'out-of-coverage',
            'unproven')
@@ -93,6 +93,7 @@ FINDING_COLUMNS = ('id', 'person_key', 'source', 'finding', 'source_type', 'crea
 FINDING_STATE_COLUMNS = ('id', 'state', 'date', 'agent', 'reason', 'evidence')
 FINDING_STATES = ('indicio', 'confirmado', 'descartado')  # every finding is born an indicio
 FINDING_SOURCE_TYPES = ('acta', 'indice', 'arbol', 'texto')
+ORIENTATION_FINDING_SOURCES = frozenset(('registro-civil-cl-orientacion', 'cementerio-sara-braun-orientacion'))
 FINDING_LIST_COLUMNS = ('id', 'person_key', 'source', 'source_type', 'state', 'state_date', 'finding',
                         'evidence')
 
@@ -218,23 +219,26 @@ class Registry:
             self.alias[a] = sid
         return None
 
-    def lookup(self, source):
-        """The canonical id of a source, alias or `<source>-verify|sweep|followup`; None when unknown."""
-        s = key(source)
-        if not s:
-            return None
-        if s == ANY:
-            return ANY
-        if s in self.alias:
-            return self.alias[s]
-        for prefix, _ in self.prefixes:
-            if s.startswith(prefix) and len(s) > len(prefix):
-                return s
-        base, _, suffix = s.rpartition('-')
-        if base and suffix in SUFFIXES:
-            canon = self.lookup(base)
-            if canon:
-                return canon + '-' + suffix
+    def lookup(self, source, *, base_only=False):
+        """Resolve the ID; base_only omits task suffixes recognized during the same lookup."""
+        s, variants = key(source), []
+        while s:
+            if s == ANY:
+                canonical = ANY
+            elif s in self.alias:
+                canonical = self.alias[s]
+            elif any(s.startswith(prefix) and len(s) > len(prefix) for prefix, _ in self.prefixes):
+                canonical = s
+            else:
+                base, _, suffix = s.rpartition('-')
+                if not base or suffix not in SUFFIXES:
+                    return None
+                variants.append(suffix)
+                s = base
+                continue
+            if base_only:
+                return canonical
+            return '-'.join([canonical, *reversed(variants)])
         return None
 
     def near(self, source):
@@ -756,7 +760,13 @@ def last_states(rows):
     return last
 
 
-def finding_command(args, err, path):
+def orientation_finding_source(reg, source):
+    """Return the dedicated orientation ID, including registered aliases and task variants."""
+    canonical = reg.lookup(source, base_only=True)
+    return canonical if canonical in ORIENTATION_FINDING_SOURCES else None
+
+
+def finding_command(args, err, path, reg):
     """finding add|set-estado|list: leads with a stable id and append-only states; the tree is never written."""
     root, _ = os.path.splitext(path)
     states_path = root + '-states.tsv'
@@ -767,21 +777,37 @@ def finding_command(args, err, path):
         return err('cannot read the findings: %s' % exc)
     try:
         if args.fcmd == 'add':
-            fid = finding_id(key(args.person), key(args.source), clean(args.finding))
+            orient = orientation_finding_source(reg, args.source)
+            kind = args.source_type
+            if orient and kind not in ('', 'texto'):
+                return err('orientation sources only accept --source-type texto; record a primary act separately')
+            source, kind = (orient, 'texto') if orient else (key(args.source), kind)
+            person, description = key(args.person), clean(args.finding)
+            fid = finding_id(person, source, description)
             if any(r['id'] == fid for r in findings):
                 return err('already recorded as ' + fid)
+            if orient:
+                duplicate = next((r['id'] for r in findings if key(r['person_key']) == person
+                                  and orientation_finding_source(reg, r['source']) == orient
+                                  and r['finding'] == description), None)
+                if duplicate:
+                    return err('already recorded as ' + duplicate)
             append_finding(path, FINDING_COLUMNS,
-                           dict(id=fid, person_key=key(args.person), source=key(args.source),
-                                finding=clean(args.finding), source_type=args.source_type,
+                           dict(id=fid, person_key=person, source=source,
+                                finding=description, source_type=kind,
                                 created=args.date, agent=args.agent))
             append_finding(states_path, FINDING_STATE_COLUMNS,
                            finding_state_row(fid, 'indicio', '', args.evidence, args.date, args.agent))
             print(fid)
             return 0
+        orientation_ids = {r['id'] for r in findings if orientation_finding_source(reg, r['source'])}
+        states = [r for r in states if r['id'] not in orientation_ids or r['state'] != 'confirmado']
         current = last_states(states)
         if args.fcmd == 'set-estado':
             fid = resolve_finding(findings, args.id)
             row = next(r for r in findings if r['id'] == fid)
+            if args.estado == 'confirmado' and orientation_finding_source(reg, row['source']):
+                return err('orientation findings cannot be confirmed; record a primary act separately')
             if args.estado == 'confirmado' and row['source_type'] != 'acta':
                 return err('confirmado needs a primary acta; source_type ' + (row['source_type'] or '(none)') +
                            ' stays an indicio')
@@ -792,6 +818,8 @@ def finding_command(args, err, path):
         out = []
         for r in findings:
             cur = current.get(r['id'], {'state': 'indicio'})
+            if (orient := orientation_finding_source(reg, r['source'])):
+                r = dict(r, source=orient, source_type='texto')
             if args.estado and cur.get('state') != args.estado:
                 continue
             if args.sin_evidencia and any(s['evidence'] for s in states if s['id'] == r['id']):
@@ -1206,7 +1234,7 @@ def reading_events(rows, ark):
         mark.update(image_from=start, image_to=end, scope=row.get('scope') or 'full')
         marks.append(mark)
         if mark['scope'] != 'full':
-            continue  # a reading made to find one name closes no page for other names
+            continue  # Only a full reading establishes full-image coverage
         events[start][row['reader']] += 1
         events[end + 1][row['reader']] -= 1
     return marks, events
@@ -1231,7 +1259,28 @@ def sweep_ranges(events):
             append_range(double, lo, hi)
     return covered, unread, double
 
-def reading_coverage(rows, ark, total=None, name=''):
+def resume_ranges(unread, transcriptions):
+    """Split unread intervals by text screening, without allocating per image."""
+    events = collections.defaultdict(lambda: [0, 0])
+    for lo, hi in unread:
+        events[lo][0] += 1
+        events[hi + 1][0] -= 1
+    for mark in transcriptions:
+        events[mark['image_from']][1] += 1
+        events[mark['image_to'] + 1][1] -= 1
+    pending, unmarked = [], []
+    unread_count = text_count = 0
+    points = sorted(events)
+    for lo, end in zip(points, points[1:]):
+        missing, screened = events[lo]
+        unread_count += missing
+        text_count += screened
+        if unread_count:
+            append_range(pending if text_count else unmarked, lo, end - 1)
+    return {'pending_visual_after_transcription': pending, 'no_full_read_or_transcription': unmarked}
+
+
+def reading_coverage(rows, ark, total=None, name='', *, resume=False):
     """Sweep interval endpoints, retaining independent readers without expanding images."""
     marks, events = reading_events(rows, ark)
     upper = max((r['image_to'] for r in marks), default=0)
@@ -1242,9 +1291,16 @@ def reading_coverage(rows, ark, total=None, name=''):
     events.setdefault(1, collections.Counter())
     events.setdefault(bound + 1, collections.Counter())
     covered, unread, double = sweep_ranges(events)
-    targeted = [m for m in marks if m['scope'] != 'full' and (not name or m['scope'] == 'targeted:' + name)]
-    return dict(ark=ark, rows=marks, targeted=targeted, covered=covered, unread=unread, double_read=double,
-                total=total, unknown_tail=total is None)
+    targeted = [m for m in marks if m['scope'].startswith('targeted:') and (not name or m['scope'] == 'targeted:' + name)]
+    crops = [m for m in marks if m['scope'] == 'crop']
+    summary = dict(ark=ark, rows=marks, targeted=targeted, crops=crops, covered=covered, unread=unread, double_read=double,
+                   total=total, unknown_tail=total is None)
+    transcriptions = [m for m in marks if m['scope'] == 'transcription']
+    if transcriptions:
+        summary['transcriptions'] = transcriptions
+    if resume:
+        summary['resume'] = resume_ranges(unread, transcriptions)
+    return summary
 
 def lane_path(p, args, lane, message):
     """The main ledger, or this lane's file inside --ledger-dir."""
@@ -1255,12 +1311,14 @@ def lane_path(p, args, lane, message):
     return os.path.join(args.ledger_dir, key(lane) + '.tsv')
 
 def scope_value(text):
-    """The stored scope: empty for a full reading, targeted:<name> (name folded like a slug) for a targeted one."""
+    """The stored scope: empty for full, crop, transcription, or targeted:<name>."""
     if text == 'full':
         return ''
+    if text in ('crop', 'transcription'):
+        return text
     name = key(text[len('targeted:'):]) if text.startswith('targeted:') else ''
     if not name:
-        raise ValueError('--scope is full or targeted:NAME')
+        raise ValueError('--scope is full, crop, transcription or targeted:NAME')
     return 'targeted:' + name
 
 
@@ -1282,7 +1340,8 @@ def run_reading(p, args):
             add_row(path, row)
         else:
             rows = [r for path in ledger_paths(args.ledger, args.ledger_dir) for r in read_rows(path)]
-            print(json.dumps(reading_coverage(rows, args.ark, args.total, key(args.name)), ensure_ascii=False))
+            summary = reading_coverage(rows, args.ark, args.total, key(args.name), resume=args.resume)
+            print(json.dumps(summary, ensure_ascii=False))
     except (OSError, UnicodeDecodeError) as exc:  # before ValueError: UnicodeDecodeError is a ValueError
         sys.stderr.write(f'gwt-ledger: cannot read/write the ledger: {exc}\n')
         return 2
@@ -1496,11 +1555,12 @@ def main(argv=None):
     m.add_argument('--date', default=datetime.date.today().isoformat(), type=iso_date)
     m.add_argument('--result', required=True, choices=READING_RESULTS)
     m.add_argument('--ref', required=True, help='local evidence reference, stored without opening it')
-    m.add_argument('--scope', default='full', help='full (default) or targeted:NAME, a reading made to find one name')
+    m.add_argument('--scope', default='full', help='full (default), crop (fragment), transcription (text only), or targeted:NAME')
     q = sub.add_parser('query', help='offline JSON: covered, unread, distinct-reader double_read ranges and rows')
     q.add_argument('--ark', required=True, help='exact source identifier')
     q.add_argument('--name', default='',
                    help='list only the targeted readings of this name; the rows and the coverage are not touched')
+    q.add_argument('--resume', action='store_true', help='split unread ranges by whether their text was screened')
     q.add_argument('--total', type=positive_image,
                    help='known final image; without it the tail after known coverage stays unknown')
     args = p.parse_args(argv)
@@ -1635,7 +1695,7 @@ def main(argv=None):
         print_rows([(1.0, r) for r in sel], columns=REQUEST_COLUMNS)
         return 0
     if args.cmd == 'finding':
-        return finding_command(args, err, findings_path)
+        return finding_command(args, err, findings_path, reg)
     batch = None
     if args.cmd == 'check' and args.jsonl:
         if args.person is not None or args.source is not None or args.query is not None:

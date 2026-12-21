@@ -2,7 +2,7 @@
 """gwt-ventanas: a tighter birth window for a direct ancestor, from the ages the acts record.
 
 An act often says how old someone was: a baptism gives the age of the father or mother
-("hijo de Francois Moreau 37 ans", "Jean Bellanger, 39, tuilier"), a burial the age of the
+("hijo de Delmor Quarvan 37 ans", "Julen Dorvay, 39, tuilier"), a burial the age of the
 deceased. An age N at an act of year Y means a birth between Y-N-1 and Y-N, and each new
 mention closes the window a little more; when two names share one age the age belongs
 to the nearest name. This reads a `gwt-check` dump, collects the age
@@ -22,11 +22,68 @@ must carry the ancestor's surname as the last word, whole, and a given name befo
 must be compatible with the ancestor's (an initial homonym - a brother, a cousin, the
 mayor - is not the ancestor). A digit the act doubts ("5?") is not an age, and a parent
 does not die under twelve. In a death or burial act the mention must name the
-deceased, or use the explicit "edad N" / "age de N" phrasing. Every window is an indicio
-built on free text, not a fact.
+deceased, or use the explicit "edad N" / "age de N" phrasing with no other name before it.
+Such a nameless age is dropped when a witness, godparent or declarant word followed by a
+name opens it ("testigo Juan Ruiz, edad 40", "temoin Jean Valnor, labrador, age de 40")
+within two comma parts, with none of the deceased's names, no ";", full stop, new line,
+slash, bar, dash or bracket, no word for the death between, and no word about the deceased
+after the name (party_age has the full shape). The rule only removes ages: a lost age is
+no window, a wrong one misleads, so docs/ventanas.md lists the shapes where it drops the
+deceased's own.
+A parent's age is read only up to the end of its clause: a ";" or a declarant, witness or
+godparent who starts to speak. Estado ok or fuera compares the window with a Birth year; a
+baptism year only bounds the birth from above, so a window before it is sin fecha, not fuera.
+Every window is an indicio built on free text, not a fact.
 Exit 0 when at least one window is printed, 1 when none, 2 on bad input."""
 import argparse, json, re, sys, unicodedata
-from gwt_siblings import Tree, direct_ancestors, load_dump, surname_of, year_of
+from pathlib import Path
+from gwt_siblings import Tree as _SiblingTree, LIVING_FROM, direct_ancestors, load_dump, surname_of, year_of
+
+try:
+    from gwt_core.rules import _s, latest_year, load_locale
+except ModuleNotFoundError:  # Running from a checkout.
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'core'))
+    from gwt_core.rules import _s, latest_year, load_locale
+
+
+def own_refs(person):
+    return (ref for ref in person.get('event_ref_list') or [] if _s(ref.get('role')) in ('', 'Primary'))
+
+
+def _upper_year(event):
+    date = event.get('date') or {}
+    if not date.get('dateval') and date.get('year'):
+        date = dict(date, dateval=[0, 0, year_of(event), False])
+    try:
+        return int(latest_year(date) or 0)
+    except (TypeError, ValueError, OverflowError):
+        return 0
+
+
+class Tree(_SiblingTree):
+    """Use the subject's own events for this report, without changing other local tools."""
+
+    def own_events(self, person):
+        for ref in own_refs(person):
+            event = self.events.get(ref.get('ref'))
+            if event:
+                yield event
+
+    def event_years(self, person, kinds):
+        return [(_s(event.get('type')), year_of(event)) for event in self.own_events(person)
+                if _s(event.get('type')) in kinds]
+
+    def living(self, person):
+        if self.event_years(person, DEATHS):
+            return False
+        birth = min((year for event in self.own_events(person)
+                     if _s(event.get('type')) in BIRTHS and (year := _upper_year(event))), default=None)
+        if birth:
+            return birth >= LIVING_FROM
+        if person.get('private'):
+            return True
+        return not any(0 < _upper_year(event) < LIVING_FROM for event in self.own_events(person))
+
 
 DEATHS = ('Death', 'Burial')
 BIRTHS = ('Birth', 'Baptism', 'Christening')
@@ -39,6 +96,12 @@ R_YEARS = re.compile(r"([a-z][a-z .'\-]{0,79}?)[\s,]*\(?(\d{1,3})\s*(?:anos|ans)
 R_COMMA = re.compile(r"([a-z][a-z .'\-]{0,79}?),\s*(\d{1,3})\s*,")
 R_EDAD = re.compile(r"\bedad\s*(?:de\s*)?(\d{1,3})")
 R_AGE = re.compile(r"\bage\s+de\s+(\d{1,3})")
+BEFORE = re.compile(r"([a-z][a-z .'\-]{0,79}?)(?:\s+de)?\s*$")  # the words before an "edad N" or "age de N"
+SENTENCE_PERIOD = re.compile(r"\.(?=\s|$)")
+NAME_TITLES = frozenset({'d.', 'm.', 'sr.', 'sra.', 'dna.', 'dr.', 'dra.', 'pbro.', 'mme.', 'mlle.', 'rev.'})
+DOTTED_WORD = re.compile(r"\b[a-z]+$")
+ABBREVIATED_QUALIFIER = re.compile(r"\b(?:labr|vec|cultiv|domic|empl)$")
+CLAUSE_END = re.compile(r";|\b(?:declaro|declarante|compareci\w*|presente|testigos?|padrinos?|madrinas?)\b")
 REL_WORDS = re.compile(
     r'\b(?:espos[ao](?:\s+de)?|mujer|marido|viud[ao](?:\s+de)?'
     r'|niet[oa](?:\s+de)?|abuel[oa]s?|natural|vecin[oa]|con'
@@ -46,6 +109,7 @@ REL_WORDS = re.compile(
 SKIP_WORDS = frozenset(
     'hijo hija fils fille padre madre el la le de del don dona di dit a y su '
     'fallecio fallecido fallecida murio nacio presente declaro'.split())
+LANGS = ('es', 'fr')  # the languages of the acts this tool reads
 
 
 def fold_map(text):
@@ -68,8 +132,97 @@ def fold_map(text):
     return ''.join(out), pos
 
 
-def mentions(text):
-    """[dict(name, age, quote, at)] of every age mention in a free-text description, no number twice."""
+def explicit_age_prefix(flat, at):
+    """Find a possible name before an explicit age without crossing a sentence period."""
+    begin = 0
+    for stop in SENTENCE_PERIOD.finditer(flat, begin, at):
+        word = DOTTED_WORD.search(flat, begin, stop.start())
+        if word and (len(word[0]) == 1 or word[0] + '.' in NAME_TITLES) and flat[stop.end():at].strip():
+            continue  # an initial or abbreviated title inside a name is not a sentence break
+        if ABBREVIATED_QUALIFIER.search(flat, begin, stop.start()):
+            continue  # an abbreviated occupation or residence is not proof of a new sentence
+        begin = stop.end()
+    return BEFORE.search(flat, begin, at)
+
+
+def folded(*pairs):
+    """The folded locale words under each (section, key) of the acts' languages."""
+    return {fold_map(w)[0] for code in LANGS for sec, key in pairs for w in load_locale(code)[sec][key]}
+
+
+def words_of(*pairs):
+    """The folded locale words under each (section, key), longest first, as one regex alternation."""
+    return '|'.join(sorted(map(re.escape, folded(*pairs)), key=len, reverse=True))
+
+
+PARTY = re.compile(r"\b(?:" + words_of(('roles', 'witness'), ('roles', 'godparent'), ('acts', 'party')) + r")\b")
+LEAD = re.compile(r" (?:el|la|los|las|le|les|" + words_of(('acts', 'honorifics')) + r")\.?(?= )")  # «testigo el D. Juan»
+STEMS = {w[:max(4, min(5, len(w) - 1))] for w in folded(('events', 'death'), ('events', 'burial'))}  # «sepultado»
+BODY = 'cadaver cuerpo restos obito deceso exequias funera corps obseques trepas'.split()  # the dead, not in [events]
+DEATH = re.compile(r"\b(?:" + '|'.join(sorted(map(re.escape, STEMS | set(BODY)), key=len, reverse=True)) + r")\w*")
+WORD = re.compile(r"[^\W\d_]+")
+LINKS = frozenset('y e et i de del la las los le les du des da das do dos van von'.split())  # «Pedro de la Vega»
+CLAUSE_WORD = re.compile(r"\b(?:el|la|los|las|lo|al|del|le|les|l|du|des|au|aux"
+                         r"|que|quien|quienes|cual|cuyo|cuya|qui|lequel|laquelle|dont)\b")  # «que vio el cuerpo»
+BREAK = re.compile(r"\n|[()\[\]/|\u2013\u2014]|\s-\s")  # a new line, bracket, slash, bar or dash ends the party's reach
+FACTS = re.compile(r"\b(?:" + words_of(('acts', 'deceased_facts')) + r")(?!\w*dora?s?\b)\w*")  # «sacramentado», «testó»: the deceased; «amortajador» is a trade
+
+
+def own_words(person):
+    """The folded words of every name the tree holds for a person, but the particles («de», «la»)."""
+    names = [person.get('primary_name') or {}] + list(person.get('alternate_names') or [])
+    raw = ' '.join(str(n.get(k) or '') for n in names for k in ('first_name', 'call', 'nick'))
+    raw += ' ' + ' '.join(str(s.get('surname') or '') for n in names for s in n.get('surname_list') or [])
+    return frozenset(w for w in WORD.findall(fold_map(raw)[0]) if len(w) > 1 and w not in SKIP_WORDS)
+
+
+def a_name(words):
+    """Whether original-text words read as a person's name: capitalised words in mixed case, joined by particles."""
+    return bool(words) and all(w[0].isupper() and any(c.islower() for c in w) or w in LINKS for w in words) \
+        and words[0] not in LINKS
+
+
+def party_age(text, flat, pos, at, own=frozenset()):
+    """Whether a nameless age at folded index `at` is a party's: a witness, godparent or declarant word followed by a
+    name («testigo Juan Ruiz, edad 40»), in the age's comma part or one of the two before it. The role word is in
+    lower case or opens the text or a sentence («alias el Padrino Viejo» is a name); its comma part holds only
+    the name, capitalised words in mixed case and particles («testigo Juan Ruiz declaró que...» speaks of someone
+    else); a part between opens in lower case with no article, pronoun or relative word («labrador», not «que vio
+    el cuerpo»); from the role word to the age there is no word of the deceased's names (`own`), no ';', full
+    stop, new line, slash, bar, dash or bracket, and no word for the death or the dead («sepultado», «cadáver»); and
+    after the name's comma part no word about the deceased («sacramentado», «testó»)."""
+    commas = [i for i in range(at) if flat[i] == ',']
+    begin = commas[-3] + 1 if len(commas) >= 3 else 0
+    for role in PARTY.finditer(flat, begin, at):
+        if own & set(WORD.findall(flat[role.start():at])):
+            continue  # «el declarante Juan Ruiz declaró que Delmor Quarvan, edad 70»: the deceased is named
+        before = text[:pos[role.start()]].rstrip(' \t')
+        if text[pos[role.start()]].isupper() and before and before[-1] not in '.;\n':
+            continue  # «alias el Padrino Viejo», «Delmor Testigo Quarvan»: a capitalised role word inside is a name
+        name = role.end()
+        while (lead := LEAD.match(flat, name)):
+            name = lead.end()
+        cuts = [i for i in commas if i >= name]
+        end = cuts[0] if cuts else at
+        if not (flat[name:name + 1] == ' ' and a_name(WORD.findall(text[pos[name + 1]:pos[end]]))):
+            continue  # «testigos de esta villa», «TESTIGOS DE ESTA VILLA», «testigo Juan Ruiz vio el cadaver»
+        between = flat[name:at]
+        if re.search(r'[;.]', between) or DEATH.search(between) or BREAK.search(text[pos[name]:pos[at]]):
+            continue  # «testigo Juan Ruiz. Delmor Quarvan, edad 70»
+        if FACTS.search(flat[end:at]):
+            continue  # «testigo Juan Ruiz, sacramentado, edad 70»: what follows the name speaks of the deceased
+        middle = flat[cuts[0] + 1:cuts[1]] if len(cuts) == 2 else ''
+        word = WORD.search(middle)
+        if word and (not text[pos[cuts[0] + 1 + word.start()]].islower() or CLAUSE_WORD.search(middle)):
+            continue  # «testigo Juan Ruiz, Delmor Quarvan, edad 70», «..., que vio el cuerpo, edad 70»
+        return True
+    return False
+
+
+def mentions(text, own=frozenset(), *, rejected=None):
+    """[dict(name, age, quote, at)] of every age mention in a free-text description, no number twice. `own`: the
+    folded words of the deceased's names, which keep a nameless age that a party word would otherwise take.
+    An optional `rejected` list receives fixed codes, never text, for party-shaped ages discarded here."""
     flat, pos = fold_map(text or '')
     out, used = [], []
 
@@ -86,8 +239,9 @@ def mentions(text):
                 continue  # one number, one mention ("edad de 37 anos" is a single age)
             start = m.start(0)
             name = ''
-            if named:
-                raw = m.group(1)
+            before = None if named else explicit_age_prefix(flat, start)
+            if named or before:
+                raw, raw_at = (m.group(1), m.start(1)) if named else (before.group(1), before.start(1))
                 keep = re.split(r'(?:^| )(?:y|et)(?: de)? ', raw)[-1]  # the age belongs to the nearest name
                 rel = list(REL_WORDS.finditer(keep))
                 if rel:
@@ -97,8 +251,15 @@ def mentions(text):
                     if not keep.strip():
                         continue  # a bare "viudo, 70 anos" is the declarant, not a nameless age
                 name = ' '.join(keep.split())
-                start = m.start(1) + (len(raw) - len(keep))  # the quote names no one else
+                if not named and all(w in SKIP_WORDS for w in name.split()):
+                    name = ''  # "fallecio age de 66" names no one: the age of the deceased
+                if name:
+                    start = raw_at + (len(raw) - len(keep))  # the quote names no one else
             used.append(span)
+            if not named and not name and party_age(text, flat, pos, m.start(0), own):
+                if rejected is not None:
+                    rejected.append('party_age_unattributed')
+                continue  # «testigo Juan Ruiz, edad 40» is the witness's age, not the deceased's
             quote = text[pos[start]:pos[m.end(0) - 1] + 1].strip()
             out.append({'name': name, 'age': age, 'quote': quote, 'at': start})
     add(R_EDAD, False)
@@ -114,6 +275,21 @@ def tail_after_anchor(text):
     at = [flat.find(' ' + a) + 1 for a in ANCHORS if flat.find(' ' + a) >= 0]
     at += [0] if any(flat.startswith(a) for a in ANCHORS) else []
     return min(at) if at else None
+
+
+def parent_clauses(text):
+    """The parts of a birth act that speak of the parents: each from its kinship anchor to the end of its clause, a
+    ';' or a declarant, witness or godparent who starts to speak. An age after that end is not a parent's."""
+    flat, pos = fold_map(text or '')
+    cuts = [0] + [m.start() for m in CLAUSE_END.finditer(flat)] + [len(flat)]
+    out = []
+    for a, b in zip(cuts, cuts[1:]):
+        part = flat[a:b].lstrip('; ')
+        at = tail_after_anchor(part)
+        if at is not None:
+            begin = b - len(part) + at
+            out.append(text[pos[begin]:pos[b] if b < len(flat) else len(text)])
+    return out
 
 
 def given_of(person):
@@ -158,7 +334,10 @@ def name_points_at(name, person):
         cut = len(words) - 1  # one word of a compound surname, as the acts often keep
     else:
         return False
-    given = next((w for w in words[:cut] if w not in SKIP_WORDS), '')
+    names = [w for w in words[:cut] if w not in SKIP_WORDS]
+    if len(names) > 1 and names[0] in NAME_TITLES:
+        names = names[1:]  # skip a title only when there is still a given name to check
+    given = names[0] if names else ''
     if not given:
         return True  # the surname alone contradicts no one
     own = given_of(person)
@@ -171,25 +350,31 @@ def named_for(found, person):
 
 
 def bare_name(name):
-    """The mention's name without role words: 'hijo de pierre lechat' reads 'pierre lechat'."""
+    """The mention's name without role words: 'hijo de pierre valnor' reads 'pierre valnor'."""
     bare = ' '.join(w for w in name.split() if w not in SKIP_WORDS)
     return bare or name
 
 
-def windows_for(tree, pid):
+def windows_for(tree, pid, *, rejected=None):
     """[dict(edad, anio, quote, acto)] of the age mentions that point at the birth of one person."""
     person = tree.people[pid]
     out = []
-    for ref in person.get('event_ref_list', []):
-        event = tree.events.get(ref.get('ref'))
-        if event and str(event.get('type')) in DEATHS and year_of(event):
-            found = mentions(event.get('description'))
+    review_seen = set()
+    for ref in own_refs(person):
+        handle = ref.get('ref')
+        event = tree.events.get(handle)
+        if event and _s(event.get('type')) in DEATHS and year_of(event):
+            visible = not (person.get('private') or ref.get('private') or event.get('private'))
+            collect = rejected is not None and visible and handle not in review_seen
+            if collect:
+                review_seen.add(handle)  # deduplicate notices only; preserve the existing window calculation
+            found = mentions(event.get('description'), own_words(person), rejected=rejected if collect else None)
             own = named_for(found, person) or [m for m in found if not m['name']]
             for m in own:
                 if m['age'] < MIN_PARENT and tree.spouse_families(person):
                     continue  # a parent does not die at 5: the number is a misread
                 out.append(dict(edad=m['age'], anio=year_of(event), quote=m['quote'],
-                                nombre=bare_name(m['name']), acto=str(event.get('type'))))
+                                nombre=bare_name(m['name']), acto=_s(event.get('type'))))
     for family in tree.spouse_families(person):
         for child in family.get('child_ref_list', []):
             other = tree.people.get(tree.by_handle.get(child.get('ref') or ''))
@@ -197,19 +382,16 @@ def windows_for(tree, pid):
                 continue
             if tree.living(other):
                 continue  # a living child's act never leaks its year
-            for ref in other.get('event_ref_list', []):
+            for ref in own_refs(other):
                 event = tree.events.get(ref.get('ref'))
-                if not (event and str(event.get('type')) in BIRTHS and year_of(event)):
+                if not (event and _s(event.get('type')) in BIRTHS and year_of(event)):
                     continue
-                start = tail_after_anchor(event.get('description'))
-                if start is None:
-                    continue
-                for m in mentions(event.get('description')):
-                    if (m['at'] >= start and m['age'] >= MIN_PARENT and m['name']
+                for m in [m for clause in parent_clauses(event.get('description')) for m in mentions(clause)]:
+                    if (m['age'] >= MIN_PARENT and m['name']
                             and name_points_at(m['name'], person)):
                         out.append(dict(edad=m['age'], anio=year_of(event), quote=m['quote'],
                                         nombre=bare_name(m['name']),
-                                        acto=str(event.get('type')) + ' de un hijo'))
+                                        acto=_s(event.get('type')) + ' de un hijo'))
     return out
 
 
@@ -218,28 +400,42 @@ def strict_range(edad, anio):
     return anio - edad - 1, anio - edad
 
 
-def rows_for(tree, root, max_gen):
+def compare(lo, hi, exact, born):
+    """ok or fuera against a Birth year; a baptism or christening year only bounds the birth from above, so a window
+    that ends before it is no contradiction: sin fecha, as with no year at all."""
+    if exact is not None:
+        return 'ok' if lo <= exact <= hi else 'fuera'
+    if born is None:
+        return 'sin fecha'
+    return 'fuera' if born < lo else ('ok' if born <= hi else 'sin fecha')
+
+
+def rows_for(tree, root, max_gen, *, review=None):
     """[dict(...)] one per direct ancestor with at least one age mention."""
     out = []
     for pid, gen in sorted(direct_ancestors(tree, root, max_gen).items(), key=lambda kv: (kv[1], kv[0])):
         person = tree.people[pid]
         if tree.living(person):
             continue
-        found = windows_for(tree, pid)
+        rejected = [] if review is not None else None
+        found = windows_for(tree, pid, rejected=rejected)
+        if rejected:
+            review.append(dict(person=pid, gen=gen, reason='party_age_unattributed', mentions=len(rejected)))
         if not found:
             continue
         lo = max(strict_range(m['edad'], m['anio'])[0] for m in found)
         hi = min(strict_range(m['edad'], m['anio'])[1] for m in found)
         born = tree.birth_year(person)
+        exact = min((y for _, y in tree.event_years(person, ('Birth',)) if y), default=None)
         if lo > hi:
-            estado = 'ambigua' if len({m['nombre'] for m in found}) > 1 else 'contradiccion'
+            estado = 'ambigua' if len({m['nombre'] for m in found if m['nombre']}) > 1 else 'contradiccion'
             implicado = ' vs '.join(f"{strict_range(m['edad'], m['anio'])[0]}-{strict_range(m['edad'], m['anio'])[1]}"
                                     for m in found[:3])
             buscar = ''
         else:
             implicado = f'{lo}-{hi}'
             buscar = f'{lo - WIDEN}-{hi + WIDEN}'
-            estado = 'sin fecha' if born is None else ('ok' if lo <= born <= hi else 'fuera')
+            estado = compare(lo, hi, exact, born)
         best = found[0]
         out.append(dict(person=pid, gen=gen, arbol=born or '', implicado=implicado, buscar=buscar,
                         fuentes=len(found), estado=estado,
@@ -253,7 +449,10 @@ def main(argv=None):
     ap.add_argument('--root', default='P000001', help='the person whose direct ancestors are read (default P000001)')
     ap.add_argument('--max-gen', type=int, default=30, help='how many generations to walk (default 30)')
     ap.add_argument('--json', action='store_true')
+    ap.add_argument('--review-ambiguous', action='store_true', help='list counts of unattributed death-act ages (JSON only)')
     args = ap.parse_args(argv)
+    if args.review_ambiguous and not args.json:
+        ap.error('--review-ambiguous requires --json')
     try:
         objs = load_dump(args.dump)
         tree = Tree(objs)
@@ -264,9 +463,13 @@ def main(argv=None):
     except (OSError, ValueError) as exc:
         print(f'gwt-ventanas: {exc}', file=sys.stderr)
         return 2
-    rows = rows_for(tree, args.root, args.max_gen)
+    review = [] if args.review_ambiguous else None
+    rows = rows_for(tree, args.root, args.max_gen, review=review)
     if args.json:
-        print(json.dumps(dict(indicio=True, rows=rows), indent=1))
+        result = dict(indicio=True, rows=rows)
+        if review is not None:
+            result['review_only'] = review
+        print(json.dumps(result, indent=1))
     else:
         print('person\tgen\tnacimiento_arbol\timplicado\tbuscar\tfuentes\testado\tejemplo\tindicio')
         for row in rows:

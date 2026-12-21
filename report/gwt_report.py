@@ -61,7 +61,7 @@ def local_path(raw):
     return pathlib.Path(os.path.normpath(os.fspath(raw)))
 
 
-def read_json(source):
+def read_json(source, *, object_pairs_hook=None):
     """The JSON in a local file, gzipped or not, read through one handle so the sniffed bytes are the bytes parsed."""
     with contextlib.ExitStack() as stack:
         raw = stack.enter_context(source.open('rb'))
@@ -69,7 +69,7 @@ def read_json(source):
         raw.seek(0)
         stream = stack.enter_context(gzip.GzipFile(fileobj=raw)) if gz else raw
         text = stack.enter_context(io.TextIOWrapper(stream, encoding='utf-8'))
-        return json.load(text)
+        return json.load(text, object_pairs_hook=object_pairs_hook)
 
 
 def classes_of(path, data):
@@ -1001,6 +1001,12 @@ def build_parser():
     o.add_argument('--root', required=True)
     o.add_argument('--categories', help='JSON map: exact original literal to separate normalized category')
     o.add_argument('--include-private-deceased', action='store_true', help='local private review of explicitly deceased only')
+    occ = sub.add_parser('occupation-review', help='compare reviewed original-act professions to a private local dump')
+    occ.add_argument('dump')
+    occ.add_argument('--readings', required=True, help='explicit occupation readings JSON with exact event and citation IDs')
+    occ.add_argument('--private-local', action='store_true', required=True, help='acknowledge private-local handling; nothing applied')
+    occ.add_argument('--counts-only', action='store_true', help='omit document rows and review candidates')
+    occ.set_defaults(weak_tag=None)
     o.set_defaults(weak_tag=None)
     for command in ['pedigree-completeness', 'evidence-fan', 'estimated-years', 'missing-acts', 'naming-pattern']:
         a = sub.add_parser(command, help='offline deceased direct ancestor report')
@@ -1009,6 +1015,9 @@ def build_parser():
         a.add_argument('--max-generation', type=int, default=12)
         a.add_argument('--include-private-deceased', action='store_true')
         if command == 'evidence-fan':a.add_argument('--evidence', help='reviewed structured evidence manifest JSON')
+        if command == 'estimated-years':
+            a.add_argument('--review-birth-years', action='store_true',
+                           help='flag historical year-only births with a shared visible citation and compatible death age')
         a.set_defaults(weak_tag=None)
     b = sub.add_parser('estimated-batch', help='offline batch of estimated birth years for every deceased person without one')
     b.add_argument('dump')
@@ -1036,6 +1045,8 @@ def build_parser():
     v.add_argument('--exclude-id', action='append', default=[], help='local private exclusions; repeat as needed')
     v.add_argument('--max-search-age-days', type=int, default=7)
     v.set_defaults(weak_tag=None)
+    from gwt_link_diagnostic import arguments as link_arguments
+    link_arguments(sub.add_parser('link-diagnostic', help='offline aggregate diagnostic of reciprocal family connections'))
     return p
 
 
@@ -1075,6 +1086,10 @@ def run_digest(parser, args, weak):
 
 
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == 'link-diagnostic':
+        from gwt_link_diagnostic import main as link_main
+        return link_main(argv[1:])
     p = build_parser()
     args = p.parse_args(argv)
     weak = tuple(fold(w) for w in args.weak_tag) if args.weak_tag else WEAK_TAGS
@@ -1084,6 +1099,12 @@ def main(argv=None):
             run = import_module({'estimated-years': 'gwt_estimated_years', 'estimated-batch': 'gwt_estimated_batch', 'changes': 'gwt_changes', 'missing-acts': 'gwt_missing_acts', 'naming-pattern': 'gwt_naming'}.get(args.cmd, 'gwt_pedigree_reports')).run
             try:return run(args)
             except (OSError, ValueError) as exc:raise BadInput('invalid report input') from exc
+        if args.cmd == 'occupation-review':
+            from gwt_occupation_review import run
+            try:
+                return run(args)
+            except (OSError, ValueError, BadInput):
+                raise BadInput('invalid occupation-review input') from None
         if args.cmd == 'occupations':
             from importlib import import_module
             run = import_module('gwt_occupations').run

@@ -29,15 +29,16 @@ def couples(rows):
     groups = {}
     for r in rows:
         for side, gf_col, gm_col, parent_col in SIDES:
-            gf, _ = S.split_doubt(r[gf_col])
-            gm, _ = S.split_doubt(r[gm_col])
+            gf, gf_doubt = S.split_doubt(r[gf_col])
+            gm, gm_doubt = S.split_doubt(r[gm_col])
             if not gf and not gm:
                 continue
             g = groups.setdefault((fold(gf), fold(gm)), dict(grandfather=gf, grandmother=gm, grandchildren=[]))
             g['grandfather'] = g['grandfather'] or gf
             g['grandmother'] = g['grandmother'] or gm
             g['grandchildren'].append(dict(S.appear(r), side=side, parent=S.split_doubt(r[parent_col])[0],
-                                           grandfather_origin=r[gf_col + '_origin'], grandmother_origin=r[gm_col + '_origin']))
+                                           grandfather_origin=r[gf_col + '_origin'], grandmother_origin=r[gm_col + '_origin'],
+                                           grandfather_doubtful=gf_doubt, grandmother_doubtful=gm_doubt))
     return groups
 
 
@@ -101,7 +102,8 @@ def origin_line(item):
     def escape(value):
         return value.replace('\\', '\\\\').replace('\t', '\\t').replace('\r', '\\r').replace('\n', '\\n')
     evidence = dict(group_basis=item['group_basis'], origins_differ=item['origins_differ'], origins=item['origins'],
-                    appearances=[{k: c[k] for k in ('child', 'side', 'parent', 'grandfather_origin', 'grandmother_origin')}
+                    appearances=[{k: c[k] for k in ('child', 'side', 'parent', 'grandfather_origin', 'grandmother_origin',
+                                                            'grandfather_doubtful', 'grandmother_doubtful')}
                                  for c in item['grandchildren']])
     return '\t'.join((*map(escape, text_columns(item, heuristic=True)), json.dumps(evidence, ensure_ascii=True)))
 
@@ -115,6 +117,12 @@ def main(argv=None):
     mode.add_argument('--json', action='store_true')
     mode.add_argument('--with-origins', action='store_true', help='extended TSV with origin evidence in a JSON column')
     a = ap.parse_args(argv)
+    if a.span < 0:
+        print('gwt-grandparents: --span must be zero or greater', file=sys.stderr)
+        return 2
+    if a.min_parent_age < 0:
+        print('gwt-grandparents: --min-parent-age must be zero or greater', file=sys.stderr)
+        return 2
     try:
         rows = S.read_rows(a.rows)
     except (OSError, ValueError) as e:

@@ -5,11 +5,13 @@ Each folder is one tool with its own tests. A change touches one folder, its pag
 ## Run the tests
 
 ```sh
-python3 -m pip install requests pytest
+python3 -m pip install requests pytest pillow
 python3 .github/scripts/run_tests.py              # every package
 python3 .github/scripts/run_tests.py --only apply # one package (comma-separate several)
 (cd spanish-poller && node --test)
 ```
+
+Run the script from the repository root rather than running `pytest` across the whole checkout: packages can contain test files with the same module name (for example, `apply/tests/test_act.py` and `check/tests/test_act.py`). Pillow is a test dependency because Check exercises downloads with generated images.
 
 `run_tests.py` finds every top-level folder with Python tests (a `test_*.py` file or a `tests/` folder), runs `python -m pytest -q` inside it, then the folder's `ci-extra.sh` when there is one (`check/ci-extra.sh` runs the `gwt-check` self-test), and prints one `ok` or `FAIL` line per package. Run it with Python 3.11 or newer, as `pyproject.toml` requires: on an older Python the script stops with one line saying so, instead of letting tests fail in ways that look like bugs in the repo (some need `tomllib`, and `fromisoformat` reads offsets differently). A new tool needs no CI edit: give its folder tests and CI runs them. A folder that ships a tool (a `gwt-*` wrapper or a `pyproject.toml`) with no tests fails the run, unless `UNTESTED` in the script names it with the reason.
 
@@ -21,7 +23,7 @@ venv needs Python 3.11 or newer (zensical 0.1.x); use the same Python the CI use
 
 ```sh
 python3 -m venv ~/workspace/gwt-venvs/pytest
-~/workspace/gwt-venvs/pytest/bin/pip install 'pytest==9.2.0' 'requests==2.34.2'
+~/workspace/gwt-venvs/pytest/bin/pip install 'pytest==9.2.0' 'requests==2.34.2' pillow
 python3 -m venv ~/workspace/gwt-venvs/zensical
 ~/workspace/gwt-venvs/zensical/bin/pip install -r docs/requirements-docs.txt # zensical==0.1.4
 ```
@@ -85,3 +87,34 @@ The site is built with [Zensical](https://zensical.org/) from `docs/` and `zensi
 - A block by a site means stop. A page or recipe never advises changing network route, browser profile or user agent to get past a block, never solves a captcha by program, and never loops over a site in a browser to download. It says: stop, wait hours, resume one request at a time with the cache, and tell the person who decides.
 
 Security problems go through the [security policy](https://github.com/HALCONDEORO/gramps-web-toolkit/blob/main/SECURITY.md), never a public issue. The toolkit is licensed [GPL-3.0-or-later](https://github.com/HALCONDEORO/gramps-web-toolkit/blob/main/LICENSE).
+
+### Functional checks from the installed wheel
+
+The wheel job checks imports and help across entry points. Separately it reports
+fixture coverage of the actual `gwt-check` rule registry and executes five
+local functional cases from the wheel: the Check self-test, Ledger's treatment of
+partial catalogue coverage, and Mailcheck's duplicate-reference stop despite a
+changed subject, plus writing and rereading an invented Ledger in a temporary
+folder. An inventory maps each entry point to its packaging probe and lists only
+the functional modes exercised here; dispatcher aliases and read sources stay
+separate from console entry points. A rule without a corresponding planted fixture or a failed
+functional case fails this job. The self-test must exit zero and emit exactly
+one final successful summary with the exact fixture count and zero problems. The other help probes are not functional tests.
+The report records that live Gramps audits, real writes and emails do not run here.
+
+### Preserve critical guide prose
+
+`site-check.py` also checks the Toolkit guide sections listed in its
+`GUIDE_CRITICAL_FIELDS` contract when the guide appears in the configured nav.
+Each named heading anchor must still occur in its declared section. Entries
+need nonempty distinct titles and anchors and each required access label needs
+a value in article prose. A label that appears only in a table, template or collapsed
+section does not satisfy that check. Ordinary tables remain allowed. If a configured entry moves, is renamed or removed intentionally, update the
+anchor contract with the guide so reviewers can see the change. The check inspects structure, not CSS or font
+size; it does not replace a mobile viewport review when changing a layout.
+
+Run the independent local structural tests with Python 3.11 or later:
+
+```sh
+python3 .github/scripts/test_site_check_guide_fields.py
+```

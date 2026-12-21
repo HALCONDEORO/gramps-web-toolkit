@@ -282,6 +282,86 @@ Only existing citations whose source still exists support a row.
 1..25 and 1..50 (1800 belongs to1776..1800 and1751..1800;1801 starts both).
 They are not cohorts from inferred birth dates. Unknown remains null.
 
+### Review occupations read in original acts
+
+`gwt report occupation-review DUMP --readings READINGS.json --private-local [--counts-only]`
+compares explicit readings to a local dump or apply snapshot. It reads no images, sends no
+requests, and makes no changes. Keep both inputs and the output private. `--counts-only`
+omits document rows and candidates, and is not permission to publish even the totals.
+
+```json
+{
+  "schema_version": 1,
+  "readings": [
+    {"person": "I0001", "original_id": "example-50", "act_event": "E0010", "citation": "C0011",
+     "role": "subject", "locator": "Example volume, folio 50r, act 3", "evidence": "original",
+     "reading": "documented", "literal": "agriculteur", "observed_on": "1834-04-12"},
+    {"person": "I0002", "original_id": "example-50", "role": "other",
+     "locator": "Example volume, folio 50r, act 3", "evidence": "original", "reading": "uncertain"}
+  ]
+}
+```
+
+These identifiers are invented. Supply exact Gramps IDs, not names or handles. Assign `original_id`
+to the original act, not a viewer URL, screenshot, index result or item in Gramps: reuse the same
+ID for every reading/person tied to that original. The tool does not resolve aliases or establish
+that two IDs are actually two originals. The local `locator` identifies the physical act within
+its source. Set `role` to `subject`, `other`, or `unknown` after attribution in the document;
+only `subject` can yield a candidate. Keep separate rows for the occupations of distinct people
+mentioned in one document; a relative does not inherit the subject's occupation.
+
+The [two-reading review](transcription-review.md) can compare literals, but its output is not an
+attestation. `documented` requires the verbatim, legible occupation; `observed_on` is optional
+and is the exact day the act attests the person held the occupation, not a guessed start date.
+Other reading states are `no_occupation`, `uncertain`, `not_reviewed`, and `inaccessible`.
+They carry neither literal nor date. Evidence is `original` (the act itself was read), `image`
+(image link or file not confirmed read), `index`, `citation`, `transcription`, or `unknown`.
+Only an original can support a candidate. The exact act and citation IDs can both be omitted
+when the original is not yet tied to the tree; such a row cannot support a candidate.
+Omitted documents are **not** counted as checked or as having no occupation. Multiple occupations
+in one person/event/citation reading and occupations of parents, witnesses or other people
+mentioned in someone else's act remain for separate manual review.
+
+The report requires explicit Primary death, burial or cremation evidence for the subject.
+Ordinarily, the act must be their exact Primary event, with the exact existing citation and
+a resolvable source. Any Marriage event referenced by a union must use the explicit family
+route, even if the event also appears as Primary on a person: add `"family": "F0007"` (the exact family Gramps ID) to each separately
+reviewed spouse's row alongside `act_event`, `citation`, and `role: subject`. The marriage
+must have one `Family` reference from that union and no competing family reference. Both
+distinct partners must exist and point back to that same union exactly once, with no
+contradictory child or personal-event role. The citation must support that exact Marriage
+event, not just the family or the other spouse. A bad or ambiguous family link is held as
+`unresolved_marriage_family`; the command never falls back to a personal event when a
+family ID is supplied. A Primary Marriage event can use the personal route only when the
+local family index is readable and no union references that event. A parent, witness or
+child is not a spouse on the family route. The reader
+still supplies the occupation literal and date for the particular spouse from the original.
+Unresolved links are counted without emitting the corresponding input IDs. Existing own
+Primary `Occupation` events are compared with Unicode canonical composition and whitespace
+normalization, without translating or merging spellings. The same literal already tied to
+that citation is `already_cited`. Different citation IDs with the same source and identical
+nonempty page field (ignoring only outer spaces) are held as `review_citation_alias`. This
+applies even if one of them is already attached or the manifest declares two originals.
+A common book without a matching nonempty locator is not a duplicate; distinct pages or
+act numbers in the page field remain distinct. A match is a review cue, not proof of identity. One exact occupation on the same exact Gregorian day with
+another citation is `review_add_citation`; without such an occupation, the possible new
+record is `review_new_occupation`. Variants, multiple equal existing events, different or
+unknown dates on a matching event, another occupation on the same day or citation, and
+conflicting event metadata are held for review. A current exact civil date in the local
+act and a matching `observed_on` are needed to propose either change. Candidate groups
+combine exact same-person, day and literal evidence; overlaps across literals on the same
+day or the same literal on different days are held back. This does not prove the identity,
+profession or completeness of the original. `input_people` counts unique people supplied,
+`input_originals` unique declared original IDs, and `input_person_original_pairs` unique
+pairs. The image, index and citation of one original do not add to these denominators.
+`status_counts` counts pairs, once per pair, and `reading_rows` counts the input rows. None
+of these numbers is coverage of the entire tree or all available documents.
+
+The JSON is **not** a `gwt apply` plan. The authorized writer rereads the act and the current
+tree, reviews the precise person, date and citations, and can then use the existing
+[apply](apply.md) dry-run, private write and verification workflow. Nothing here authorizes
+or triggers an edit.
+
 ### Pedigree completeness
 
 `gwt report pedigree-completeness DUMP --root ID [--max-generation 12]`
@@ -313,15 +393,19 @@ command writes, merges, publishes or authorizes any tree change.
 
 ### Estimated years
 
-`gwt report estimated-years DUMP --root ID [--max-generation 12] [--include-private-deceased]`
+`gwt report estimated-years DUMP --root ID [--max-generation 12] [--include-private-deceased] [--review-birth-years]`
 
-Offline and read-only: it reads a dump and prints JSON, and writes nothing to the tree. For each direct ancestor it says, for the birth and for the death, which of four classes the date is in: `acta` (a dated Birth or Death event with a citation), `no-citation` (dated, no citation), `estimated` (derived by a named rule, with the year) and `no-date` (nothing to derive from). A chart can paint the four classes in four tones, so a derived year is never shown as if an act gave it.
+Offline and read-only: it reads a dump and prints JSON, and writes nothing to the tree. For each direct ancestor it says, for the birth and for the death, which of four classes the date is in: `acta` (a dated Birth or Death event with a citation that resolves to a visible citation and source), `no-citation` (dated, without one), `estimated` (derived by a named rule, with the year) and `no-date` (nothing to derive from). A chart can paint the four classes in four tones, so a derived year is never shown as if an act gave it.
+
+The `acta` label does not mean the original was read or verified. Estimates use only records, attributes and links visible in the chosen mode. A family supplies a marriage year only for a recorded partner who links back to it. A child supplies dates only when both the family and the child link to each other. A malformed privacy mark is ignored as evidence in both modes. A valid private parent link still blocks a competing public selection rather than making it look unique.
 
 Birth rules, first that applies wins: `baptism` (the baptism or christening year), `age-in-act` (the death or burial year minus the one whole-number age in an "Edad en acta" attribute; two numbers, zero or over 109 is ignored), `siblings` (the median birth or baptism year of the dated siblings), `marriage-25` (the earliest own marriage year minus 25), `child-25` (the earliest child birth or baptism year minus 25), `parents-30` (the mean of the parents' birth years plus 30), `padrino` (the earliest baptism where the person stands as godparent, Padrino or Madrina, minus 15; born before), `event-25` (the earliest own dated event minus 25). Death rules: `burial` (the burial or cremation year), `last-event` (the latest own dated event or marriage year, died after), `children-born` (the latest child birth or baptism year, died after), `padrino-alive` (the latest baptism as godparent, died after). Every rule is a guess: the year is a colour or a search hint, never a fact.
 
 Every birth rule answer must fit the bounds of the rest of the tree, or it is dropped and listed under `dropped` with the reason: a birth leaves at least 14 years before the earliest dated child (`after a child`), comes at most a year after the father's death or burial (`after the father's death`), never passes the person's own death or burial (`after own death or burial`), and stays within 110 years before the burial (`more than 110 before the burial`). When one rule is dropped the next one that fits is used; `estimated-batch` marks the same situations as conflicts (`after-father-death`, `after-child-birth`, `too-old-at-burial`) instead of dropping.
 
 Only deceased ancestors are listed: a person with a Death, Burial or Cremation event, or a birth year (dated or derived) up to 1900. Everyone else is in `excluded_possibly_living` by Gramps ID and gets no year. `gain` says, per rule, how many people it could colour alone (`alone`) and how many it colours first, in the order above, that no earlier rule did (`new_colours`), with the class counts; `by_generation` counts the estimated and the undatable people per generation. The `candidates` of each person list every rule that applies, so a reviewer can see when two rules disagree.
+
+With `--review-birth-years`, `birth_year_review` lists review cues for direct ancestors already in the report. It checks a recorded civil Gregorian birth year without month or day (1900 or earlier) against a full civil Gregorian death date and a whole-number age on the death event. Both events must each have the same single visible citation. A cue says the dates are compatible and the visible citation is shared. It does not say the birth year was calculated, the date is wrong, or anybody read the original. A separate visible citation, a recorded birth day, a visible conflict, or malformed civil dates or visible tag metadata do not produce the cue. Hidden tag content does not affect the cue. The optional list does not include citation IDs or change the main rows, totals or dates. It is for local review and cannot be combined with `--include-private-deceased`.
 
 ### Estimated birth batch
 
@@ -341,7 +425,7 @@ Offline and read-only: it reads two dumps of the same tree and prints JSON. It g
 
 `gwt report missing-acts DUMP --root ID [--max-generation 12] [--include-private-deceased]`
 
-Offline and read-only. For each deceased direct ancestor of the root it lists the acts still missing: the birth or baptism act and the death or burial act (an act counts when an event of that type carries a citation), and, for each couple, the marriage act. Rows come in three priorities: `link-unproven` (the birth act is missing and the person has a parent in the tree, so that parent link rests on no act), `dead-end` (the birth act is missing and no parent is known) and `other-act` (only a death act is missing). Each row has the generation, the slot, a `hint` with a year from the estimate rules and the first place found on the person's own events, and never a name. The root is not listed. Private people and people who could be living are left out; `--include-private-deceased` adds private people who are explicitly deceased, for local review only.
+Offline and read-only. For each deceased direct ancestor of the root it lists the acts still missing: the birth or baptism act and the death or burial act (an act counts when an event of that type carries a citation), and, for each couple, the marriage act. A marriage counts for the exact parent pair in a family with a reciprocal child link; a spouse's marriage to someone else does not fill that gap. If two visible families record the same pair with the child linked by birth, a citation in either can fill the inventory row. A citation fills a row only when it resolves to a citation and a source record that are visible at the chosen privacy setting; a dangling or hidden citation never closes a gap. A citation is not a read original: this does not verify the original or prove identity. Year and place hints come only from records visible at the chosen privacy setting, event attributes included, and changing only private records never changes the public report. The year hint only uses a marriage from a recorded partnership and a parent, child or sibling through reciprocal family links. This year-hint filter does not change the act inventory, its priorities or its counts. Rows come in three priorities: `link-unproven` (the birth act is missing and the person has a parent in the tree, so that parent link rests on no act), `dead-end` (the birth act is missing and no parent is known) and `other-act` (only a death act is missing). Each row has the generation, the slot, a `hint` with a year from the estimate rules and the first place found on the person's own events, and never a name. The root is not listed. Private people and people who could be living are left out; `--include-private-deceased` adds private people who are explicitly deceased, for local review only.
 
 ### Review correction v5
 
@@ -380,3 +464,39 @@ parent. Unknown/empty links remain tree links rather than verified parentage.
 `gwt report naming-pattern DUMP --root ID [--max-generation 12] [--include-private-deceased]`
 
 Checks the old naming custom against the tree: the first son takes the name of the father's father, the first daughter the father's mother, the second son the mother's father, the second daughter the mother's mother. It reads the couples of deceased direct ancestors whose children all have a dated birth or baptism, orders the children by that year, and for each of the four slots says `match` (a given name of the grandparent was given), `miss`, or `predicted` (the grandparent is not in the tree, so the child's given name is the one to look for). Only deceased children are read; a living child in a slot leaves the slot out. Couples where a child has no dated birth or baptism are counted in `couples_children_without_dates` and skipped. It is a hint for where to search, not evidence: a `miss` is a weak hint and proves nothing: the match compares whole given-name words after removing case and accents, so a spelling variant (Juan and Joan, Josefa and Josepha) or a diminutive counts as a `miss`. Offline and read-only; given names appear only for `predicted` slots.
+
+## Diagnóstico de conexiones familiares
+
+`gwt-report link-diagnostic INVENTADO.json --root I91001` lee un archivo local y devuelve solo recuentos privados. Una conexión recíproca requiere que las fichas de persona y familia coincidan en cada paso. Si solo hay una ruta con algún vínculo unilateral, la persona cuenta en `one_sided_only`; si hay una ruta recíproca alternativa, cuenta en `reciprocal`. La raíz se incluye una vez. `outside` cuenta las personas sin ruta registrada, no las personas sin parentesco real. Las inconsistencias cuentan asociaciones únicas por persona, familia y rol, no personas ni filas repetidas. La reciprocidad técnica no prueba filiación, no distingue parentesco biológico de adoptivo y no separa ramas de cónyuges. Mide la pertenencia a familias en el archivo aportado. Si falta una ficha de esa familia, se cuenta la referencia sin resolver y no se rompe una conexión recíproca entre otros miembros presentes. Un extracto parcial puede aparentar desconexiones o enlaces unilaterales que no existen en el árbol completo. El JSON, incluso comprimido, no admite claves repetidas; los errores del subcomando devuelven un mensaje fijo sin rutas ni valores de entrada. No se usan nombres, eventos ni citas como enlaces. No se repara, escribe ni aprueba borrar nada. Aunque no contiene nombres ni identificadores, el agregado sigue siendo privado. Basado en el diagnóstico de Sergio Fernández en la PR [GeiserX #298](https://github.com/GeiserX/gramps-web-toolkit/pull/298).
+
+### Margin-to-act references (private local review)
+
+`gwt-marginal-refs NOTES.json --private-local` counts explicit referrals in transcribed marginal notes, without including names or literals in its default output. Use `--show-references` only for a private local review. It does not scan a tree, interpret arbitrary historical prose, find originals, prepare requests or write files. A no-match result is not evidence that the record has no marginal notes.
+
+The local version-1 manifest contains `notes` and `reviews` lists. Each note has `origin` (document type, literal locator, evidence kind, transmission if known), `note_kind`, `literal`, `calendar` and `host_date` (optional date value, pass `null` when not available). The first adapter recognises a small, standalone Spanish pattern: e.g. `Nota marginal: véase partida de matrimonio, 1800, en Villa Azul` (invented). A request or a negative clause is not a referral, and a disavowal inside the place span (`en … no corresponde a …`, `… sin relación …`) is not a candidate. The heading must be explicit, and the target date comes only from that referral, never from `host_date`. Without a declared Gregorian calendar it keeps the literal precision but produces no comparable range; a non-leap Julian day is rejected.
+
+A reviewed match must give the exact `origin_locator`, `pointer_literal` and `act_kind` along with its separately checked target locator and dated evidence. Even an exact literal address is unverified until reviewed. The summary keeps three separate buckets: `no_repeat` only for a read original or an exact citation, `awaiting_reply` only for a request sent and still unanswered, and `needs_review` for the rest, including a recorded reply whose target is still unread; a request alone never hides a pending review. A review can identify a previously read original without claiming an existing citation; a citation or request is not a substitute for reading the original. A copy does not constitute an independent witness merely because it has a different locator. Keep the manifest and detailed output private. It supplies leads, not a second request plan.
+
+### Levy-to-birth references (private local review)
+
+`gwt-levy-refs NOTES.json --private-local` counts explicit citations of a birth or baptism record inside transcribed conscription (quintas) files, with the same redaction by default and `--show-references` for a private local review. The manifest holds `levy_records` (each with `origin`, `record_kind`, `literal`, `calendar` and `levy_date`) and `reviews`. The recognised pattern is small and explicit, e.g. `Según la partida de bautismo de la parroquia de Villa Azul, 1800` (invented); a bare birth fact, a narrative mention or a request line creates no target.
+
+The levy file's own date (`levy_date`) never dates the birth: `target.date` comes only from the citation's literal, a year-only citation spans the whole year and nothing is borrowed from the host file. Without a safe parish or book the target keeps its literal place and `locator_kind` stays `none`, never marked as requested or searched. The summary keeps `no_repeat`, `awaiting_reply` and `needs_review` separate, exactly as in the marginal adapter. It does not open books, send requests or write files, and it supplies leads, not located acts.
+
+### Burial-to-notarial references (private local review)
+
+`gwt-notarial-refs NOTES.json --private-local` counts explicit testament clauses in transcribed burial entries, with the same redaction by default and `--show-references` for a private local review. The manifest holds `burial_records` (each with `origin`, `record_kind`, `literal`, `calendar` and `burial_date`) and `reviews`. The recognised pattern is small and explicit, e.g. `Testó ante el escribano don Nombre Inventado, en Villa Azul` (invented); `no testó`, a bare `testó` and narrative mentions are not referrals. The whole clause, including any `don`/`doña` mention, is conserved as text for review; no locator is promoted from an honorific or capitalization, and locator fields are filled only by an explicit, dated review.
+
+Naming a notary is orientation, never an identified protocol: the target is a `notarial_protocol` with `locating: insufficient` until a separately supplied review with dated evidence locates it. The burial date never dates the protocol, and a will is not a birth record; a protocol that later leads to a missing act is another reference, not a conclusion of this adapter. The summary keeps `no_repeat`, `awaiting_reply` and `needs_review` separate. It does not open protocols, send requests or write files, and it supplies leads, not located acts.
+
+### Marriage-file references
+
+`gwt-file-refs NOTES.json --private-local` reads a local manifest (`schema_version: 1`, `file_records`, `reviews`). Each record holds `origin` (the reference-contract origin, with `document_type: marriage_file`), `record_kind` (`transcribed_file` or `unknown`), `literal`, `calendar` and `file_date` (literal or null). The recognised patterns are narrow: `Se acompaña copia certificada de la partida de bautismo de fecha 12/03/1800 en EXP-EJEMPLO f. 9; consta el asiento en VOL-EJEMPLO f. 7`, or `Consta la partida de bautismo en VOL-EJEMPLO f. 7` (invented). Only an explicit `de fecha` attached to the act is read as its date. Neither the file date nor a date inside a copy locator supplies the event date. Negated, uncertain and narrative lines are not resolved by this command.
+
+A shared pointer can produce two destinations, `material: certified_copy` and `register_entry`. The nested locator starts unverified even if a literal was given. Reviews must match `origin_locator`, `pointer_literal`, `act_kind`, `material` and `locator_literal` exactly and provide `locator_kind`, `locator`, `person_or_pair` and a dated `resolution` with basis references. A copy review never changes the book-entry row. `--show-references` reveals the private rows for local review; without it, the command returns counts only. Nothing reaches the tree or an external service.
+
+### Reconstructed-register comparisons
+
+`gwt-reconstructed-refs NOTES.json --private-local` works with a local `schema_version: 1` manifest of explicitly supplied `pairs`; it never discovers or opens records. Each pair has `origin` (a reference-contract origin with `evidence_kind: reconstruction`), `counterpart` (its own origin), `literal` (a transcribed pointer or null), `note` (private curatorial text or null), and `review` (null or `kind`, `reviewed_at`, `origin_basis_ref`, `counterpart_basis_ref`). A missing pointer is `reading: ambiguous`, not the reviewer's words passed off as a transcription.
+
+A dated `shared_transmission` review must support the same non-null documentary chain. `separate_original_chain` requires distinct known chains, two distinct documentary basis references and an `original_image` counterpart. If those conditions are not met, the result remains `undetermined`, even if the witness is from a different site or format. The reference validator applies those same provenance limits to the structured comparison, so relabelling a copied witness or shared chain cannot turn it into an independent one. Chain IDs are ASCII identifiers and compared without case. Both the adapter and reference validator keep the literal register locator without attributing an act type, place or date, and keep target resolution pending; this is evidence about provenance, not attribution of the act or proof of kinship. Counts distinguish pairs from reconstruction chains with an independently evidenced counterpart, not how many independent originals there are across all pairs. `--show-references` exposes the local private detail, including each witness's origin and dated basis. Errors and default counts disclose no literals.

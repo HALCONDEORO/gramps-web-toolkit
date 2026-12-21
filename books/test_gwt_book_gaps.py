@@ -1,4 +1,5 @@
 import os, sys, tempfile
+import pytest
 sys.path.insert(0, os.path.dirname(__file__))
 import gwt_book_gaps as G
 
@@ -44,6 +45,25 @@ def test_a_bad_year_names_its_line():
 
 def rep(**kw):
     return {(i['place'], i['kind']): i for i in G.report(G.read_sheet(sheet()), **kw)}
+
+def test_a_one_sided_bound_outside_the_books_is_a_backwards_range():
+    rows = [('B1', 'Exampleville', '1700', '1795', '300', 'baptisms')]
+    books = G.read_sheet(sheet(rows))
+    with pytest.raises(ValueError, match='backwards'):
+        G.report(books, lo=1901)
+    with pytest.raises(ValueError, match='backwards'):
+        G.report(books, hi=1600)
+
+
+def test_backwards_and_bad_bounds_exit_2_before_output(capsys):
+    rows = [('B1', 'Exampleville', '1700', '1795', '300', 'baptisms')]
+    books = sheet(rows)
+    for argv in (('--books', books, '--json', '--from', '1901'),
+                 ('--books', books, '--json', '--to', '1600'),
+                 ('--books', books, '--json', '--from', '1901', '--to', '1600')):
+        code, streams = run(capsys, *argv)
+        assert code == 2
+        assert not streams.out and 'gwt-book-gaps:' in streams.err
 
 
 def run(capsys, *argv):
@@ -173,3 +193,129 @@ def test_a_backwards_span_names_its_line():
         assert 'line 2' in str(exc) and 'after last_year' in str(exc)
     else:
         raise AssertionError('a backwards span is refused')
+
+
+@pytest.mark.parametrize(('english', 'spanish'), [
+    ('baptisms', 'Bautísmos'), ('burials', 'Entierros'), ('deaths', 'Defunciones'),
+    ('births', 'Nacimientos'), ('marriages', 'Matrimonios'),
+])
+def test_kind_aliases_match_and_merge_only_equivalent_registers(capsys, english, spanish):
+    import json
+    path = sheet([
+        ('B1', 'Villazul', '1700', '1700', '1', spanish, 'River Parish'),
+        ('B2', 'Villazul', '1701', '1701', '1', english, 'River Parish'),
+    ], HEADER.rstrip('\n') + '\tparish\n')
+    args = ('--books', path, '--place', 'villazul', '--parish', 'river parish',
+            '--from', '1700', '--to', '1701', '--json')
+    for query in (english, spanish.upper()):
+        code, result = run(capsys, *args, '--kind', query)
+        data = json.loads(result.out)[0]
+        assert code == 0 and data['status'] == 'covered'
+        assert data['covered'] == [[1700, 1701]] and data['books'] == ['B1', 'B2']
+        assert data['kind'] == spanish
+    assert [item['kind'] for item in G.report(G.read_sheet(path))] == [spanish]
+
+
+def test_close_or_unknown_register_kinds_stay_separate(capsys):
+    import json
+    path = sheet([
+        ('B1', 'Villazul', '1700', '1700', '1', 'Defunciones', 'River Parish'),
+        ('B2', 'Villazul', '1700', '1700', '1', 'Nacimientos', 'River Parish'),
+        ('B3', 'Villazul', '1700', '1700', '1', 'bautismos y defunciones', 'River Parish'),
+        ('B4', 'Villazul', '1700', '1700', '1', 'Tómas de razón', 'River Parish'),
+    ], HEADER.rstrip('\n') + '\tparish\n')
+    args = ('--books', path, '--place', 'Villazul', '--parish', 'River Parish',
+            '--from', '1700', '--to', '1700', '--json')
+    for query in ('burials', 'baptisms', 'bautismo', 'death', 'otro', '   '):
+        code, result = run(capsys, *args, '--kind', query)
+        data = json.loads(result.out)[0]
+        assert code == 1 and data['status'] == 'unknown' and data['covered'] == []
+    for query, book in [('TOMAS DE RAZON', 'B4'), ('bautismos y defunciones', 'B3')]:
+        code, result = run(capsys, *args, '--kind', query)
+        assert code == 0 and json.loads(result.out)[0]['books'] == [book]
+
+
+def test_require_match_distinguishes_unknown_gap_and_covered_at_town_scope(capsys):
+    import json
+    path = sheet([
+        ('B1', 'Villazul', '1700', '1701', '2', 'Bautismos'),
+        ('B2', 'Villazul', '1703', '1703', '1', 'baptisms'),
+        ('B3', 'Otro Lugar', '1700', '1703', '4', 'entierros'),
+    ])
+    args = ('--books', path, '--place', 'Villazul', '--kind', 'burials', '--from', '1700', '--to', '1703')
+    code, output = run(capsys, *args, '--json')
+    assert code == 0 and json.loads(output.out) == []
+    code, output = run(capsys, *args, '--json', '--require-match')
+    assert code == 1 and json.loads(output.out) == [
+        {'place': 'Villazul', 'kind': 'burials', 'status': 'unknown', 'books': [],
+         'covered': [], 'gaps': [], 'range': [1700, 1703]}]
+    code, output = run(capsys, *args, '--map', '--require-match')
+    assert code == 1 and 'coverage unknown (no matching books)' in output.out and '#' not in output.out
+    for last, expected, rc in [('1701', 'covered', 0), ('1703', 'gap', 1)]:
+        code, output = run(capsys, '--books', path, '--place', 'Villazul', '--kind', 'baptisms',
+                           '--from', '1700', '--to', last, '--json', '--require-match')
+        result, = json.loads(output.out)
+        assert (code, result['status']) == (rc, expected)
+        assert result['books'] == ['B1', 'B2']
+
+
+def test_require_match_refuses_missing_or_blank_scope(capsys):
+    args = ['--books', sheet(), '--require-match', '--place', 'Villazul', '--kind', 'burials',
+            '--from', '1700', '--to', '1703']
+    for field, replacement in [('--place', ' '), ('--kind', '\t'), ('--from', '1800')]:
+        for skip in (False, True):
+            bad = args.copy()
+            i = bad.index(field)
+            if skip:
+                del bad[i:i+2]
+            else:
+                bad[i+1] = replacement
+            with pytest.raises(SystemExit) as exc:
+                G.main(bad)
+            assert exc.value.code == 2
+            result = capsys.readouterr()
+            assert not result.out and '--require-match needs' in result.err
+
+
+@pytest.mark.parametrize('header, problem', [
+    ('', 'missing'),
+    ('\t \t\n', 'missing'),
+    ('source\tlocality\n', 'missing'),
+    ('book\tfirst_year\tlast_year\n', 'place'),
+    ('place\tfirst_year\tlast_year\n', 'book'),
+    ('book\tplace\tlast_year\n', 'first_year'),
+    ('book\tplace\tfirst_year\n', 'last_year'),
+    ('book\tplace\tfirst_year\tFirst Year\tlast_year\n', 'duplicate'),
+    ('book\tplace\tfirst_year\tlast_year\ttipo\tTipo\n', 'duplicate'),
+    ('book\tplace\tfirst_year\tlast_year\tkind\tKínd\n', 'duplicate'),
+])
+def test_strict_catalogue_rejects_invalid_header_without_coverage_json(capsys, header, problem):
+    path = sheet([], header=header)
+    code, result = run(capsys, '--books', path, '--place', 'Villazul', '--kind', 'baptisms',
+                       '--from', '1800', '--to', '1801', '--require-match', '--json')
+    assert code == 2 and not result.out
+    assert 'line 1' in result.err and problem in result.err
+
+
+@pytest.mark.parametrize('suffix', ['', '\ttipo', '\tkind', '\tparish', '\ttipo\tkind'])
+def test_strict_header_only_catalogue_still_reports_unknown(capsys, suffix):
+    import json
+    path = sheet([], header='book\tplace\tfirst_year\tlast_year' + suffix + '\n')
+    code, result = run(capsys, '--books', path, '--place', 'Villazul', '--kind', 'baptisms',
+                       '--from', '1800', '--to', '1801', '--require-match', '--json')
+    assert code == 1 and json.loads(result.out)[0]['status'] == 'unknown'
+    assert not result.err
+
+
+def test_legacy_no_match_catalogue_behaves_as_before(capsys):
+    code, result = run(capsys, '--books', sheet([], header='source\tlocality\n'), '--json')
+    assert code == 0 and result.out.strip() == '[]'
+
+
+def test_strict_catalogue_accepts_bom_and_tipo_precedence(capsys):
+    import json
+    header = '\ufeffbook\tplace\tfirst_year\tlast_year\ttipo\tkind\n'
+    path = sheet([('Z1', 'Villazul', '1800', '1801', 'Bautismos', 'indice')], header=header)
+    code, result = run(capsys, '--books', path, '--place', 'Villazul', '--kind', 'baptisms',
+                       '--from', '1800', '--to', '1801', '--require-match', '--json')
+    assert code == 0 and json.loads(result.out)[0]['books'] == ['Z1']

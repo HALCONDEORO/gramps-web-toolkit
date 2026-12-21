@@ -27,7 +27,10 @@ gwt-film arks   --film B --map bautismos-arkmap.tsv --range 684-899
 - `locate` prints the images to open, best first. Between two anchors it interpolates the offset
   image-minus-folio; the drift between the anchors widens the window. An image already anchored to another
   folio is never suggested — its folio is known, and known is not the target. With `--map`, each image gets
-  its reference from the arkmap on the same line.
+  its reference from the arkmap on the same line. If no candidate remains and one anchor records only the
+  facing folio of a possible two-page spread, `locate` prints a manual check on stderr and still exits 1.
+  The suggested ordinal is where to inspect the unrecorded side, not a match for the requested folio.
+  Record a second anchor only after reading the printed folio and side in the original full view.
 - `locate --one-per-folio` is for a book where each image shows one folio (say image = 1105 + folio). It
   prints one image, not a window, and only when every anchor gives the same offset image-minus-folio. One
   anchor that disagrees means the book drifts or has spreads: it exits 1 and says to use plain `locate`.
@@ -107,7 +110,10 @@ open image 97
 open image 99
 ```
 
-Open image 98, read its printed folio, add it, and the next `locate` brackets tighter.
+If image 98 actually shows f.99 r, add that observation, not f.100 r. Then `locate` can suggest image 99
+instead. The film image number is the viewer's ordinal; the folio and its side come from the page.
+If a possible two-page spread is already partly anchored, inspect the unrecorded side before deciding
+whether the requested folio is there. A hint alone never counts as a reading.
 
 ## gwt-owc: read a catalogue reference without mangling it
 
@@ -145,9 +151,20 @@ gwt-viewmap lee --lecturas lecturas.tsv --libro LIBRO-INVENTADO --seccion bautis
 
 It takes the year of the first date the text writes in words ("mil setecientos noventa y ocho", "mil setecientos diez y siete", "mil setecientos veintitres", "mil setecientos y cinco"). A number in digits ("1799") is read only when the text writes no year in words, and is saved doubtful (`?`) because a folio or entry number such as 1655 looks like a year. A tens word that is only a clipped OCR reading ("Novta" for noventa) saves the row with a trailing `?`, so it is never an anchor. A transcript with no readable year adds nothing and is named on stderr; a view already in the sheet is not added twice; a file not named by its view number is refused. `--apellido` (repeatable) also lists the views that mention that surname, ignoring case and accents. It never opens the network. Exit 0 when at least one reading was added or nothing was unreadable, 1 when some transcript could not be read and none was added, 2 on a folder or sheet it cannot read.
 
+### Find likely title pages in a mixed volume
+
+`portadillas` looks at the first nonblank line of each numbered TXT transcript already saved for one volume. It recognises a small list of exact Spanish and French headings, such as `Libro de matrimonios`, `Registre des décès` and `Registre des sépultures`. A mention in the body or a mixed heading such as `Baptêmes, mariages et sépultures` does not identify one section. Case, accents and spacing do not affect the match; the output keeps the original heading line.
+
+```bash
+gwt-viewmap portadillas --libro DEMO-MIXTO --transcripts /tmp/saved-views --json
+gwt-viewmap portadillas --libro DEMO-MIXTO --transcripts /tmp/saved-views --seccion defunciones
+```
+
+Each `pista-portadilla` gives the volume, view number, section type and literal heading. Deaths and burials are separate labels here. This is a short list of views to check, not a verified section, range, year, act or search result. Open the original view to confirm the section and use the existing Atlas to record a verified range. Add a Viewmap anchor only after reading a dated entry in a section that Viewmap already supports. The command writes no file, adds no anchor and opens no viewer. Exit `0` means at least one candidate, `1` means none in these saved transcripts (not that the volume has no such section), and `2` means unreadable input, a zero view number or ambiguous duplicate view filenames. Unnumbered files and symlinks are ignored.
+
 ## gwt-atlas: which images of a film cover a year
 
-Lanes that page a film keep rediscovering which image range holds which years. The shared atlas TSV records each contiguous stretch once, as the lanes verify it: `film`, `item`, `imagen_desde`, `imagen_hasta`, `anio_desde`, `anio_hasta`, `nota` (a header line; both bounds included).
+Lanes that page a film keep rediscovering which image range holds which years. The shared atlas TSV records each contiguous stretch once, as the lanes verify it: `film`, `item`, `imagen_desde`, `imagen_hasta`, `anio_desde`, `anio_hasta`, `nota` (a header line; both bounds included). For `--film`, both image and year intervals must be positive integers and in ascending order (the bounds may be equal). An invalid row anywhere in the file exits 2 before filtering, with its physical line and no partial results. This is distinct from exit 1, where a valid atlas has no matching stretch.
 
 ```bash
 gwt-atlas ATLAS.tsv --film 4E131/1 [--anio 1703] [--json]
@@ -178,3 +195,39 @@ Keep one short note per item in the private research workspace. Use it to pass o
 | Do not repeat or infer | Do not rerun the same index search or reopen views 8 and 11 just to check the label. The observations do not exclude marriages elsewhere in the item or show that the requested act is missing. |
 
 For each observation, record the numbering system (item view, roll frame, or canvas), number, kind of record seen, scope (one entry, sample, or full view), and a reference to the local evidence. Keep the link to the item explicit. An unlinked observation or mixed or uncertain content cannot settle a disagreement. Even a confirmed full view is not a full item, and a folio is not a view number. Keep real research notes, references and images out of the repository.
+
+## Review a clearer capture of the same original
+
+`gwt-film capture-complement JSON` takes observations of already located images. For example, one scan may show the full date but obscure the parents' names, while a separate capture of the same physical leaf may show both. The tool proposes the latter for rereading. It does not fetch or inspect images, identify an act, accept a reading, or count another independent record.
+
+```json
+{
+  "schema_version":1,
+  "target":{"unit":"UNIT-DEMO","folio":42,"side":"v","entry":"ENTRY-DEMO"},
+  "needed":["date","parents"],
+  "baseline":{"unit":"UNIT-DEMO","folio":42,"side":"v","entry":"ENTRY-DEMO","capture":"CAP-A",
+              "kind":"same-leaf-facsimile","same_original_verified":true,"readable":["date"],
+              "sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+  "alternatives":[{"unit":"UNIT-DEMO","folio":42,"side":"v","entry":"ENTRY-DEMO","capture":"CAP-B",
+                   "kind":"same-leaf-facsimile","same_original_verified":true,"readable":["date","parents"],
+                   "sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}]
+}
+```
+
+Only attest the same original when the archivist or reader has checked the physical unit, folio, side and act; matching names or numbers alone do not establish it. Use distinct keys for distinct captures; a resize or crop is not a new capture. The digest can come from `images-check`. Identical bytes are not an alternative; conflicting readability claims for identical bytes are left out. Derivative copies and reconstructions never qualify as facsimiles of this leaf. Fields are `date`, `parents`, `spouse`, `place`, `margin`, `signature` and `body`. Only list regions verified as readable, not text thought likely.
+
+This example gives `review-alternative-capture` with `CAP-B` and `parents` to reread. If nothing is missing, provenance fails, or no checked alternative helps, the tool abstains. Only opaque capture IDs and field names are returned; no transcript, path, digest or URL. Valid input returns JSON and exits 0; malformed input exits 2 with no JSON.
+
+## AD37 Touraine: identify one public IIIF view
+
+In the official viewer, select **Partager le média**, then **Copier le lien IIIF**. Pass that manifest URL to `gwt-fetch ad37-iiif URL --vista 1`. The command asks for one public Presentation 3 manifest, validates that the painting and Image Service 3 identify the selected canvas, and prints the viewer link and advertised dimensions. The ordinal is one-based, not a manuscript folio. Keep the archive's notice and call number with your citation.
+
+This is metadata only: no JPEG, crop, login, redirect, retry or fallback. An advertised painting is not a grant to download or republish it. Use the ordinary viewer if the archive offers the download control for that view. A refusal is not proof of an absent record. The public test case was 6NUM6/261/313, Tours Saint-Hilaire, 1724, view 1, with an 18-view manifest. It does not authorize other views or collections.
+
+## gwt-ad41: a single public IIIF view from Loir-et-Cher
+
+Pass the exact `https://www.archives41.fr/ark:/57457/.../manifest` link from the archive's ordinary viewer. `gwt-ad41 manifest URL` reports the number of canvases; `gwt-ad41 view URL --vista 92` gives the archive, call number, one-based view and the official permalink, without requesting the image. A view number is not a printed folio. The installed dispatcher also accepts `gwt ad41`.
+
+`gwt-ad41 image URL --vista 92 --salida muestra.jpg` writes one bounded JPEG to a new private local file. With `--recorte X,Y,ANCHO,ALTO` it saves that region at native size, up to four million pixels. Coordinates use the image service's dimensions shown by `view`, not the canvas layout. The file result contains the original permalink and the SHA-256 of the saved bytes. Saving images requires the existing `crop` extra (Pillow) to decode the JPEG before writing; the metadata commands need no decoder. The reader does not read an act, transcribe a name, prove kinship or contact Gramps.
+
+Only the observed AD41 Presentation 2 and same-site Image 2 routes are supported. The manifest and view must positively allow access, and its original-download announcement must identify the same image. Nothing follows redirects, authenticates, requests an alternative image path or retries a refusal. Each command requests at most one manifest and one image. Processes share the existing local request gate for this host (conservative Toolkit caps, not an archive guarantee); 429, server `Retry-After` and recognized challenge pages (including Anubis) are handled by the gate and a restricted or blocked view is never counted as absent. This is local access only: it does not establish rights to republish an image. Confirm the archive's conditions before sharing one. Another archive needs its own verified public example and access rules before adding it.

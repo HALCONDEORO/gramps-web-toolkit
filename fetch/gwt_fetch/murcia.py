@@ -8,13 +8,14 @@ first names with the page where every letter starts. Three commands:
   murcia sheet ID --pages 55-114 --out S.jpg   one contact sheet of the top of each page, page number in red
   murcia letter TABLE.csv BOOK LETTER          where a letter starts in a book, from a table you keep
 
-`ID` is the seven to ten digit number of the book (`1417464` or `0001417464`).
+`ID` is the four to ten ASCII digit number of the book (`1417464` or `0001417464`).
 """
 from __future__ import annotations
 
 import csv
 import hashlib
 import io
+import math
 import re
 import sys
 import time
@@ -29,10 +30,10 @@ MAX_PAGES = 200
 
 
 def book_id(text: str) -> str:
-    """The id the portal wants: digits only, left-padded with zeros to ten."""
+    """The id the portal wants: ASCII digits only, left-padded with zeros to ten."""
     digits = text.strip()
-    if not re.fullmatch(r"\d{4,10}", digits):
-        raise SystemExit(f"gwt-fetch: {text!r} is not a book id (4 to 10 digits, e.g. 0001417464)")
+    if not re.fullmatch(r"[0-9]{4,10}", digits):
+        raise SystemExit(f"gwt-fetch: {text!r} is not a book id (4 to 10 ASCII digits, e.g. 0001417464)")
     return digits.zfill(10)
 
 
@@ -43,7 +44,7 @@ def page_url(book: str, page: int) -> str:
 def pages_of(spec: str | None) -> list[int]:
     if not spec:
         raise SystemExit("gwt-fetch: --pages is required (for example 55-60 or 70,71)")
-    out: list[int] = []
+    out: dict[int, None] = {}
     for part in spec.split(","):
         m = re.fullmatch(r"(\d+)(?:-(\d+))?", part.strip())
         if not m:
@@ -51,11 +52,13 @@ def pages_of(spec: str | None) -> list[int]:
         a, b = int(m.group(1)), int(m.group(2) or m.group(1))
         if a < 1 or b < a:
             raise SystemExit(f"gwt-fetch: bad --pages {spec!r}")
-        out.extend(range(a, b + 1))
-    out = list(dict.fromkeys(out))
-    if len(out) > MAX_PAGES:
-        raise SystemExit(f"gwt-fetch: {len(out)} pages asked, the most one run takes is {MAX_PAGES}")
-    return out
+        if b - a + 1 > MAX_PAGES:
+            raise SystemExit(f"gwt-fetch: the most one run takes is {MAX_PAGES} pages")
+        for n in range(a, b + 1):
+            out[n] = None
+            if len(out) > MAX_PAGES:
+                raise SystemExit(f"gwt-fetch: the most one run takes is {MAX_PAGES} pages")
+    return list(out)
 
 
 def _image(client, url: str):
@@ -108,8 +111,9 @@ def run_pages(args, client) -> int:
     if getattr(args, "page_retries", 2) < 0:
         print("gwt-fetch: --page-retries must be 0 or more", file=sys.stderr)
         return 2
-    if getattr(args, "retry_wait", 10.0) < 0:  # time.sleep of a negative wait raises instead of waiting
-        print("gwt-fetch: --retry-wait must be 0 or more", file=sys.stderr)
+    wait = getattr(args, "retry_wait", 10.0)
+    if not math.isfinite(wait) or wait < 0:
+        print("gwt-fetch: --retry-wait must be finite and 0 or more", file=sys.stderr)
         return 2
     book = book_id(args.id)
     pages = pages_of(args.pages)
@@ -119,7 +123,6 @@ def run_pages(args, client) -> int:
         return 0
     store = Store(args.out)
     prev = {"md5": None}  # the last page this run saved: a byte-identical next page is a gap, not a scan
-    wait = getattr(args, "retry_wait", 10.0)
     rounds = 1 + getattr(args, "page_retries", 2)
     pending = list(pages)
     for round_no in range(rounds):
