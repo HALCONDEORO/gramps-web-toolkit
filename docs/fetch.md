@@ -50,6 +50,24 @@ For an agent that needs a next step, add `--orientation --municipality INE` to o
 
 Keep downloads out of the repo. Point `--out` at your research folder or `/tmp`.
 
+## `archive-route`: choose the documented reader without network access
+
+Run `gwt-fetch archive-route URL` with the exact link supplied by the archive. For an AD41 manifest, it points to `gwt ad41 view`; that reader still checks the exact manifest and view separately. For an AD37 manifest, it points to `gwt-fetch ad37-iiif` for metadata only. For the Murcia book viewer, it points to `gwt-fetch murcia cite` for a manual citation. These are route suggestions, not proof that an image is available or permitted. The command neither opens the link nor runs the suggested reader.
+
+Genae is `indice` for supported public index links. Proyecto Carmesí, Loire-Atlantique (AD44), and Maine-et-Loire (AD49) are `catalogo` for their known catalogue links. These results have no command to run: consult the linked catalogue normally. An index excerpt is a lead, never the original record. A catalogue listing does not certify complete coverage or the ability to view or download a page. No index or archive account is accessed.
+
+Other public catalogue routes include descriptions in PARES, the public service pages of the diocesan archives of Orihuela and Mallorca, the online catalogues of Chile's Archivo Nacional, and selected finding aids for Meuse (AD55) and Landes (AD40). The selector does not open accounts, request a certificate or an image, or confirm that a collection covers a given parish. Keep the archive, collection and call number from the official notice; check its access and reuse terms separately.
+
+Known municipal links can also be classified as a `ficha`, a `buscador_manual`, `metadatos_repositorio` (Cartagena OAI-PMH identification and formats), a `catalogo`, or a `referencia_pdf`. Alicante's provincial PDF references are not IIIF, and some files are hundreds of megabytes. The selector does not check their size, open the PDF, identify manuscript pages, send a search, or harvest OAI-PMH records. A PDF link does not establish that an original has been viewed; even an official label such as “Transcripción” can describe a facsimile, as in Cartagena's 1621 tax register. Elche's public catalogue is recognized; its linked files are not evaluated. No new command or fallback is offered for these reference types.
+
+An unsupported link returns `modo: sin_ruta` (exit 3). It does not invoke `iiif`, guess another URL, or recommend an alternate route through a restriction. It does not say there is no record. Use the archive's ordinary viewer or contact process where allowed. A malformed URL exits 2. No URL, image or credentials are written to disk.
+
+## `archive-meta`: one public Gallica or Memòria Digital de Catalunya manifest
+
+Pass the exact public manifest link to `gwt-fetch archive-meta URL --vista 1`. The selector recognizes the documented Gallica API on `openapi.bnf.fr` (Presentation 3) and the CSUC service on `mdc.csuc.cat` (Presentation 2). The command requests at most one manifest and reports the number of canvases and the selected canvas's advertised size. The ordinal is its position in the manifest, not a printed folio. References to an image service or to the observed CONTENTdm identifier are not followed. A refusal, challenge or redirect stops access. No download, image URL, credentials, automatic alternate route or permission to reuse an image.
+
+See the [official Gallica IIIF documentation](https://api.bnf.fr/fr/api-iiif-de-recuperation-des-images-de-gallica) and the [CSUC digital collections](https://www.csuc.cat/ca/serveis/mdc). A matching link does not guarantee that every document or format is available.
+
 ## `iiif`: any IIIF manifest, or a viewer URL it knows
 
 Use `gwt-fetch iiif URL --pages 2-5 --list --locators` to print a JSON array of the selected manifest canvases. Each item has `index` (one-based), `label`, `canvas_id` and `permalink`. A canvas ID without an explicit scheme or path (`canvas-a`, `libro.7`) is kept as written. An ID with URL or path syntax, or an HTTP(S) `ligeoPermalink`, is kept only when it is absolute HTTP(S) without credentials. URLs and values with credentials, an unsupported scheme or controls are emptied, not followed or repaired. This check is not general secret detection and a URL may still carry access parameters. Confirm links before sharing them; some AD41 manifests supply `ligeoPermalink`. The command does not construct or open permalinks, download images or create an output folder. It does not change the usual `--list` TSV. It requires a Presentation manifest or supported viewer, not `--image-base`.
@@ -80,11 +98,7 @@ Some viewers serve a IIIF Image API (`.../info.json`) and no Presentation manife
 gwt-fetch iiif --image-base 'https://archives.example.fr/iiif/ark:/00000/abc/f{page}/info.json' --pages 10-12 --out /tmp/reg
 ```
 
-Where the archive pads its page numbers (`f_0007`), write `{page:04}` (or `{page:04d}`), or give `--pad 4` with a plain `{page}`; an explicit width in the URL wins over `--pad`. The effective padding must be between 0 and 32 digits; out-of-range widths fail before any request or output. Do not fix the zeros in the URL (`f00{page}`): that only works up to page 99. `--pages` without `{page}` in the URL, a range that selects nothing, and `--labels` stop with a message. A padded recipe checked in the field (Archives départementales de Loir-et-Cher):
-
-```
-gwt-fetch --delay 4 --stop-on-refusal iiif --image-base 'https://www.archives41.fr/iiif/FRAD041_REGPAROI/MONTOIRE_SUR_LE_LOIR/FRAD041_4_E_149_012//FRAD041_4_E_149_012_{page:04}.jpg/info.json' --pages 81 --out DIR
-```
+Where the archive pads its page numbers (`f_0007`), write `{page:04}` (or `{page:04d}`), or give `--pad 4` with a plain `{page}`; an explicit width in the URL wins over `--pad`. The effective padding must be between 0 and 32 digits; out-of-range widths fail before any request or output. Do not fix the zeros in the URL (`f00{page}`): that only works up to page 99. `--pages` without `{page}` in the URL, a range that selects nothing, and `--labels` stop with a message.
 
 Each file is `NNNN_<last path part>.jpg` (`0010_f10.jpg`), and its row has the `info.json` URL as `manifest_url`. A page whose `info.json` fails is reported and the rest still download. Passing an `info.json` as the plain URL stops with a message that points here.
 
@@ -110,9 +124,8 @@ These archives serve plain manifests that `gwt-fetch iiif` reads as they are; bu
 | Bayerische Staatsbibliothek (digitale-sammlungen) | `https://api.digitale-sammlungen.de/iiif/presentation/v2/{bsb_id}/manifest` |
 | National Diet Library (Japan) | `https://dl.ndl.go.jp/api/iiif/{pid}/manifest.json` |
 | Internet Archive | `https://iiif.archive.org/iiif/{identifier}/manifest.json` |
-| Archives départementales de Loir-et-Cher (AD41, France) | `https://www.archives41.fr/ark:/57457/{ark}/manifest` |
 
-AD41's viewer sits behind an anti-bot page but its manifest answers directly. `--list` gives the canvas table of a register and `--region` cuts a column out of each view, so a separate AD41 tool is not needed; its E dépôt images also work through `--image-base` (recipe above). For AD41, use `--stop-on-refusal` before `iiif`: a 403 or 429 stops the whole batch without trying another URL or page. Files already verified and their manifest rows remain.
+For Loir-et-Cher (AD41), use [the dedicated single-view reader](film.md#gwt-ad41-a-single-public-iiif-view-from-loir-et-cher). It checks that the archive permits this manifest and this exact view, and verifies the JPEG before writing it. The existence of a manifest or an Image API endpoint is not a substitute for those checks. If the reader reports a refusal, a challenge or a pause, stop. Do not switch to `iiif` or `--image-base` to obtain that view.
 
 Antenati traps from real downloads (two Italian birth registers of the 1850s and 1860s):
 
@@ -144,6 +157,10 @@ gwt-fetch touraine pages ARK --pages 40-44 --out /tmp/reg
 ## `murcia`: demographic registers of Murcia city archive
 
 `archivo.murcia.es` serves the page images of the Registros demográficos de Murcia (1841 to about 1880) without a session, at `https://archivo.murcia.es/fondos/pdf.raw?query=id:"00<id>"&page=<n>&jpeg=true`. Each book has an index of first names, and the letter you want sits in a different place in each book. Opening every page to find it is slow; a contact sheet is not. `pages` and `sheet` take a book ID of four to ten ASCII digits (`0`–`9`) and pad it to ten digits.
+
+For a documented location rather than an image, use `gwt-fetch murcia cite --visor URL --cota "RD 123" --pagina 1 --total 100`. Copy the book link and call number from the official catalogue, and the page and total from the viewer. The JSON keeps the book link and viewer page separate: it does not claim the URL points to that page or that the ordinal is a manuscript folio. The entered values have not been independently verified. `cite` does not use the network, read the document, download a PDF or JPEG, or make an unsuccessful consultation look like a missing record.
+
+The public consultation example was manuscript RD 988 (marriages, 1841), page 1 of 292. This confirms the viewer can be used for a citation, not that automated image download or reuse is allowed for any collection.
 
 - `murcia pages ID --pages 55-60` downloads those pages, one `manifest.tsv` row each, and skips pages already saved. A page that answers with something other than an image (a login or error page) is a failure and is not saved. The archive also fails without an error status: its "504" notice comes as an image of exactly 31251 bytes, an empty body, or a byte-identical copy of the previous page (its way of marking a permanent gap); all three count as failures and get the retry rounds. The archive answers 504 at random, so after the first pass the failed pages get `--page-retries` extra rounds (default 2), waiting `--retry-wait` seconds (finite and nonnegative, default 10) before each one; a page that still fails after the last round is listed and the run exits 1. Both `pages` and `sheet` accept at most 200 distinct pages per run. Overlapping ranges count each page once, in first-requested order. An oversized selection is refused before any request or output file is opened.
 - `murcia sheet ID --pages 55-114 --out sheet.jpg` writes one JPEG: the top fifth of every page, scaled to 300 pixels wide, six tiles a row, the page number in red. The letter headers and the point where the index turns into acts are readable on it. Open only the pages of your letter afterwards, two side by side. It needs Pillow. It downloads one page at a time; `--threads` up to 8 is faster and less polite.
