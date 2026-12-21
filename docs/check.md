@@ -58,6 +58,22 @@ Objects read again this way that come back unchanged do not count as moved, so t
 
 It trusts the stamps for everything else. A change that reaches the database without moving its object's stamp, outside the two cases above, stays invisible to it. Keep a periodic full read (`gwt-check check` with no `--from`) as the safety net, and start the chain again from its `--save-dump`.
 
+### Optional biological Sosa comparison
+
+`gwt-check check DUMP --root ID --birth-conservative [--since OLD]` is an
+explicit alternative to the historical first-parent-family policy. It requires
+complete saved JSON cuts and an exact unique root. A correctly linked Birth
+parent remains eligible even if an adoptive or unknown family appears first.
+A parent without the corresponding reciprocal link is not assigned a number.
+With two different Birth candidates on one side, the other side can still be
+followed. The report names the policy and includes the blocked Sosa numbers.
+On a comparison, any number below a blocked side in either cut is not reported
+lost, changed or newly assigned solely because it could not be compared. Counts
+are assigned numbers and distinct people, not a claim that a relationship is
+proved. The text report flags a partial comparison, even when no new finding
+is detected; the existing exit code still counts actionable new findings. Without
+the option, no policy or output changes.
+
 ## Options of `check`
 
 | Option | What it does |
@@ -573,6 +589,47 @@ share, edit or delete anything. With no manifest, no existing reviews are assume
 Save and reconcile the manifest separately from tree data, and inspect the original references
 before any separately authorized action.
 
+### Audit separate branches with reviewed bridges
+
+`gwt check component-review DUMP --root I1 --bridge-audit` lists every component,
+including singletons, without turning shared references or names into evidence.
+Thus a whole-tree inventory does not mean that all genealogical documents were
+reviewed. The number reached by explicit reciprocal `Birth` links includes the
+root and counts people, not repeated pedigree positions. Structural reachability
+and that narrower ancestry count are distinct. Neither proves the documentary
+quality of a link. The historical figure follows every explicit reciprocal
+`Birth` link, even competing ones. A separate conservative count and the queue
+stop only on a side with distinct competing `Birth` parents; one clear side is
+still traversable if the other competes. An `Adopted` or `Unknown` family does
+not itself disqualify a separate reciprocal `Birth` link. Repeated references to
+the same parent do not multiply people. Competing sides are listed for review,
+not treated as loss or fixed automatically. This counts people rather than pairs
+of people and pedigree numbers. Unilateral links are not Birth routes.
+Families with no link to any resolved person are separately listed as anomalies,
+not invented person components; a family with a resolved unilateral link is
+still represented and its unilateral reference is counted separately.
+
+`--bridges REVIEWS.json` adds an optional private reviewer manifest, never a file
+for public output. Use format `gwt-bridge-reviews/1`, the matching `tree_sha256`
+and `root` from the report, and a `reviews` list. Each row has a unique `id`, an
+`outside_person` and `inside_person` as unique Gramps IDs in the named components,
+`finding` (`literal_relationship` or `bridge_to_verify`), a unique existing
+`citation` ID, a `reviewer` label, `next_document` (specific local reference or
+null), and `access` (`available`, `blocked`, `unknown`, `not_needed`). A literal
+relationship is a reviewed assertion about the document, not a structural link.
+An identified candidate bridge needs an actual next reference. Only `available`
+review items without a hold on either endpoint component enter the queue, with
+root-ancestry cases first. Held components keep their `review_hold` flag and their
+review items are listed separately as `manual_hold_reviews`, even if the document
+is available; availability does not clear a hold. A listed item still
+requires the ordinary admission and deduplication checks; it is not an assignment.
+
+Without a reviewed item a separate component remains `no_reviewed_proof`, never
+"unrelated". All rows and reviewer states stay local/private. The CLI verifies the
+references against the dump, not the reviewer or document contents, and never
+writes to the tree, suggests a merge or changes an established branch. The
+normal `component-review` output is unchanged unless `--bridge-audit` is given.
+
 ## Same-act person candidates
 
 `same-act-person` reports distinct people whose compatible primary names are
@@ -656,3 +713,19 @@ Una sola salida JSON local, con la misma ficha para cada ID seleccionado. Cada p
 La raíz es explícita y el parentesco (`directo`, `colateral`, `descendiente`, `raiz` o `indeterminado`) describe vínculos de nacimiento registrados, recíprocos y visibles, no prueba filiación. Los vínculos privados, contradictorios o marcados como hipótesis no deciden el resultado. Una raíz posiblemente viva puede situar la consulta sin mostrar su perfil. Para decidir si puede mostrar una ficha, una fecha vital oculta o ilegible no acredita antigüedad o defunción, y un evento compartido con otros registros no acredita la antigüedad, aunque sí puede vetar la ficha si revela una fecha reciente o una contradicción. Los perfiles privados, posiblemente vivos o no localizados aparecen indistintamente como `no_disponible`; los nombres y apellidos con marca propia privada o ilegible se omiten incluso si el perfil se puede mostrar. No se imprimen notas, imágenes ni páginas que sean texto libre en vez de un localizador. Una búsqueda sin vínculo verificable no descarta el parentesco. Usa solo un volcado local autorizado y limitado al árbol pertinente: la salida sigue siendo privada aunque se hayan filtrado datos y no está autorizada para publicarse o compartirse por sí sola.
 
 Admite de una a 100 opciones `--persona`; conserva el orden y no repite IDs. Sin red, sin modificar archivos ni el árbol. Exit 0 si entrega alguna ficha, 1 si ninguna está disponible, 2 si la selección, la raíz, el volcado o el manifiesto no son válidos (sin JSON parcial).
+
+## Apellidos de ascendientes directos
+
+`gwt-check apellidos-directos VOLCADO.json.gz --raiz I0001` genera un informe JSON local, de solo lectura. Requiere un corte JSON completo y una raíz exacta. Usa la Sosa Birth recíproca y única por lado: una adopción no ocupa lugar y, si compiten dos Birth en un lado, solo se retiene ese lado. El informe distingue posiciones Sosa (incluye raíz), personas con raíz y ascendientes sin raíz. Cada persona aparece una sola vez, con todas sus posiciones; los recuentos por generación y por rama no son aditivos si la persona participa en más de un grupo. Las ramas 4–7 son las de los abuelos; 2 y 3 identifican únicamente las posiciones de los padres. Un recorrido truncado no se presenta como completo.
+
+Revisa solo los apellidos del nombre principal: vacío, marcador sin letras aprovechables (`N`, `[inconnu]`, `N. N.`, `***`), o apellido escrito con una duda explícita (`[?]`). No interpreta notas sobre otras personas, nombres alternativos ni árboles ajenos. Una ficha o un nombre que no pueden inspeccionarse por privacidad o identidad única se cuentan como omitidos, no como vacíos.
+
+Cada caso propone una pieza de lectura: una cita ya asociada que vale la pena cotejar, un acto de ficha por buscar, o un tipo de acto sin localizador. Considera actos propios, matrimonio propio y actos de un hijo de la línea Birth confirmada por el recorrido; no inventa actas, no lee portales ni prueba apellidos. El informe trae IDs técnicos y posiciones, no nombres ni texto de notas. Solo se usa localmente con el operador autorizado: no es para compartir ni asigna búsquedas.
+
+Para reconciliar también las fichas privadas **en la copia local autorizada**, el operador debe indicar **ambas** opciones: `gwt-check apellidos-directos VOLCADO.json.gz --raiz I0001 --estadisticas-privadas --volcado-autorizado`. El segundo indicador es una declaración del operador, no una verificación por el comando. No amplía acceso, no cambia marcas ni lee el servidor. Solo devuelve recuentos: totales y categorías por generación y rama, incluidos los casos privados con marcas válidas. No devuelve raíz, IDs, posiciones individuales, fichas, motivos, títulos, citas ni piezas documentales. Los recuentos pequeños también son privados: no se consideran aptos para reenviar. Sin esos indicadores sigue la vista visible; su `0` no significa que no existan casos si hubo omisiones.
+
+La vista visible exige que cada posición listada tenga una ruta visible desde la raíz: cada persona, familia y referencia de hijo de esa ruta debe pasar su propio control. Una posición retenida no sigue por detrás de un vínculo privado o mal marcado. La ocultación tampoco elige un progenitor entre rivales Birth. Para la pieza documental, se excluye un acto que también esté asociado a una ficha, familia o referencia privada o no verificable, aunque otra de sus asociaciones parezca visible. Los denominadores estructurales siguen siendo agregados, no son una lista publicable.
+
+Un vínculo recíproco visible requiere listas de familias válidas a ambos extremos; una clave de un objeto JSON, una cadena suelta o una lista con referencias mal formadas no lo acreditan. Un rol de evento ausente, mal formado o privado basta para retener el acto si se detecta esa asociación, incluso cuando otro vínculo al mismo acto sea visible.
+
+Si el propio valor tipado de la relación Birth tiene privacidad privada o mal formada, se oculta ese lado, no el otro. Y un matrimonio no sirve como pieza familiar visible si no se verifican ambos contrayentes y sus referencias recíprocas de pareja en listas válidas.

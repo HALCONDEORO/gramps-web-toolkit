@@ -195,3 +195,39 @@ Keep one short note per item in the private research workspace. Use it to pass o
 | Do not repeat or infer | Do not rerun the same index search or reopen views 8 and 11 just to check the label. The observations do not exclude marriages elsewhere in the item or show that the requested act is missing. |
 
 For each observation, record the numbering system (item view, roll frame, or canvas), number, kind of record seen, scope (one entry, sample, or full view), and a reference to the local evidence. Keep the link to the item explicit. An unlinked observation or mixed or uncertain content cannot settle a disagreement. Even a confirmed full view is not a full item, and a folio is not a view number. Keep real research notes, references and images out of the repository.
+
+## Review a clearer capture of the same original
+
+`gwt-film capture-complement JSON` takes observations of already located images. For example, one scan may show the full date but obscure the parents' names, while a separate capture of the same physical leaf may show both. The tool proposes the latter for rereading. It does not fetch or inspect images, identify an act, accept a reading, or count another independent record.
+
+```json
+{
+  "schema_version":1,
+  "target":{"unit":"UNIT-DEMO","folio":42,"side":"v","entry":"ENTRY-DEMO"},
+  "needed":["date","parents"],
+  "baseline":{"unit":"UNIT-DEMO","folio":42,"side":"v","entry":"ENTRY-DEMO","capture":"CAP-A",
+              "kind":"same-leaf-facsimile","same_original_verified":true,"readable":["date"],
+              "sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+  "alternatives":[{"unit":"UNIT-DEMO","folio":42,"side":"v","entry":"ENTRY-DEMO","capture":"CAP-B",
+                   "kind":"same-leaf-facsimile","same_original_verified":true,"readable":["date","parents"],
+                   "sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}]
+}
+```
+
+Only attest the same original when the archivist or reader has checked the physical unit, folio, side and act; matching names or numbers alone do not establish it. Use distinct keys for distinct captures; a resize or crop is not a new capture. The digest can come from `images-check`. Identical bytes are not an alternative; conflicting readability claims for identical bytes are left out. Derivative copies and reconstructions never qualify as facsimiles of this leaf. Fields are `date`, `parents`, `spouse`, `place`, `margin`, `signature` and `body`. Only list regions verified as readable, not text thought likely.
+
+This example gives `review-alternative-capture` with `CAP-B` and `parents` to reread. If nothing is missing, provenance fails, or no checked alternative helps, the tool abstains. Only opaque capture IDs and field names are returned; no transcript, path, digest or URL. Valid input returns JSON and exits 0; malformed input exits 2 with no JSON.
+
+## AD37 Touraine: identify one public IIIF view
+
+In the official viewer, select **Partager le média**, then **Copier le lien IIIF**. Pass that manifest URL to `gwt-fetch ad37-iiif URL --vista 1`. The command asks for one public Presentation 3 manifest, validates that the painting and Image Service 3 identify the selected canvas, and prints the viewer link and advertised dimensions. The ordinal is one-based, not a manuscript folio. Keep the archive's notice and call number with your citation.
+
+This is metadata only: no JPEG, crop, login, redirect, retry or fallback. An advertised painting is not a grant to download or republish it. Use the ordinary viewer if the archive offers the download control for that view. A refusal is not proof of an absent record. The public test case was 6NUM6/261/313, Tours Saint-Hilaire, 1724, view 1, with an 18-view manifest. It does not authorize other views or collections.
+
+## gwt-ad41: a single public IIIF view from Loir-et-Cher
+
+Pass the exact `https://www.archives41.fr/ark:/57457/.../manifest` link from the archive's ordinary viewer. `gwt-ad41 manifest URL` reports the number of canvases; `gwt-ad41 view URL --vista 92` gives the archive, call number, one-based view and the official permalink, without requesting the image. A view number is not a printed folio. The installed dispatcher also accepts `gwt ad41`.
+
+`gwt-ad41 image URL --vista 92 --salida muestra.jpg` writes one bounded JPEG to a new private local file. With `--recorte X,Y,ANCHO,ALTO` it saves that region at native size, up to four million pixels. Coordinates use the image service's dimensions shown by `view`, not the canvas layout. The file result contains the original permalink and the SHA-256 of the saved bytes. Saving images requires the existing `crop` extra (Pillow) to decode the JPEG before writing; the metadata commands need no decoder. The reader does not read an act, transcribe a name, prove kinship or contact Gramps.
+
+Only the observed AD41 Presentation 2 and same-site Image 2 routes are supported. The manifest and view must positively allow access, and its original-download announcement must identify the same image. Nothing follows redirects, authenticates, requests an alternative image path or retries a refusal. Each command requests at most one manifest and one image. Processes share the existing local request gate for this host (conservative Toolkit caps, not an archive guarantee); 429, server `Retry-After` and recognized challenge pages (including Anubis) are handled by the gate and a restricted or blocked view is never counted as absent. This is local access only: it does not establish rights to republish an image. Confirm the archive's conditions before sharing one. Another archive needs its own verified public example and access rules before adding it.

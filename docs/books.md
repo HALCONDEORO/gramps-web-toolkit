@@ -136,3 +136,64 @@ gwt-fsrestrict apuntar --registro fs.csv --pueblo Villaverde --parroquia 'San Ju
 
 
 `--comprobado-fecha` defaults to today. The default register path is `$GWT_FSRESTRICT`, or `fs-restringidos.csv` in the working directory, and the warning about a missing register names the path being read.
+
+## Review a possible folio discontinuity
+
+`gwt-books review-views JSON` reads two observations from the same volume, viewer edition and section. Choose the two views around the search yourself. It reads only the manifest, without consulting the log or changing the next image, the coverage, or a negative search result.
+
+```json
+{
+  "schema_version": 1,
+  "book_id": "DEMO-B", "edition_id": "DEMO-E", "section_id": "DEMO-S",
+  "pagination": "verified-folio-sequence",
+  "views": [
+    {"image": 210, "legibility": "legible", "whole_view_checked": true, "surfaces": [{"folio": 88, "side": "v"}]},
+    {"image": 211, "legibility": "legible", "whole_view_checked": true, "surfaces": [{"folio": 90, "side": "r"}]}
+  ]
+}
+```
+
+`image` is the viewer ordinal, not the written folio. The IDs are opaque labels, not URLs. Only include folio faces you could actually read, in reading order. `whole_view_checked` means the full view was inspected, not just a crop. Set pagination to `unknown` unless the original numbering for this section really runs from recto to verso to the next recto. Do not combine two editions or sections in one manifest.
+
+The example produces `review-folio-run` with inclusive endpoints 89r and 89v to check. If both endpoints are the same, there is just one face to check. It does not certify that a leaf is missing, unphotographed or destroyed. Mark an explicitly unreadable view `partial` or `illegible` for a `review-copy` cue; `unknown` or an unchecked full view cannot support a folio inference. Nonconsecutive viewer ordinals or unverified pagination yield `insufficient`; repeated or reversed faces, irregular pairs, and jumps of more than two unseen faces yield `ambiguous`. `no-discontinuity-detected` means only that these checked faces follow each other, not that the whole register is covered. A valid manifest produces JSON and exits 0, including when the evidence is insufficient; invalid input exits 2 with no JSON. No action is sent to the archive or viewer.
+
+## Review old access checks for outstanding acts
+
+`gwt-fsrestrict recheck --registro fs.csv --pending pending.json --as-of 2026-12-17 --older-than-days 180` compares a local register with explicitly attested outstanding targets. It does not open the site, update the CSV or say that a restriction has lifted.
+
+```json
+{
+  "schema_version": 1,
+  "demands": [{"dgs": "000000042", "film": "900008", "parish": "P-DEMO", "kind": "Bautismos",
+               "from_year": 1810, "to_year": 1815, "pending": true, "scope_verified": true}]
+}
+```
+
+Use invented IDs in examples and omit people and notes. Preserve all DGS digits, including leading zeros. Supply the film, the full parish and book kind, and the complete year span from a verified local plan. Do not use this shortcut if you cannot tell which item or series the DGS identifies. A matching row must cover the whole span within one explicit year range; qualified or ambiguous ranges are not treated as proof of scope. When repeated observations describe the same range, use the latest exact date. A conflict at that date, malformed or future check date, incomplete scope, fresh date, resolved target or recorded open access yields no candidate.
+
+The JSON returns dated **recorded** access for each matching `restricted` or explicitly `sin comprobar` book older than the threshold. An empty list does not establish access. This is a shortlist for a human's separately authorized check, not a network or booking action. Exit 0 with the structured result (including an empty list), or 2 on malformed input with no JSON.
+
+## Blind controls for a sweep batch
+
+After a batch is read, the operator can run `gwt-sweep check-controls --controls controls.json --observations read.json`. Give the reader the normal batch, not the control file. Use private local files. Each manifest has `schema_version: 1` and the same `book`, `edition`, `batch`, `first_image` and `last_image`. The three identifiers are opaque and the image bounds are inclusive. Do not give away, generate or change control positions during the batch.
+
+The operator's `controls` list gives an `image`, `side` (`left`, `right` or `single`) and exact one-based `entry` on that side. Include explicit booleans `legible` and `verified_before_batch`. The reader's `observations` list uses the same three position fields, without any controls or names. For example, view 42, right side, entry 3 is not matched by view 42, right side, entry 4, even when both have the same date. Align the entry positions before the batch, independently of the controls.
+
+The operator's result gives counts only. `controls-observed` means all eligible controls were detected, `review-needed` means at least one was not, and `no-control` means none qualified. `scope-mismatch` gives no score. Repeated records count once and contradictory control attestations are invalid. An unreadable or late control cannot score. It does not read or write `--state`, reopen a negative, make a person-specific finding, or measure which other entries were read. Exit 0 with JSON for a valid comparison and exit 2 with no JSON for malformed input.
+
+## Check a citation view against known anchors
+
+`gwt-books review-locator JSON` compares one visible locator row from the existing `gwt-check show --locators --json` output with a manually checked bracket. Extract just the `locator` row (`id`, `source`, `page`), not the whole person's export. It supports exact `vista N` or `imagen N`, not folios, printed pages, ranges or free text. Use only the same attested book, viewer edition, section and source for the date and anchors. It never guesses an archive URL, moves a citation or opens a viewer.
+
+```json
+{
+  "schema_version":1,
+  "locator":{"id":"C0021","source":"S0007","page":"vista 212"},
+  "target":{"book":"B-DEMO","edition":"E-DEMO","section":"S-DEMO","source":"S0007",
+            "date":"1825-05-12","date_verified":true},
+  "log":{"book":"B-DEMO","edition":"E-DEMO","section":"S-DEMO","source":"S0007","order_verified":true,
+         "anchors":[{"image":200,"date":"1826-02-01","verified":true},{"image":220,"date":"1826-06-01","verified":true}]}
+}
+```
+
+Attest the exact date of the cited act itself, not a date of birth quoted in a baptism or a date of death stated in a burial. Only assert `order_verified` when this section has checked chronological order. An earlier and a later view are both required; the closest anchors must both have verified exact dates. Here `review-view` suggests checking the recorded number, not a replacement view. A date on a bracket edge is `compatible`, which does not confirm the reference. Insufficient provenance, missing exact dates, absent brackets, inverted dates or non-view locators give `insufficient`. No citation IDs or supplied prose are echoed. The tool reads only the given JSON; a valid report exits 0 and malformed input exits 2 with no JSON.
