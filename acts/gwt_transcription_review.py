@@ -233,7 +233,235 @@ def render_text(packet):
     return "\n".join(lines)
 
 
+SIGNATURE_ID = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}')
+SIGNATURE_STATES = {'own': 'own-signature-observed', 'proxy': 'proxy-only', 'mark': 'mark-observed',
+                    'no-signature': 'no-signature-observed'}
+
+
+def _signature_id(value):
+    if not isinstance(value, str) or not SIGNATURE_ID.fullmatch(value):
+        raise ReviewError('expected opaque signature ID')
+    return value
+
+
+def signature_check(raw):
+    if not isinstance(raw, dict) or type(raw.get('schema_version')) is not int or raw['schema_version'] != 1:
+        raise ReviewError('expected signature-check schema_version 1')
+    act, subject = (_signature_id(raw.get(key)) for key in ('act', 'subject'))
+    rows = raw.get('observations')
+    if not isinstance(rows, list) or len(rows) > 10000:
+        raise ReviewError('expected signature observations')
+    found, seen = [], {}
+    for row in rows:
+        if not isinstance(row, dict):
+            raise ReviewError('expected signature observation object')
+        act_id, subject_id, evidence = (_signature_id(row.get(key)) for key in ('act', 'subject', 'evidence'))
+        signer, kind = row.get('signer'), row.get('kind')
+        if signer is not None:
+            signer = _signature_id(signer)
+        original, verified = row.get('original_checked'), row.get('attribution_verified')
+        if kind not in (*SIGNATURE_STATES, 'unknown') or type(original) is not bool or type(verified) is not bool:
+            raise ReviewError('invalid signature observation or verification flags')
+        idx = (act_id, subject_id, evidence)
+        observed = (kind, signer, original, verified)
+        if idx in seen:
+            if seen[idx] != observed:
+                raise ReviewError('conflicting states for one signature observation')
+            continue
+        seen[idx] = observed
+        if (act_id, subject_id) != (act, subject) or not original or not verified or kind == 'unknown':
+            continue
+        if kind == 'own' and signer != subject or kind == 'proxy' and (signer is None or signer == subject):
+            continue
+        if kind in ('mark', 'no-signature') and signer is not None:
+            continue
+        found.append(kind)
+    kinds = set(found)
+    status = 'insufficient' if not kinds else SIGNATURE_STATES[found[0]] if len(kinds) == 1 else 'review-mixed'
+    return dict(schema_version=1, status=status, observations=len(found), scope='signature observations only; no literacy inferred')
+
+
+def _signature_main(argv):
+    p = argparse.ArgumentParser(prog='gwt-transcription-review signature-check')
+    p.add_argument('manifest', metavar='JSON')
+    args = p.parse_args(argv)
+    try:
+        result = signature_check(_load(args.manifest))
+    except (OSError, ValueError, LookupError, RecursionError) as exc:
+        print(f'gwt-transcription-review signature-check: {exc}', file=sys.stderr)
+        return 2
+    print(json.dumps(result, ensure_ascii=False))
+    return 0
+
+
+COLUMN_KEYS = ('book', 'edition', 'entry')
+COLUMN_ID = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}')
+COLUMN_LANG = re.compile(r'[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}')
+COLUMN_FIELDS = ('act-date', 'father', 'mother', 'spouse', 'birth-place', 'residence', 'occupation', 'margin')
+COLUMN_STATES = ('present', 'not-stated', 'unreadable', 'unchecked')
+
+
+def _review_column(row):
+    if (not isinstance(row, dict) or any(not isinstance(row.get(key), str) or not COLUMN_ID.fullmatch(row[key])
+                                        for key in COLUMN_KEYS)
+            or type(row.get('image')) is not int or row['image'] < 1 or row.get('column') not in ('left', 'right')
+            or not isinstance(row.get('language'), str) or not COLUMN_LANG.fullmatch(row['language'])
+            or type(row.get('full_column_checked')) is not bool or not isinstance(row.get('fields'), dict)):
+        raise ReviewError('expected opaque column scope, language, image and whole-column attestation')
+    fields = {}
+    for name, claim in row['fields'].items():
+        if name not in COLUMN_FIELDS or not isinstance(claim, dict) or claim.get('state') not in COLUMN_STATES:
+            raise ReviewError('invalid clause role or read state')
+        state, value = claim['state'], claim.get('value_id')
+        if state == 'present':
+            if not isinstance(value, str) or not COLUMN_ID.fullmatch(value):
+                raise ReviewError('present clause needs an opaque comparable value key')
+        elif value is not None:
+            raise ReviewError('an unread or missing clause cannot carry a value')
+        if state == 'not-stated' and not row['full_column_checked']:
+            state = 'unchecked'
+        fields[name] = (state, value)
+    return (*[row[key] for key in COLUMN_KEYS], row['image']), row['language'].split('-')[0].lower(), fields
+
+
+def _compare_clause(left, right):
+    lstate, lval = left
+    rstate, rval = right
+    if lstate in ('unchecked', 'unreadable') or rstate in ('unchecked', 'unreadable'):
+        return 'review-unread'
+    if lstate == rstate == 'present':
+        return 'same-reviewed-key' if lval == rval else 'review-difference'
+    if lstate == rstate == 'not-stated':
+        return 'not-stated-either'
+    return 'only-left' if lstate == 'present' else 'only-right'
+
+
+def parallel_columns(raw):
+    if (not isinstance(raw, dict) or type(raw.get('schema_version')) is not int or raw['schema_version'] != 1
+            or type(raw.get('paired_verified')) is not bool):
+        raise ReviewError('expected parallel-columns schema_version 1 and pairing attestation')
+    left, right = raw.get('left'), raw.get('right')
+    ls, ll, lf = _review_column(left)
+    rs, rl, rf = _review_column(right)
+    result = dict(schema_version=1, status='keep-separate', results=[],
+                  scope='paired reading only; not two originals or a translated fact')
+    if not raw['paired_verified'] or ls != rs or ll == rl or (left['column'], right['column']) != ('left', 'right'):
+        return result
+    unknown = ('unchecked', None)
+    clauses = [dict(field=field, status=_compare_clause(lf.get(field, unknown), rf.get(field, unknown)))
+               for field in sorted(lf.keys() | rf.keys())]
+    return dict(result, status='review-columns', results=clauses)
+
+
+def _parallel_columns_main(argv):
+    p = argparse.ArgumentParser(prog='gwt-transcription-review parallel-columns')
+    p.add_argument('manifest', metavar='JSON')
+    args = p.parse_args(argv)
+    try:
+        result = parallel_columns(_load(args.manifest))
+    except (OSError, ValueError, LookupError, RecursionError) as exc:
+        print(f'gwt-transcription-review parallel-columns: {exc}', file=sys.stderr)
+        return 2
+    print(json.dumps(result, ensure_ascii=False))
+    return 0
+
+
+_RESOLUTION_STATUSES = frozenset({'respaldada-por-lector', 'hipotesis', 'no-resuelto'})
+_MENTION = re.compile(r'[a-z][a-z0-9_-]{0,31}')
+
+
+def _resolution_shape(obj, fields, label):
+    if not isinstance(obj, dict) or obj.keys() != fields:
+        raise ReviewError(f'campos incorrectos en {label}')
+
+
+def _resolution_text(value, limit, *, multiline=False):
+    if not isinstance(value, str) or not value.strip() or len(value) > limit:
+        raise ReviewError('texto ausente, inválido o demasiado largo')
+    for char in value:
+        if (unicodedata.category(char) in {'Cc', 'Cf', 'Cs', 'Zl', 'Zp'}
+                and not (multiline and char == '\n')):
+            raise ReviewError('carácter de control no admitido')
+    return value
+
+
+def _resolution_rows(value):
+    if not isinstance(value, list) or len(value) > 64:
+        raise ReviewError('se requiere una lista de hasta 64 filas')
+    return value
+
+
+def resolution_card(doc):
+    """Organize a reader's evidence without deciding any identity or family relation."""
+    _resolution_shape(doc, {'schema_version', 'acta', 'roles', 'inferencias'}, 'ficha')
+    if type(doc['schema_version']) is not int or doc['schema_version'] != 1:
+        raise ReviewError('versión de ficha no admitida')
+    acta = doc['acta']
+    _resolution_shape(acta, {'cita', 'tipo_fuente', 'texto_literal'}, 'acta')
+    if acta['tipo_fuente'] != 'cuerpo-acta':
+        raise ReviewError('se requiere el cuerpo del acta, no un índice o margen')
+    _resolution_text(acta['cita'], 500)
+    literal = _resolution_text(acta['texto_literal'], 16000, multiline=True)
+
+    roles = _resolution_rows(doc['roles'])
+    used_ids, spans = set(), []
+    for row in roles:
+        _resolution_shape(row, {'mencion', 'cita_literal', 'rol_anotado'}, 'rol')
+        mention = row['mencion']
+        if not isinstance(mention, str) or not _MENTION.fullmatch(mention) or mention in used_ids:
+            raise ReviewError('identificador de mención no válido o repetido')
+        quote = _resolution_text(row['cita_literal'], 1000, multiline=True)
+        _resolution_text(row['rol_anotado'], 100)
+        start = literal.find(quote)
+        end = start + len(quote)
+        if start < 0 or literal.find(quote, start + 1) != -1:
+            raise ReviewError('use un pasaje literal inequívoco por mención')
+        if any(start < right and left < end for left, right in spans):
+            raise ReviewError('los pasajes de dos menciones no deben solaparse')
+        used_ids.add(mention)
+        spans.append((start, end))
+
+    inferences = _resolution_rows(doc['inferencias'])
+    for row in inferences:
+        _resolution_shape(row, {'propuesta', 'estado', 'menciones', 'motivo'}, 'inferencia')
+        _resolution_text(row['propuesta'], 500)
+        _resolution_text(row['motivo'], 1000)
+        status = row['estado']
+        if not isinstance(status, str) or status not in _RESOLUTION_STATUSES:
+            raise ReviewError('estado de inferencia no admitido')
+        refs = _resolution_rows(row['menciones'])
+        if any(not isinstance(ref, str) or ref not in used_ids for ref in refs) or len(set(refs)) != len(refs):
+            raise ReviewError('la inferencia debe remitir a menciones distintas del acta')
+        if status != 'no-resuelto' and not refs:
+            raise ReviewError('una inferencia que no queda abierta necesita al menos una mención')
+
+    return {'esquema': 'gwt.acta-resolucion/1', 'estado': 'revision-humana',
+            'identidades_verificadas': False, 'acta': dict(acta),
+            'roles_anotados_por_lector': [dict(row) for row in roles],
+            'inferencias_del_lector': [{**row, 'menciones': list(row['menciones'])} for row in inferences]}
+
+
+def _resolution_main(argv):
+    parser = argparse.ArgumentParser(prog='gwt-transcription-review resolution')
+    parser.add_argument('input', metavar='JSON', help='ficha local de lectura')
+    args = parser.parse_args(argv)
+    try:
+        out = json.dumps(resolution_card(_load(args.input)), ensure_ascii=True, indent=2)
+    except (OSError, ValueError, LookupError, RecursionError):
+        print('ficha no válida o no legible; no se ha emitido salida', file=sys.stderr)
+        return 2
+    print(out)
+    return 0
+
+
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if argv[:1] == ['resolution'] and len(argv) > 1:
+        return _resolution_main(argv[1:])
+    if argv[:1] == ['signature-check']:
+        return _signature_main(argv[1:])
+    if argv[:1] == ['parallel-columns']:
+        return _parallel_columns_main(argv[1:])
     p = argparse.ArgumentParser(prog="gwt-transcription-review", description=__doc__.splitlines()[0])
     p.add_argument("input", help="JSON file with two transcriptions")
     p.add_argument("--out", help="write packet JSON here (default: stdout)")

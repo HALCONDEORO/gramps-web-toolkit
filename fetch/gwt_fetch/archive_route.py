@@ -1,0 +1,95 @@
+"""Choose a documented route from a URL, without contacting the archive."""
+import json
+import re
+import sys
+from urllib.parse import parse_qsl, urlsplit
+
+from . import iiif_ad37, murcia_cite, municipal_refs, public_iiif_meta
+
+# Routing is advisory. AD41 independently checks the manifest and each individual image.
+AD41_MANIFEST = re.compile(r'https://www\.archives41\.fr/ark:/57457/vta[A-Za-z0-9]{4,80}/manifest\Z')
+
+
+AD44 = ('archives-numerisees.loire-atlantique.fr', '/chercher/etat-civil-et-registres-paroissiaux')
+AD49 = ('archives.maine-et-loire.fr', '/recherche-et-consulter/archives-numerisees')
+CARMESI = ('www.regmurcia.com', '/servlet/s.Sl')
+# Public catalogue entry points, not provider-wide permissions.
+CATALOGUE_PAGES = {
+    ('archivodiocesano.com', '/servicios-de-documentacion/archivo-digital/'): 'orihuela',
+    ('arxiudigital.maioricasacra.org', '/'): 'mallorca',
+    ('www.archivonacional.gob.cl', '/servicios/consulta-nuestros-catalogos-en-linea'): 'archivo-nacional-chile',
+    ('archives.meuse.fr', '/ark:/52669/3f8mgv2xcjd5'): 'ad55',
+    ('archives.landes.fr', '/faire-une-recherche/archives-numerisees/etat-civil'): 'ad40',
+}
+
+
+def _catalogue(u):
+    key = (u.netloc, u.path)
+    if not u.query:
+        if key in CATALOGUE_PAGES:
+            return CATALOGUE_PAGES[key], 'catalogo'
+        if (u.netloc in {'pares.mcu.es', 'pares.cultura.gob.es'} and
+                re.fullmatch(r'/ParesBusquedas20/catalogo/description/[1-9][0-9]{0,11}', u.path)):
+            return 'pares', 'catalogo'
+    if u.netloc == 'genae.org' and not u.query and (u.path in ('/', '', '/buscar', '/cobertura') or
+            re.fullmatch(r'/registro/matrimonio/[1-9][0-9]{0,11}', u.path)):
+        return 'genae', 'indice'
+    if key == AD49 and not u.query:
+        return 'ad49', 'catalogo'
+    if key not in (CARMESI, AD44):
+        return None
+    if key == AD44 and not u.query:
+        return 'ad44', 'catalogo'
+    try:
+        pairs = parse_qsl(u.query, keep_blank_values=True, strict_parsing=True, max_num_fields=5)
+    except ValueError:
+        return None
+    q = dict(pairs)
+    if len(q) != len(pairs):
+        return None
+    if key == AD44:
+        mode = 'arko_default_6a6b4ac0309a5--modeRestit'
+        if (q.keys() == {mode, 'detail'} and q[mode] == 'arko_default_6a6b4d95b8dc8'
+                and re.fullmatch(r'[1-9][0-9]{0,11}', q['detail'])):
+            return 'ad44', 'catalogo'
+    elif (q.get('sit') == 'c,373,m,139,serv,Carmesi' and not q.keys() - {'sit', 'METHOD', 'id', 'v'}
+            and q.get('v', '') == ''):
+        method = q.get('METHOD')
+        if (method in (None, 'VOLVERSENCILLO') and 'id' not in q) or (
+                method == 'LSTMENUS' and re.fullmatch(r'[1-9][0-9]{0,9}', q.get('id', ''))):
+            return 'carmesi', 'catalogo'
+    return None
+
+
+def choose(url):
+    if not url or len(url) > 1024 or not url.isascii() or any(ord(c) < 33 for c in url) or '#' in url:
+        raise ValueError('expected one unmodified official HTTPS URL')
+    u = urlsplit(url)
+    if u.scheme != 'https' or not u.hostname or u.username is not None or u.password is not None or u.port is not None:
+        raise ValueError('expected one official HTTPS URL without credentials or port')
+    result = {'perfil': None, 'modo': 'sin_ruta', 'comando': None,
+              'acceso_verificado': False, 'fallback': False}
+    if AD41_MANIFEST.fullmatch(url):
+        result.update(perfil='ad41', modo='lector_con_control_de_acceso', comando='gwt ad41 view')
+    elif iiif_ad37.MANIFEST.fullmatch(url):
+        result.update(perfil='ad37', modo='solo_metadatos', comando='gwt-fetch ad37-iiif')
+    elif (profile := public_iiif_meta.profile(url)[0]) is not None:
+        result.update(perfil=profile, modo='solo_metadatos', comando='gwt-fetch archive-meta')
+    elif u.netloc == murcia_cite.HOST and u.path == murcia_cite.VIEWER:
+        murcia_cite.check_viewer_url(url)
+        result.update(perfil='murcia', modo='cita_manual', comando='gwt-fetch murcia cite')
+    else:
+        target = _catalogue(u) or municipal_refs.reference(u)
+        if target is not None:
+            result.update(perfil=target[0], modo=target[1])
+    return result
+
+
+def run(url):
+    try:
+        result = choose(url)
+    except ValueError as exc:
+        print(f'gwt-fetch archive-route: {exc}', file=sys.stderr)
+        return 2
+    print(json.dumps(result, ensure_ascii=False))
+    return 3 if result['modo'] == 'sin_ruta' else 0
