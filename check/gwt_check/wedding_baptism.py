@@ -388,8 +388,8 @@ def _match(objective, weddings, baptisms, baptism_index, families):
                 row['diana_bautismo'] = {'origen_declarado': next(iter(names[role+'.origen'])),
                                         'anterior_a': wedding_span and wedding_span[1].isoformat(),
                                         'requiere_localizar_fuente': True}
-        if 'veredicto' not in row:
-            row['veredicto'] = _WEDDING_VERDICT.get(row.get('estado'), INSUFICIENTE)
+        if row['estado'] != 'cruce_realizado':
+            row['veredicto'] = _WEDDING_VERDICT.get(row['estado'], INSUFICIENTE)
         row['anclas'] = _anchors({'coinciden': row.get('campos_coinciden'),
                                   'diferencias': row.get('campos') or _WEDDING_FIELD.get(row.get('estado'), {}).get('diferencias'),
                                   'faltan': row.get('campos_faltan') or _WEDDING_FIELD.get(row.get('estado'), {}).get('faltan'),
@@ -407,7 +407,7 @@ def _match(objective, weddings, baptisms, baptism_index, families):
     state = ('ambiguo' if close>1 or (close and uncertain) else 'candidato_pendiente_de_original' if close==1 else
              'falta_boda' if not output else 'sin_cruce_suficiente')
     candidates = sum(b.get('veredicto') == CANDIDATO for r in output for b in r['bautismos'])
-    competing = any(r['veredicto'] == COMPETIR or any(b.get('veredicto') == COMPETIR for b in r['bautismos'])
+    competing = any(r.get('veredicto') == COMPETIR or any(b.get('veredicto') == COMPETIR for b in r['bautismos'])
                     for r in output)
     verdict = (CANDIDATO if state == 'candidato_pendiente_de_original' and candidates == 1 else
                COMPETIR if state in ('ambiguo', 'candidato_pendiente_de_original') or competing else INSUFICIENTE)

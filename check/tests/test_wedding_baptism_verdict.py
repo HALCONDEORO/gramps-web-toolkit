@@ -28,6 +28,22 @@ def test_one_fitting_baptism_is_a_candidate_with_its_anchors():
     assert result['estado'] == 'candidato_pendiente_de_original'  # the states are unchanged
 
 
+@pytest.mark.parametrize(('baptism_father', 'verdict'), [(None, 'candidato'), ('Padre ?', 'competir')])
+def test_a_crossed_marriage_keeps_its_anchors_but_leaves_the_verdict_to_the_baptism(baptism_father, verdict):
+    data = single()
+    if baptism_father is not None:
+        data['bautismos'][0]['persona']['padre'] = baptism_father
+    output = W.cross(data)
+    result, = output['resultados']
+    wedding, = result['bodas']
+    baptism, = wedding['bautismos']
+    assert wedding['estado'] == 'cruce_realizado' and 'veredicto' not in wedding
+    assert wedding['anclas'] == {'coinciden': [], 'diferencias': [], 'faltan': [], 'dudosos': [],
+                                 'fechas_derivadas': False, 'depende_de_otra_acta': False}
+    assert baptism['veredicto'] == result['veredicto'] == verdict
+    assert output['confirma_filiacion'] is False
+
+
 def test_a_doubtful_field_competes_and_never_becomes_a_candidate():
     data = single()
     data['bautismos'][0]['persona']['padre'] = 'Padre ?'
