@@ -69,3 +69,4 @@ gwt_check/wedding_baptism.py | diferencias=conflicts) | diferencias=[]) | un bau
 gwt_check/wedding_baptism.py | 'conyuge_incompatible': {'diferencias': ['conyuge']}, | 'conyuge_incompatible': {}, | las anclas de un cónyuge incompatible nombran el cónyuge
 gwt_check/wedding_baptism.py | _WEDDING_FIELD = {'falta_conyuge': {'faltan': ['conyuge']}, | _WEDDING_FIELD = {'falta_conyuge': {}, | las anclas de un cónyuge ausente nombran el cónyuge
 gwt_check/wedding_baptism.py | 'conyuge_dudoso': {'dudosos': ['conyuge']}, | 'conyuge_dudoso': {}, | las anclas de un cónyuge dudoso nombran el cónyuge
+gwt_check/wedding_baptism.py | if row['estado'] != 'cruce_realizado': | if True: | una boda cruzada no presenta un veredicto adicional
