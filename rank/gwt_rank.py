@@ -36,6 +36,21 @@ QUALIFIED = r'(?<![a-z])(?:%s)(?![a-z])\.?(?:\s*(?:\d{1,2}(?!\d)|[a-z]{2,10}(?![
 QUALIFIERS = (('before', re.compile(QUALIFIED % 'bef|before|antes', re.I)),
               ('after', re.compile(QUALIFIED % 'aft|after|despu[eé]s', re.I)),
               ('approx', re.compile(QUALIFIED % 'abt|about|circa|ca|c|approx|est|hacia|aprox', re.I)))
+# One written year can govern both days. Keep the literal interval when a search result omits formal endpoints.
+DAY = r'(?:[1-9]|0[1-9]|[12][0-9]|3[01])'
+# Month names and common abbreviations in the same three inscription languages.
+MONTH = (r'(?:jan(?:uary|vier|v)?|ene(?:ro)?|feb(?:ruary|rero)?|f[eé]vr?(?:ier)?|mar(?:ch|zo|s)?|'
+         r'apr(?:il)?|abr(?:il)?|avr(?:il)?|may(?:o)?|mai|jun(?:e|io)?|juin|jul(?:y|io)?|juil(?:let)?|'
+         r'aug(?:ust)?|ago(?:sto)?|ao[uû]t|sep(?:t(?:ember|iembre|embre)?)?|set(?:iembre)?|'
+         r'oct(?:ober|ubre|obre)?|nov(?:ember|iembre|embre)?|dec(?:ember)?|dic(?:iembre)?|d[eé]c(?:embre)?)\.?')
+ONE_YEAR = r'(?:1[0-9]{3}|20[0-9]{2})'
+FIRST_MONTH = rf'(?:\s+(?:de\s+)?{MONTH})?'
+DAY_INTERVAL = re.compile(
+    rf"\b(?:entre\s+(?:el\s+)?{DAY}{FIRST_MONTH}\s+y\s+(?:el\s+)?|del?\s+{DAY}{FIRST_MONTH}\s+al\s+|"
+    rf"between\s+{DAY}{FIRST_MONTH}\s+and\s+|from\s+{DAY}{FIRST_MONTH}\s+to\s+|du\s+{DAY}{FIRST_MONTH}\s+au\s+)"
+    rf"{DAY}\s+(?:de\s+)?{MONTH}\s+(?:de\s+)?{ONE_YEAR}\b|"
+    rf"\b{MONTH}\s+{DAY}\s*[-\u2013\u2014]\s*{DAY},?\s+{ONE_YEAR}\b", re.I)
+FORMAL_DATE = re.compile(r'([+-][0-9]{4})(?:-([0-9]{2})(?:-([0-9]{2}))?)?(?:T[^/]*)?')
 GX = 'http://gedcomx.org/'
 FS = 'http://familysearch.org/types/facts/'
 # GEDCOM X facts keep their own event keys; scoring names a substitute as a proxy.
@@ -96,13 +111,21 @@ def _whole_year_duration(start, length):
     return (year, end) if end <= 2099 else None
 
 
+def _formal_ends(text):
+    """Formal start and end, keeping the precision of each written endpoint."""
+    start, _, end = (text or '').strip().removeprefix('A').partition('/')
+    a, b = FORMAL_DATE.fullmatch(start), FORMAL_DATE.fullmatch(end)
+    if a and b:
+        return tuple(int(v) for v in a.groups() if v is not None), tuple(int(v) for v in b.groups() if v is not None)
+    return None
+
+
 def _closed_ends(text):
     """Read both explicit bounds before applying the scorer's supported-year limits."""
+    formal = _formal_ends(text)
+    if formal:
+        return formal[0][0], formal[1][0]
     t = (text or '').strip().removeprefix('A')
-    start, _, end = t.partition('/')
-    date = r'[+-][0-9]{4}(?:-[0-9]{2}(?:-[0-9]{2})?)?(?:T[^/]*)?'
-    if re.fullmatch(date, start) and re.fullmatch(date, end):
-        return int(start[:5]), int(end[:5])
     linear = re.fullmatch(r'([0-9]{4})\s*[-/]\s*([0-9]{4})', t)
     if linear:
         return int(linear[1]), int(linear[2])
@@ -140,9 +163,17 @@ def qualifier(text):
     endpoints = _closed_ends(t)
     if endpoints and not (1000 <= endpoints[0] <= endpoints[1] <= 2099):
         return 'unknown-range'
+    formal_ends = _formal_ends(t)
+    if formal_ends:
+        lo, hi = formal_ends
+        precision = min(len(lo), len(hi))
+        if lo[:precision] > hi[:precision]:
+            return 'unknown-range'
     q = next((q for q, pattern in QUALIFIERS if pattern.search(t)), '')
     if q or t.startswith(('A+', '~')):
         return q or 'approx'
+    if DAY_INTERVAL.search(t):
+        return 'range'
     # Unlike years(), count occurrences: two equal years can still bracket dates.
     matches = YEAR.findall(t)
     return 'range' if len(matches) > 1 and len(set(matches)) == 1 else ''
@@ -200,9 +231,22 @@ def _event(facts, types):
             if f.get('type') != t:
                 continue
             d = f.get('date') or {}
-            found = years(d.get('formal') or '') or years(d.get('original') or '')
-            if found and not yr:
-                yr, qual = found, qualifier(d.get('formal')) or qualifier(d.get('original'))
+            if not yr:
+                formal, original = d.get('formal'), d.get('original')
+                bounds = years(formal)
+                if bounds:
+                    yr, qual = bounds, qualifier(formal)
+                    original_bounds, original_qual = years(original), qualifier(original)
+                    if original_bounds and original_qual:
+                        compatible = qual == 'approx' and original_qual == 'range' and _formal_ends(formal)
+                        if original_bounds != bounds or (qual and qual != original_qual and not compatible):
+                            qual = 'unknown-range'
+                        else:
+                            qual = qual or original_qual
+                else:
+                    yr = years(original)
+                    if yr:
+                        qual = qualifier(original)
             place = place or _place(f)
     return yr, place or '', qual
 
