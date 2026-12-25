@@ -109,6 +109,51 @@ class GedcomX(unittest.TestCase):
         self.assertEqual((result['score'], result['why'][-1]), (6, 'by 1910~1910'))
         self.assertEqual(self.birth('1910-1910', 1910, 1910)[1], 6)
 
+    def test_a_literal_day_interval_with_one_year_is_not_exact(self):
+        for date in ('entre 3 y 18 de mayo de 1910', 'del 3 al 18 de mayo de 1910',
+                     'between 3 and 18 May 1910', 'from 3 to 18 May 1910', 'du 3 au 18 mai 1910',
+                     'entre el 3 y el 18 de mayo de 1910', 'May 3–18, 1910', 'du 3 mai au 18 juin 1910',
+                     'entre 3 de mayo y 18 de junio de 1910', 'from 3 May to 18 June 1910'):
+            with self.subTest(date=date):
+                page = f'Ana Zorvalo\nPrincipal\nQuirell Register\nBirth: {date}\nBrineda\n'
+                row, = R.text_rows(page)
+                self.assertEqual(row['events']['birth'].get('qual'), 'range')
+                result, = R.rank([row], 'Ana', ['Zorvalo'], {'by': '1910'})
+                self.assertEqual((result['score'], result['why'][-1]), (6, 'by 1910~1910'))
+                self.assertEqual(self.birth(date.replace(' ', '_'), 1910, 1910)[1], 6)
+                doc = search(entry('A1', [person('p1', 'Ana', 'Zorvalo', True)]))
+                doc['entries'][0]['content']['gedcomx']['persons'][0]['facts'] = [
+                    {'type': GX + 'Birth', 'date': {'formal': '+1910', 'original': date}}]
+                normalized, = rows(doc)
+                self.assertEqual(normalized['events']['birth'].get('qual'), 'range')
+                self.assertEqual(R.rank([normalized], 'Ana', ['Zorvalo'], {'by': '1910'})[0]['score'], 6)
+
+        doc = search(entry('A1', [person('p1', 'Ana', 'Zorvalo', True)]))
+        fact = {'type': GX + 'Birth', 'date': {'formal': '+1910', 'original': 'del 3 al 18 de mayo de 1910'}}
+        doc['entries'][0]['content']['gedcomx']['persons'][0]['facts'] = [fact]
+        row, = rows(doc)
+        self.assertEqual(row['events']['birth'].get('qual'), 'range')
+        self.assertEqual(self.birth('3_de_mayo_de_1910', 1910, 1910)[1], 7)
+
+    def test_month_before_dashed_day_interval_must_be_a_month(self):
+        for label in ('Birth 12-18 1910', 'Birth: Sunday 12-18 1910'):
+            with self.subTest(label=label):
+                page = f'Ana Zorvalo\nPrincipal\nQuirell Register\n{label}\nBrineda\n'
+                row, = R.text_rows(page)
+                self.assertFalse(row['events']['birth'].get('qual'))
+                self.assertEqual(R.rank([row], 'Ana', ['Zorvalo'], {'by': '1910'})[0]['score'], 7)
+        self.assertEqual(self.birth('Sunday_12-18_1910', 1910, 1910)[1], 7)
+        self.assertEqual(self.birth('Sept._3-18,_1910', 1910, 1910)[1], 6)
+
+    def test_formal_approximate_interval_and_literal_interval_are_compatible(self):
+        doc = search(entry('A1', [person('p1', 'Ana', 'Zorvalo', True)]))
+        date = {'formal': 'A+1910-05-03/+1910-05-18', 'original': 'del 3 al 18 de mayo de 1910'}
+        doc['entries'][0]['content']['gedcomx']['persons'][0]['facts'] = [{'type': GX + 'Birth', 'date': date}]
+        row, = rows(doc)
+        self.assertEqual(row['events']['birth'].get('qual'), 'approx')
+        result, = R.rank([row], 'Ana', ['Zorvalo'], {'by': '1910'})
+        self.assertEqual((result['score'], result['why'][-1]), (6, 'by 1910~1910'))
+
     def test_normalized_events_preserve_and_validate_date_qualifiers(self):
         event = dict(year=1910, year_to=1910, place='')
         base = dict(name='Ana Zorvalo', given='Ana', surnames=['Zorvalo'], principal=True)
@@ -135,6 +180,22 @@ class GedcomX(unittest.TestCase):
                     self.assertEqual((result['tier'], result['score'], result['why'][-1]),
                                      ('weak', 4, 'by open-ended date; review'))
 
+    def test_formal_and_original_dates_do_not_create_a_new_bound(self):
+        doc = search(entry('A1', [person('p1', 'Ana', 'Zorvalo', True)]))
+        fact = {'type': GX + 'Birth', 'date': {}}
+        doc['entries'][0]['content']['gedcomx']['persons'][0]['facts'] = [fact]
+        for formal, original, expected in [('+1880', 'before 1890', 'unknown-range'),
+                                            ('+1880', 'about 1880', 'approx'),
+                                            ('/+1880', 'after 1880', 'unknown-range'),
+                                            ('', 'before 1890', 'before')]:
+            with self.subTest(formal=formal, original=original):
+                fact['date'] = {'formal': formal, 'original': original}
+                row, = rows(doc)
+                self.assertEqual(row['events']['birth']['qual'], expected)
+                if expected == 'unknown-range':
+                    result, = R.rank([row], 'Ana', ['Zorvalo'], {'by': '1887'})
+                    self.assertEqual((result['tier'], result['score']), ('weak', 4))
+
     def test_gedcomx_duration_preserves_bound_or_requires_review(self):
         doc = search(entry('A1', [person('p1', 'Ana', 'Zorvalo', True)]))
         fact = {'type': GX + 'Birth', 'date': {'formal': '+1933-02-19/P74Y'}}
@@ -156,7 +217,9 @@ class GedcomX(unittest.TestCase):
     def test_closed_range_with_out_of_domain_endpoint_does_not_score(self):
         for formal, target in (('+0999/+1050', '1030'), ('+1900/+2100', '1950'),
                                ('A+0999-12/+1050-01', '1050'), ('-0500/+1050', '1050'),
-                               ('+1950/+1900', '1920')):
+                               ('+1950/+1900', '1920'),
+                               ('+1910-05-18/+1910-05-03', '1910'),
+                               ('A+1910-06/+1910-05', '1910')):
             with self.subTest(formal=formal):
                 doc = search(entry('A1', [person('p1', 'Ana', 'Zorvalo', True)]))
                 doc['entries'][0]['content']['gedcomx']['persons'][0]['facts'] = [

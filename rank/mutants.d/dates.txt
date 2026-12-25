@@ -3,7 +3,7 @@ gwt_rank.py | and wlo <= hhi + window: | and whi <= hhi + window: | a candidate 
 gwt_rank.py | want[0] == want[1] == have[0] == have[1] and | (want[0], want[1]) == (have[0], have[1]) and | equal ranges are not an exact year
 gwt_rank.py | and not (wq or hq) | and not wq | an approximate candidate year is not exact
 gwt_rank.py | and not (wq or hq) | and not hq | an approximate target year is not exact
-gwt_rank.py | yr, qual = found, qualifier(d.get('formal')) or qualifier(d.get('original')) | yr = found | a GEDCOM X date keeps its qualifier
+gwt_rank.py | yr, qual = bounds, qualifier(formal) | yr, qual = bounds, '' | a GEDCOM X date keeps its qualifier
 gwt_rank.py | place, qualifier(body[k])) | place) | a page-text date keeps its qualifier
 gwt_rank.py | if wq in ('before', 'after') or hq in ('before', 'after'): | if False: | proximity to an open bound never adds points
 gwt_rank.py | if wq in ('before', 'after') or hq in ('before', 'after'): | if wq in ('before', 'after'): | an open candidate date never adds points
@@ -18,3 +18,9 @@ gwt_rank.py | return (year, end) if end <= 2099 else None | return (year, year) 
 gwt_rank.py | return 'range' if _whole_year_duration(start, length) else 'unknown-range' | return 'range' | an unsupported duration cannot be scored as a small closed interval
 gwt_rank.py | if 'unknown-range' in (wq, hq): | if False: | unresolved intervals are not counted as agreements or conflicts
 gwt_rank.py | if endpoints and not (1000 <= endpoints[0] <= endpoints[1] <= 2099): | if False: | an explicit interval with an unsupported endpoint does not collapse to one exact year
+gwt_rank.py | if original_bounds != bounds or (qual and qual != original_qual and not compatible): | if False: | conflicting formal and original date boundaries cannot be combined for scoring
+gwt_rank.py | if DAY_INTERVAL.search(t): | if False: | two written days that share one year remain a date interval
+gwt_rank.py | if lo[:precision] > hi[:precision]: | if False: | formal bounds in reverse day or month order must not score
+gwt_rank.py | and not compatible): | ): | approximate formal endpoints and a consistent literal interval may overlap
+gwt_rank.py | rf"\b{MONTH}\s+{DAY}\s* | rf"\b[^\W\d_]+\.?\s+{DAY}\s* | a label or weekday is not a month before a dashed day interval
+gwt_rank.py | {DAY}{FIRST_MONTH}\s+y | {DAY}\s+y | a Spanish literal with two calendar months and one year remains an interval
