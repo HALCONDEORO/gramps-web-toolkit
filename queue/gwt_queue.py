@@ -358,9 +358,9 @@ def new_row(rows, person, label='', kind='search', source='', query='', priority
             'dedupe_key': clean(dedupe_key)}
 
 
-def add_rows(rows, wanted, dedupe, retry_failed):  # skipcq: PY-R1000 - pre-existing complexity, not this change's
+def add_rows(rows, wanted, dedupe, retry_failed, *, keep_existing=False):  # skipcq: PY-R1000 - pre-existing complexity, not this change's
     """Append each wanted row unless dedupe finds it already queued. A hit on an open row refreshes its label,
-    query, note and priority, so a re-seed carries the latest gaps instead of the first seed's. Returns the rows
+    query, note and priority unless keep_existing, so a re-seed normally carries the latest gaps. Returns the rows
     to print, one per wanted row.
 
     With dedupe, a row matches the first existing row that stands for the same task: on its dedupe_key when
@@ -368,13 +368,18 @@ def add_rows(rows, wanted, dedupe, retry_failed):  # skipcq: PY-R1000 - pre-exis
     hit, none or partial); a done row that was blocked or denied does not stop a re-seed. Failed rows match too
     unless retry_failed. The rows that can match are indexed once, so a batch costs one pass over the queue,
     not one pass per wanted row."""
-    by_key, by_task = {}, {}
+    by_key, by_task, by_review_query = {}, {}, {}
+
+    def review_key(r):
+        return r['person_key'], r['kind'], r['source'], normalize(r['query'])
 
     def index(r):
         if r['dedupe_key']:
             by_key.setdefault(r['dedupe_key'], r)
         else:
             by_task.setdefault((r['person_key'], r['kind'], r['source']), []).append(r)
+        if keep_existing and r['query']:
+            by_review_query.setdefault(review_key(r), r)
 
     if dedupe:
         statuses = ('open', 'claimed', 'done') if retry_failed else ('open', 'claimed', 'done', 'failed')
@@ -391,6 +396,13 @@ def add_rows(rows, wanted, dedupe, retry_failed):  # skipcq: PY-R1000 - pre-exis
             # The query is compared at lookup time, as stored now: an open hit's query can change below.
             hit = next((r for r in by_task.get((row['person_key'], row['kind'], row['source']), ())
                         if normalize(r['query']) == row['query']), None)
+        if hit is None and keep_existing:
+            # An older grouped Leads task may already own this gap. Do not inspect or replace its note.
+            group = ':'.join((row['person_key'], row['kind'], row['source']))
+            if row['dedupe_key'].startswith(group + ':'):
+                hit = by_key.get(group)
+            if hit is None and row['query']:
+                hit = by_review_query.get(review_key(row))
         if hit is None:
             top = top_id(rows) if top is None else top
             top += 1
@@ -401,7 +413,7 @@ def add_rows(rows, wanted, dedupe, retry_failed):  # skipcq: PY-R1000 - pre-exis
             if dedupe:
                 index(row)
             continue
-        if hit['status'] == 'open':
+        if hit['status'] == 'open' and not keep_existing:
             for col in ('person_label', 'query', 'priority', 'note'):
                 if row[col]:
                     hit[col] = row[col]
@@ -665,8 +677,10 @@ def ready_pair_clock():
     return datetime.datetime.now(datetime.timezone.utc)
 
 
-def ready_pair_report(snapshot):
+def ready_pair_report(snapshot, *, parallel=None):
     """Rank a declared snapshot, without checking archives, claiming tasks or reading a queue."""
+    if parallel is not None and (type(parallel) is not int or not 1 <= parallel <= 5):
+        raise ready_pair_error()
     if (not isinstance(snapshot, dict) or set(snapshot) != {'schema_version', 'observed_at', 'valid_until', 'candidates'}
             or type(snapshot['schema_version']) is not int or snapshot['schema_version'] != 1
             or not isinstance(snapshot['candidates'], list) or len(snapshot['candidates']) > 4096):
@@ -707,25 +721,38 @@ def ready_pair_report(snapshot):
             claimed_deps.update(shared)
             if not complete:
                 incomplete_claimed += 1
-    result = {'primary': None, 'backup': None, 'snapshot_status': freshness, 'counts': counts,
-              'incomplete_ready': incomplete_ready, 'incomplete_claimed': incomplete_claimed}
+    result = ({'primary': None, 'backup': None} if parallel is None else
+              {'requested': parallel, 'suggested': []})
+    result.update(snapshot_status=freshness, counts=counts,
+                  incomplete_ready=incomplete_ready, incomplete_claimed=incomplete_claimed)
     if freshness != 'current' or incomplete_claimed:
         return result
     eligible = sorted(r for r in ready if r[3] not in held_units and r[4].isdisjoint(claimed_deps))
-    primary = eligible[0] if eligible else None
-    backup = next((r for r in eligible[1:] if r[3] != primary[3] and r[4].isdisjoint(primary[4])), None)
-    result.update(primary=primary[2] if primary else None, backup=backup[2] if backup else None)
+    limit = 2 if parallel is None else parallel
+    selected, used_units, used_deps = [], set(), set()
+    for _, _, qid, unit, deps in eligible:
+        if unit in used_units or not deps.isdisjoint(used_deps):
+            continue
+        selected.append(qid)
+        used_units.add(unit)
+        used_deps.update(deps)
+        if len(selected) == limit:
+            break
+    if parallel is None:
+        result['primary'], result['backup'] = (selected + [None, None])[:2]
+    else:
+        result['suggested'] = selected
     return result
 
 
-def run_ready_pair(path):
+def run_ready_pair(path, *, parallel=None):
     try:
         with open(path, 'rb') as stream:
             raw = stream.read(READY_MAX_BYTES + 1)
         if len(raw) > READY_MAX_BYTES:
             raise ready_pair_error()
         snapshot = json.loads(raw.decode('utf-8'), object_pairs_hook=ready_pair_keyed)
-        report = ready_pair_report(snapshot)
+        report = ready_pair_report(snapshot, parallel=parallel)
     except (OSError, ValueError, RecursionError):
         print('gwt-queue ready-pair: invalid or unreadable readiness snapshot', file=sys.stderr)
         return 2
@@ -945,6 +972,8 @@ def main(argv=None):  # skipcq: PY-R1000 - a dispatch table: its complexity is t
                    help='skip a task already queued, running or done (same dedupe key, else same '
                         'person+kind+source+query); an open match gets the new label, query, note and priority')
     a.add_argument('--retry-failed', action='store_true', help='with --dedupe, queue again a task that parked as failed')
+    a.add_argument('--keep-existing', action='store_true',
+                   help='with --dedupe, return an existing open task without replacing its query, note or priority')
 
     sd = sub.add_parser('seed', help='queue the ancestors of a person who have no parents yet, nearest generation first')
     sd.add_argument('dump', help='gwt-check dump (JSON)'); sd.add_argument('--root', required=True, help='Gramps ID of the person to count from')
@@ -993,10 +1022,12 @@ def main(argv=None):  # skipcq: PY-R1000 - a dispatch table: its complexity is t
     sub.add_parser('stats', help='counts by status, kind, source and lane')
     pair = sub.add_parser('ready-pair', help='rank a local readiness snapshot, without claiming or changing the queue')
     pair.add_argument('snapshot', help='local JSON snapshot, not a queue file')
+    pair.add_argument('--parallel', type=int, choices=range(1, 6), metavar='N',
+                      help='suggest up to N compatible tasks (1 to 5) instead of a primary and backup')
     args = p.parse_args(argv)
     parsing = False
     if args.cmd == 'ready-pair':
-        return run_ready_pair(args.snapshot)
+        return run_ready_pair(args.snapshot, parallel=args.parallel)
 
     def refuse(rows, why):
         sys.stderr.write(f'gwt-queue: {why}\n')
@@ -1007,6 +1038,8 @@ def main(argv=None):  # skipcq: PY-R1000 - a dispatch table: its complexity is t
             p.error('add needs exactly one of --person and --jsonl')
         if args.retry_failed and not args.dedupe:
             p.error('--retry-failed only means something with --dedupe')
+        if args.keep_existing and not args.dedupe:
+            p.error('--keep-existing requires --dedupe')
         batch = None
         if args.jsonl:
             try:
@@ -1027,7 +1060,7 @@ def main(argv=None):  # skipcq: PY-R1000 - a dispatch table: its complexity is t
                                       args.priority, args.note, args.next_at, args.dedupe_key)]
             except ValueError as e:
                 return refuse(rows, str(e))
-            for row in add_rows(rows, wanted, args.dedupe, args.retry_failed):
+            for row in add_rows(rows, wanted, args.dedupe, args.retry_failed, keep_existing=args.keep_existing):
                 print_row(row)
             return rows, 0
         return with_queue(args.queue, add_fn)

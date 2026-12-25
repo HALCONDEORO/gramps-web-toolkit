@@ -30,7 +30,7 @@ anything. `--archives builtin:es,fr` (or `builtin:all`) reads the catalogue ship
 TSV per country; `gwt-leads archives probe [--country CC]` checks its addresses (maintainers only). Standard library
 only.
 """
-import argparse, collections, csv, datetime, gzip, json, os, re, string, sys, time, unicodedata, urllib.parse
+import argparse, calendar, collections, csv, datetime, gzip, json, os, re, string, sys, time, unicodedata, urllib.parse
 import http.client, urllib.error, urllib.request, urllib.robotparser
 
 ONLINE_BONUS = 3  # --online-first: priority added to a gap whose record year is online
@@ -80,7 +80,8 @@ def default_living_after():
 
 SNAPSHOT_FORMAT = 'gwt-apply-snapshot/1'
 # a gwt-apply snapshot keys objects by Gramps class; a gwt-check dump by REST namespace
-SNAPSHOT_KEYS = {'Person': 'people', 'Family': 'families', 'Event': 'events', 'Place': 'places'}
+SNAPSHOT_KEYS = {'Person': 'people', 'Family': 'families', 'Event': 'events', 'Place': 'places',
+                 'Citation': 'citations', 'Source': 'sources'}
 ACCEPTED = 'a gwt-check dump or a gwt-apply snapshot'
 
 
@@ -103,14 +104,14 @@ def os_text(exc, real, path):
     return str(exc).replace(real, path)
 
 
-def read_json_file(path):
+def read_json_file(path, *, object_pairs_hook=None):
     """The parsed JSON of a file, gzipped or not (BadInput when it cannot be read as JSON)."""
     real = checked_path(path)
     try:
         with open(real, 'rb') as f:
             gz = f.read(2) == b'\x1f\x8b'
         with (gzip.open if gz else open)(real, 'rt', encoding='utf-8') as f:
-            return json.load(f)
+            return json.load(f, object_pairs_hook=object_pairs_hook)
     except (OSError, ValueError, EOFError) as exc:
         raise BadInput(f'{path}: not JSON, so not {ACCEPTED} ({os_text(exc, real, path)})')
 
@@ -132,21 +133,42 @@ def snapshot_objects(path, data):
     return data
 
 
-def load(path):
+def load(path, *, unique_handles=False, object_pairs_hook=None):
     """The people, families, events and places of a `gwt-check dump` file ({tree, dumped_at, objects: {people:
     [...]}}) or of a `gwt-apply` snapshot ({format: gwt-apply-snapshot/1, objects: {Person: [...]}}), gzipped or
     not. A bare {people: [...]} map is read too. Anything else is an error, never an empty result."""
-    data = snapshot_objects(path, read_json_file(path))
+    data = snapshot_objects(path, read_json_file(path, object_pairs_hook=object_pairs_hook))
     out = {}
     for t in ('people', 'families', 'events'):
         bad = [o for o in data[t] if not isinstance(o, dict) or 'handle' not in o]
         if bad:
             raise BadInput(f'{path}: {len(bad)} {t} records are not objects with a handle: is this {ACCEPTED}?')
+        if unique_handles and (any(not isinstance(o['handle'], str) or not o['handle'] for o in data[t])
+                               or len({o['handle'] for o in data[t]}) != len(data[t])):
+            raise BadInput(f'{path}: invalid or duplicate {t} handle')
         out[t] = {o['handle']: o for o in data[t]}
     places = data.get('places', [])
     if not isinstance(places, list) or any(not isinstance(o, dict) or 'handle' not in o for o in places):
         raise BadInput(f'{path}: places must be a list of objects with a handle')
+    if object_pairs_hook is not None and any(not isinstance(o['handle'], str) or not o['handle'] for o in places):
+        raise BadInput('malformed place handle in the dump')
+    if unique_handles and len({o['handle'] for o in places}) != len(places):
+        raise BadInput('duplicate place handle in the dump')
     out['places'] = {o['handle']: o for o in places}
+    if unique_handles:  # the puntas review needs citation/source visibility, never their contents
+        for bucket in ('citations', 'sources'):
+            values = data.get(bucket)
+            if not isinstance(values, list):
+                continue
+            # Count all raw IDs, including rows whose handles are unusable. Filtering by handle first
+            # would make an ID shared with a discarded row appear unique.
+            ids = collections.Counter(o['gramps_id'] for o in values
+                                      if isinstance(o, dict) and isinstance(o.get('gramps_id'), str))
+            records = [o for o in values if isinstance(o, dict) and isinstance(o.get('handle'), str) and o['handle']]
+            counts = collections.Counter(o['handle'] for o in records)
+            out[bucket] = {o['handle']: {k: o[k] for k in ('gramps_id', 'private', 'source_handle') if k in o}
+                           for o in records if counts[o['handle']] == 1
+                           and isinstance(o.get('gramps_id'), str) and ids[o['gramps_id']] == 1}
     return out
 
 
@@ -559,6 +581,505 @@ def generations(T, root):
                 gen[par] = gen[h] + 1
                 queue.append(par)
     return gen
+
+
+PUNTAS_ID = re.compile(r'[A-Za-z]+[0-9]+')
+PUNTAS_DISPOSITIONS = {'eligible', 'protected', 'reserved'}
+
+
+def puntas_public(obj):
+    """An omitted privacy flag or the boolean false, not zero, null, or coerced strings."""
+    return obj.get('private', False) is False
+
+
+def puntas_public_value(value):
+    """REST/native wrappers can carry their own privacy flag, separate from the parent object."""
+    return not isinstance(value, dict) or puntas_public(value)
+
+
+def puntas_structural_person(person):
+    """An explicit private person can carry public reciprocal edges, never supply row evidence."""
+    return person.get('private') is True or puntas_public(person)
+
+
+def puntas_memberships(T):
+    """Index family -> child references by child, including conflicting/duplicate backlinks."""
+    listed = collections.defaultdict(list)
+    for fh, f in T['families'].items():
+        refs = f.get('child_ref_list', [])
+        if not isinstance(refs, list):
+            raise BadInput('malformed family child list in the dump')
+        for ref in refs:
+            if not isinstance(ref, dict) or not isinstance(ref.get('ref'), str):
+                raise BadInput('malformed child reference in the dump')
+            listed[ref['ref']].append((fh, ref))
+    return listed
+
+
+def puntas_parent_slots(T, p, listed):
+    """Two structural slots, or None if the child has no unambiguous public reciprocal birth family."""
+    refs = listed.get(p['handle'], ())
+    recorded = p.get('parent_family_list', [])
+    if len(refs) != 1 or recorded != [refs[0][0]]:
+        return None  # includes one-sided, duplicate, and competing links, even from another family
+    fh, child_ref = refs[0]
+    if not puntas_public(child_ref):
+        return None  # a private link cannot make a candidate or an anchor
+    f = T['families'][fh]
+    if not puntas_public(f):
+        return None
+    slots = []
+    for field, relation in (('father_handle', 'frel'), ('mother_handle', 'mrel')):
+        if field not in f:
+            return None  # omitted field is not evidence of an empty slot
+        h = f[field]
+        if h is not None and h != '':
+            parent = T['people'].get(h) if isinstance(h, str) else None
+            if not parent or h == p['handle'] or not puntas_structural_person(parent):
+                return None
+            link_kind = child_ref.get(relation)
+            if not puntas_public_value(link_kind):
+                return None
+            backlinks = parent.get('family_list')
+            if (not isinstance(backlinks, list) or any(not isinstance(link, str) or not link for link in backlinks)
+                    or backlinks.count(fh) != 1 or text_of(link_kind) != 'Birth'):
+                return None
+        slots.append(h or None)
+    return tuple(slots) if slots[0] is None or slots[0] != slots[1] else None
+
+
+def puntas_direct_generations(root, by_child):
+    """Shortest distance to each verified direct, rejecting a cycle on reachable paths."""
+    direct, todo = {root: 0}, collections.deque([root])
+    while todo:
+        child = todo.popleft()
+        for parent in by_child.get(child, ()):
+            if parent and parent not in direct:
+                direct[parent] = direct[child] + 1
+                todo.append(parent)
+    # A loop can make somebody look direct solely due to malformed data. Do not output that tree.
+    incoming = collections.Counter(parent for child in direct for parent in by_child.get(child, ()) if parent)
+    leaves = collections.deque(h for h in direct if not incoming[h])
+    acyclic = 0
+    while leaves:
+        child = leaves.popleft()
+        acyclic += 1
+        for parent in by_child.get(child, ()):
+            if parent:
+                incoming[parent] -= 1
+                if incoming[parent] == 0:
+                    leaves.append(parent)
+    if acyclic != len(direct):
+        raise BadInput('puntas review: cycle in registered direct path')
+    return direct
+
+
+def puntas_generations(root, by_child):
+    """Two descendant rounds from all registered directs, not including the directs."""
+    direct = puntas_direct_generations(root, by_child)
+    descendants = collections.defaultdict(set)
+    for child, slots in by_child.items():
+        for parent in slots:
+            if parent:
+                descendants[parent].add(child)
+    distances = {}
+    frontier = set(direct) - {root}
+    for distance in (1, 2):
+        frontier = {child for h in frontier for child in descendants[h] if child not in direct and child not in distances}
+        distances.update(dict.fromkeys(frontier, distance))
+    return distances
+
+
+def puntas_own_events(T, p):
+    """Primary references, or None when a selected or primary path is unsafe to interpret."""
+    refs = p.get('event_ref_list', [])
+    if not isinstance(refs, list):
+        return None
+    selected = collections.defaultdict(list)
+    for field, kinds in (('birth_ref_index', BIRTH_LIKE), ('death_ref_index', DEATH_LIKE)):
+        index = p.get(field, -1)
+        if type(index) is not int or not -1 <= index < len(refs):
+            return None
+        if index >= 0:
+            selected[index].append(kinds)
+    events = []
+    for index, ref in enumerate(refs):
+        if not isinstance(ref, dict) or not isinstance(ref.get('ref'), str):
+            return None
+        raw = ref.get('role', '')
+        if not puntas_public_value(raw):
+            return None
+        role = raw.get('string') if isinstance(raw, dict) else raw
+        if not isinstance(role, str):
+            return None  # malformed role is not the native absent role
+        if role not in ('', 'Primary'):
+            if index in selected:
+                return None  # the selected vital cannot be replaced with another event
+            continue
+        if not puntas_public(ref):
+            return None  # without following the private link
+        event = T['events'].get(ref['ref'])
+        if event is None:
+            return None
+        if not puntas_public_value(event.get('type')):
+            return None
+        if index in selected and any(etype(event) not in kinds for kinds in selected[index]):
+            return None
+        events.append(event)
+    return events
+
+
+def puntas_date_bounds(event):
+    """Exact or partial Gregorian bounds only; unsupported vital dates hold a row rather than proving age."""
+    d = event.get('date')
+    if not puntas_public_value(d):
+        return None
+    if not isinstance(d, dict) or any(d.get(k, 0) not in (0, None) for k in ('calendar', 'modifier', 'newyear', 'quality')):
+        return None
+    values = d.get('dateval')
+    explicit = d.get('year')
+    if values is None:
+        day, month, year = 0, 0, explicit
+    elif (isinstance(values, list) and len(values) == 4 and values[3] is False
+          and all(type(x) is int for x in values[:3])):
+        day, month, year = values[:3]
+        if explicit not in (None, 0, year):
+            return None
+    else:
+        return None
+    if type(year) is not int or not 1 <= year <= 9999 or (day and not month) or not 0 <= month <= 12:
+        return None
+    first_month, last_month = month or 1, month or 12
+    last_day = calendar.monthrange(year, last_month)[1]
+    if not 0 <= day <= last_day:
+        return None
+    return (year, first_month, day or 1), (year, last_month, day or last_day)
+
+
+def puntas_historical(events, cutoff, *, today=None):
+    """A coherent visible vital timeline, bounded by a strictly non-increasing privacy cutoff."""
+    birth, baptism, death, later = [], [], [], []
+    groups = {'Birth': birth, 'Baptism': baptism, 'Christening': baptism,
+              'Death': death, 'Burial': later, 'Cremation': later}
+    if today is None:
+        today = datetime.date.today().timetuple()[:3]
+    for event in events:
+        if not puntas_public(event):
+            return False  # do not inspect its date; it might contradict the public events
+        kind = etype(event)
+        if not isinstance(kind, str):
+            return False
+        if kind not in groups:
+            continue
+        bounds = puntas_date_bounds(event)
+        if bounds is None or bounds[0] > today:
+            return False
+        if kind in BIRTH_LIKE and bounds[1][0] > cutoff:
+            return False
+        groups[kind].append(bounds)
+    for same_act in (birth, death):
+        if same_act and max(x[0] for x in same_act) > min(x[1] for x in same_act):
+            return False  # two disjoint dates for the same vital event
+    earlier = None
+    for sequence in (birth, baptism, death, later):
+        if not sequence:
+            continue
+        if earlier is not None and earlier > min(x[1] for x in sequence):
+            return False  # for example an old baptism before the earliest possible birth
+        earliest = max(x[0] for x in sequence)
+        earlier = earliest if earlier is None else max(earlier, earliest)
+    return any(high[0] <= cutoff for _, high in birth + baptism + death + later)
+
+
+def puntas_metadata(records, prefix):
+    """Only unique, correctly typed public records can supply a cue."""
+    ids = {h: o.get('gramps_id') for h, o in records.items()}
+    valid = {h: gid for h, gid in ids.items() if isinstance(gid, str) and re.fullmatch(prefix + r'[0-9]+', gid)}
+    counts = collections.Counter(valid.values())
+    return {h: records[h] for h, gid in valid.items() if counts[gid] == 1 and puntas_public(records[h])}
+
+
+def puntas_public_citations(T):
+    sources = puntas_metadata(T.get('sources', {}), 'S')
+    citations = puntas_metadata(T.get('citations', {}), 'C')
+    return {h for h, o in citations.items()
+            if isinstance(o.get('source_handle'), str) and o['source_handle'] in sources}
+
+
+def puntas_review(T, root_gid, scope, living_after):
+    """Build an offline, private review list, never genealogy, assignments or change-list operations."""
+    cutoff = min(living_after, default_living_after())
+    people = T['people']
+    roots = [p for p in people.values() if p.get('gramps_id') == root_gid]
+    if len(roots) != 1 or not isinstance(root_gid, str) or not PUNTAS_ID.fullmatch(root_gid):
+        raise BadInput('puntas review needs a unique valid root ID in the dump')
+    listed = puntas_memberships(T)
+    slots = {h: v for h, p in people.items() if puntas_structural_person(p)
+             and (v := puntas_parent_slots(T, p, listed)) is not None}
+    distances = puntas_generations(roots[0]['handle'], slots)
+    id_counts = collections.Counter(p['gramps_id'] for p in people.values() if isinstance(p.get('gramps_id'), str))
+    rows = []
+    citations = puntas_public_citations(T)
+    for h, distance in distances.items():
+        p = people[h]
+        if not puntas_public(p):
+            continue  # traverse a private person, but never read their vital evidence or make them a row
+        gid = p.get('gramps_id')
+        if not (isinstance(gid, str) and PUNTAS_ID.fullmatch(gid)
+                and id_counts[gid] == 1 and scope.get(gid) == 'eligible'):
+            continue
+        father, mother = slots[h]
+        if (father is None) == (mother is None):
+            continue
+        if not puntas_public(people[father or mother]):
+            continue  # the output must not describe a slot occupied by a private person
+        events = puntas_own_events(T, p)
+        if events is None or not puntas_historical(events, cutoff):
+            continue  # no inference from conflicting, private or relatives' vital events
+        own_cite = any(etype(e) in BIRTH_LIKE and isinstance(e.get('citation_list'), list)
+                       and any(isinstance(c, str) and c in citations for c in e['citation_list']) for e in events)
+        rows.append({'person': gid, 'distance': distance, 'missing_slot': 'father' if father is None else 'mother',
+                     'reason': 'single-recorded-birth-parent',
+                     'next': 'review-own-cited-act' if own_cite else 'own-citation-not-verified'})
+    rows.sort(key=lambda r: (r['distance'], id_order(r['person'])))
+    return {'schema_version': 1, 'mode': 'review-only', 'rows': rows}
+
+
+def puntas_unique_keys(pairs):
+    scope_fields = {}
+    for key, value in pairs:
+        if key in scope_fields:
+            raise ValueError('duplicate puntas scope field')
+        scope_fields[key] = value
+    return scope_fields
+
+
+def puntas_scope(path):
+    """Positive, local scope; every omitted, protected, or reserved person stays out."""
+    document = read_json_file(path, object_pairs_hook=puntas_unique_keys)
+    if (not isinstance(document, dict) or set(document) != {'schema_version', 'people'}
+            or type(document['schema_version']) is not int or document['schema_version'] != 1
+            or not isinstance(document['people'], list)):
+        raise BadInput('invalid puntas scope')
+    by_gid = {}
+    for row in document['people']:
+        if not isinstance(row, dict) or set(row) != {'person', 'status'}:
+            raise BadInput('invalid puntas scope row')
+        gid, status = row['person'], row['status']
+        if (not isinstance(gid, str) or not PUNTAS_ID.fullmatch(gid) or gid in by_gid
+                or not isinstance(status, str) or status not in PUNTAS_DISPOSITIONS):
+            raise BadInput('invalid, duplicate or ambiguous puntas scope row')
+        by_gid[gid] = status
+    return by_gid
+
+
+DIRECT_PUNTAS_FIELDS = ('person', 'generation', 'reason', 'access')
+
+
+def direct_puntas_originals(path):
+    """Local, reviewed declarations that a specific public citation's actual original can be opened."""
+    document = read_json_file(path, object_pairs_hook=puntas_unique_keys)
+    if (not isinstance(document, dict) or set(document) != {'schema_version', 'originals'}
+            or type(document['schema_version']) is not int or document['schema_version'] != 1
+            or not isinstance(document['originals'], list)):
+        raise BadInput('invalid direct puntas access evidence')
+    checked = set()
+    for row in document['originals']:
+        if not isinstance(row, dict) or set(row) != {'person', 'citation', 'access'}:
+            raise BadInput('invalid direct puntas access row')
+        gid, citation = row['person'], row['citation']
+        if (not isinstance(gid, str) or not PUNTAS_ID.fullmatch(gid)
+                or not isinstance(citation, str) or not re.fullmatch(r'C[0-9]+', citation)
+                or row['access'] != 'original-checked' or (gid, citation) in checked):
+            raise BadInput('invalid or duplicate direct puntas access row')
+        checked.add((gid, citation))
+    return checked
+
+
+def direct_puntas_deaths(path):
+    """Local evidence reviewed for identity and whether the document proves that person's death."""
+    document = read_json_file(path, object_pairs_hook=puntas_unique_keys)
+    if (not isinstance(document, dict) or set(document) != {'schema_version', 'deaths'}
+            or type(document['schema_version']) is not int or document['schema_version'] != 1
+            or not isinstance(document['deaths'], list)):
+        raise BadInput('invalid direct puntas death evidence')
+    checked = set()
+    for row in document['deaths']:
+        if not isinstance(row, dict) or set(row) != {'person', 'event', 'citation', 'evidence'}:
+            raise BadInput('invalid direct puntas death evidence row')
+        gid, event, cite = (row[k] for k in ('person', 'event', 'citation'))
+        if (not isinstance(gid, str) or not PUNTAS_ID.fullmatch(gid)
+                or not isinstance(event, str) or not re.fullmatch(r'E[0-9]+', event)
+                or not isinstance(cite, str) or not re.fullmatch(r'C[0-9]+', cite)
+                or row['evidence'] != 'own-death-checked' or (gid, event, cite) in checked):
+            raise BadInput('invalid or duplicate direct puntas death evidence row')
+        checked.add((gid, event, cite))
+    return checked
+
+
+def direct_puntas_death_links(T, deaths, citations):
+    """Bind each reviewed attestation to a public, unshared own event and its unique public citation."""
+    if not deaths:
+        return set()
+    # Count references without looking at another person's identity or vital evidence.
+    people_by_event = collections.defaultdict(set)
+    for h, p in T['people'].items():
+        refs = p.get('event_ref_list', [])
+        if not isinstance(refs, list):
+            continue
+        for ref in refs:
+            if isinstance(ref, dict) and isinstance(eh := ref.get('ref'), str):
+                people_by_event[eh].add(h)
+    events_by_citation = collections.defaultdict(set)
+    for h, event in T['events'].items():
+        refs = event.get('citation_list', [])
+        if isinstance(refs, list):
+            for ref in refs:
+                if isinstance(ref, str):
+                    events_by_citation[ref].add(h)
+    out = set()
+    for h, event in puntas_metadata(T['events'], 'E').items():
+        users = people_by_event[h]
+        if len(users) != 1 or etype(event) not in DEATH_LIKE:
+            continue
+        ph = next(iter(users))
+        person = T['people'][ph]
+        if not puntas_public(person):
+            continue
+        gid = person.get('gramps_id')
+        if not isinstance(gid, str):
+            continue
+        refs = event.get('citation_list', [])
+        if (isinstance(refs, list) and all(isinstance(ref, str) for ref in refs)
+                and len(set(refs)) == len(refs) and any(ref in citations and events_by_citation[ref] == {h}
+                    and (gid, event['gramps_id'], citations[ref]) in deaths for ref in refs)):
+            out.add((ph, h))
+    return out
+
+
+def direct_puntas_slots(T, p, listed):
+    slots = puntas_parent_slots(T, p, listed)
+    if slots is None or any(h is not None and not puntas_public(T['people'][h]) for h in slots):
+        return None
+    _, ref = listed[p['handle']][0]
+    for h, field in zip(slots, ('frel', 'mrel')):
+        # A role with another meaning, an unknown value, or a private wrapper cannot establish an empty slot.
+        if h is None and field in ref:
+            role = ref[field]
+            value = role.get('string') if isinstance(role, dict) else role
+            if not puntas_public_value(role) or value not in ('', 'Birth'):
+                return None
+    return slots
+
+
+def direct_puntas_citations(event, citations):
+    refs = event.get('citation_list', [])
+    if not isinstance(refs, list) or any(not isinstance(ref, str) for ref in refs) or len(set(refs)) != len(refs):
+        return ()
+    return tuple(citations[ref] for ref in refs if ref in citations)
+
+
+def direct_puntas_deceased(events, person_handle, checked_deaths, today):
+    """Own coherent public dates, with cited death evidence or an age strictly greater than 100."""
+    if not puntas_historical(events, today[0], today=today) or today[0] <= 100:
+        return False
+    cutoff = (today[0] - 100, *today[1:])
+    for event in events:
+        raw = event.get('type')
+        kind = raw.get('string') if isinstance(raw, dict) else raw
+        if not isinstance(kind, str) or not kind:
+            return False
+        if kind not in BIRTH_LIKE + DEATH_LIKE:
+            continue
+        _, last = puntas_date_bounds(event)
+        if last > today:
+            return False
+    return any(
+        (etype(e) in DEATH_LIKE and (person_handle, e['handle']) in checked_deaths)
+        or (etype(e) in BIRTH_LIKE and puntas_date_bounds(e)[1] < cutoff)
+        for e in events
+    )
+
+
+def direct_puntas_review(T, root_gid, scope, originals, today=None, *, deaths=()):
+    people = T['people']
+    root = [h for h, p in people.items() if p.get('gramps_id') == root_gid]
+    if (not isinstance(root_gid, str) or not PUNTAS_ID.fullmatch(root_gid) or len(root) != 1
+            or not puntas_structural_person(people[root[0]])):
+        raise BadInput('direct puntas needs a unique valid root ID in the dump')
+    root = root[0]
+    today = datetime.date.today().timetuple()[:3] if today is None else today
+    listed = puntas_memberships(T)
+    ids = collections.Counter(p.get('gramps_id') for p in people.values() if isinstance(p.get('gramps_id'), str))
+    public = {h for h, p in people.items() if puntas_public(p) and isinstance(gid := p.get('gramps_id'), str)
+              and PUNTAS_ID.fullmatch(gid) and ids[gid] == 1}
+    slots = {h: v for h in (*public, root)
+             if (v := direct_puntas_slots(T, people[h], listed)) is not None
+             and all(parent is None or parent in public for parent in v)}
+    direct = puntas_direct_generations(root, slots)
+    citations = {h: T['citations'][h]['gramps_id'] for h in puntas_public_citations(T)}
+    checked_deaths = direct_puntas_death_links(T, deaths, citations)
+    rows = []
+    for h, generation in direct.items():
+        parents_found = slots.get(h)
+        if h == root or parents_found is None or all(parents_found):
+            continue
+        p = people[h]
+        gid = p.get('gramps_id')
+        if scope.get(gid) != 'eligible' or p.get('living', False) is not False:
+            continue
+        evs = puntas_own_events(T, p)
+        if evs is None or not direct_puntas_deceased(evs, h, checked_deaths, today):
+            continue
+        accessible = any((gid, cite) in originals for e in evs if etype(e) in BIRTH_LIKE
+                         for cite in direct_puntas_citations(e, citations))
+        rows.append({'person': gid, 'generation': generation,
+                     'reason': 'single-recorded-birth-parent' if any(parents_found) else 'explicitly-open-filiation',
+                     'access': 'original-checked' if accessible else 'not-verified'})
+    rows.sort(key=lambda r: (r['access'] != 'original-checked', r['generation'], id_order(r['person'])))
+    return {'schema_version': 1, 'mode': 'direct-ancestors-review-only', 'rows': rows}
+
+
+def direct_puntas_main(argv):
+    parser = argparse.ArgumentParser(prog='gwt-leads puntas direct', allow_abbrev=False)
+    parser.add_argument('dump', help='local gwt-check dump or gwt-apply snapshot')
+    parser.add_argument('--root', required=True, help='structural Gramps ID from which to walk direct ancestry')
+    parser.add_argument('--scope', required=True, help='local positive review dispositions')
+    parser.add_argument('--originals', help='local reviewed evidence for access to specific original acts')
+    parser.add_argument('--deaths', help='local proof that a specific record attests the death of its subject')
+    parser.add_argument('--format', choices=('json', 'tsv'), default='json')
+    args = parser.parse_args(argv)
+    try:
+        originals = direct_puntas_originals(args.originals) if args.originals else set()
+        dump = load(args.dump, unique_handles=True, object_pairs_hook=puntas_unique_keys)
+        deaths = direct_puntas_deaths(args.deaths) if args.deaths else ()
+        report = direct_puntas_review(dump, args.root, puntas_scope(args.scope), originals, deaths=deaths)
+    except BadInput:
+        print('gwt-leads puntas direct: invalid or unreadable local input; no report produced', file=sys.stderr)
+        return 2
+    if args.format == 'tsv':
+        writer = csv.DictWriter(sys.stdout, DIRECT_PUNTAS_FIELDS, delimiter='\t', lineterminator='\n')
+        writer.writeheader()
+        writer.writerows(report['rows'])
+    else:
+        print(json.dumps(report))
+    return 0
+
+
+def puntas_main(argv):
+    parser = argparse.ArgumentParser(prog='gwt-leads puntas', allow_abbrev=False)
+    parser.add_argument('dump', help='local gwt-check dump or gwt-apply snapshot')
+    parser.add_argument('--root', required=True, help='Gramps ID whose direct ancestors anchor the review')
+    parser.add_argument('--scope', required=True, help='local JSON with review dispositions by person')
+    parser.add_argument('--living-after', type=int, default=default_living_after(), metavar='YEAR')
+    args = parser.parse_args(argv)
+    try:
+        report = puntas_review(load(args.dump, unique_handles=True), args.root, puntas_scope(args.scope), args.living_after)
+    except BadInput as exc:
+        print(f'gwt-leads puntas: {exc}', file=sys.stderr)
+        return 2
+    print(json.dumps(report))
+    return 0
 
 
 def own_events(T, p):
@@ -1214,6 +1735,8 @@ def build_parser():
                    help='do not hold back the possibly living and the private: only for a local, private review')
     p.add_argument('--source', default='', help='queue format: the source of every task, part of its dedupe key')
     p.add_argument('--per-gap', action='store_true', help='queue format: one task per gap instead of one per person')
+    p.add_argument('--place-hints', metavar='JSON',
+                   help='queue format only: emit at most the reviewed archival lead for one exact open place gap')
     p.add_argument('--skip-weak', action='store_true',
                    help='queue format: leave out people with no given name or no surname, unless they are '
                         'the root or one of its ancestors; their ids go to stderr (default since 2026-10: kept for compatibility)')
@@ -1429,6 +1952,152 @@ def place_json_object(pairs):
     return out
 
 
+QUEUE_PLACE_ACTS = {'birth': ('birth-place', 'Birth'), 'baptism': ('birth-place', 'Baptism'),
+                    'death': ('death-place', 'Death'), 'burial': ('death-place', 'Burial')}
+QUEUE_PLACE_SOURCE = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
+
+
+def check_reviewed_place_privacy(raw):
+    """Never promote a route after ignoring a private or malformed mark, even on a competing signal."""
+    pending = [raw]
+    while pending:
+        value = pending.pop()
+        if isinstance(value, dict):
+            if not puntas_public(value):
+                raise ValueError('reviewed place input has a private or invalid visibility mark')
+            pending.extend(value.values())
+        elif isinstance(value, list):
+            pending.extend(value)
+
+
+def reviewed_place_target(raw, source, living_after):
+    """Require separately checked scope, destination and date; never consume a printed report as input."""
+    check_reviewed_place_privacy(raw)
+    report = place_hints(raw)
+    review = raw.get('queue_review')
+    if (not isinstance(review, dict) or set(review) - {'private'} != {'gap', 'place_id', 'search_on', 'source', 'route_checked'}
+            or review['route_checked'] is not True or review['source'] != source):
+        raise ValueError('a matching reviewed queue route is required')
+    place = place_id(review['place_id'])
+    when = place_date(review['search_on'])
+    if when is None or int(when[:4]) > living_after:
+        raise ValueError('an historical search date is required')
+    act = report['act_kind']
+    prefix, _, gid = report['target_key'].partition(':')
+    if prefix != act or not PUNTAS_ID.fullmatch(gid):
+        raise ValueError('queue target_key must be the exact act:GrampsID')
+    expected = QUEUE_PLACE_ACTS.get(act)
+    if expected is None or review['gap'] != expected[0]:
+        raise ValueError('this target is not a supported exact place gap')
+    if place in report['prior_places'] or not any(r['place_id'] == place and r['status'] == 'may-prioritise'
+                                                  for r in report['routes']):
+        return None
+    return gid, expected[0], expected[1], place, when
+
+
+def exact_queue_object(bucket, gid):
+    # Queue person keys case-fold. A duplicate spelling or casing in the dump is ambiguous, not a second task.
+    matches = [o for o in bucket.values() if isinstance(o.get('gramps_id'), str)
+               and o['gramps_id'].casefold() == gid.casefold()]
+    return matches[0] if len(matches) == 1 and matches[0]['gramps_id'] == gid else None
+
+
+def reviewed_public_directs(T, root):
+    """Use only visible, unique reciprocal Birth links, never Leads' broader ancestry ranking."""
+    people = T['people']
+    gids = {h: p.get('gramps_id') for h, p in people.items()}
+    counts = collections.Counter(gid.casefold() for gid in gids.values() if isinstance(gid, str))
+    visible = {h for h, gid in gids.items() if isinstance(gid, str) and PUNTAS_ID.fullmatch(gid)
+               and counts[gid.casefold()] == 1 and puntas_public(people[h])}
+    if root['handle'] not in visible:
+        return {}
+    listed = puntas_memberships(T)  # count all competing claims; never filter before checking ambiguity
+    verified = {}
+    for handle in visible:
+        slots = puntas_parent_slots(T, people[handle], listed)
+        if slots and all(h is None or h in visible for h in slots):
+            verified[handle] = slots
+    return puntas_direct_generations(root['handle'], verified)
+
+
+def reviewed_place_name(place):
+    if not place or not puntas_public(place):
+        return ''
+    value = place.get('name')
+    if not puntas_public_value(value):
+        return ''
+    name = value.get('value') if isinstance(value, dict) else value
+    return name.strip() if isinstance(name, str) and not any(c in name for c in '\r\n\t') else ''
+
+
+def reviewed_event_fits(event, event_type, when):
+    if not event or not puntas_public(event) or etype(event) != event_type or event.get('place'):
+        return False
+    bounds = puntas_date_bounds(event)
+    if bounds is None:
+        return False
+    requested = tuple(int(part) for part in when.split('-'))
+    return bounds[0][:len(requested)] <= requested <= bounds[1][:len(requested)]
+
+
+def reviewed_place_task(T, rows, target, source, cutoff, p, generation):
+    gid, gap, event_type, place, when = target
+    row = next((r for r in rows if r['person'] == gid and r['gap'] == gap and r['kind'] == 'missing-vital'), None)
+    if not row or row['weak'] or row.get('fs'):
+        return None
+    if (p.get('living', False) is not False
+            or not puntas_public_value(p.get('primary_name'))):
+        return None
+    if any(not puntas_public_value(s) for s in (p.get('primary_name') or {}).get('surname_list', [])):
+        return None
+    events = puntas_own_events(T, p)
+    if not events or not puntas_historical(events, cutoff):
+        return None
+    event = birth(T, p) if gap == 'birth-place' else death(T, p)
+    if not reviewed_event_fits(event, event_type, when):
+        return None
+    name = reviewed_place_name(exact_queue_object(T.get('places', {}), place))
+    if not name:
+        return None
+    # Use the standard single-gap identifier; repeated admissions match the same task. Do not spread source evidence.
+    task = queue_task(dict(row, priority=max(40, 100 - generation)), source)
+    task.update(query=' '.join((row['label'], event_type, when, name)),
+                note=f'gap={gap} act={event_type.lower()} search_on={when} place_id={place} | reviewed place route')
+    return task
+
+
+def place_queue_main(p, args, kinds):
+    if (args.format != 'queue' or not args.per_gap or not args.root or args.include_living or args.keep_weak
+            or not QUEUE_PLACE_SOURCE.fullmatch(args.source) or len(args.source) > 64):
+        p.error('--place-hints requires --root, --format queue, --per-gap and a source slug; privacy holds stay on')
+    if any((args.archives, args.links, args.online_first, args.parent_hints, args.held_out)):
+        p.error('--place-hints is a single reviewed route, not a general lead or archive report')
+    cutoff = min(args.living_after, default_living_after())
+    try:
+        with open(args.place_hints, encoding='utf-8') as fh:  # skipcq: PTC-W6004
+            target = reviewed_place_target(json.load(fh, object_pairs_hook=place_json_object),
+                                           args.source, cutoff)
+        if target is None:
+            return 0
+        T = load(args.dump, unique_handles=True, object_pairs_hook=puntas_unique_keys)
+        root = exact_queue_object(T['people'], args.root)
+        if root is None:
+            raise ValueError('root missing or ambiguous')
+        person = exact_queue_object(T['people'], target[0])
+        direct = reviewed_public_directs(T, root)
+        if person is None or person['handle'] not in direct:
+            return 0
+        register = load_fs_register(args.fs_registro) if args.fs_registro else None
+        rows, _ = leads(T, args.root, kinds, cutoff, fs_register=register)
+        task = reviewed_place_task(T, rows, target, args.source, cutoff, person, direct[person['handle']])
+    except (BadInput, OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError):
+        print('gwt-leads: invalid or unreadable reviewed place input; no queue rows produced', file=sys.stderr)
+        return 2
+    if task is not None:
+        print(json.dumps(task, ensure_ascii=False))
+    return 0
+
+
 def place_hints_main(argv):
     parser = argparse.ArgumentParser(prog='gwt-leads place-hints', description='Add local place leads from checked evidence.')
     parser.add_argument('manifest', metavar='JSON')
@@ -1541,11 +2210,17 @@ def main(argv=None):
         return chile_historical_places_main(argv[2:])
     if argv[:2] == ['archives', 'probe']:
         return probe_main(argv[2:])
+    if argv[:2] == ['puntas', 'direct']:
+        return direct_puntas_main(argv[2:])
+    if argv[:1] == ['puntas']:
+        return puntas_main(argv[1:])
     if argv[:1] == ['place-hints']:
         return place_hints_main(argv[1:])
     p = build_parser()
     args = p.parse_args(argv)
     kinds = resolve_kinds(p, args)
+    if args.place_hints:
+        return place_queue_main(p, args, kinds)
     try:
         links = load_links(args.links) if args.links else None
         builtin = (args.archives or '').startswith(BUILTIN)
