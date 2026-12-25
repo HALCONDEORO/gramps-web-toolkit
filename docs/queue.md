@@ -56,6 +56,8 @@ done
 
 Two lanes never receive the same task: writing commands run under an exclusive lock on `<queue>.lock`, and successful queue updates replace the queue file atomically (temp file, fsync, rename), so a crash leaves the old queue or the new one, never a half-written file. Keep the `.lock` file next to the queue; do not delete it while lanes run. A lane that dies holding a claim loses it when the claim's own lease runs out: the next `claim`, `report` or `stats` reopens the task. The lease is stored on the row, so no caller can revoke a live claim early. The dead attempt keeps its try, so a task that kills every lane that takes it parks as `failed` after `--max-tries`, like one that keeps failing, and shows up in `report` and `stats`.
 
+For a narrowly reviewed lead, `add --dedupe --keep-existing` admits a new task but leaves a match's existing query, note, label, priority and status intact, including on an open row. For a normal per-gap key, a legacy grouped task for the same person, task kind and source also keeps its place. The same normalized query for that person, kind and source is not added under a new key. These checks run under the queue lock. This option does not read the search ledger. By itself `--keep-existing` is refused.
+
 ## Antes de repartir una lectura: principal y suplente
 
 `gwt-queue ready-pair corte.json` lee un corte JSON local preparado por quien
@@ -91,6 +93,17 @@ sede, colección u otro recurso). Anota aparte qué permitiría retomar una
 unidad bloqueada y actualiza el corte solo con esa evidencia. Etiquetas
 distintas no prueban independencia si omitiste un recurso compartido. La
 sugerencia no concede acceso ni equivale a `claim`.
+
+Para planificar varias lecturas a la vez, usa `gwt-queue ready-pair corte.json
+--parallel 5`. El tamaño permitido es de 1 a 5. En este modo, la salida cambia
+`primary` y `backup` por `requested` y `suggested`: un máximo de N IDs, sin
+repetir unidades ni dependencias entre las lecturas sugeridas. Se mantienen los
+filtros de vigencia, reservas y dependencias completas. El comando prioriza de
+mayor a menor y conserva el orden del corte cuando hay empate. No cambia una
+sugerencia de mayor prioridad para llenar más puestos. Una lista corta no
+significa que falten navegadores ni demuestra que otra combinación sea
+imposible. Son sugerencias para revalidar, no ocupación, reserva ni lectura
+iniciada. Sin `--parallel` la salida de principal y suplente no cambia.
 
 Registra en `observed_at` la hora UTC en que cotejaste el acceso y las reservas,
 y en `valid_until` su vencimiento, como `YYYY-MM-DDTHH:MM:SSZ`. El plazo es
