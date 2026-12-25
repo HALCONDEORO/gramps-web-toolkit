@@ -238,7 +238,7 @@ class MailCheckTest(unittest.TestCase):
 
     def test_replies_ignores_older_mail_answered_rows_other_subjects_other_senders_and_empty_threads(self):
         sent = [{'id': 's1', 'to': TO, 'subject': 'Solicitud', 'date': '2026-12-04'},
-                {'id': 's2', 'to': TO, 'subject': 'Solicitud', 'date': '2026-12-04', 'reply': 'Recibida'},
+                {'id': 's2', 'to': TO, 'subject': 'Otra ya contestada', 'date': '2026-12-04', 'reply': 'Recibida'},
                 {'id': '', 'to': 'z@example.org', 'subject': 'Z', 'date': '2026-12-04'},
                 {'id': 's4', 'to': 'b@example.org', 'subject': 'Otra', 'date': '2026-12-04'},
                 {'id': 's5', 'to': 'd@example.org', 'subject': 'Quinta', 'date': '2026-12-04'}]
@@ -246,9 +246,56 @@ class MailCheckTest(unittest.TestCase):
                  {'id': 'x', 'from': 'q@example.org', 'subject': 'Q', 'date': '2026-12-06', 'thread': ''},
                  {'id': 'subj', 'from': 'b@example.org', 'subject': 'Distinto', 'date': '2026-12-06'},
                  {'id': 'who', 'from': 'e@example.org', 'subject': 'Quinta', 'date': '2026-12-06'},
+                 {'id': 'answered', 'from': TO, 'subject': 'Re: Otra ya contestada', 'date': '2026-12-06'},
                  {'id': 'ok', 'from': TO, 'subject': 'Solicitud', 'date': '2026-12-05'}]
         code, rows = self.replies(sent, inbox)
         self.assertEqual((code, [(r[0], r[4]) for r in rows]), (0, [('s1', 'ok')]))
+
+    def test_replies_treats_json_null_identifiers_as_missing(self):
+        for fields in ({'thread': None}, {'id': None}, {'id': None, 'thread': None}):
+            with self.subTest(fields=fields):
+                sent = {'id': 's1', 'to': TO, 'subject': 'Solicitud', 'date': '2026-12-04', **fields}
+                incoming = {'id': 'r1', 'from': 'unrelated@example.org', 'subject': 'Other',
+                            'date': '2026-12-05', 'thread': None}
+                self.assertEqual(self.replies([sent], [incoming]), (0, []))
+                incoming.update({'from': TO, 'subject': 'Re: Solicitud'})
+                code, rows = self.replies([sent], [incoming])
+                self.assertEqual((code, [row[4] for row in rows]), (0, ['r1']))
+
+    def test_replies_does_not_reuse_an_older_answer_for_a_later_addendum(self):
+        sent = [{'id': 's1', 'to': TO, 'subject': 'Request', 'date': '2026-01-10', 'thread': 't1'},
+                {'id': 's2', 'to': TO, 'subject': 'Re: Request with addition', 'date': '2026-01-20', 'thread': 't1'}]
+        inbox = [{'id': 'r1', 'from': TO, 'subject': 'Re: Request', 'date': '2026-01-12', 'thread': 't1'}]
+        for export in (sent, sent[::-1]):
+            code, rows = self.replies(export, inbox)
+            self.assertEqual((code, [(r[0], r[4]) for r in rows]), (0, [('s1', 'r1')]))
+
+    def test_replies_leaves_unknown_or_equal_day_order_pending_for_both_match_paths(self):
+        for via_thread in (False, True):
+            for sent_date, incoming_date in (('2026-01-20', '20/01/2026'), ('', '2026-01-21'),
+                                            ('2026-01-20', ''), ('2026-01-20', 'invalid')):
+                with self.subTest(via_thread=via_thread, sent_date=sent_date, incoming_date=incoming_date):
+                    sent = [{'id': 's2', 'to': TO, 'subject': 'Added record', 'date': sent_date, 'thread': 't1'}]
+                    inbox = [{'id': 'r1', 'from': TO, 'subject': 'Re: Added record', 'date': incoming_date,
+                              'thread': 't1' if via_thread else ''}]
+                    self.assertEqual(self.replies(sent, inbox), (0, []))
+
+    def test_replies_does_not_attribute_one_mail_to_two_eligible_sends(self):
+        sent = [{'id': 's1', 'to': TO, 'subject': 'Request', 'date': '2026-01-10', 'thread': 't1'},
+                {'id': 's2', 'to': TO, 'subject': 'Added record', 'date': '2026-01-20', 'thread': 't1'}]
+        inbox = [{'id': 'r1', 'from': TO, 'subject': 'Re: Request', 'date': '2026-01-21', 'thread': 't1'}]
+        self.assertEqual(self.replies(sent, inbox), (0, []))
+        # An older already-answered send is still a plausible owner of this inbound mail.
+        sent[0]['reply'] = 'Previously reviewed'
+        self.assertEqual(self.replies(sent, inbox), (0, []))
+
+    def test_replies_defers_when_another_send_has_uncertain_order(self):
+        first = {'id': 's1', 'to': TO, 'subject': 'Request', 'date': '2026-01-10', 'thread': 't1'}
+        inbox = [{'id': 'r1', 'from': TO, 'subject': 'Re: Request', 'date': '2026-01-20', 'thread': 't1'}]
+        for unknown in ('2026-01-20', '', 'invalid'):
+            with self.subTest(unknown=unknown):
+                added = {'id': 's2', 'to': TO, 'subject': 'Added record', 'date': unknown, 'thread': 't1'}
+                self.assertEqual(self.replies([first, added], inbox), (0, []))
 
     def test_replies_reads_an_inbox_sheet_with_de_and_asunto_columns(self):
         sent = self.write('s.csv', f'destino,asunto,id_gmail,fecha\n{TO},Solicitud,s1,2026-12-04\n')
@@ -405,6 +452,94 @@ class TopicTest(unittest.TestCase):
         self.assertEqual((code, out), (0, ''))
         code, out = self.chk('fondos@example.org', 'Otra', '--ref', 'EXP-99', '--topic', 'padrones y quintas')
         self.assertEqual((code, out.split('\t')[0]), (0, 'topic?'))
+
+
+class MailCheckExplanationTest(unittest.TestCase):
+    setUp = MailCheckTest.setUp
+    tearDown = MailCheckTest.tearDown
+    sent = MailCheckTest.sent
+    write = MailCheckTest.write
+    def explained(self, items, ref='EXP-17', to=TO):
+        path = self.sent(items)
+        code, stdout = run('check', '--to', to, '--subject', 'Solicitud',
+                           '--ref', ref, '--sent', path, '--explain')
+        return code, json.loads(stdout)
+
+    def test_subject_and_literal_reference_get_separate_reasons_without_unblocking(self):
+        a = dict(id='test001', to=TO, subject='RE: Solicitud', ref='EXP-17')
+        b = dict(id='test002', to=TO, subject='Solicitud', ref='EXP-71')
+        code, report = self.explained([a, b])
+        self.assertEqual(code, 1)
+        self.assertTrue(report['blocks_new_send'])
+        self.assertEqual([(m['id'], m['kind'], m['reasons']) for m in report['matches']], [
+            ('test001', 'same', ['exact-reference', 'same-address', 'same-normalized-subject']),
+            ('test002', 'same', ['same-address', 'same-normalized-subject'])])
+        self.assertEqual(report['followup'], dict(candidate_sent_id='test001', existing_thread_only=True,
+                                                  requires_live_reference_and_thread_verification=True,
+                                                  requires_authorization=True, sends_automatically=False))
+        path = self.sent([a, b])
+        self.assertEqual(run('row', '--to', TO, '--subject', 'Solicitud', '--ref', 'EXP-17', '--sent', path), (1, ''))
+        _, legacy = run('check', '--to', TO, '--subject', 'Solicitud', '--ref', 'EXP-17', '--sent', path)
+        self.assertEqual([line.split('\t')[:2] for line in legacy.splitlines()], [['same', 'test001'], ['same', 'test002']])
+
+    def test_normalized_or_domain_only_reference_blocks_but_cannot_suggest_a_thread(self):
+        base = dict(id='test001', to=TO, subject='Un asunto diferente')
+        for variant, reason in [(dict(ref='Exp 17'), 'normalized-reference'),
+                                (dict(ref='EXP-17', to='dep@example.org'), 'same-domain-exact-reference')]:
+            with self.subTest(variant=variant):
+                code, report = self.explained([dict(base, **variant)])
+                self.assertEqual(code, 1)
+                self.assertIsNone(report['followup']['candidate_sent_id'])
+                self.assertIn(reason, report['matches'][0]['reasons'])
+        # A domain-only duplicate blocks a new send, but is not a second eligible same-address hint.
+        _, mixed = self.explained([dict(base, ref='EXP-17'),
+                                    dict(base, id='test002', to='dep@example.org', ref='EXP-17')])
+        self.assertEqual(mixed['followup']['candidate_sent_id'], 'test001')
+
+    def test_conflicting_mailboxes_in_two_csv_exports_suppress_the_hint(self):
+        header = 'id_gmail,destino,asunto,referencia,cuenta_origen\n'
+        a = self.write('a.csv', header + f'test001,{TO},Solicitud,EXP-17,a@example.org\n')
+        b = self.write('b.csv', header + f'test001,{TO},Solicitud,EXP-17,b@example.org\n')
+        code, payload = run('check', '--to', TO, '--subject', 'Solicitud', '--ref', 'EXP-17',
+                            '--sent', a, '--sent', b, '--explain')
+        self.assertEqual(code, 1)
+        self.assertIsNone(json.loads(payload)['followup']['candidate_sent_id'])
+
+    def test_ambiguity_recipient_expansion_missing_id_or_id_conflict_hold_the_followup_hint(self):
+        a = dict(id='test001', to=TO, subject='Solicitud', ref='EXP-17')
+        for items in ([a, dict(a, id='test002')], [dict(a, id='')], [dict(a, to=[TO, 'extra@example.org'])],
+                      [a, dict(a, ref='EXP-19')], [a, dict(a, account='another@example.org')]):
+            with self.subTest(items=items):
+                code, report = self.explained(items)
+                self.assertEqual(code, 1)
+                self.assertIsNone(report['followup']['candidate_sent_id'])
+        code, repeated = self.explained([a, a])
+        self.assertEqual(code, 1)
+        self.assertEqual(repeated['followup']['candidate_sent_id'], 'test001')
+
+    def test_null_nontext_and_blank_ids_remain_duplicates_but_never_become_followup_hints(self):
+        base = dict(to=TO, subject='Solicitud', ref='EXP-17')
+        for malformed in (None, False, {}, [], 42, '   '):
+            with self.subTest(malformed=malformed):
+                mail = dict(base, id=malformed)
+                code, report = self.explained([mail])
+                self.assertEqual(code, 1)
+                self.assertTrue(report['blocks_new_send'])
+                self.assertEqual(report['matches'][0]['kind'], 'same')
+                self.assertIn('exact-reference', report['matches'][0]['reasons'])
+                self.assertEqual(report['matches'][0]['id'], str(malformed))  # retain historical rendering
+                self.assertIsNone(report['followup']['candidate_sent_id'])
+        code, report = self.explained([dict(base, id=None), dict(base, id='None')])
+        self.assertEqual(code, 1)
+        self.assertIsNone(report['followup']['candidate_sent_id'])
+
+    def test_explanation_nonmatches_do_not_authorize_or_send(self):
+        code, report = self.explained([dict(id='a', to='different@example.net', subject='Solicitud', ref='EXP-17')])
+        self.assertEqual(code, 0)
+        self.assertFalse(report['blocks_new_send'])
+        self.assertEqual(report['matches'], [])
+        self.assertIsNone(report['followup']['candidate_sent_id'])
+        self.assertFalse(report['followup']['sends_automatically'])
 
 
 if __name__ == '__main__':

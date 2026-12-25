@@ -72,3 +72,6 @@ gwt_rawstore.py | except UnicodeDecodeError: | except OSError: | invalid manifes
 gwt_rawstore.py | raise SystemExit('gwt-rawstore: %s line %d has an invalid size' % (stream.name, i + 1)) from None | return {} | an unrepresentable size is refused as a malformed manifest row
 gwt_rawstore.py | if os.path.lexists(path): | if False: | a non-file manifest may not be mistaken for no manifest
 gwt_rawstore.py | if MANIFEST in files or MANIFEST in dirs: | if MANIFEST in files: | verify does not silently skip a directory occupying a manifest path
+gwt_rawstore.py | if sha not in key.split('/'): | if False: | verify checks key and row consistency for every local manifest before storage
+gwt_rawstore.py | _validate_upload_names(files)  # validate put names | pass | put refuses names that cannot be represented before storage
+gwt_rawstore.py | _validate_upload_names(files)  # validate migration plan names | pass | a migration preview refuses unrepresentable names before storage

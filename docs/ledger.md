@@ -251,17 +251,22 @@ Statuses: `planned`, `sent` (the default), `answered`, `paid`, `closed`, `refuse
 
 ## Before sending: gwt-mailcheck
 
-`gwt-mailcheck` answers two questions about email to archives, offline. It never opens a mailbox or a sheet: export them and pass the files. A sent-mail file is a JSON list, one JSON object per line, or a sheet exported as CSV (commas) or TSV (tabs; a semicolon-separated file is refused, exit 2), with columns `destino`/`to`, `asunto`/`subject`, `id_gmail`/`id`, `fecha`/`date`, `seguimiento`/`followup` and `respuesta`/`reply`, and optionally `tema`/`topic` and `referencia`/`ref` (others are ignored).
+`gwt-mailcheck` answers two questions about email to archives, offline. It never opens a mailbox or a sheet: export them and pass the files. A sent-mail file is a JSON list, one JSON object per line, or a sheet exported as CSV (commas) or TSV (tabs; a semicolon-separated file is refused, exit 2), with columns `destino`/`to`, `asunto`/`subject`, `id_gmail`/`id`, `fecha`/`date`, `seguimiento`/`followup` and `respuesta`/`reply`, and optionally `tema`/`topic` and `referencia`/`ref` (also `cuenta_origen`/`account` and `hilo`/`thread` for conflicting exports in `--explain`).
 
 ```sh
 gwt-mailcheck check --to archivo@example.org --subject "Solicitud de partida" --sent sent.json --sent envios.csv
-# same        m7    2026-12-04   Solicitud de partida   (exit 1: do not send, reply in that thread)
+# same        m7    2026-12-04   Solicitud de partida   (exit 1: do not send again; verify the existing thread)
 # recipient   m3    2026-11-20   Otra consulta          (same address, other subject: read it first; exit 0)
 gwt-mailcheck check --to fondos@example.org --subject "Otra consulta" --topic "testamentos 1795-1860" --sent envios.csv
+gwt-mailcheck check --to archivo@example.org --subject "Solicitud de partida" --ref EXP-17 --sent envios.csv --explain
 gwt-mailcheck due --sent envios.csv [--on 2026-12-14]  # follow-ups that have come and have no reply
 gwt-mailcheck due --sent envios.csv --group           # the same, under each recipient
 gwt-mailcheck due --sent envios.csv --all --ics > seguimientos.ics  # every follow-up with no reply, as a calendar file to import
 ```
+
+With `check --explain`, stdout is JSON rather than the usual four columns; the duplicate exit code stays 1. `matches` lists the existing match kind and its reasons: for example, two rows can both have `same-normalized-subject` but only one has `exact-reference`. The literal comparison trims surrounding whitespace and preserves case and punctuation; a normalized-only reference or a shared domain is still handled by the existing duplicate rules, not used to select a thread. `blocks_new_send` reports the existing check, not permission to send when false.
+
+A non-null `followup.candidate_sent_id` is only an exported sent-message ID to look up. It requires one literal match for exactly the same single recipient and no conflicting copy of that ID. Open the original mailbox and verify the recipient, exact reference and existing thread; only a separately authorized person can follow up there. A subject match alone, an ambiguous reference or a missing ID is not a reply target. No new-send bypass, no automatic reply and no mailbox access are provided.
 
 `row` is the whole step before sending: it runs `check` and, when the same mail was not sent, prints the line to add to the sent-mail sheet afterwards (date, recipient, subject, id, account, follow-up date 10 days later, empty reply, note; `--days N` changes the 10). When the same mail was already sent it prints nothing and exits 1.
 
@@ -360,6 +365,25 @@ Use `--scope crop` for a fragment of an image, whether a screenshot or part of t
 Use `--scope transcription` to log an image range screened through text only, for example a viewer's automatic transcription. Record the last image screened and any exceptions in the local `--ref` note; split the mark if you skipped images. `query` lists the marks under `transcriptions` when present (also when using `--name`). Use those ranges to resume the text screening; use `unread` to plan the original-image review. A text-only mark never adds to `covered` or `double_read`, even if two people reviewed the same text. A later full-image mark covers only the images it names and keeps the transcription history. Do not use a text-only `negative` mark as evidence that the original lacks the entry. The ledger and reference notes stay private; this does not create a shareable export.
 
 Add `--resume` to `gwt-ledger query` to split `unread` into two disjoint lists under `resume`: `pending_visual_after_transcription` (text screened, original image not fully read) and `no_full_read_or_transcription` (neither mark is recorded). For example, text screening of images 3–8 and a full-image reading of 3–6 leave 7–8 to check visually; the other known unread images have no full reading or transcription mark. Crops and name searches remain in their own lists and do not place an image in the text-screened group. The view describes the marks in this ledger, not what people might have read elsewhere. It keeps `total` and `unknown_tail`: without a known total it lists only up to the last logged image and does not guess how many images follow. Without `--resume`, the JSON is unchanged.
+
+For a handoff limited to an already verified inclusive image range in one
+book, use `gwt-ledger query --ark ID-LOCAL --resume-range 5 12` (invented
+example). The compact result gives that range, the fully read intervals within
+it, the two pending categories and `next_visual_image` (the earliest still
+pending image in the range, or `null` when every requested image has a full
+mark). It never prints the original marks, evidence notes, reader names or
+source identifier. Keep the result paired privately with the exact book and
+view numbering passed to the command; a range does not identify a book.
+The endpoints must be in the known image range for this exact `--ark`. Pass
+`--total` only if the final view number for that book is confirmed; the
+command refuses a range beyond the logged or declared end rather than
+silently shortening it. A crop can show that a view number exists, but never
+marks that view as fully read or text-screened. The range does not prove that
+the archive is accessible now. This option does not interpret years or align copy
+numbering. If using Atlas or Viewmap, check the same book, section and
+numbering before passing the range. The next image is a reading plan, not a
+new mark, a reader reservation or a completed search. It cannot be combined
+with `--resume` or `--name`.
 
 With no `--total`, `total` is null and `unknown_tail` is true. Only gaps from image 1 through the highest logged image can be listed: the example then reports image 16 unread, with the tail after 19 unknown. An empty index has no known gaps and an unknown tail. Supply `--total 30` to report 1–30 unread on an empty index. A total below a logged image is an error (exit 2), so it cannot hide coverage. A successful query exits 0 even when gaps remain; usage and read/write errors exit 2.
 

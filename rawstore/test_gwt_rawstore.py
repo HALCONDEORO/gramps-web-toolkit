@@ -625,6 +625,45 @@ class ManifestCheckTest(unittest.TestCase):
             R.verify(self.store, [good, bad])
         self.assertEqual(self.store.mock_calls, [])
 
+    def test_verify_checks_each_local_key_before_any_remote_lookup(self):
+        sha = 'a' * 64
+        good, bad = (os.path.join(self.dir, part) for part in ('valid', 'invalid'))
+        for folder, key in [(good, f'aa/{sha}/leaf.jpg'), (bad, 'quirell/leaf.jpg')]:
+            os.mkdir(folder)
+            R.write_manifest(folder, {'leaf.jpg': (sha, 4, key)})
+        self.store.head.return_value = (4, sha)
+        for deep in (False, True):
+            with self.subTest(deep=deep):
+                messages = []
+                self.assertEqual(R.verify(self.store, [good, bad], deep=deep, log=messages.append), 1)
+                self.assertIn('does not carry the sha256', '\n'.join(messages))
+                self.assertEqual(self.store.mock_calls, [])
+
+    def test_put_and_migrate_reject_unrepresentable_filenames_before_storage(self):
+        good = os.path.join(self.dir, 'normal.jpg')
+        with open(good, 'wb') as f:
+            f.write(b'invented')
+        for char in ('\t', '\n', '\r'):
+            leaf = f'other{char}scan.jpg'
+            bad = os.path.join(self.dir, leaf)
+            with open(bad, 'wb') as f:
+                f.write(b'invented')
+            for action in ('put', 'migrate', 'migrate-dry-run'):
+                with self.subTest(char=char, action=action):
+                    self.store.reset_mock()
+                    self.store.head.return_value = (8, None)
+                    with self.assertRaisesRegex(SystemExit, 'cannot be stored in rawstore.tsv'):
+                        if action == 'put':
+                            R.put(self.store, [good, bad], log=lambda *a, **kw: None)
+                        else:
+                            with mock.patch.object(R, 'git', return_value=f'normal.jpg\0{leaf}\0'):
+                                R.migrate(self.store, self.dir, dry_run=action.endswith('dry-run'),
+                                          log=lambda *a, **kw: None)
+                    self.assertEqual(self.store.mock_calls, [])
+                    self.assertTrue(os.path.isfile(bad))
+                    self.assertTrue(os.path.isfile(good))
+                    self.assertFalse(os.path.exists(os.path.join(self.dir, R.MANIFEST)))
+
     def test_verify_discovers_manifest_directories_before_any_storage_lookup(self):
         valid = os.path.join(self.dir, 'valid')
         invalid = os.path.join(self.dir, 'invalid')

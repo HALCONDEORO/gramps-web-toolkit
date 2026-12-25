@@ -244,6 +244,12 @@ def _prevalidate_file_manifests(paths, *, memo=None):
         read_manifest(folder, memo=memo)
 
 
+def _validate_upload_names(paths):
+    for path in paths:
+        if any(mark in os.path.basename(path) for mark in ('\t', '\r', '\n')):
+            raise SystemExit('gwt-rawstore: filename %r contains a tab or line break and cannot be stored in rawstore.tsv' % path)
+
+
 def write_manifest(folder, rows):
     path = os.path.join(folder, MANIFEST)
     fd, tmp = tempfile.mkstemp(dir=folder, prefix='.rawstore-')
@@ -327,6 +333,7 @@ def put(store, files, prefix='', remove=False, jobs=4, log=print):
                 log('retry %s after %s' % (path, describe(e)), file=sys.stderr)
                 time.sleep(WAIT * 2 ** n)
 
+    _validate_upload_names(files)  # validate put names
     _prevalidate_file_manifests(files)  # validate put before contacting storage
     by_folder, failed = {}, []
     with concurrent.futures.ThreadPoolExecutor(max(1, jobs)) as ex:
@@ -397,25 +404,30 @@ def verify(store, roots, deep=False, log=print):
     bad = total = 0
     checked = [(folder, read_manifest(folder)) for folder in manifests_under(roots)]
     for folder, rows in checked:
+        for rel, (sha, _, key) in sorted(rows.items()):
+            if sha not in key.split('/'):
+                bad += 1
+                log('BAD  %s: key %s does not carry the sha256' % (os.path.join(folder, rel), key))
+    if bad:
+        log('%d invalid local rows; no objects checked' % bad)
+        return bad
+    for folder, rows in checked:
         for rel, (sha, size, key) in sorted(rows.items()):
             total += 1
             where = os.path.join(folder, rel)
             problem = None
-            if sha not in key.split('/'):
-                problem = 'key %s does not carry the sha256' % key
-            else:
-                have = store.head(key)
-                if have is None:
-                    problem = 'missing from the store'
-                elif have[0] != size:
-                    problem = 'size %d in the store, %d in the manifest' % (have[0], size)
-                elif have[1] and have[1] != sha:
-                    problem = 'store metadata says sha256 %s' % have[1]
-                elif deep:
-                    with tempfile.TemporaryDirectory() as t:
-                        got, _ = store.get_to(key, os.path.join(t, 'x'))
-                    if got != sha:
-                        problem = 'content hashes to %s' % got
+            have = store.head(key)
+            if have is None:
+                problem = 'missing from the store'
+            elif have[0] != size:
+                problem = 'size %d in the store, %d in the manifest' % (have[0], size)
+            elif have[1] and have[1] != sha:
+                problem = 'store metadata says sha256 %s' % have[1]
+            elif deep:
+                with tempfile.TemporaryDirectory() as t:
+                    got, _ = store.get_to(key, os.path.join(t, 'x'))
+                if got != sha:
+                    problem = 'content hashes to %s' % got
             if problem:
                 bad += 1
                 log('BAD  %s: %s' % (where, problem))
@@ -442,6 +454,7 @@ def plan(store, files, prefix='', remove=False, evict=False, jobs=4, log=print):
     """migrate --dry-run: what the real run would upload, untrack and delete. It hashes each file and HEADs its key,
     nothing else: no PUT, no manifest or .gitignore written, no git rm or git add, no file deleted. Returns the
     number of files whose HEAD failed, which the real run could not store either."""
+    _validate_upload_names(files)  # validate migration plan names
     _prevalidate_file_manifests(files)  # validate the migration plan before HEAD
     def look(path):
         try:
