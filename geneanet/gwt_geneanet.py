@@ -17,7 +17,7 @@ A page whose index is masked (the "obfuscated" flag, or values that are only sta
 yields no fields. A page type it has no field map for is kept as `extra` with structured=false, never guessed.
 Marriage records (type M) are read in English and French; births, baptisms, deaths and burials (types N, B, D, S) in French labels, as the pages sampled show them.
 """
-import argparse, csv, html, json, os, re, sys, time, urllib.parse
+import argparse, csv, html, json, os, re, sys, time, urllib.parse, zlib
 from html.parser import HTMLParser
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -448,7 +448,8 @@ _PARENTS = re.compile(r'^(?:son|daughter|child) of\s+(.+?)(?:\s+and\s+(.+))?$|^(
                       r'^hij[oa] de\s+(.+?)(?:\s+y\s+(.+))?$', re.I)
 
 
-_DATE = re.compile(r'(?:(?P<d1>\d{1,2})\s+(?P<m1>[^\W\d_]+)\.?,?\s+(?P<y1>\d{4})'
+_DATE = re.compile(r'(?:(?P<es_day>\d{1,2})\s+de\s+(?P<es_month>[^\W\d_]+)\s+de\s+(?P<es_year>\d{4})(?!\d)'
+                   r'|(?P<d1>\d{1,2})\s+(?P<m1>[^\W\d_]+)\.?,?\s+(?P<y1>\d{4})'
                    r'|(?P<m2>[^\W\d_]+)\.?\s+(?P<d2>\d{1,2}),?\s*(?P<y2>\d{4})'
                    r'|(?P<m3>[^\W\d_]+)\.?,?\s+(?P<y3>\d{4})|(?P<y4>\d{4}))(?:\s*\([^)]*\))?')
 # "about 1711", "abt. 1711", "before March 3, 1700", "vers 1700", "hacia 1700": the date is approximate or a limit
@@ -457,7 +458,8 @@ _QUALIFIER = re.compile(r'^(about|abt\.?|approximately|around|circa|ca\.?|c\.|be
                         r'después de|despues de|aprox\.?)\s+', re.I)
 _BARE_EVENT = re.compile(r'^(' + '|'.join(sorted(map(re.escape, _TREE_EVENTS), key=len, reverse=True)) + r')\s*:?$', re.I)
 _SECTIONS = {'parents': 'parents', 'spouses and children': 'children', 'spouses': 'children', 'siblings': 'siblings',
-             'sources': 'sources', 'family tree': ''}
+             'sources': 'sources', 'fuentes': 'sources', 'family tree': '', 'árbol genealógico': ''}
+_TREE_SECTION_PREFIXES = ('family tree', 'árbol genealógico')
 
 
 def _month(word):
@@ -471,7 +473,7 @@ def _month(word):
 
 def _is_section_line(line):
     low = line.strip().lower()
-    return any(low == k or (k == 'family tree' and low.startswith(k)) for k in _SECTIONS)
+    return any(low == k or (k in _TREE_SECTION_PREFIXES and low.startswith(k)) for k in _SECTIONS)
 
 
 def _event_at(lines, i):
@@ -536,7 +538,9 @@ def _read_date(text):
     rest = body[m.end():]
     if m.group('y4'):
         return m.group('y4'), raw, rest, qual
-    if m.group('d1'):
+    if m.group('es_day'):
+        day, mon, year = m.group('es_day', 'es_month', 'es_year')
+    elif m.group('d1'):
         day, mon, year = m.group('d1'), m.group('m1'), m.group('y1')
     elif m.group('d2'):
         day, mon, year = m.group('d2'), m.group('m2'), m.group('y2')
@@ -558,6 +562,7 @@ def _source(line):
     (`Indexation fol 67v`), not an act anyone here has seen: `from_member_tree` says so."""
     kind, _, text = line.partition(':')
     m = re.search(r'\bfol(?:io)?\.?\s*(\w+)', text, re.I)
+    m = m or re.search(r',\s*F\.?\s*(\d+[rv]?)\s*$', text, re.I)
     return {'for': kind.strip(), 'text': text.strip(), 'folio': m.group(1) if m else '', 'from_member_tree': True}
 
 
@@ -585,7 +590,7 @@ def _event(name, text):
 def _section(line):
     low = line.strip().lower()
     for key, name in _SECTIONS.items():
-        if low == key or (key == 'family tree' and low.startswith(key)):
+        if low == key or (key in _TREE_SECTION_PREFIXES and low.startswith(key)):
             return name
     return None
 
@@ -764,7 +769,57 @@ def gaps(live, surnames, places=(), seen=(), spell=False, genae=None):
 
 # ---------- export ----------
 
+MATCH_VERDICTS = ('new', 'confirms', 'conflict', 'possible', 'different_surname', 'masked', 'unread')
+
 COLUMNS = ['record_id', 'url', 'tipo', 'fecha', 'lugar', 'fuente', 'esposo', 'padres_esposo', 'esposa', 'padres_esposa', 'veredicto', 'motivo']
+
+
+def _record_key(row):
+    item = row.get('record_id') if isinstance(row, dict) else None
+    if not isinstance(item, str) or not item.strip():
+        raise ValueError('missing or invalid record ID')
+    return item
+
+
+def checked_export(records, batch):
+    """Materialize a complete export or refuse it before printing the CSV header."""
+    if not isinstance(batch, dict) or not isinstance(batch.get('results'), list):
+        raise ValueError('expected the results list from match')
+    unique, attributable = {}, []
+    for verdict in batch['results']:
+        if not isinstance(verdict, dict) or verdict.get('verdict') not in MATCH_VERDICTS:
+            raise ValueError('unrecognized or missing match verdict')
+        label, why = verdict['verdict'], verdict.get('why', '')
+        if not isinstance(why, str):
+            raise ValueError('invalid match verdict explanation')
+        if verdict.get('record_id') == '':
+            continue  # No stable link, including between two different anonymous records.
+        key = _record_key(verdict)
+        values = label, why
+        if key in unique and unique[key] != values:
+            raise ValueError('conflicting verdicts for the same record')
+        unique[key] = values
+        attributable.append(verdict)
+    for row in records:
+        if not isinstance(row, dict) or type(row.get('structured')) is not bool:
+            raise ValueError('expected record objects from parse')
+        if not row['structured']:
+            continue
+        if row.get('masked'):
+            raise ValueError('masked record cannot also be structured')
+        key = row['record_id'] if row.get('record_id') == '' else _record_key(row)
+        if unique.get(key, ('', ''))[0] in ('masked', 'unread'):
+            raise ValueError('unread verdict conflicts with structured record')
+        if any(not isinstance(row.get(field), str) for field in ('url', 'kind', 'date', 'date_raw', 'place', 'source')):
+            raise ValueError('a structured record export field is not text')
+        roles = ('person',) if 'person' in row else ('husband', 'wife')
+        for role in roles:
+            person = row.get(role)
+            if not isinstance(person, dict) or not isinstance(person.get('name'), str):
+                raise ValueError('invalid person field in structured record')
+            if any(not isinstance(person.get(field, ''), str) for field in ('father', 'mother', 'spouse')):
+                raise ValueError('a structured relative field is not text')
+    return export_rows(records, attributable)
 
 
 def _parents(spouse):
@@ -968,11 +1023,14 @@ def _print_gaps(a):
 
 
 def main(argv=None):
-    """Run a command. A file that is missing, unreadable or not JSON is one line on stderr and exit code 2."""
+    """Run a command. An unreadable or malformed input exits 2 with a short error."""
     try:
         return _main(argv)
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         print(f'gwt-geneanet: {exc}', file=sys.stderr)
+        return 2
+    except (EOFError, zlib.error):
+        print('gwt-geneanet: gzip data is truncated or damaged', file=sys.stderr)
         return 2
 
 
@@ -1038,9 +1096,14 @@ def _main(argv):
     else:
         with open(a.verdicts, encoding='utf-8') as f:  # skipcq: PTC-W6004 - a file the user named
             v = json.load(f)
+        try:
+            rows = checked_export(_jsonl(a.records), v)
+        except ValueError as exc:
+            print(f'gwt-geneanet: invalid export input: {exc}', file=sys.stderr)
+            return 2
         w = csv.DictWriter(sys.stdout, COLUMNS, lineterminator='\n')
         w.writeheader()
-        w.writerows(export_rows(_jsonl(a.records), v['results']))
+        w.writerows(rows)
     return 0
 
 
