@@ -22,6 +22,7 @@ Exit 0 when a row is strong, 1 when rows exist and none is strong (ledger outcom
 `none`), 2 when there is nothing to rank (not a results page, not loaded, or 0 rows).
 """
 import argparse
+from datetime import date
 import difflib
 import json
 import re
@@ -37,19 +38,29 @@ QUALIFIERS = (('before', re.compile(QUALIFIED % 'bef|before|antes', re.I)),
               ('after', re.compile(QUALIFIED % 'aft|after|despu[eé]s', re.I)),
               ('approx', re.compile(QUALIFIED % 'abt|about|circa|ca|c|approx|est|hacia|aprox', re.I)))
 # One written year can govern both days. Keep the literal interval when a search result omits formal endpoints.
-DAY = r'(?:[1-9]|0[1-9]|[12][0-9]|3[01])'
+DAY = r'[0-9]{1,2}'  # recognize impossible day numbers so they cannot score as a bare year
 # Month names and common abbreviations in the same three inscription languages.
-MONTH = (r'(?:jan(?:uary|vier|v)?|ene(?:ro)?|feb(?:ruary|rero)?|f[eé]vr?(?:ier)?|mar(?:ch|zo|s)?|'
-         r'apr(?:il)?|abr(?:il)?|avr(?:il)?|may(?:o)?|mai|jun(?:e|io)?|juin|jul(?:y|io)?|juil(?:let)?|'
-         r'aug(?:ust)?|ago(?:sto)?|ao[uû]t|sep(?:t(?:ember|iembre|embre)?)?|set(?:iembre)?|'
-         r'oct(?:ober|ubre|obre)?|nov(?:ember|iembre|embre)?|dec(?:ember)?|dic(?:iembre)?|d[eé]c(?:embre)?)\.?')
-ONE_YEAR = r'(?:1[0-9]{3}|20[0-9]{2})'
-FIRST_MONTH = rf'(?:\s+(?:de\s+)?{MONTH})?'
-DAY_INTERVAL = re.compile(
-    rf"\b(?:entre\s+(?:el\s+)?{DAY}{FIRST_MONTH}\s+y\s+(?:el\s+)?|del?\s+{DAY}{FIRST_MONTH}\s+al\s+|"
-    rf"between\s+{DAY}{FIRST_MONTH}\s+and\s+|from\s+{DAY}{FIRST_MONTH}\s+to\s+|du\s+{DAY}{FIRST_MONTH}\s+au\s+)"
-    rf"{DAY}\s+(?:de\s+)?{MONTH}\s+(?:de\s+)?{ONE_YEAR}\b|"
-    rf"\b{MONTH}\s+{DAY}\s*[-\u2013\u2014]\s*{DAY},?\s+{ONE_YEAR}\b", re.I)
+MONTH_FORMS = (
+    'jan january janvier janv ene enero', 'feb february febrero fev fevr fevrier',
+    'mar march marzo mars', 'apr april abr abril avr avril', 'may mayo mai', 'jun june junio juin',
+    'jul july julio juil juillet', 'aug august ago agosto aout',
+    'sep sept september septiembre septembre set setiembre',
+    'oct october octubre octobre', 'nov november noviembre novembre', 'dec december dic diciembre decembre',
+)
+MONTH_NUMBER = {m: n for n, forms in enumerate(MONTH_FORMS, 1) for m in forms.split()}
+MONTH = r'(?:' + '|'.join(sorted(MONTH_NUMBER, key=lambda m: (-len(m), m))) + r')\.?'
+ONE_YEAR = r'(?P<year>1[0-9]{3}|20[0-9]{2})'
+FIRST_DAY = rf'(?P<d1>{DAY})(?:\s+(?:de\s+)?(?P<m1>{MONTH}))?'
+LAST_DAY = rf'(?P<d2>{DAY})\s+(?:de\s+)?(?P<m2>{MONTH})\s+(?:de\s+)?{ONE_YEAR}\b'
+DAY_SEPARATORS = (r'entre\s+(?:el\s+)?\s*{}\s+y\s+(?:el\s+)?', r'del?\s+{}\s+al\s+',
+                  r'between\s+{}\s+and\s+', r'from\s+{}\s+to\s+', r'du\s+{}\s+au\s+',
+                  r'{}(?:\s+(?:a|to|au)\s+|\s*[-\u2013\u2014]\s*)')
+DAY_INTERVALS = tuple(re.compile(r'\b' + sep.format(FIRST_DAY) + LAST_DAY) for sep in DAY_SEPARATORS) + (
+    re.compile(rf"\b(?P<m2>{MONTH})\s+(?P<d1>{DAY})\s*[-\u2013\u2014]\s*(?P<d2>{DAY}),?\s+{ONE_YEAR}\b"),
+)
+MONTH_INTERVAL = re.compile(
+    rf"\b(?:(?:desde|de|entre|from|between|du)\s+)?(?P<m1>{MONTH})\s+"
+    rf"(?:hasta|to|and|au|a|y|et)\s+(?P<m2>{MONTH})\s+(?:de\s+)?{ONE_YEAR}\b")
 FORMAL_DATE = re.compile(r'([+-][0-9]{4})(?:-([0-9]{2})(?:-([0-9]{2}))?)?(?:T[^/]*)?')
 GX = 'http://gedcomx.org/'
 FS = 'http://familysearch.org/types/facts/'
@@ -148,6 +159,33 @@ def years(text):
     return (min(ys), max(ys)) if ys else None
 
 
+def _literal_interval(text):
+    """Separate no literal interval from one with invalid or reversed written endpoints."""
+    folded = unicodedata.normalize('NFKD', text.lower())
+    folded = ''.join(c for c in folded if not unicodedata.combining(c))
+    matches = [m for pattern in DAY_INTERVALS for m in pattern.finditer(folded)]
+    if not matches:
+        months = MONTH_INTERVAL.search(folded)
+        if not months:
+            return ''
+        left = MONTH_NUMBER[months['m1'].rstrip('.')]
+        right = MONTH_NUMBER[months['m2'].rstrip('.')]
+        return 'unknown-range' if left > right else 'range'
+    for match in matches:
+        year = int(match['year'])
+        right = MONTH_NUMBER[match['m2'].rstrip('.')]
+        m1 = match.groupdict().get('m1')
+        left = MONTH_NUMBER[m1.rstrip('.')] if m1 else right
+        try:
+            start = date(year, left, int(match['d1']))
+            end = date(year, right, int(match['d2']))
+        except ValueError:
+            return 'unknown-range'
+        if start > end:
+            return 'unknown-range'
+    return 'range'
+
+
 def qualifier(text):
     """Keep a date's qualifier even when both endpoints reduce to the same year."""
     t = (text or '').strip()
@@ -169,11 +207,14 @@ def qualifier(text):
         precision = min(len(lo), len(hi))
         if lo[:precision] > hi[:precision]:
             return 'unknown-range'
+    literal = _literal_interval(t)
+    if literal == 'unknown-range':
+        return literal
     q = next((q for q, pattern in QUALIFIERS if pattern.search(t)), '')
     if q or t.startswith(('A+', '~')):
         return q or 'approx'
-    if DAY_INTERVAL.search(t):
-        return 'range'
+    if literal:
+        return literal
     # Unlike years(), count occurrences: two equal years can still bracket dates.
     matches = YEAR.findall(t)
     return 'range' if len(matches) > 1 and len(set(matches)) == 1 else ''

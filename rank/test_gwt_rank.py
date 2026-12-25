@@ -135,6 +135,38 @@ class GedcomX(unittest.TestCase):
         self.assertEqual(row['events']['birth'].get('qual'), 'range')
         self.assertEqual(self.birth('3_de_mayo_de_1910', 1910, 1910)[1], 7)
 
+    def test_inverted_or_impossible_literal_bounds_require_review(self):
+        invalid = ('entre 18 y 3 de mayo de 1910', 'del 18 al 3 de mayo de 1910',
+                   'between 18 and 3 May 1910', 'from 18 to 3 May 1910', 'du 18 au 3 mai 1910', '18 a 3 de mayo de 1910', '18 to 3 May 1910', '18–3 mai 1910',
+                   'entre 3 de junio y 18 de mayo de 1910', 'from 3 June to 18 May 1910',
+                   'du 3 juin au 18 mai 1910', 'de junio a mayo de 1910', 'from June to May 1910',
+                   'de juin à mai 1910', 'May 18–3, 1910', 'entre 31 y 32 de febrero de 1910',
+                   'between 29 and 30 February 1900', 'du 0 au 4 mai 1910',
+                   'May 3–32, 1910', 'hacia del 18 al 3 de mayo de 1910')
+        for date in invalid:
+            with self.subTest(date=date):
+                page = f'Ana Zorvalo\nPrincipal\nQuirell Register\nBirth: {date}\nBrineda\n'
+                row, = R.text_rows(page)
+                self.assertEqual(row['events']['birth'].get('qual'), 'unknown-range')
+                expected = '1900' if '1900' in date else '1910'
+                result, = R.rank([row], 'Ana', ['Zorvalo'], {'by': expected})
+                self.assertEqual(result['score'], 4)
+                self.assertEqual(self.birth(date.replace(' ', '_'), int(expected), int(expected))[1], 4)
+                doc = search(entry('A1', [person('p1', 'Ana', 'Zorvalo', True)]))
+                doc['entries'][0]['content']['gedcomx']['persons'][0]['facts'] = [
+                    {'type': GX + 'Birth', 'date': {'formal': '+' + expected, 'original': date}}]
+                normalized, = rows(doc)
+                self.assertEqual(normalized['events']['birth'].get('qual'), 'unknown-range')
+                self.assertEqual(R.rank([normalized], 'Ana', ['Zorvalo'], {'by': expected})[0]['score'], 4)
+
+    def test_valid_leap_days_and_forward_month_intervals_remain_ranges(self):
+        for date in ('entre 28 y 29 de febrero de 1904', 'from 29 February to 1 March 1904',
+                     'du 28 au 29 févr. 1904', 'de mayo a junio de 1904',
+                     'from May to June 1904', 'de mai à juin 1904'):
+            with self.subTest(date=date):
+                self.assertEqual(R.qualifier(date), 'range')
+                self.assertEqual(self.birth(date.replace(' ', '_'), 1904, 1904)[1], 6)
+
     def test_month_before_dashed_day_interval_must_be_a_month(self):
         for label in ('Birth 12-18 1910', 'Birth: Sunday 12-18 1910'):
             with self.subTest(label=label):
