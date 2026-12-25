@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """gwt-mailcheck: before an email goes out, was the same mail already sent? And which follow-ups are due?
 
-  gwt-mailcheck check --to ADDR --subject TEXT --sent FILE [--sent FILE ...] [--topic TEXT] [--ref TEXT]
+  gwt-mailcheck check --to ADDR --subject TEXT --sent FILE [--sent FILE ...] [--topic TEXT] [--ref TEXT] [--explain]
   gwt-mailcheck due --sent FILE [--on YYYY-MM-DD]
   gwt-mailcheck replies --sent FILE --inbox FILE
   gwt-mailcheck render TEMPLATE [--set name=value ...] [--fields]
   gwt-mailcheck row --to ADDR --subject TEXT --sent FILE [--on DAY] [--days 10] [--id-gmail ID] [--account A]
 
 `check` looks for mail to the same recipient in the sent-mail files you give it. Exit 1 when one has the same
-subject too (Re:, Fwd:, case and accents ignored): do not send, reply in that thread. A line `recipient` is mail
+subject too (Re:, Fwd:, case and accents ignored): do not send again; verify the existing thread. A line `recipient` is mail
 to the same address with another subject: read it first, exit stays 0. An unreadable file exits 2, never "nothing
 sent". Nothing is printed and nothing is sent when no file matches.
 
@@ -26,10 +26,11 @@ id, account, follow-up date (10 days later unless --days), empty reply, note, ta
 order. When the same mail was already sent it prints nothing, says so on stderr and exits 1. Nothing is sent or
 written by the tool.
 
-`replies` crosses the sent-mail sheet with an export of the inbox and prints, for every sent row with no reply yet,
-the sent id, recipient, subject and the date and id of the answer: the same thread (`hilo`/`thread`, or the sent
-id), or the recipient writing back on the same subject on or after the sending day. Fill `respuesta` from it and
-the row leaves `due`. A match is a lead to read, never proof the archive answered the request.
+`replies` crosses a sent-mail sheet with an inbox export and prints the sent id, recipient, subject, and the
+answer's date and id. It requires a known later day and a unique candidate send: the same thread (`hilo`/`thread`,
+or the sent id), or the recipient writing back on the same subject. An earlier, same-day, undated or ambiguous
+answer never closes a row. Read both messages before filling `respuesta`; this is a lead, not proof the archive
+answered the request.
 
 `render` fills a letter template (ledger/mail-templates/): a first line `Asunto: ...`, a blank line, the body, with
 `{fields}`. A field left unfilled, empty, or a --set the template has no place for exits 2 and prints nothing, so
@@ -58,7 +59,7 @@ COLUMNS = {'destino': 'to', 'to': 'to', 'asunto': 'subject', 'subject': 'subject
            'fecha': 'date', 'date': 'date', 'seguimiento': 'followup', 'followup': 'followup',
            'respuesta': 'reply', 'reply': 'reply', 'de': 'from', 'from': 'from', 'hilo': 'thread',
            'thread': 'thread', 'tema': 'topic', 'topic': 'topic', 'referencia': 'ref', 'ref': 'ref',
-           'reference': 'ref'}
+           'reference': 'ref', 'cuenta_origen': 'account', 'account': 'account'}
 FREE_MAIL = {'gmail.com', 'googlemail.com', 'outlook.com', 'outlook.es', 'hotmail.com', 'hotmail.es', 'yahoo.com',
              'yahoo.es', 'icloud.com', 'live.com', 'proton.me', 'protonmail.com'}
 SUBJECT_PREFIX = re.compile(r'^(?:(?:re|rv|fw|fwd|enc)\s*:\s*)+', re.I)
@@ -218,11 +219,66 @@ def warn_domain_topic(found):
                          "group several archives): read it first; it does not block the send\n")
 
 
+def explanation(sent, found, to, subject, topic, ref):
+    """Report all match reasons without changing the blocking decision or authorizing a reply."""
+    wanted, wanted_topic, folded_ref = subject_key(subject), fold(topic), fold(ref)
+    reasons, exact, identities = {}, set(), {}
+    for mail in sent:
+        key = tuple(str(mail.get(field, '')) for field in ('id', 'date', 'subject'))
+        how = same_archive(to, mail.get('to', ''))
+        literal = mail.get('ref')
+        seen_ref = literal.strip() if isinstance(literal, str) else ''
+        dest = frozenset(addresses(mail.get('to', '')))
+        raw_id = mail.get('id')
+        usable_id = isinstance(raw_id, str) and bool(raw_id.strip())
+        identities.setdefault(key[0], set()).add((key, dest, seen_ref, str(mail.get('thread') or ''),
+                                                 str(mail.get('account') or ''), usable_id))
+        row = reasons.setdefault(key, set())
+        if how == 'address':
+            row.add('same-address')
+            if subject_key(key[2]) == wanted:
+                row.add('same-normalized-subject')
+        if how and wanted_topic and fold(mail.get('topic', '')) == wanted_topic:
+            row.add('same-topic' if how == 'address' else 'same-domain-topic')
+        if how and folded_ref and fold(literal) == folded_ref:
+            is_literal = seen_ref == ref.strip()
+            row.add(('exact-reference' if is_literal else 'normalized-reference') if how == 'address'
+                    else ('same-domain-exact-reference' if is_literal else 'same-domain-normalized-reference'))
+            if is_literal and how == 'address':
+                exact.add(key)
+    blocked = blocks(found)
+    candidate = None
+    if blocked and len(exact) == 1:
+        key, = exact
+        ident = identities[key[0]]
+        if len(ident) == 1:
+            _, dest, _, _, _, usable_id = next(iter(ident))
+            if usable_id and dest == addresses(to) and len(dest) == 1:
+                candidate = key[0]
+    return {
+        'blocks_new_send': blocked,
+        'matches': [dict(kind=kind, id=mail_id, date=date, subject=subj,
+                         reasons=sorted(reasons[(mail_id, date, subj)]))
+                    for kind, mail_id, date, subj in found],
+        'followup': {'candidate_sent_id': candidate, 'existing_thread_only': True,
+                     'requires_live_reference_and_thread_verification': True,
+                     'requires_authorization': True, 'sends_automatically': False},
+    }
+
+
 def run_check(args):
     need_address(args.to)
-    found = precheck_topic(load(args.sent), args.to, args.subject, args.topic, args.ref)
-    for kind, mail_id, date, subject in found:
-        print('\t'.join((kind, mail_id, date, subject)))
+    sent = load(args.sent)
+    found = precheck_topic(sent, args.to, args.subject, args.topic, args.ref)
+    if args.explain:
+        details = explanation(sent, found, args.to, args.subject, args.topic, args.ref)
+        print(json.dumps(details, ensure_ascii=True))
+        if details['blocks_new_send']:
+            sys.stderr.write('gwt-mailcheck: do not send again; if authorized, first verify the exact reference, '
+                             'mailbox, recipient and existing thread live; follow up only there\n')
+    else:
+        for kind, mail_id, date, subject in found:
+            print('\t'.join((kind, mail_id, date, subject)))
     if not found:
         sys.stderr.write(f'gwt-mailcheck: nothing sent to {args.to} in {len(args.sent)} file(s)\n')
     warn_domain_topic(found)
@@ -264,32 +320,47 @@ def run_row(args):
     return 0
 
 
-def is_reply(sent, mail):
-    """Is `mail` (from the inbox) an answer to `sent`? The same thread, or the recipient writing back on the same
-    subject on or after the day of sending (when both days can be read)."""
-    ids = {str(sent.get(k, '')).strip() for k in ('thread', 'id')} - {''}
-    if str(mail.get('thread', '')).strip() in ids:
+def mail_identifier(value):
+    """JSON null is missing, not the conversation identifier 'None'."""
+    return '' if value is None else str(value).strip()
+
+
+def same_conversation(sent, mail):
+    """Same thread, or the recipient writing back on the same non-empty subject."""
+    ids = {mail_identifier(sent.get(k)) for k in ('thread', 'id')} - {''}
+    if mail_identifier(mail.get('thread')) in ids:
         return True
     if not addresses(sent.get('to', '')) & addresses(mail.get('from', '')):
         return False
     wanted = subject_key(sent.get('subject', ''))
-    if not wanted or subject_key(mail.get('subject', '')) != wanted:  # no subject on both sides is no match
+    if not wanted or subject_key(mail.get('subject', '')) != wanted:
         return False
-    sent_day, mail_day = parse_day(sent.get('date')), parse_day(mail.get('date'))
-    return not (sent_day and mail_day and mail_day < sent_day)
+    return True
 
 
 def replies(sent, inbox):
-    """(sent mail, first matching inbox mail) for every sent row with no reply recorded yet."""
-    found = []
-    for mail in sent:
-        if str(mail.get('reply', '')).strip():
+    """First unambiguous, later-day inbox lead per sent row; output stays in sent-sheet order."""
+    sent_days = [parse_day(mail.get('date')) for mail in sent]
+    found = {}
+    for incoming in inbox:
+        mail_day = parse_day(incoming.get('date'))
+        if mail_day is None:
             continue
-        for incoming in inbox:
-            if is_reply(mail, incoming):
-                found.append((mail, incoming))
-                break
-    return found
+        possible = []
+        for i, (mail, sent_day) in enumerate(zip(sent, sent_days)):
+            if sent_day is not None and mail_day < sent_day:
+                continue
+            if same_conversation(mail, incoming):
+                # Already-answered rows and rows with uncertain order still compete for attribution.
+                possible.append(i)
+                if len(possible) == 2:
+                    break
+        if len(possible) != 1:
+            continue
+        i = possible[0]
+        if sent_days[i] is not None and mail_day > sent_days[i] and not str(sent[i].get('reply', '')).strip():
+            found.setdefault(i, incoming)
+    return [(sent[i], found[i]) for i in sorted(found)]
 
 
 def run_replies(args):
@@ -432,6 +503,7 @@ def main(argv=None):
     check.add_argument('--sent', action='append', required=True, help='a sent-mail file (repeatable)')
     check.add_argument('--topic', default='', help='what the mail asks about (e.g. testamentos-1795-1860)')
     check.add_argument('--ref', default='', help='the reference the archive gave (e.g. an expediente number)')
+    check.add_argument('--explain', action='store_true', help='print JSON match reasons and a manual follow-up hint')
     pending = sub.add_parser('due', help='follow-ups that have come due and have no reply')
     pending.add_argument('--sent', action='append', required=True, help='a sent-mail sheet export (repeatable)')
     pending.add_argument('--on', default='', help='the day to check, YYYY-MM-DD (default: today)')
