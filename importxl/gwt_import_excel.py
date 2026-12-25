@@ -167,6 +167,30 @@ def read_workbook(path, meta=None):
         raise MappingError('%s: not an .xlsx workbook (not a zip file)' % path)
 
 
+def _sheet_name_identity(name):
+    def single_character_case(char):
+        folded = char.casefold()
+        if len(folded) == 1:
+            return folded
+        lower = char.lower()
+        return lower if len(lower) == 1 else char
+
+    return ''.join(single_character_case(c) for c in (name or ''))
+
+
+def _sheet_id_identity(value):
+    """An unsignedInt ID in canonical decimal form, without unbounded integer conversion."""
+    if value is None:
+        return None
+    token = value.strip(' \t\r\n')
+    if not re.fullmatch(r'[+-]?[0-9]+', token):
+        raise MappingError('invalid sheetId %r' % value)
+    digits = token.lstrip('+-').lstrip('0') or '0'
+    if (token.startswith('-') and digits != '0') or len(digits) > 10 or (len(digits) == 10 and digits > '4294967295'):
+        raise MappingError('invalid sheetId %r' % value)
+    return digits
+
+
 def _read_workbook(z, meta):
     if sum(i.file_size for i in z.infolist()) > MAX_TOTAL:
         raise MappingError('the workbook unpacks to more than %d MB' % (MAX_TOTAL // 2 ** 20))
@@ -196,10 +220,8 @@ def _read_workbook(z, meta):
         target = target.lstrip('/')
         name = target if target.startswith('xl/') else 'xl/' + target
         sheet = sh.get('name')
-        sheet_id = sh.get('sheetId')
-        if sheet_id and re.fullmatch(r'[0-9]+', sheet_id):
-            sheet_id = sheet_id.lstrip('0') or '0'
-        folded = (sheet or '').casefold()
+        sheet_id = _sheet_id_identity(sh.get('sheetId'))
+        folded = _sheet_name_identity(sheet)
         if folded in sheet_names or name in sheet_parts or (sheet_id and sheet_id in sheet_ids):
             raise MappingError('repeated sheet name, id or worksheet part: %r' % sheet)
         sheet_names.add(folded)
