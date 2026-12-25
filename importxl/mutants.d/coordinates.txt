@@ -6,5 +6,7 @@ gwt_import_excel.py | if not coord or int(coord[2]) != n: | if not coord: | cell
 gwt_import_excel.py | if col in cell_positions: | if col in cells: | a blank cell still occupies its coordinate
 gwt_import_excel.py | if col in cell_positions: | if False: | repeated cell positions are rejected before output
 gwt_import_excel.py | if rid in rels: | if False: | relationships cannot collapse two definitions of one id
-gwt_import_excel.py | sheet_id = sheet_id.lstrip('0') or '0' | sheet_id = sheet_id | equivalent numeric sheet IDs cannot name different sheets
-gwt_import_excel.py | folded = (sheet or '').casefold() | folded = sheet or '' | case variants of worksheet names cannot coexist
+gwt_import_excel.py | sheet_id = _sheet_id_identity(sh.get('sheetId')) | sheet_id = sh.get('sheetId') | equivalent numeric sheet IDs cannot name different sheets
+gwt_import_excel.py | folded = _sheet_name_identity(sheet) | folded = sheet or '' | case variants of worksheet names cannot coexist
+gwt_import_excel.py | return ''.join(single_character_case(c) for c in (name or '')) | return (name or '').casefold() | distinct sheet names must not collapse under multi-character case expansions
+gwt_import_excel.py | if (token.startswith('-') and digits != '0') or len(digits) > 10 or (len(digits) == 10 and digits > '4294967295'): | if False: | negative nonzero or out-of-range values are not sheet IDs

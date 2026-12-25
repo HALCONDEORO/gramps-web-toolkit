@@ -63,6 +63,8 @@ class Coordinates(unittest.TestCase):
         cases = [
             (None, ('</Relationships>', '<Relationship Id="rId1" Target="worksheets/sheet2.xml"/></Relationships>'), 'repeated workbook relationship'),
             (('sheetId="2"', 'sheetId="01"'), None, 'repeated sheet'),
+            (('sheetId="2"', 'sheetId="+1"'), None, 'repeated sheet'),
+            (('sheetId="2"', 'sheetId=" 1 "'), None, 'repeated sheet'),
             (('name="Spare"', 'name="people"'), None, 'repeated sheet'),
         ]
         for workbook, rels, reason in cases:
@@ -76,3 +78,29 @@ class Coordinates(unittest.TestCase):
                 self.assertEqual(code, 2)
                 self.assertIn(reason, err.getvalue())
                 self.assertFalse(result.exists() or report.exists())
+
+    def test_nonidentical_names_that_only_match_by_case_expansion_both_survive(self):
+        with tempfile.TemporaryDirectory() as d:
+            book = self.book(d, '', ('name="Spare" sheetId="2"', 'name="STRASSE" sheetId="2"'))
+            renamed = Path(d, 'unicode.xlsx')
+            with zipfile.ZipFile(book) as src, zipfile.ZipFile(renamed, 'w') as dest:
+                for name in src.namelist():
+                    content = src.read(name)
+                    if name == 'xl/workbook.xml':
+                        content = content.replace(b'name="People"', 'name="Straße"'.encode())
+                    dest.writestr(name, content)
+            self.assertEqual(set(X.read_workbook(renamed)), {'Straße', 'STRASSE'})
+
+    def test_sheet_ids_are_unsigned_int_values(self):
+        for bad in ('+ 2', '-2', '4294967296'):
+            with self.subTest(bad=bad), tempfile.TemporaryDirectory() as d:
+                with self.assertRaisesRegex(X.MappingError, 'invalid sheetId'):
+                    X.read_workbook(self.book(d, '', ('sheetId="2"', f'sheetId="{bad}"')))
+        with tempfile.TemporaryDirectory() as d:
+            book = self.book(d, '', ('sheetId="2"', 'sheetId=" +4294967295 "'))
+            self.assertEqual(set(X.read_workbook(book)), {'People', 'Spare'})
+        with tempfile.TemporaryDirectory() as d:
+            book = self.book(d, '', ('sheetId="1" r:id="rId1"/><sheet name="Spare" sheetId="2"',
+                                      'sheetId="0" r:id="rId1"/><sheet name="Spare" sheetId="-00"'))
+            with self.assertRaisesRegex(X.MappingError, 'repeated sheet'):
+                X.read_workbook(book)
