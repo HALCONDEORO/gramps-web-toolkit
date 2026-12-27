@@ -35,7 +35,7 @@ class Notes(unittest.TestCase):
         self.assertEqual(row[2], '0.250')
 
     def test_a_state_directory_that_cannot_be_written_never_raises(self):
-        with mock.patch('builtins.open', side_effect=OSError('read-only')):
+        with mock.patch('os.open', side_effect=OSError('read-only')):  # the note opens its file with os.open, mode 0600
             usage.catalogue('Quirell 1', '1700-1701', '1700-1702')
             usage.problem('gwt-books books', 'boom')
             usage.timing('gwt-books books', 0.1)
