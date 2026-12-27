@@ -1,15 +1,24 @@
-"""Each page needs its own search title and description: the two lines a search result shows."""
+"""Each page needs its own search title and description: the two lines a search result shows.
+
+The guard lives in .github/scripts/site-check.py, which the Docs workflow runs; the tests live here so the
+package's own test run is what kills a mutant of it.
+"""
 import importlib.util
 from pathlib import Path
 import sys
 import types
 import unittest
 
-# site-check reads zensical.toml with tomllib (3.11+); the check tested here never touches it.
-sys.modules.setdefault('tomllib', types.ModuleType('tomllib'))
-spec = importlib.util.spec_from_file_location('site_check', Path(__file__).with_name('site-check.py'))
+# site-check reads zensical.toml with tomllib (3.11+), which an older Python lacks; the check tested here never
+# touches it, and the stub is removed again so no other test in this package sees it.
+_HAVE_TOMLLIB = 'tomllib' in sys.modules
+if not _HAVE_TOMLLIB:
+    sys.modules['tomllib'] = types.ModuleType('tomllib')
+spec = importlib.util.spec_from_file_location('site_check', Path(__file__).resolve().parents[1] / '.github' / 'scripts' / 'site-check.py')
 site_check = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(site_check)
+if not _HAVE_TOMLLIB:
+    del sys.modules['tomllib']
 
 SITE = Path('/site')
 INDEX = SITE / 'index.html'
