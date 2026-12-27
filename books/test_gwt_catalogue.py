@@ -94,9 +94,10 @@ class CatalogueTest(unittest.TestCase):
         self.write(note('span', 'demo-greffe-120/1', '1743-1746', '1743-1750', '44', 'https://example.invalid/f/1'))
         self.run_drafts()
         prop = self.proposals()[0]
-        self.assertIsNone(prop['archivo'])                       # an invented archive is worse than no row
+        self.assertEqual(prop['archivo'], '')                    # empty, never invented and never null
         self.assertIn('archivo', prop['faltan'])
-        self.assertIn('codigo_territorio', prop['faltan'])
+        for field in ('codigo_territorio', 'relacion_territorial', 'siguiente_paso', 'acceso', 'nivel', 'ine'):
+            self.assertIn(field, prop['faltan'])
         self.assertFalse(prop['fecha_apta_para_filtro'])         # a span read from images is not continuous coverage
 
     def test_the_json_shape_and_a_bad_today(self):
@@ -104,9 +105,45 @@ class CatalogueTest(unittest.TestCase):
         code, out, err = self.run_drafts('--json')
         data = json.loads(out)
         self.assertEqual(len(data['proposals']), 1)
-        self.assertEqual(data['refusals'], {})
+        self.assertEqual(data['refusals'], [])
         self.assertEqual(len(data['written']), 2)
         self.assertEqual(C.main(['drafts', '--state-dir', self.state, '--out', self.out, '--today', '27/12/2026']), 2)
+
+    def test_a_row_filled_from_faltan_loads_as_a_fuentes_entry(self):
+        # the shape has to be the one gwt_fetch reads: every text field present, nothing null, and `faltan`
+        # naming exactly what a person still has to fill from the archive's own ficha
+        self.write(note('span', 'demo-greffe-120/1', '1743-1746', '1743-1750', '44', 'https://example.invalid/f/1'))
+        self.run_drafts()
+        prop = self.proposals()[0]
+        filled = dict(prop, codigo_territorio='30', ine='30030', archivo='Archivo de prueba', nivel='Libro',
+                      acceso='Sólo ficha', relacion_territorial='municipio de la ficha',
+                      siguiente_paso='Abrir el acceso que indica la ficha.', municipio='Murcia', punto='Lugar')
+        self.assertEqual([k for k in filled['faltan'] if not filled[k]], [])  # every named field was filled
+        path = os.path.join(self.out, 'fila.json')
+        with open(path, 'w', encoding='utf-8') as fh:
+            json.dump([filled], fh)
+        import hashlib
+        sha = hashlib.sha256(open(path, 'rb').read()).hexdigest()
+        from gwt_fetch.catalogo_fuentes import load_snapshot
+        rows = load_snapshot(path, sha)
+        self.assertEqual(rows[0]['signatura'], 'demo-greffe-120/1')
+        self.assertFalse(rows[0]['fecha_apta_para_filtro'])
+
+    def test_two_labels_that_fold_to_one_slug_never_overwrite_a_notice(self):
+        self.write(note('span', 'MS/12', '1743-1746', '1743-1750', '44', 'https://example.invalid/a'),
+                   note('span', 'MS 12', '1751-1753', '1751-1756', '9', 'https://example.invalid/b'))
+        self.run_drafts()
+        notices = sorted(f for f in os.listdir(self.out) if f.startswith('aviso-'))
+        self.assertEqual(len(notices), 2)
+
+    def test_a_book_with_one_bad_row_still_gets_its_good_correction(self):
+        self.write(note('span', 'demo-greffe-7', 's. XVIII', 'sin datos', '1', 'https://example.invalid/7'),
+                   note('span', 'demo-greffe-7', '1743-1746', '1743-1750', '44', 'https://example.invalid/7'))
+        code, out, err = self.run_drafts('--json')
+        data = json.loads(out)
+        self.assertEqual(len(data['proposals']), 1)
+        self.assertEqual(len(data['refusals']), 1)
+        self.assertIn('sin datos', data['refusals'][0]['seen'])   # the refused row says which row it was
 
     def test_unreadable_lines_are_counted_never_guessed(self):
         self.write(note('span', 'demo-greffe-120/1', '1743-1746', '1743-1750', '44', 'https://example.invalid/f/1'),

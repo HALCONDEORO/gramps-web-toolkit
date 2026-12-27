@@ -18,8 +18,10 @@ import sys
 CATALOGUE = 'catalogue.tsv'
 FIELDS = ('ts', 'kind', 'book', 'declared', 'seen', 'images', 'url')
 NOT_A_CORRECTION = 'lacuna'
-# what the notes cannot prove about an Atlas row: the person fills them from the archive's own ficha
-UNPROVEN = ('archivo', 'codigo_territorio', 'municipio', 'ine', 'punto', 'nivel', 'acceso')
+# what the notes cannot prove about an Atlas row: the person fills them from the archive's own ficha. They come
+# out as empty strings, never as null and never invented, and every one is named in the row's `faltan`
+UNPROVEN = ('codigo_territorio', 'ine', 'archivo', 'nivel', 'acceso', 'relacion_territorial', 'siguiente_paso',
+            'municipio', 'punto')
 
 
 def state_dir():
@@ -61,22 +63,23 @@ def _span(text):
 def corrections(rows, today):
     """(proposals, refusals) for the rows whose declared span the readings contradict. The last note for a book
     and url wins, so a rerun never doubles a correction."""
-    proposals, refusals, order = {}, {}, []
+    proposals, refusals, order = {}, [], []
     for row in rows:
         if row['kind'] == NOT_A_CORRECTION:
             continue  # another copy covers it: nothing to correct
         declared, seen = _span(row['declared']), _span(row['seen'])
         if not declared or not seen:
-            refusals[row['book']] = (f"los años de «{row['book']}» no se leen como años "
-                                     f"(ficha «{row['declared']}», lecturas «{row['seen']}»)")
+            refusals.append({'book': row['book'], 'declared': row['declared'], 'seen': row['seen'],
+                             'why': f"los años de «{row['book']}» no se leen como años "
+                                    f"(ficha «{row['declared']}», lecturas «{row['seen']}»)"})
             continue
         if declared == seen:
             continue  # the readings agree with the ficha: no correction to write
         key = (row['book'], row['url'])
         if key not in proposals:
             order.append(key)
-        proposals[key] = {
-            'archivo': None, 'signatura': row['book'], 'url': row['url'],
+        prop = {
+            'signatura': row['book'], 'url': row['url'],
             'desde': str(seen[0]), 'hasta': str(seen[1]),
             'precision_fecha': 'anual',
             # a span read from images is not a declared continuous coverage, so it never filters as one
@@ -88,6 +91,9 @@ def corrections(rows, today):
                      + ". Corregir el intervalo de la ficha, no la signatura."),
             'faltan': list(UNPROVEN),
         }
+        for field in UNPROVEN:  # empty strings, never null: a loader that wants text never chokes on this row
+            prop[field] = ''
+        proposals[key] = prop
     return [proposals[k] for k in order], refusals
 
 
@@ -112,6 +118,17 @@ def _slug(book):
     return re.sub(r'[^0-9A-Za-z._-]+', '-', book).strip('-') or 'libro'
 
 
+def _slugs(books):
+    """One file name per book: two labels that fold to the same slug ("MS/12" and "MS 12") never overwrite each
+    other's notice."""
+    seen, out = {}, {}
+    for book in books:
+        base = _slug(book)
+        seen[base] = seen.get(base, 0) + 1
+        out[book] = base if seen[base] == 1 else f'{base}-{seen[base]}'
+    return out
+
+
 def drafts(state, out, today):
     """Write the drafts under `out` and return (proposals, refusals, unreadable, written paths)."""
     rows, unreadable = read_notes(os.path.join(state, CATALOGUE))
@@ -126,8 +143,9 @@ def drafts(state, out, today):
             json.dump(proposals, fh, ensure_ascii=False, indent=2)
             fh.write('\n')
         written.append(path)
+    slugs = _slugs([prop['signatura'] for prop in proposals])
     for prop in proposals:
-        path = os.path.join(out, f'aviso-{_slug(prop["signatura"])}.md')
+        path = os.path.join(out, f'aviso-{slugs[prop["signatura"]]}.md')
         with open(path, 'w', encoding='utf-8') as fh:
             fh.write(notice(prop))
         written.append(path)
@@ -160,14 +178,14 @@ def main(argv=None):
         return 2
     proposals, refusals, unreadable, written = drafts(a.state_dir or state_dir(), a.out, today)
     if a.json:
-        print(json.dumps({'proposals': proposals, 'refusals': dict(refusals), 'unreadable': unreadable,
+        print(json.dumps({'proposals': proposals, 'refusals': refusals, 'unreadable': unreadable,
                           'written': written}, ensure_ascii=False, indent=1))
         return 0
     for prop in proposals:
         print(f"{prop['signatura']}\t{prop['antes']['desde']}-{prop['antes']['hasta']} -> "
               f"{prop['desde']}-{prop['hasta']}\t{prop['url'] or '-'}")
-    for book, why in refusals.items():
-        print(f"gwt-catalogue: {why}: no hay aviso", file=sys.stderr)
+    for refusal in refusals:
+        print(f"gwt-catalogue: {refusal['why']}: no hay aviso para esa fila", file=sys.stderr)
     if unreadable:
         print(f'gwt-catalogue: {unreadable} líneas de {CATALOGUE} no se pudieron leer', file=sys.stderr)
     if not proposals and not refusals:
