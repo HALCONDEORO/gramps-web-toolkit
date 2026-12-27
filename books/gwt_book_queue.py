@@ -77,10 +77,12 @@ def mark_coverage(books, log):
 
 
 def covers(book, year, span=SPAN):
+    first, last = book['first_year'], book['last_year']
     if book.get('unreliable'):
-        # the declared span is contradicted by a reading, so it is not used as a limit: the log's own years decide
-        return book['read_years'][0] - span <= year <= book['read_years'][-1] + span
-    return book['first_year'] - span <= year <= book['last_year'] + span
+        # a reading contradicts the declared span, so neither side is dropped: the union of the two decides, and the
+        # years the sheet declares that nothing contradicts keep their rows
+        first, last = min(first, book['read_years'][0]), max(last, book['read_years'][-1])
+    return first - span <= year <= last + span
 
 
 def same_place(book, place):
