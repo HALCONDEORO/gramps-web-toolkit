@@ -1132,3 +1132,32 @@ def test_a_short_value_is_not_treated_as_a_key(monkeypatch):
 
     monkeypatch.setenv('EUROPEANA_KEY', 'abc')
     assert redact('abc is a word in this message') == 'abc is a word in this message'
+
+
+def test_the_address_parameter_is_cut_out_even_without_a_key_in_the_environment(monkeypatch):
+    """The `wskey=` strip stands on its own: the key in the environment may be absent or a different one."""
+    from gwt_fetch.cli import redact
+
+    monkeypatch.delenv('EUROPEANA_KEY', raising=False)
+    url = 'HTTP 400 for https://api.europeana.eu/record/v2/search.json?wskey=invented-key-4b7d2e&query=Betanzos'
+    assert redact(url) == 'HTTP 400 for https://api.europeana.eu/record/v2/search.json?wskey=***&query=Betanzos'
+
+
+def test_a_failed_europeana_run_names_no_key_on_its_error_line(monkeypatch, capsys):
+    """A connection or HTTP error escapes to the generic handler, and that line must go through the redaction."""
+    from gwt_fetch import cli, net
+
+    monkeypatch.setenv('EUROPEANA_KEY', 'invented-key-4b7d2e')
+
+    class Refusing:
+        def __init__(self, *a, **k):
+            pass
+
+        def json(self, url, **k):
+            raise RuntimeError('HTTP 400 for https://api.europeana.eu/record/v2/search.json?wskey=invented-key-4b7d2e&query=Betanzos')
+
+    monkeypatch.setattr(net, 'Client', Refusing)
+    assert cli.main(['europeana', 'Betanzos']) == 2
+    err = capsys.readouterr().err
+    assert 'invented-key-4b7d2e' not in err
+    assert 'wskey=***' in err
