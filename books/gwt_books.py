@@ -29,10 +29,14 @@ Dates are YYYY, YYYY-MM or YYYY-MM-DD. The log is a TSV: --log, else $GWT_BOOKS,
 Standard library only.
 """
 import argparse, calendar, csv, datetime, json, os, re, sys, tempfile
-try:  # this file also runs on its own, copied out of the package: then it notes nothing
+try:
     from gwt_core import usage
-except ImportError:
-    usage = None
+except ImportError:  # from a checkout: look for the sibling core, else note nothing
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'core'))
+    try:
+        from gwt_core import usage
+    except ImportError:
+        usage = None
 
 COLUMNS = ('book', 'image', 'date', 'note', 'seen', 'acts', 'priest')
 

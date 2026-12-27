@@ -25,9 +25,11 @@ def _clean(value):
 
 def _append(name, fields):
     try:
-        path = os.path.join(state_dir(), name)
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, 'a', encoding='utf-8') as fh:
+        folder = state_dir()
+        path = os.path.join(folder, name)
+        os.makedirs(folder, mode=0o700, exist_ok=True)
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        with os.fdopen(fd, 'a', encoding='utf-8') as fh:
             fh.write('\t'.join(_clean(f) for f in fields) + '\n')
     except OSError:  # a state directory that cannot be written never changes what the command does
         pass
@@ -68,5 +70,5 @@ class timed:
     def __exit__(self, kind, value, trace):
         timing(self.command, time.monotonic() - self.started, self.detail)
         if value is not None and not (isinstance(value, SystemExit) and not value.code):
-            problem(self.command, value)
+            problem(self.command, type(value).__name__)  # the type only: a message can quote the tree's data
         return False
