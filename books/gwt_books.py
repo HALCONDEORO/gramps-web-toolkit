@@ -87,7 +87,8 @@ def read_log(path):
         row = dict(zip(COLUMNS, cells))
         if not row['book'].strip():
             raise SystemExit(f'{path}: line {number} has no book')
-        if not row['image'].strip().isdigit():
+        image = row['image'].strip()
+        if not (image.isascii() and image.isdigit()):  # isdigit() alone takes a superscript 2
             raise SystemExit(f"{path}: line {number} has {row['image']!r} where the image goes, "
                              'and a view is a whole image number')
         rows.append(row)
