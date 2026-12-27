@@ -5,6 +5,7 @@ A reader of a register hands over one card per act (a TSV row). This checks the 
 says whether the person is already in the tree. It reads; it never writes to a tree and never fetches anything.
 
   gwt-acts check CARDS.tsv [--dump dump.json] [--require-act-body]
+  gwt-acts hints CARDS.tsv [--country fr|es] [--majority N]
 
 Header (any order): card, type, given, surname, date, date_iso, republican, father, mother, state, cote, ark,
 url, filiation, zoom, place, notes, cote_ink. Only the columns below are required in a card:
