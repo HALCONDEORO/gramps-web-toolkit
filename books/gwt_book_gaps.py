@@ -419,8 +419,10 @@ def main(argv=None):
         ap.error('--copy-evidence needs --on')
     if a.restrictions is not None and not a.per_book:
         ap.error('--restrictions needs --per-book')
-    if a.per_book and (a.on is not None or a.map or a.parish is not None or a.require_match):
-        ap.error('--per-book cannot be combined with --on, --map, --parish or --require-match')
+    if a.per_book and (a.on is not None or a.map or a.parish is not None or a.require_match
+                       or a.lo is not None or a.hi is not None):
+        ap.error('--per-book cannot be combined with --on, --map, --parish, --require-match, --from or --to: '
+                 'the table always shows each unit whole')
     if a.parish is not None and (not a.parish.strip() or not a.place or not a.kind or
                                  a.lo is None or a.hi is None or a.lo > a.hi):
         ap.error('--parish needs a named parish, --place, --kind and an ordered --from/--to range')
