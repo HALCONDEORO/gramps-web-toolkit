@@ -67,6 +67,10 @@ def _ymd(text: str, calendar: int = CAL_GREGORIAN) -> tuple[int, int, int]:
     day = int(m.group(3) or 0)
     if calendar == CAL_FRENCH and not 1 <= year <= 14:
         raise DateError(f"Republican year {year} is outside 1 to 14 in {text!r}")
+    if not year and calendar != CAL_FRENCH:
+        # there is no year 0: it used to pass and take the sort value of 4713 BC, so a "0" written by mistake
+        # landed in the tree as a real date. A date with no year is the empty date, written as ''.
+        raise DateError(f"no year 0 in {text!r}: give a year of 1 or later, or leave the date empty")
     months = 13 if calendar == CAL_FRENCH else 12
     if not 0 <= month <= months or not 0 <= day <= 31 or (day and not month):
         raise DateError(f"impossible date {text!r}")
@@ -167,7 +171,11 @@ def parse_date(text: str | None) -> dict:
     day, month, year = _ymd(first, calendar)
     dateval: list = [day, month, year, False]
     if second is not None:
-        dateval += [*_ymd(second, calendar), False]
+        end = _ymd(second, calendar)
+        if (end[2], end[1], end[0]) < (year, month, day):
+            # a range that ends before it starts would be written as a real date and sort by its larger year
+            raise DateError(f"range ends before it starts: {text!r}")
+        dateval += [*end, False]
     date = empty_date()
     date.update(
         calendar=calendar,
