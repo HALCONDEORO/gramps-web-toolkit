@@ -45,7 +45,7 @@ class Notes(unittest.TestCase):
             with usage.timed('gwt-books status'):
                 raise SystemExit('the log is not a log')
         self.assertEqual(self.lines('problems.tsv')[0].split('\t')[1:],
-                         ['gwt-books status', 'the log is not a log'])
+                         ['gwt-books status', 'SystemExit'], 'the type of the failure, never its message')
         self.assertEqual(len(self.lines('usage.tsv')), 1)
 
     def test_a_command_that_ends_well_is_timed_and_not_a_failure(self):

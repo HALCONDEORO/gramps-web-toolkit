@@ -7,13 +7,30 @@ only when the index does not answer."""
 import argparse
 import datetime
 import json
+import os
 import sys
 import unicodedata
 import gwt_books as B
-try:  # the notes are a convenience: without the package on the path the command works exactly the same
-    from gwt_core import usage
-except ImportError:
-    usage = None
+def _usage():
+    # the notes live in gwt_core, which is not installed: from a checkout the folders are on the path, or the
+    # tool runs from its own folder, so look for the sibling core before giving up
+    try:
+        from gwt_core import usage
+        return usage
+    except ImportError:
+        here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        sibling = os.path.join(here, 'core')
+        if os.path.isdir(os.path.join(sibling, 'gwt_core')) and sibling not in sys.path:
+            sys.path.insert(0, sibling)
+            try:
+                from gwt_core import usage
+                return usage
+            except ImportError:
+                pass
+        return None
+
+
+usage = _usage()
 
 COLUMNS = ('book', 'place', 'first_year', 'last_year', 'total', 'kind', 'tipo')
 KINDS = {'': 'image', 'imagen': 'image', 'image': 'image', 'indice': 'index', 'index': 'index',
