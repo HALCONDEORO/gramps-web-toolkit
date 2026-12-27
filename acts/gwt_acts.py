@@ -433,6 +433,8 @@ CURATOR_WORDS = ('curateur', 'curatrice', 'curatelle', 'tuteur', 'tutrice', 'tut
 KINSHIP_WORDS = ('cousin', 'cousine', 'oncle', 'tante', 'neveu', 'niece', 'frere', 'soeur', 'beau-frere',
                  'tio', 'tia', 'sobrino', 'sobrina', 'hermano', 'hermana', 'primo', 'prima', 'abuelo', 'abuela',
                  'ayeul', 'grand-pere', 'grand-mere', 'pere', 'mere', 'beau-pere', 'belle-mere')
+# a whole word only: 'tio' sits inside 'portion' and 'pere' inside 'compere', and a false kinship would be a wrong claim
+KINSHIP = re.compile(r'(?<![^\W_])(?:' + '|'.join(KINSHIP_WORDS) + r')(?![^\W_])')
 MARRIAGE_PARTY = (('de la future', 'de la futura', 'de la novia', 'de la esposa', "de l'epouse", 'de l epouse'),
                   ('du futur', 'del novio', 'del esposo', "de l'epoux", 'de l epoux'))
 MARRIAGE_TYPES = ('boda', 'bodas', 'mariage', 'marriage', 'matrimonio', 'casamiento')
@@ -478,7 +480,11 @@ def kinship_words(card):
     """The kinship words the act itself uses. When one is there the lead is already answered: the act says how the
     curator is related, and a reader needs no second search for it."""
     text = _card_text(card)
-    return [word for word in KINSHIP_WORDS if word in text]
+    found = []
+    for match in KINSHIP.finditer(text):
+        if match.group(0) not in found:
+            found.append(match.group(0))
+    return found
 
 
 def marriage_parties(card):

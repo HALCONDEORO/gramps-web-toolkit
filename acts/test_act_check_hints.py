@@ -57,6 +57,12 @@ class CheckHintsTest(unittest.TestCase):
         self.assertIn('2 curadores o tutores (curateur), uno de ellos de la futura', err)
         self.assertIn('pista parentesco-del-curador: el acta ya lo dice: cousin', err)
 
+    def test_a_word_that_only_holds_a_kinship_is_not_a_kinship(self):
+        # 'compere' holds 'pere' and 'portion' holds 'tio': a whole word is what the act says
+        code, out, err = run('check', self.cards('son compere et curateur, la portion de la future'))
+        self.assertIn('pista parentesco-del-curador: nombra el parentesco', err)
+        self.assertNotIn('el acta ya lo dice', err)
+
     def test_one_curator_is_not_counted_as_two(self):
         code, out, err = run('check', self.cards('un curateur: Brineda'))
         self.assertIn('el acta nombra curateur: la persona', err)
