@@ -46,6 +46,21 @@ class RelevoTest(unittest.TestCase):
         self.assertIn('already read, do not repeat: 1 = 1688-01-15 (-)', out)
         self.assertNotIn('10 = 1692-03-02 (bautismos)', out.split('already read')[1].split('\n')[0])
 
+    def test_dated_views_the_sweep_has_not_read_are_never_called_read(self):
+        self.sweep([2, 3])
+        with open(self.log, 'w', encoding='utf-8') as fh:
+            fh.write(LOG_HEADER + 'DEMO-1\t10\t1692-03-02\tbautismos\t\n' + 'DEMO-1\t20\t1693-01-05\t-\t\n')
+        out = self.run_relevo()
+        self.assertIn('no dated view has been marked read yet', out)
+        self.assertNotIn('last view read', out)
+        self.assertNotIn('do not repeat', out)
+
+    def test_the_last_view_read_is_the_last_one_marked_read(self):
+        self.sweep(list(range(1, 10)))
+        out = self.run_relevo()
+        self.assertIn('last view read: 1 (1688-01-15)', out)
+        self.assertNotIn('last view read: 10', out)
+
     def test_with_a_target_it_says_which_window_is_left(self):
         self.sweep(list(range(1, 11)))
         out = self.run_relevo('--target', '1695-06-01')

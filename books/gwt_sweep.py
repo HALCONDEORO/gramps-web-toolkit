@@ -239,12 +239,14 @@ def cmd_relevo(state, args, at):
     lines = [f'{args.book}: {len(done)} of {total - first + 1} views done ({first}-{total})']
     log = B.read_log(args.log or 'libros.tsv') if os.path.exists(args.log or 'libros.tsv') else {}
     marks = B.landmarks(log, args.book)
+    read = [m for m in marks if m[0] in done]  # a dated view the sweep has not marked read was not read
     if not marks:
         lines.append('no view of this book has a date yet: the next reader starts at the first missing image')
+    elif not read:
+        lines.append('no dated view has been marked read yet: the next reader starts at the first missing image')
     else:
-        image, day, acts = marks[-1]
+        image, day, acts = read[-1]
         lines.append(f'last view read: {image} ({day.isoformat()})' + (f', acts: {acts}' if acts else ''))
-        read = [m for m in marks if m[0] in done] or marks
         lines.append('already read, do not repeat: ' + '; '.join(
             f'{m[0]} = {m[1].isoformat()}' + (f' ({m[2]})' if m[2] else '') for m in read))
     lines.append('still to read: ' + (_ranges(missing) if missing else 'nothing'))
