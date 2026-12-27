@@ -118,14 +118,14 @@ def _slug(book):
     return re.sub(r'[^0-9A-Za-z._-]+', '-', book).strip('-') or 'libro'
 
 
-def _slugs(books):
-    """One file name per book: two labels that fold to the same slug ("MS/12" and "MS 12") never overwrite each
-    other's notice."""
+def _slugs(proposals):
+    """One file name per correction, keyed by book and url: a book with two fichas gets one notice each, and two
+    labels that fold to the same slug ("MS/12" and "MS 12") never overwrite each other."""
     seen, out = {}, {}
-    for book in books:
-        base = _slug(book)
+    for prop in proposals:
+        key, base = (prop['signatura'], prop['url']), _slug(prop['signatura'])
         seen[base] = seen.get(base, 0) + 1
-        out[book] = base if seen[base] == 1 else f'{base}-{seen[base]}'
+        out[key] = base if seen[base] == 1 else f'{base}-{seen[base]}'
     return out
 
 
@@ -143,9 +143,9 @@ def drafts(state, out, today):
             json.dump(proposals, fh, ensure_ascii=False, indent=2)
             fh.write('\n')
         written.append(path)
-    slugs = _slugs([prop['signatura'] for prop in proposals])
+    slugs = _slugs(proposals)
     for prop in proposals:
-        path = os.path.join(out, f'aviso-{slugs[prop["signatura"]]}.md')
+        path = os.path.join(out, f"aviso-{slugs[(prop['signatura'], prop['url'])]}.md")
         with open(path, 'w', encoding='utf-8') as fh:
             fh.write(notice(prop))
         written.append(path)
