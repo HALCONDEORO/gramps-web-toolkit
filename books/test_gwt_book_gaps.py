@@ -603,3 +603,13 @@ def test_per_book_cannot_be_mixed_with_the_annual_report(tmp_path, capsys):
     with pytest.raises(SystemExit) as err:
         G.main(['--books', path, '--per-book', '--map'])
     assert err.value.code == 2
+
+
+def test_per_book_refuses_a_year_range_instead_of_ignoring_it(tmp_path, capsys):
+    """A table that silently ignored --from/--to would print out-of-range units and gaps: refuse it instead."""
+    path = sheet()
+    for extra in (['--from', '1700', '--to', '1750'], ['--from', '1700'], ['--to', '1750']):
+        with pytest.raises(SystemExit) as err:
+            G.main(['--books', path, '--per-book'] + extra)
+        assert err.value.code == 2
+    assert capsys.readouterr().out == ''
