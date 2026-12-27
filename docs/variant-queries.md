@@ -1,5 +1,5 @@
 ---
-title: "Plan searches for surname variants: gwt-variant-queries"
+title: "Plan searches for surname variants"
 description: "Turn reviewed surname spellings and one person's details into a fixed list of record searches, each with its source, ready to run and to log."
 ---
 
