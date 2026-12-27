@@ -451,6 +451,7 @@ def merge_logs(paths):
 def cmd_total(args):
     """Record the size of a book once, beside the log, so `next` and `status` stop asking for it every time."""
     log = log_path(args)
+    check_total(landmarks(read_log(log), args.book), args.total)  # a size below an image already read is refused here
     path = totals_path(log)
     rows = read_totals(log)
     rows[args.book] = args.total
