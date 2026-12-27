@@ -112,6 +112,18 @@ class Writes(unittest.TestCase):
         self.assertEqual(list(self.tmp.glob('*.part')), [])
         self.assertFalse(path.exists())
 
+    def test_a_platform_without_fcntl_still_merges_the_manifest_and_says_so(self):
+        path = str(self.tmp / 'manifest.tsv')
+        R.write_manifest(path, [{'file': 'zorvalo-a.txt', 'label': 'Zorvalo'}])
+        err = io.StringIO()
+        # a platform without fcntl: the import itself fails, and the merge goes on unlocked
+        with mock.patch.dict(sys.modules, {'fcntl': None}), mock.patch('sys.stderr', err):
+            R.write_manifest(path, [{'file': 'quirell-b.txt', 'label': 'Quirell'}])
+        self.assertEqual([r['file'] for r in R.read_manifest(path)], ['quirell-b.txt', 'zorvalo-a.txt'])
+        said = err.getvalue()
+        self.assertIn('no flock here', said)
+        self.assertIn('can lose a row', said)
+
     def test_a_folder_that_refuses_a_lock_still_merges_the_manifest_and_says_so(self):
         path = str(self.tmp / 'manifest.tsv')
         R.write_manifest(path, [{'file': 'zorvalo-a.txt', 'label': 'Zorvalo'}])
