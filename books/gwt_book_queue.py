@@ -186,14 +186,14 @@ def ready_rows(rows, books):
     the collection and the view. The next view to open comes first inside each book, and the books keep the order
     the queue gave them. `books` is the sheet, by book label, for the parish and the collection."""
     by_book = {b['book']: b for b in books}
-    folios = folio_rows(rows)
+    views = folio_rows(rows)
     order = []
-    for folio in folios:
+    for folio in views:
         if folio['book'] not in order:
             order.append(folio['book'])
-    folios.sort(key=lambda f: (order.index(f['book']), f['image'] if isinstance(f['image'], int) else 0))
+    views.sort(key=lambda f: (order.index(f['book']), f['image'] if isinstance(f['image'], int) else 0))
     out = []
-    for folio in folios:
+    for folio in views:
         book = by_book.get(folio['book']) or {}
         collection = folio['book'] + (f" ({book['url']})" if book.get('url') else '')
         out.append({'persona': folio['people'], 'acta': folio['missing'] or '-',
