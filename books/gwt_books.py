@@ -747,9 +747,13 @@ def cmd_review_locator(args):
     return 0
 
 
+_LETTERS = str.maketrans({'ø': 'o', 'ß': 'ss', 'æ': 'ae', 'œ': 'oe', 'đ': 'd', 'ð': 'd', 'ł': 'l', 'þ': 'th'})
+
+
 def _folded(text):
-    """Words as they compare: lower case, no accents, punctuation to spaces."""
-    flat = unicodedata.normalize('NFKD', str(text or ''))
+    """Words as they compare: lower case, no accents, a letter NFKD does not decompose written out, punctuation to
+    spaces."""
+    flat = unicodedata.normalize('NFKD', str(text or '')).translate(_LETTERS)
     flat = ''.join(c for c in flat if not unicodedata.combining(c)).lower()
     return ' '.join(re.sub(r'[^0-9a-z]+', ' ', flat).split())
 
@@ -826,6 +830,8 @@ def main(argv=None):
     t.add_argument('--total', type=positive)
     sub.add_parser('books', help='every book in the log, one line each: how much of it is indexed')
     d = sub.add_parser('dup-acts', help='the same entry seen in more than one book: one original, several copies')
+    d.add_argument('--log', default=argparse.SUPPRESS,
+                   help='the gwt-books log (default ./libros.tsv); accepted here or before the command')
     d.add_argument('--json', action='store_true')
     r = sub.add_parser('read-so-far', help='what one reader left for the next: views, last one read, next to open')
     r.add_argument('--book', type=book_name, required=True)
