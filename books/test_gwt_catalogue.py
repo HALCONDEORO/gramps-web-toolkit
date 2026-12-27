@@ -1,6 +1,7 @@
 """gwt-catalogue: the drafts it writes from the toolkit's own catalogue notes. Every book is invented."""
 import json
 import os
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -124,6 +125,7 @@ class CatalogueTest(unittest.TestCase):
             json.dump([filled], fh)
         import hashlib
         sha = hashlib.sha256(open(path, 'rb').read()).hexdigest()
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'fetch'))
         from gwt_fetch.catalogo_fuentes import load_snapshot
         rows = load_snapshot(path, sha)
         self.assertEqual(rows[0]['signatura'], 'demo-greffe-120/1')
@@ -135,6 +137,16 @@ class CatalogueTest(unittest.TestCase):
         self.run_drafts()
         notices = sorted(f for f in os.listdir(self.out) if f.startswith('aviso-'))
         self.assertEqual(len(notices), 2)
+
+    def test_one_book_with_two_fichas_gets_one_notice_each(self):
+        self.write(note('span', 'demo-greffe-120/1', '1743-1746', '1743-1750', '44', 'https://example.invalid/a'),
+                   note('span', 'demo-greffe-120/1', '1743-1746', '1743-1751', '44,60', 'https://example.invalid/b'))
+        self.run_drafts()
+        self.assertEqual(len(self.proposals()), 2)               # two fichas, two corrections
+        notices = sorted(f for f in os.listdir(self.out) if f.startswith('aviso-'))
+        self.assertEqual(len(notices), 2)                        # and two notices, never one overwriting the other
+        written = json.loads(self.run_drafts('--json')[1])['written']
+        self.assertEqual(len(written), len(set(written)))        # the list never repeats a path
 
     def test_a_book_with_one_bad_row_still_gets_its_good_correction(self):
         self.write(note('span', 'demo-greffe-7', 's. XVIII', 'sin datos', '1', 'https://example.invalid/7'),

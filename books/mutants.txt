@@ -98,4 +98,4 @@ gwt_catalogue.py | images = f" (vistas {', '.join(prop['imagenes'])})" if prop['
 gwt_catalogue.py | + (f"- Ficha: {prop['url']}\n" if prop['url'] else '') | + '' | the notice carries the ficha it is about
 gwt_catalogue.py | if proposals or lacunae: | if proposals: | a folder is made for the lacuna note too
 gwt_catalogue.py | if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', today): | if False: | a date that is not a date is refused, never stamped
-gwt_catalogue.py | out[book] = base if seen[base] == 1 else f'{base}-{seen[base]}' | out[book] = base | two labels that fold to one file name get one notice each, never one overwriting the other
+gwt_catalogue.py | out[key] = base if seen[base] == 1 else f'{base}-{seen[base]}' | out[key] = base | a book with two fichas, or two labels that fold to one file name, gets one notice each
