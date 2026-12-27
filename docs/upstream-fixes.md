@@ -6,9 +6,9 @@ I maintain a fork of this toolkit (`HALCONDEORO/gramps-web-toolkit`) that runs a
 
 ## How the list was made
 
-- Common ancestor: `5bb6c89b`. Since then the fork has 179 `fix`/`perf` commits.
-- **42 of them are already here**: I searched this tree for the lines each fix introduces, and they are present.
-- **106 are not**, and they are the list below.
+- Common ancestor: `5bb6c89b`. Since then the fork has **179** `fix`/`perf` commits.
+- Each commit was compared with this tree by searching for the lines it introduces: **26** have every one of their lines already here, **47** have some of them (ported in part, or rewritten by a port commit), **104** have none, and **2** have no line that can be compared.
+- The list below is the **106** = 104 + 2: the commits with nothing of theirs in this tree, plus the two that cannot be compared. The other 73 are not listed.
 - This is a screen, not a proof: your own port commits (`#309`, `#312`, `#316`, the release trains) rewrite lines, so a fix ported that way can still show up as absent. If you point at one that is already here, I will drop it from the list and from the pull requests.
 - Nothing here comes from anyone's tree: the items are commit subjects and links only. Fixtures in the pull requests are invented, as `CONTRIBUTING.md` requires.
 
