@@ -54,3 +54,15 @@ def test_the_origin_is_scheme_host_and_port():
     assert _origin(urllib.request.Request("https://gw.example/x")) == ("https", "gw.example", 443)
     assert _origin(urllib.request.Request("http://gw.example/x")) == ("http", "gw.example", 80)
     assert _origin(urllib.request.Request("https://gw.example:8443/x")) == ("https", "gw.example", 8443)
+
+
+def test_the_default_opener_stays_urlopen_so_a_caller_can_replace_it(monkeypatch):
+    """The redirect guard is installed in urlopen itself, not in a private opener: a caller that replaces
+    urllib.request.urlopen still decides what the client opens."""
+    import urllib.request
+
+    from gwt_check.client import Client
+
+    sentinel = lambda *a, **k: None
+    monkeypatch.setattr(urllib.request, "urlopen", sentinel)
+    assert Client("https://gw.example", "u", "p").open is sentinel

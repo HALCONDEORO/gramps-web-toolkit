@@ -83,6 +83,19 @@ class _Redirect(urllib.request.HTTPRedirectHandler):
         return target
 
 
+_GUARD_INSTALLED = False
+
+
+def _install_redirect_guard():
+    """Make the module's own urlopen drop the token on a cross-origin redirect. Installed once, and only when no
+    opener is passed in, so a caller (or a test) that replaces urllib.request.urlopen keeps working: the client
+    still holds that function and never goes behind its back to a private opener."""
+    global _GUARD_INSTALLED
+    if not _GUARD_INSTALLED:
+        urllib.request.install_opener(urllib.request.build_opener(_Redirect()))
+        _GUARD_INSTALLED = True
+
+
 def api_base(url: str) -> str:
     """GWT_URL -> the API root. The site address and the API address (ending in /api) both work."""
     url = url.strip().rstrip("/")
@@ -113,7 +126,9 @@ class Client:
         # a persistent Gramps Web access token of scope "sync": exchanged for a JWT instead of the password
         self._sync_token = token
         self.expected_tree = tree
-        self.open = opener or urllib.request.build_opener(_Redirect()).open
+        if opener is None:
+            _install_redirect_guard()
+        self.open = opener or urllib.request.urlopen
         self.sleep = sleep
         self.token: str | None = None
         self.tree: str | None = None
