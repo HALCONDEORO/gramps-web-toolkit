@@ -164,6 +164,16 @@ class Folios(unittest.TestCase):
             lines = self.run_folios('--missing', miss, '--books', sheet, '--log', log).splitlines()
         self.assertEqual(len(lines), 2, 'the years its own image shows are not cut by the sheet span')
 
+    def test_a_contradicted_span_keeps_the_years_it_declares_and_adds_the_ones_it_shows(self):
+        # 1743-1746 with a reading of 12/1750: the hints of 1743 and 1744 keep their rows, and 1755 still comes in
+        miss, sheet, log = self.files([person('P1', 1743), person('P2', 1744), person('P3', 1755)],
+                                      ['B1\t\t1743\t1746\t294\t'])
+        with open(log, 'a', encoding='utf-8') as fh:
+            fh.write('B1\t290\t1750-12-01\tzorvalo\t2026-12-20\n')
+        with redirect_stderr(StringIO()):
+            lines = self.run_folios('--missing', miss, '--books', sheet, '--log', log).splitlines()
+        self.assertEqual(sorted(line.split('\t')[0] for line in lines[1:]), ['P1', 'P2', 'P3'])
+
     def test_a_reading_inside_the_declared_span_leaves_the_sheet_years_in_charge(self):
         miss, sheet, log = self.files([person('P1', 1760)], ['B1\t\t1743\t1746\t294\t'])
         with open(log, 'a', encoding='utf-8') as fh:
