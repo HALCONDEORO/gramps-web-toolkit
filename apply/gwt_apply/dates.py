@@ -75,13 +75,7 @@ def _ymd(text: str, calendar: int = CAL_GREGORIAN) -> tuple[int, int, int]:
     if not 0 <= month <= months or not 0 <= day <= 31 or (day and not month):
         raise DateError(f"impossible date {text!r}")
     if day and year:
-        if calendar == CAL_FRENCH:
-            # 30 days a month; the 13th has 5 extra days, 6 in years 3, 7, 11 (as Gramps counts them)
-            last = 30 if month < 13 else (6 if (year + 1) % 4 == 0 else 5)
-        else:
-            leap = year % 4 == 0 and (calendar == CAL_JULIAN or year % 100 != 0 or year % 400 == 0)
-            last = (31, 29 if leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)[month - 1]
-        if day > last:
+        if day > _month_length(month, year, calendar):
             raise DateError(f"impossible date {text!r}: that month has no day {day}")
     return day, month, year
 
@@ -92,10 +86,22 @@ def _last_day(day: int, month: int, year: int, calendar: int) -> int:
         return day
     if not month:
         return 31
+def _month_length(month: int, year: int, calendar: int) -> int:
+    """How many days that month has in that calendar."""
     if calendar == CAL_FRENCH:
+        # 30 days a month; the 13th has 5 extra days, 6 in years 3, 7, 11 (as Gramps counts them)
         return 30 if month < 13 else (6 if (year + 1) % 4 == 0 else 5)
     leap = year % 4 == 0 and (calendar == CAL_JULIAN or year % 100 != 0 or year % 400 == 0)
     return (31, 29 if leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)[month - 1]
+
+
+def _last_day(day: int, month: int, year: int, calendar: int) -> int:
+    """The last day a written part covers: its own day, the end of its month, or the end of its year."""
+    if day:
+        return day
+    if not month:
+        return 31
+    return _month_length(month, year, calendar)
 
 
 def gregorian_sdn(year: int, month: int, day: int) -> int:
