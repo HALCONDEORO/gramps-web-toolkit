@@ -1113,3 +1113,22 @@ def test_the_shared_date_check_accepts_a_date_the_form_can_read():
     assert boe.date_problem(SimpleNamespace(date_from='1879-02-28', date_to='1880-01-01')) == ''
     assert boe.date_problem(SimpleNamespace(date_from='1879-13-01', date_to=''))
     assert boe.date_problem(SimpleNamespace(date_from='1880-01-01', date_to='1879-01-01')) == '--from is after --to'
+
+
+def test_the_europeana_key_never_reaches_an_error_message(monkeypatch):
+    """The key travels in the request address, so an HTTP or connection error names it; it must be cut out."""
+    from gwt_fetch.cli import redact
+
+    monkeypatch.setenv('EUROPEANA_KEY', 'invented-key-9f3a1c')
+    url = 'HTTP 400 for https://api.europeana.eu/record/v2/search.json?wskey=invented-key-9f3a1c&query=x'
+    assert 'invented-key-9f3a1c' not in redact(url)
+    assert 'wskey=***' in redact(url)
+    assert 'invented-key-9f3a1c' not in redact('the body repeats invented-key-9f3a1c here')
+    assert redact('a message with no key') == 'a message with no key'
+
+
+def test_a_short_value_is_not_treated_as_a_key(monkeypatch):
+    from gwt_fetch.cli import redact
+
+    monkeypatch.setenv('EUROPEANA_KEY', 'abc')
+    assert redact('abc is a word in this message') == 'abc is a word in this message'
