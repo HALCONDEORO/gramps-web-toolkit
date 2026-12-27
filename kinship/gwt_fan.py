@@ -187,9 +187,9 @@ def load_states(path):
                 continue
             if '-' in part:
                 a, b = part.split('-', 1)
-                if a.isdigit() and b.isdigit():
+                if a.isascii() and a.isdigit() and b.isascii() and b.isdigit():
                     nums.extend(range(int(a), int(b) + 1))
-            elif part.isdigit():
+            elif part.isascii() and part.isdigit():
                 nums.append(int(part))
         if not nums:
             unplaced.append(cell)
