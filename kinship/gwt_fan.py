@@ -119,15 +119,32 @@ def repeats(sosa):
 
 
 def read_new(path, tree, sosa):
-    """The set of Sosa numbers named in the file: a tree id counts for its place in the chart, a number as is."""
+    """The set of Sosa numbers named in the file: a tree id counts for its place in the chart, a number as is.
+
+    The file may also be a table with a header, as a coordinator writes it: then only its id column is read, because a
+    `sosa` column would otherwise be taken for tree ids and every one of them would count as new. A table with several
+    columns and no recognisable header is refused instead of counted wrongly."""
     ids = {}
     for k, v in sosa.items():
         ids.setdefault(v, set()).add(k)
     out = set()
     with open(path, encoding='utf-8') as fh:  # skipcq: PTC-W6004 - the file the user named
-        words = fh.read().replace(',', ' ').split()
+        lines = [ln for ln in fh.read().splitlines() if ln.strip()]
+    if not lines:
+        return set()
+    head = [c.strip().lower().lstrip('#').strip() for c in lines[0].split('\t')]
+    column = None
+    if 'gramps_id' in head or 'id' in head:
+        column = head.index('gramps_id') if 'gramps_id' in head else head.index('id')
+        lines = lines[1:]
+    elif len(head) > 1:
+        raise SystemExit(f'{path}: {len(head)} columns and no gramps_id column: give a list of tree ids or Sosa '
+                         'numbers, or a table whose header names its gramps_id column')
+    words = ' '.join(lines).replace(',', ' ').split()
+    if column is not None:
+        words = [ln.split('\t')[column].strip() for ln in lines if len(ln.split('\t')) > column]
     for w in words:
-        if w.isdigit():
+        if w.isascii() and w.isdigit():
             out.add(int(w))
         elif w in ids:
             out |= ids[w]
