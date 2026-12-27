@@ -475,3 +475,11 @@ def test_the_upper_warning_names_the_latest_date_not_the_last_image():
             ('Bautismos 3', 11, '1788-01-01', '', '', '2026-12-26')]
     got = gb.read_so_far(gb.views(gb.read_log(book_log(rows)), 'Bautismos 3'), None, datetime.date(1799, 12, 31))
     assert any('the range ends after the latest view recorded (1790-01-01)' in w for w in got['warnings'])
+
+
+def test_the_lower_warning_names_the_earliest_date_not_the_first_image():
+    """The first image of the log need not hold the earliest date: the warning names the earliest date there is."""
+    rows = [('Bautismos 3', 10, '1790-01-01', '', '', '2026-12-26'),
+            ('Bautismos 3', 11, '1788-01-01', '', '', '2026-12-26')]
+    got = gb.read_so_far(gb.views(gb.read_log(book_log(rows)), 'Bautismos 3'), datetime.date(1787, 1, 1), None)
+    assert any('the range starts before the earliest view recorded (1788-01-01)' in w for w in got['warnings'])
