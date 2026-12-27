@@ -1,0 +1,5 @@
+stalecopy.py |     if now['state'] == 'behind': |     if False: | a copy behind main says how far
+stalecopy.py |     if now['state'] == 'no-remote': |     if False: | a copy with no remote says it cannot tell
+stalecopy.py |     return {'state': 'behind' if behind else 'current', 'behind': behind, 'head': head, 'main': main} |     return {'state': 'current', 'behind': behind, 'head': head, 'main': main} | behind is not current
+stalecopy.py |         if (parent / '.git').exists(): |         if False: | the checkout is found from the code inside it
+cli.py |     warning = _stale_line() |     warning = '' | the dispatcher warns before the tool runs
