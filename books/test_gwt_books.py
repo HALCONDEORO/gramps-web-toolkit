@@ -562,6 +562,16 @@ def test_an_explicit_total_still_wins_over_the_recorded_one(tmp_path, capsys):
     assert 'to image 300' in capsys.readouterr().out
 
 
+def test_a_size_below_an_image_already_read_is_refused_when_it_is_recorded(tmp_path, capsys):
+    log = str(tmp_path / 'libros.tsv')
+    gb.main(['--log', log, 'add', '--book', 'Bautismos 3', '--image', '100', '--date', '1789-04-11'])
+    capsys.readouterr()
+    with pytest.raises(SystemExit) as refused:
+        gb.main(['--log', log, 'total', '--book', 'Bautismos 3', '--total', '50'])
+    assert '--total 50 is below image 100' in str(refused.value)
+    assert not (tmp_path / 'totales.tsv').exists(), 'nothing is recorded when the size cannot be right'
+
+
 def test_a_recorded_size_that_is_not_a_number_is_refused(tmp_path):
     log = str(tmp_path / 'libros.tsv')
     gb.main(['--log', log, 'add', '--book', 'Bautismos 3', '--image', '214', '--date', '1789-04-11'])
