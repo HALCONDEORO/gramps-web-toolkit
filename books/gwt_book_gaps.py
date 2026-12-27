@@ -121,9 +121,7 @@ def declared_lacunae(remark, first_year, last_year):
         if at != -1:
             start = min(start, at)
     mentioned = bool(LACUNA_YEAR.search(folded))
-    if start == len(folded):
-        return [], mentioned, []
-    tail = folded[start:]
+    tail = folded[start:]  # empty when the remark declares nothing: no lacuna word, no years to read
     for stop in ('. ', '\n', '('):
         at = tail.find(stop)
         if at != -1:

@@ -1,5 +1,5 @@
 gwt_book_gaps.py | covered = merge([span for b in group for span in unit_coverage(b)]) | covered = merge([(b['first_year'], b['last_year']) for b in group]) | a declared lacuna still counts as coverage
-gwt_book_gaps.py | if start == len(folded): | if False: | a remark with no lacuna word declares nothing
+gwt_book_gaps.py | for word in LACUNA_WORDS: | for word in (): | a remark is read without looking for a lacuna word
 gwt_book_gaps.py | hi = int(end) if len(end) == 4 else int(str(lo)[:4 - len(end)] + end) | hi = int(end) | an abbreviated end year is read as that year alone
 gwt_book_gaps.py | inside = (max(lo, first_year), min(hi, last_year)) | inside = (lo, hi) | a declared year outside the unit is taken as its lacuna
 gwt_book_gaps.py | if inside[0] <= inside[1]: | if True: | a declared year outside the unit is kept
