@@ -66,6 +66,14 @@ class DupActsTest(unittest.TestCase):
         found = B.dup_acts([row('DEMO-1', 10, '1692-03-02', 'Straße'), row('DEMO-2', 55, '1692-03-02', 'strasse')])
         self.assertEqual(found[0]['verdict'], 'one original, several copies')
 
+    def test_uppercase_letters_nfkd_does_not_split_stay_letters(self):
+        # Ø, Æ, Ł... only reach the letter table if the text is lowered first: 'ØSTEN' is not 'STEN'
+        self.assertEqual(B._folded('ØSTEN'), B._folded('\u00f8sten'))
+        self.assertNotEqual(B._folded('ØSTEN'), B._folded('STEN'))
+        found = B.dup_acts([row('DEMO-1', 10, '1692-03-02', 'ØSTEN'),
+                            row('DEMO-2', 55, '1692-03-02', 'STEN')])
+        self.assertNotEqual(found[0]['verdict'], 'one original, several copies')
+
     def test_the_json_lists_the_views_of_each_copy(self):
         d = tempfile.mkdtemp()
         log = os.path.join(d, 'l.tsv')

@@ -753,7 +753,7 @@ _LETTERS = str.maketrans({'ø': 'o', 'ß': 'ss', 'æ': 'ae', 'œ': 'oe', 'đ': '
 def _folded(text):
     """Words as they compare: lower case, no accents, a letter NFKD does not decompose written out, punctuation to
     spaces."""
-    flat = unicodedata.normalize('NFKD', str(text or '')).translate(_LETTERS)
+    flat = unicodedata.normalize('NFKD', str(text or '')).lower().translate(_LETTERS)
     flat = ''.join(c for c in flat if not unicodedata.combining(c)).lower()
     return ' '.join(re.sub(r'[^0-9a-z]+', ' ', flat).split())
 
