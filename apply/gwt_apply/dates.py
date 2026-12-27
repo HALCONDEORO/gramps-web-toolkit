@@ -86,6 +86,18 @@ def _ymd(text: str, calendar: int = CAL_GREGORIAN) -> tuple[int, int, int]:
     return day, month, year
 
 
+def _last_day(day: int, month: int, year: int, calendar: int) -> int:
+    """The last day a written part covers: its own day, the end of its month, or the end of its year."""
+    if day:
+        return day
+    if not month:
+        return 31
+    if calendar == CAL_FRENCH:
+        return 30 if month < 13 else (6 if (year + 1) % 4 == 0 else 5)
+    leap = year % 4 == 0 and (calendar == CAL_JULIAN or year % 100 != 0 or year % 400 == 0)
+    return (31, 29 if leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)[month - 1]
+
+
 def gregorian_sdn(year: int, month: int, day: int) -> int:
     """Serial day number, the same value Gramps stores as `sortval`."""
     year += 4801 if year < 0 else 4800
@@ -172,7 +184,9 @@ def parse_date(text: str | None) -> dict:
     dateval: list = [day, month, year, False]
     if second is not None:
         end = _ymd(second, calendar)
-        if (end[2], end[1], end[0]) < (year, month, day):
+        # compared at the precision each end was written with: an end of "1850-03" covers the whole of March, so
+        # "bet 1850-03-12 and 1850-03" is a range and not a mistake
+        if (end[2], end[1] or 12, _last_day(end[0], end[1], end[2], calendar)) < (year, month or 1, day or 1):
             # a range that ends before it starts would be written as a real date and sort by its larger year
             raise DateError(f"range ends before it starts: {text!r}")
         dateval += [*end, False]
