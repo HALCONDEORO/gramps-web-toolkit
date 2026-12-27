@@ -29,6 +29,10 @@ Dates are YYYY, YYYY-MM or YYYY-MM-DD. The log is a TSV: --log, else $GWT_BOOKS,
 Standard library only.
 """
 import argparse, calendar, csv, datetime, json, os, re, sys, tempfile
+try:  # this file also runs on its own, copied out of the package: then it notes nothing
+    from gwt_core import usage
+except ImportError:
+    usage = None
 
 COLUMNS = ('book', 'image', 'date', 'note', 'seen', 'acts', 'priest')
 
@@ -797,10 +801,14 @@ def main(argv=None):
     check = sub.add_parser('review-locator', help='check a visible citation view against verified anchors')
     check.add_argument('manifest', metavar='JSON')
     args = ap.parse_args(argv)
-    return {'add': cmd_add, 'next': cmd_next, 'show': cmd_show, 'status': cmd_status,
-            'books': cmd_books, 'total': cmd_total, 'export': cmd_export, 'order-volumes': cmd_order_volumes,
-            'review-views': cmd_review_views, 'review-locator': cmd_review_locator,
-            'read-so-far': cmd_read_so_far, 'merge': cmd_merge}[args.cmd](args)
+    run = {'add': cmd_add, 'next': cmd_next, 'show': cmd_show, 'status': cmd_status,
+           'books': cmd_books, 'total': cmd_total, 'export': cmd_export, 'order-volumes': cmd_order_volumes,
+           'review-views': cmd_review_views, 'review-locator': cmd_review_locator,
+           'read-so-far': cmd_read_so_far, 'merge': cmd_merge}[args.cmd]
+    if usage is None:  # run on its own, without the package: no notes, exactly as before
+        return run(args)
+    with usage.timed('gwt-books ' + args.cmd):
+        return run(args)
 
 
 if __name__ == '__main__':

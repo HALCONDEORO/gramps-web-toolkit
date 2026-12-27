@@ -10,6 +10,10 @@ import json
 import sys
 import unicodedata
 import gwt_books as B
+try:  # the notes are a convenience: without the package on the path the command works exactly the same
+    from gwt_core import usage
+except ImportError:
+    usage = None
 
 COLUMNS = ('book', 'place', 'first_year', 'last_year', 'total', 'kind', 'tipo')
 KINDS = {'': 'image', 'imagen': 'image', 'image': 'image', 'indice': 'index', 'index': 'index',
@@ -181,6 +185,13 @@ def run(args):
         for r in rows:
             print('\t'.join(str(r[k] if r[k] is not None else '-') for k in
                             ('person', 'generation', 'missing', 'year', 'book', 'kind', 'image', 'why')))
+    if usage is not None:
+        log = B.read_log(args.log or 'libros.tsv')
+        for book in unreliable:
+            outside = [image for image, day, _ in B.landmarks(log, book['book'])
+                       if day.year < book['first_year'] or day.year > book['last_year']]
+            usage.catalogue(book['book'], f"{book['first_year']}-{book['last_year']}",
+                            f"{book['read_years'][0]}-{book['read_years'][-1]}", outside, book.get('url', ''))
     for book in unreliable:
         print(f"gwt-book-queue: {book['book']}: its log shows {book['read_years'][0]}-{book['read_years'][-1]} "
               f"and the sheet says {book['first_year']}-{book['last_year']}: the sheet years are not a limit for it",
