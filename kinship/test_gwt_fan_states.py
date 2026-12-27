@@ -50,6 +50,11 @@ class StatesTest(unittest.TestCase):
         self.assertIn('leida', F.STATE_FILL)
         self.assertEqual(F.STATE_LABEL['leida'], 'Acta propia leída')
 
+    def test_a_digit_that_is_not_ascii_is_reported_not_crashed(self):
+        states, unplaced = F.load_states(self._write('sosa\testado\n\u0664\tHIPOTESIS\n\u0664-\u0666\tHIPOTESIS\n'))
+        self.assertEqual(states, {})
+        self.assertEqual(unplaced, ['\u0664', '\u0664-\u0666'])
+
     def test_an_unknown_state_stops_the_run(self):
         path = self._write('sosa\testado\n4\tINVENTADO\n')
         with self.assertRaises(SystemExit):
@@ -116,6 +121,7 @@ class StatesTest(unittest.TestCase):
             svg = fh.read()
         self.assertIn('Hipótesis (1)', svg)
         self.assertIn('Demo Zorvalo', svg)
+        self.assertNotIn('>I2<', svg)      # --no-ids llega hasta la casilla
 
     def test_a_position_with_parents_is_not_a_tip_and_is_left_unpainted(self):
         # Sosa 4 has a father in this invented tree (I8), so a state there would colour the middle of a branch.
