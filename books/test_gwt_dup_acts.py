@@ -48,6 +48,24 @@ class DupActsTest(unittest.TestCase):
             B.main(['--log', log, 'dup-acts'])
         self.assertIn('no entry appears in more than one book', out.getvalue())
 
+    def test_the_command_works_as_documented(self):
+        # the docs say `gwt-books dup-acts --log libros.tsv`: --log after the command has to work, not exit 2
+        d = tempfile.mkdtemp()
+        log = os.path.join(d, 'l.tsv')
+        with open(log, 'w', encoding='utf-8') as fh:
+            fh.write('\t'.join(B.COLUMNS) + '\n'
+                     'DEMO-1\t10\t1692-03-02\t-\t2026-12-20\tbautismos\t-\n'
+                     'DEMO-2\t55\t1692-03-02\t-\t2026-12-21\tbautismos\t-\n')
+        out = StringIO()
+        with redirect_stdout(out):
+            code = B.main(['dup-acts', '--log', log])
+        self.assertEqual(code, 0)
+        self.assertIn('one original, several copies', out.getvalue())
+
+    def test_letters_nfkd_does_not_split_stay_letters(self):
+        found = B.dup_acts([row('DEMO-1', 10, '1692-03-02', 'Straße'), row('DEMO-2', 55, '1692-03-02', 'strasse')])
+        self.assertEqual(found[0]['verdict'], 'one original, several copies')
+
     def test_the_json_lists_the_views_of_each_copy(self):
         d = tempfile.mkdtemp()
         log = os.path.join(d, 'l.tsv')
