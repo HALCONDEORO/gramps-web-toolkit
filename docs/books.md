@@ -107,6 +107,16 @@ The state file is JSON: `--state`, else `$GWT_SWEEP`, else `./barrido.json`.
 
 ## gwt-book-gaps: the years no book covers
 
+`gwt-catalogue` turns those notes into the two things a wrong ficha needs: the correction for the Atlas and the notice for the archive that published it. It reads `catalogue.tsv` (`GWT_STATE_DIR`, else `~/.local/state/gwt`) and writes drafts into `--out`; it never calls the network and never sends anything.
+
+```
+gwt-catalogue drafts --out borradores
+```
+
+It writes `atlas-fuentes-propuesta.json` with one row per book the readings contradict, shaped as a `fuentes.json` row (`signatura`, `url`, `desde`, `hasta` from the images read, `precision_fecha`, `fecha_apta_para_filtro`, `fecha_cotejo`, `nota`) plus `antes` (the years the ficha declares) and `faltan` (the fields the notes do not prove: the archive, the territory, the municipality, the INE code, the level, the access). Those stay empty: an Atlas row that invents its archive is worse than no row. `fecha_apta_para_filtro` is always false, because a span read from images is not a declared continuous coverage.
+
+It also writes `aviso-<signatura>.md`, a draft notice in Spanish that states the span the ficha declares, the span the images show, the views they came from and the ficha's URL, asks only that the description's years be reviewed, and carries no personal data. A person reviews and signs it; the tool never sends it. A note of kind `lacuna` (a gap another copy covers) is not a correction: it goes to `lacunas.md` with no notice. A span that does not read as years, or one that ends before it starts, is refused with its reason rather than defaulted.
+
 `gwt-book-gaps` reads the same books sheet as `gwt-book-queue`, with an optional `tipo` column (baptisms, marriages, burials; a different name from the queue's `kind`, so one sheet serves both tools), merges the years the books of each place and kind cover, and lists the gaps between them. It never fetches anything and reads no tree.
 
 ```
