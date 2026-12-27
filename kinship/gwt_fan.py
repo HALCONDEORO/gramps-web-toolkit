@@ -130,7 +130,7 @@ def read_new(path, tree, sosa):
     out = set()
     with open(path, encoding='utf-8') as fh:  # skipcq: PTC-W6004 - the file the user named
         lines = [ln for ln in fh.read().splitlines() if ln.strip()]
-    if not lines or not lines[0].strip():
+    if len(lines) == 0:
         return set()
     head = [c.strip().lower().lstrip('#').strip() for c in lines[0].split('\t')]
     column = None
