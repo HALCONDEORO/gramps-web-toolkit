@@ -10,6 +10,30 @@ gwt-acts check cards.tsv --dump dump.json   # and is the person already in the t
 gwt-acts check new-cards.tsv --require-act-body
 ```
 
+## Pistas cuando el acta nombra un curador
+
+```sh
+gwt-acts hints cards.tsv                    # leads for every marriage card that names a curator or a guardian
+gwt-acts hints cards.tsv --country es --majority 25
+```
+
+Cuando una boda nombra un **curador, tutor o curador ad litem** (`curateur`, `curatelle`, `tuteur`, `tutelle`, `curador`, `curadora`, `curatela`, `tutor`, `tutela`, en cualquier mayuscula o con acentos), la persona que se casa puede ser menor de edad. Eso es una **pista, no un hecho**: el acta puede nombrarlo por otra razon y el programa no afirma nada sobre la persona ni escribe en el arbol.
+
+Para cada boda asi imprime una fila por pista, con `card`, `persona`, `fecha`, `pista` y `por_que`:
+
+| pista | que propone |
+|---|---|
+| `menor-con-curador` | el acta nombra al curador: puede ser menor, no se afirma |
+| `ventana-bautismo` | el bautismo cae entre la boda menos la mayoria de edad y la boda menos los 12 anos, la edad minima para casarse |
+| `entierro-padre-madre` | buscar los entierros de los padres antes de la boda; es **probable y no seguro**, porque un menor puede estar emancipado y la ausencia de entierro no prueba nada |
+| `acta-tutela-curatela` | el acto de tutela o curatela de la justicia local, que suele nombrar al tutor y decir por que |
+| `contrato-matrimonial` | el contrato matrimonial ante notario del mismo ano o del anterior |
+| `parentesco-del-curador` | el parentesco del curador: si es tio o primo, el padre probablemente ha muerto |
+
+La mayoria de edad sale de `--country`: 25 anos en Francia bajo el antiguo regimen y 25 en Espana (donde ademas existe el curador ad litem para los actos judiciales del menor). `--majority N` la cambia para otra epoca o pais. Con una mayoria por debajo de los 12 anos el comando se niega (codigo 2), porque la ventana no tendria sentido.
+
+Solo mira las tarjetas cuyo `type` es una boda (`boda`, `mariage`, `marriage`, `matrimonio`, `casamiento`); una tarjeta de otro tipo no da pistas. Exit 0 cuando hay pistas, 1 cuando no hay ninguna, 2 cuando no puede leer las tarjetas o los argumentos no valen. No lee el arbol, no escribe nada y no busca en ningun archivo: dice que buscar, no que haya.
+
 ## The card
 
 One row per act, with a header. Columns, in any order: `card`, `type`, `given`, `surname`, `date`, `date_iso`, `republican`, `father`, `mother`, `state`, `cote`, `ark`, `url`, `filiation`, `zoom`, `place`, `notes`.
