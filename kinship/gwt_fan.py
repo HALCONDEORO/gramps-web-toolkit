@@ -130,7 +130,7 @@ def read_new(path, tree, sosa):
     out = set()
     with open(path, encoding='utf-8') as fh:  # skipcq: PTC-W6004 - the file the user named
         lines = [ln for ln in fh.read().splitlines() if ln.strip()]
-    if not lines:
+    if not lines or not lines[0].strip():
         return set()
     head = [c.strip().lower().lstrip('#').strip() for c in lines[0].split('\t')]
     column = None
@@ -693,6 +693,9 @@ def main(argv=None):
         states = {n: st for n, st in states.items() if n in tips}
     try:
         new = read_new(args.new, tree, sosa) if args.new else set()
+    except SystemExit as e:            # a table with columns and no header: a clear message, exit 2 like the rest
+        print(f'gwt-fan: {e}', file=sys.stderr)
+        return 2
     except OSError as e:
         print(f'gwt-fan: cannot read --new: {e}', file=sys.stderr)
         return 2

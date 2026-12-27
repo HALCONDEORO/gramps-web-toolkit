@@ -159,6 +159,20 @@ class StatesTest(unittest.TestCase):
             F.read_new(path, tree, F.ancestors(tree, 'I1', 4))
         self.assertIn('no gramps_id column', str(caught.exception))
 
+    def test_a_new_table_without_a_header_exits_2(self):
+        dump = os.path.join(tempfile.mkdtemp(), 'dump.json')
+        with open(dump, 'w', encoding='utf-8') as fh:
+            json.dump(build(), fh)
+        bad = os.path.join(tempfile.mkdtemp(), 'raro.tsv')
+        with open(bad, 'w', encoding='utf-8') as fh:
+            fh.write('I2\tuno\nI3\tdos\n')
+        out = os.path.join(tempfile.mkdtemp(), 'fan.svg')
+        err = io.StringIO()
+        with redirect_stdout(io.StringIO()), redirect_stderr(err):
+            code = F.main(['--dump', dump, '--root', 'I1', '--out', out, '--new', bad])
+        self.assertEqual(code, 2)
+        self.assertIn('no gramps_id column', err.getvalue())
+
     def test_an_unreadable_states_table_exits_2(self):
         dump = os.path.join(tempfile.mkdtemp(), 'dump.json')
         with open(dump, 'w', encoding='utf-8') as fh:

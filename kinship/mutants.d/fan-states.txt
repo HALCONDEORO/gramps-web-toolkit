@@ -8,3 +8,4 @@ gwt_fan.py | STATE_PATTERN = {'hipotesis': 'hyp-dots', 'limite': 'file-stripe'} 
 gwt_fan.py | if a.isascii() and a.isdigit() and b.isascii() and b.isdigit(): | if a.isdigit() and b.isdigit(): | a digit that is not ascii does not crash the reader
 gwt_fan.py | if 'gramps_id' in head or 'id' in head: | if False: | a table with a header is read by its id column
 gwt_fan.py | elif len(head) > 1: | elif False: | a table with columns and no header is refused
+gwt_fan.py | except SystemExit as e:            # a table with columns and no header: a clear message, exit 2 like the rest | except OSError as e: | a refused new-ids table exits 2 with its message
