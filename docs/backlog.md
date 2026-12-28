@@ -5,7 +5,7 @@ description: "Las cosas que hoy fallan o faltan en gramps-web-toolkit, cada una 
 
 # Backlog
 
-Setenta y cinco fallos, huecos y mejoras del toolkit, compilados el 27 y el 28 de diciembre de 2026 a partir de lo que
+Setenta y seis fallos, huecos y mejoras del toolkit, compilados el 27 y el 28 de diciembre de 2026 a partir de lo que
 reportaron el coordinador, el escritor de Gramps y los lectores esa tarde. Incluye la tanda de Villazul. Cada uno lleva el caso que lo motiva, como comprobarlo y
 un coste estimado (S, M, L). No es una promesa de fechas: es la lista de la que sale el trabajo, en el orden
 que decida quien lo lleva.
@@ -630,3 +630,11 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 **Coste.** M
 
 **Origen.** Nota de genealogia-hora-nocturna, 2026-12-28 (fallo).
+
+## 76. `gwt-feedback` no reconoce lo que la página ya tiene si se escribió a mano
+
+**Qué pasa.** El marcador `<!-- feedback:<id> -->` evita repetir lo que el propio `dump` escribió, pero la lista de 72 se compiló a mano y no lleva marcadores: al volcar las dos primeras tandas de los lectores hubo que cotejar 18 notas a ojo contra los títulos para no duplicar. Falta una forma de dejar apuntado en el almacén que una nota ya está en la página.
+
+**Cómo comprobarlo.** `gwt-feedback dump --page docs/backlog.md` con una nota cuyo contenido ya esté en la página pero sin marcador: la vuelve a escribir.
+
+**Coste.** S
