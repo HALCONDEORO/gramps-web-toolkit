@@ -28,3 +28,14 @@ def test_a_parked_lane_waits_a_day_and_the_others_go_on(tmp_path):
     g.wait('b')
     clock[0] += G.DAY + 1
     g.wait('a')
+
+
+def test_clearing_a_pause_also_lifts_the_parked_lanes(tmp_path):
+    # un aparcamiento por bloqueo no puede sobrevivir a un clear: quien lo levanta dice que el sitio ya responde
+    clock = [1000.0]
+    g = gate(tmp_path, clock)
+    g.park('a', 'block page')
+    with pytest.raises(G.Paused):
+        g.wait('a')
+    g.clear('el sitio responde')
+    g.wait('a')
