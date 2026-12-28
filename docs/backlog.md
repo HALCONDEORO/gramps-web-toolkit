@@ -81,7 +81,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Cerrada** (PR_REF): `--log` vale antes o despues del subcomando en `gwt-books` y `gwt-film`, y cada ayuda lo dice.
+**Cerrada** (#871): `--log` vale antes o despues del subcomando en `gwt-books` y `gwt-film`, y cada ayuda lo dice.
 
 ## 8. Falta una tabla de puntas con estados que cruce abanico y volcado
 
@@ -185,7 +185,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** M
 
-**Cerrada** (PR_REF): en 3.10 el mensaje dice que hace falta 3.11 y como ejecutar.
+**Cerrada** (#871): en 3.10 el mensaje dice que hace falta 3.11 y como ejecutar.
 
 ## 20. La ruta `iiif` de `gwt-fetch` falla entera en las unidades E-depot 259 de AD41
 
@@ -253,7 +253,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** M
 
-**Cerrada** (PR_REF): `gwt-check tags merge|delete --from FILE --trace OUT` escribe la lista para `gwt-apply` (nueva op `delete_tag`, sin probar contra un servidor real).
+**Cerrada** (#871): `gwt-check tags merge|delete --from FILE --trace OUT` escribe la lista para `gwt-apply` (nueva op `delete_tag`, sin probar contra un servidor real).
 
 ## 27. Auditoria de fechas: faltan las dos acciones sobre eventos sin cita
 
@@ -263,7 +263,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** M
 
-**Cerrada** (PR_REF): `gwt-check uncited DUMP [--mark-estimated OUT --note TEXTO]`.
+**Cerrada** (#871): `gwt-check uncited DUMP [--mark-estimated OUT --note TEXTO]`.
 
 ## 28. Anadir una referencia IIIF con region a una cita existente exige un script
 
@@ -467,7 +467,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** M
 
-**Cerrada** (PR_REF): `gwt-ad41 halves` da las dos cajas; `url` y `view` ya daban la direccion y la resolucion de cada vista.
+**Cerrada** (#871): `gwt-ad41 halves` da las dos cajas; `url` y `view` ya daban la direccion y la resolucion de cada vista.
 
 ## 52. Falta convertir una caja de pantalla en region IIIF
 
@@ -501,7 +501,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Abierta, hecha a medias** (PR_REF): `gwt-acts check --min-line-px N` con la columna `line_px`; falta que Marco fije N y si va activo por defecto.
+**Abierta, hecha a medias** (#871): `gwt-acts check --min-line-px N` con la columna `line_px`; falta que Marco fije N y si va activo por defecto.
 
 ## 56. Las listas anuales del cura no se tratan como fuente de pistas
 
@@ -511,7 +511,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** M
 
-**Cerrada** (PR_REF): `gwt-clues add --kind annual-list`, siempre pista, nunca hecho.
+**Cerrada** (#871): `gwt-clues add --kind annual-list`, siempre pista, nunca hecho.
 
 ## 57. No se registra la resolucion maxima que sirve cada visor
 
