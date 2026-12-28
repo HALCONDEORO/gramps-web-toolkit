@@ -84,6 +84,13 @@ class FilmArk(TestCase):
             self.assertEqual(code, 1, bad)
             self.assertIn('not film, ark and date', out + err)
 
+    def test_a_date_that_is_not_a_date_is_refused(self):
+        tmp = Path(tempfile.mkdtemp())
+        code, out, err = run(['ark', '--film', FILM, '--ark', ARK, '--fecha', '28/12/2026'], tmp)
+        self.assertEqual(code, 1)
+        self.assertIn('--fecha goes as', out + err)
+        self.assertFalse((tmp / 'film-arks.tsv').exists())
+
     def test_the_json_carries_the_ark_and_the_file(self):
         tmp = Path(tempfile.mkdtemp())
         code, out, _ = run(['ark', '--film', FILM, '--ark', ARK, '--fecha', '2026-12-28', '--json'], tmp)
