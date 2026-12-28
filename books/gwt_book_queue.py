@@ -217,6 +217,10 @@ def same_place(book, place):
 # A year taken from an act of the person itself is a date; any other comes from a relative's act, so it is a guess
 # and the window it opens is a conjecture.
 ACT_RULES = ('baptism', 'age-in-act', 'burial')
+# What would fix an estimated year, in the words of the rule that guessed it.
+RULE_TEXT = {'baptism': 'own baptism act', 'age-in-act': 'the age written in an act', 'siblings': 'dated siblings',
+             'marriage-25': 'earliest own marriage', 'child-25': 'earliest child baptism',
+             'parents-30': 'parents birth years', 'padrino': 'a godparent alive', 'event-25': 'first own event'}
 
 
 def provenance(rule):
@@ -273,7 +277,9 @@ def queue_rows(missing, books, log, copies=None):
                 image, why = None, 'search the name here first'
             rows.append(dict(kind=book['kind'], person=person['person'], generation=person['generation'], missing='+'.join(applicable_missing(book, person)),
                              priority=person['priority'], year=year, book=book['book'], image=image, why=why,
-                             fecha=provenance(person['hint'].get('rule'))))
+                             fecha=provenance(person['hint'].get('rule')),
+                             porque=RULE_TEXT.get(person['hint'].get('rule'), '-'),
+                             lugar=person['hint'].get('place') or ''))
     return rows, no_year
 
 
@@ -288,7 +294,7 @@ def folio_rows(rows):
         folio = seen.get(key)
         if folio is None:
             folio = seen[key] = dict(book=r['book'], image=r['image'], kind=r['kind'], why=r['why'],
-                                     people=[], missing=[], years=[], generations={}, fechas=[])
+                                     people=[], missing=[], years=[], generations={}, fechas=[], porques=[])
             out.append(folio)
         if r['person'] not in folio['people']:
             folio['people'].append(r['person'])
@@ -301,12 +307,16 @@ def folio_rows(rows):
         fecha = r.get('fecha') or '-'
         if fecha not in folio['fechas']:
             folio['fechas'].append(fecha)
+        porque = r.get('porque') or '-'
+        if porque not in folio['porques']:
+            folio['porques'].append(porque)
     for folio in out:
         folio['generacion'] = ','.join(generation_label(folio['generations'].get(p)) for p in folio['people'])
         folio['people'] = ','.join(folio['people'])
         folio['missing'] = '+'.join(folio['missing'])
         folio['years'] = ','.join(str(year) for year in folio['years'])
         folio['fecha'] = ','.join(folio['fechas']) or '-'
+        folio['porque'] = ','.join(folio['porques']) or '-'
     return out
 
 
@@ -454,6 +464,13 @@ def run(args):
     books = read_books(args.books)
     log = B.read_log(args.log or 'libros.tsv')
     rows, no_year = queue_rows(missing, books, log, book_copies(args.books))
+    if getattr(args, 'exigir_parroquia', False):
+        con = [r for r in rows if r.get('lugar')]
+        sin = {r['person'] for r in rows if not r.get('lugar')}
+        rows = con
+        if sin:
+            print(f'gwt-book-queue: {len(sin)} persona(s) sin parroquia fuera de la cola; '
+                  f'--exigir-parroquia las deja fuera a proposito', file=sys.stderr)
     unreliable = [b for b in books if b.get('unreliable')]
     rows.sort(key=lambda r: (ORDER.get(r['priority'], 9), r['generation'], r['person'], KIND_ORDER[r['kind']], r['book']))
     folios = folio_rows(rows)
@@ -525,6 +542,8 @@ def main(argv=None):
                    help='con --ready, incluye también los folios que el registro ya da por leídos; por defecto la '
                         'lista es solo lo que queda por abrir')
     p.add_argument('--limite', type=int, help='con --ready, solo los N primeros folios que quedan por abrir')
+    p.add_argument('--exigir-parroquia', action='store_true', dest='exigir_parroquia',
+                   help='deja fuera las filas cuya persona no trae parroquia, y lo cuenta por stderr')
     p.add_argument('--ready', action='store_true',
                    help='the folios as a reader opens them: persona, acta, parroquia, años, coleccion, vista, '
                         'the next view first')

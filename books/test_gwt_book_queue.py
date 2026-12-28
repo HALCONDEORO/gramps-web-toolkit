@@ -253,6 +253,22 @@ class Folios(unittest.TestCase):
         cells = self.run_folios('--missing', miss, '--books', sheet, '--log', log, '--ready').splitlines()[1].split('\t')
         self.assertEqual(cells[4], '-')
 
+    def test_the_row_says_which_act_would_fix_an_estimated_year(self):
+        miss, sheet, log = self.files([person('P1', 1770, rule='child-25')], ['B1\tZorvalo\t1700\t1800\t640\t'])
+        cells = self.run_folios('--missing', miss, '--books', sheet, '--log', log, '--ready').splitlines()[1].split('\t')
+        self.assertEqual(cells[5], 'earliest child baptism')
+
+    def test_a_person_without_a_parish_can_be_left_out_on_purpose(self):
+        miss, sheet, log = self.files([person('P1', 1770), person('P2', 1770, place='Zorvalo')],
+                                      ['B1\tZorvalo\t1700\t1800\t640\t'])
+        err = StringIO()
+        with redirect_stdout(StringIO()), redirect_stderr(err):
+            Q.main(['--missing', miss, '--books', sheet, '--log', log, '--ready', '--exigir-parroquia'])
+        self.assertIn('1 persona(s) sin parroquia fuera de la cola', err.getvalue())
+        cells = self.run_folios('--missing', miss, '--books', sheet, '--log', log, '--ready',
+                                '--exigir-parroquia').splitlines()[1].split('\t')
+        self.assertEqual(cells[0], 'P2', 'the person with no parish is not in the queue')
+
     def test_the_json_keeps_the_rows_and_adds_the_folios(self):
         miss, sheet, log = self.files([person('P1', 1770), person('P2', 1770), person('P3', 1770)],
                                       ['B1\t\t1700\t1800\t640\t'])
