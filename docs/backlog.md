@@ -27,7 +27,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Cerrada** (PR_REF): `--help` dice que `--root` es un id de Gramps o un handle y el rango de `--max-generation`.
+**Cerrada** (#869): `--help` dice que `--root` es un id de Gramps o un handle y el rango de `--max-generation`.
 
 ## 2. El tope de 12 generaciones deja fuera las generaciones 13 a 15
 
@@ -37,7 +37,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** M
 
-**Cerrada** (PR_REF): el tope de los informes de antepasados sube a 15; el defecto sigue en 12.
+**Cerrada** (#869): el tope de los informes de antepasados sube a 15; el defecto sigue en 12.
 
 ## 3. `dup-acts` agrupa solo por fecha: dos parroquias distintas caen en la misma fila
 
@@ -55,7 +55,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** M
 
-**Cerrada** (PR_REF): `gwt report read-check DUMP --rows FILAS.tsv`.
+**Cerrada** (#869): `gwt report read-check DUMP --rows FILAS.tsv`.
 
 ## 5. `book-queue --ready` da fila por libro e imagen, no ficha por persona
 
@@ -291,7 +291,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Cerrada** (PR_REF): columnas opcionales `given_state` y `surname_state`.
+**Cerrada** (#869): columnas opcionales `given_state` y `surname_state`.
 
 ## 34. Falta un chequeo de homonimos de solo lectura antes de reportar
 
@@ -301,7 +301,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Cerrada** (PR_REF): `gwt-consulta --homonimos`.
+**Cerrada** (#869): `gwt-consulta --homonimos`.
 
 ## 35. `gwt-ledger` existe para repartir libros y nadie se lo paso
 
@@ -327,7 +327,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Cerrada** (PR_REF): `gwt-fulltext scan`, `phrase`, `transcript` e `ingest` imprimen la cautela en cada resultado vacio.
+**Cerrada** (#869): `gwt-fulltext scan`, `phrase`, `transcript` e `ingest` imprimen la cautela en cada resultado vacio.
 
 ## 38. Los recortes de evidencia se montan a mano
 
@@ -497,7 +497,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Abierta** (PR_REF): el repo no define ninguna salida de "barrido del lector" con persona, fecha, imagen, recorte y dos lecturas. Falta un ejemplo inventado de ese formato para escribir el conversor.
+**Abierta** (#869): el repo no define ninguna salida de "barrido del lector" con persona, fecha, imagen, recorte y dos lecturas. Falta un ejemplo inventado de ese formato para escribir el conversor.
 
 ## 59. Falta un estado de vista "ilegible por tinta"
 
@@ -645,7 +645,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Origen.** Nota de genealogia-hora-nocturna, 2026-12-28 (hueco).
 
-**Cerrada** (PR_REF): `ancestors_not_listed`, `note` y aviso por stderr.
+**Cerrada** (#869): `ancestors_not_listed`, `note` y aviso por stderr.
 
 ## 75. `git pull --ff-only` aborta en un clon recién hecho: todos los ficheros salen como modificados
 
@@ -675,7 +675,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** M
 
-**Abierta** (PR_REF): es releer actas en el archivo, no codigo; `gwt-ad41 image --recorte` ya pide la region bien formada.
+**Abierta** (#869): es releer actas en el archivo, no codigo; `gwt-ad41 image --recorte` ya pide la region bien formada.
 
 ## 78. `gwt-check` no dice de qué fecha es el volcado ni se niega a comprobar con uno viejo
 
@@ -687,7 +687,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Cerrada** (PR_REF): `check` imprime la fecha del volcado; con `--fresh` se niega a comprobar uno anterior a la ultima escritura (sin `--fresh` sigue offline).
+**Cerrada** (#869): `check` imprime la fecha del volcado; con `--fresh` se niega a comprobar uno anterior a la ultima escritura (sin `--fresh` sigue offline).
 
 ## 79. `gwt-ad41` exige el ARK del manifiesto, y esas unidades no tienen manifiesto
 
