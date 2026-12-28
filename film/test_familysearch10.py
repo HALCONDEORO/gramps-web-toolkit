@@ -106,3 +106,14 @@ def test_cite_refuses_image_zero():
     # una cita que dice "imagen 0" no resuelve a ninguna vista: el visor cuenta desde 1
     with pytest.raises(ValueError):
         gwt_cite.reference(f'{ARK} imagen 0')
+
+
+def test_silent_blocks_go_on_after_the_burst_and_stop_at_a_hit():
+    import datetime as dt
+    t0 = dt.datetime(2026, 1, 5, 10, 0, 0)
+    at = lambda s: t0 + dt.timedelta(seconds=s)  # noqa: E731
+    calls = [(at(s), f'q{s}', 0) for s in (0, 10, 20, 30, 40, 50)]   # la rafaga de respuestas vacias
+    calls += [(at(200), 'q200', 0)]                                   # sigue dentro del enfriamiento
+    calls += [(at(210), 'q210', 3)]                                   # una respuesta de verdad
+    calls += [(at(230), 'q230', 0)]                                   # sola, despues del acierto: no es bloqueo
+    assert [q for _, q in ft.silent_blocks(calls)] == ['q50', 'q200']
