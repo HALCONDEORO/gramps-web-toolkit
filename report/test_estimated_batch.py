@@ -108,6 +108,14 @@ class Batch(unittest.TestCase):
         t.T['people']['s4']['event_ref_list'] = [{'ref': 'b4', 'role': 'Primary'}]
         self.assertEqual(row_of(t)['sources'], ['b4', 'b2'])
 
+    def test_the_age_in_the_act_reaches_the_row_and_the_csv(self):
+        # sin esto, la regla age-in-act estima el año pero la fila pierde la edad escrita y el año del acta,
+        # que es lo único que deja comprobar la resta a quien aplica la estimación
+        t = tree()
+        t.T['events']['d']['attribute_list'] = [{'type': 'Edad en acta', 'value': '62'}]
+        r = row_of(t)
+        self.assertEqual((r['rule'], r['age'], r['act_year']), ('age-in-act', 62, 1860))
+
     def test_a_baptism_beats_the_child_and_is_high(self):
         r = row_of(tree(with_baptism=1802))
         self.assertEqual((r['rule'], r['birth_year'], r['confidence'], r['range']), ('baptism', 1802, 'high', [1802, 1803]))
