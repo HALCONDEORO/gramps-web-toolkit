@@ -273,7 +273,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Cerrada** (PR_REF): ya lo hacia `set_attribute` sobre la cita (no toca pagina ni fuente); documentado en `apply.md`, con test.
+**Cerrada** (#880): ya lo hacia `set_attribute` sobre la cita (no toca pagina ni fuente); documentado en `apply.md`, con test.
 
 ## 29. El toolkit no les llega instalado a los lectores, ni se les dice que existe
 
@@ -363,7 +363,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Cerrada** (PR_REF): `gwt-act-packet` citado en la guia rapida de agentes.
+**Cerrada** (#880): `gwt-act-packet` citado en la guia rapida de agentes.
 
 ## 39. `gwt-fan` no estampa la fecha del volcado cuando el JSON no la trae
 
@@ -707,7 +707,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Origen.** Nota de genealogia-hora-nocturna, 2026-12-28 (fallo).
 
-**Abierta** (PR_REF): quitada una plantilla de PR duplicada que solo diferia en mayusculas (deja un fichero modificado en discos que no distinguen mayusculas). No reproducido que salgan TODOS los ficheros: un clon limpio en Linux sale sin cambios con `core.autocrlf` true, false e input. Hace falta `git config --list` y `git diff --summary` de la caja que falla.
+**Abierta** (#880): quitada una plantilla de PR duplicada que solo diferia en mayusculas (deja un fichero modificado en discos que no distinguen mayusculas). No reproducido que salgan TODOS los ficheros: un clon limpio en Linux sale sin cambios con `core.autocrlf` true, false e input. Hace falta `git config --list` y `git diff --summary` de la caja que falla.
 
 ## 76. `gwt-feedback` no reconoce lo que la página ya tiene si se escribió a mano
 
@@ -805,7 +805,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Cerrada** (PR_REF): `gwt-ad37 crop-js` se niega en una pestana de otro origen y dice cuando la sesion ha muerto. El script de carril que usaba la pestana 1 no esta en este repo.
+**Cerrada** (#880): `gwt-ad37 crop-js` se niega en una pestana de otro origen y dice cuando la sesion ha muerto. El script de carril que usaba la pestana 1 no esta en este repo.
 
 ## 86. El tope del recorte (unos 5800 px de ancho efectivo) no está documentado
 
@@ -815,7 +815,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Cerrada** (PR_REF): tope de 5800 px documentado y comprobado por `gwt-ad37 crop-js`, que dice la escala maxima.
+**Cerrada** (#880): tope de 5800 px documentado y comprobado por `gwt-ad37 crop-js`, que dice la escala maxima.
 
 ## 87. El inventario de una serie puede bajar con 0 bytes y nadie lo nota
 
@@ -837,7 +837,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Abierta, hecha a medias** (#867): `gwt-fetch locate` da coordenadas en impresos y letra clara con Tesseract. En manuscrito falla casi siempre: falta que Marco elija motor y modelo HTR.
 
-**Sigue abierta** (PR_REF): sin cambios; el motor y el modelo HTR los elige Marco.
+**Sigue abierta** (#880): sin cambios; el motor y el modelo HTR los elige Marco.
 
 ## 89. Una búsqueda de catálogo por apellido y serie no se guarda ni entra en la cola de folios
 
