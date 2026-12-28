@@ -76,6 +76,14 @@ class FilmArk(TestCase):
         self.assertEqual(code, 1)
         self.assertIn('not film, ark and date', out + err)
 
+    def test_a_row_with_three_cells_but_a_bad_ark_or_film_stops_the_read(self):
+        for bad in ('DEMO004444232\tno-es-un-ark\t2026-12-28', 'DGS 1\t3:1:DEMO-AAAA\t2026-12-28'):
+            tmp = Path(tempfile.mkdtemp())
+            (tmp / 'film-arks.tsv').write_text('film\tark\trecorded\n' + bad + '\n', encoding='utf-8')
+            code, out, err = run(['ark', '--film', FILM], tmp)
+            self.assertEqual(code, 1, bad)
+            self.assertIn('not film, ark and date', out + err)
+
     def test_the_json_carries_the_ark_and_the_file(self):
         tmp = Path(tempfile.mkdtemp())
         code, out, _ = run(['ark', '--film', FILM, '--ark', ARK, '--fecha', '2026-12-28', '--json'], tmp)
