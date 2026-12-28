@@ -485,10 +485,11 @@ def _ready_with_log(people, books_rows, log_lines):
 
 def test_ready_carries_what_the_reader_before_left_to_do_in_that_book():
     # el relevo exacto: la nota de la ultima vista leida viaja con el folio, sin abrir la pagina del relevo
-    cells = _ready_with_log([person('P1', 1770)], [('B1', '', '1700', '1800', '640', '')],
-                            ['B1\t420\t1765\tsigue en 1766\t\n', 'B1\t100\t1750\tfalta el folio 3\t\n'])
-    assert cells['ultima_vista'] == '420'
-    assert cells['retomar'] == 'sigue en 1766', 'la nota es la de la vista mas avanzada, no la de la ultima linea'
+    for log_lines in (['B1\t420\t1765\tsigue en 1766\t\n', 'B1\t100\t1750\tfalta el folio 3\t\n'],
+                      ['B1\t100\t1750\tfalta el folio 3\t\n', 'B1\t420\t1765\tsigue en 1766\t\n']):
+        cells = _ready_with_log([person('P1', 1770)], [('B1', '', '1700', '1800', '640', '')], log_lines)
+        assert cells['ultima_vista'] == '420'
+        assert cells['retomar'] == 'sigue en 1766', 'la nota es la de la vista mas avanzada, en cualquier orden del registro'
 
 
 def test_ready_says_dash_when_the_last_view_left_no_note():
