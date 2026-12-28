@@ -336,9 +336,10 @@ def note_state(text):
     raw = sib.fold(fields.get('estado', '')).strip()
     if not raw:
         return None
-    key = STATE_ALIAS.get(raw)
-    if key is None:
+    known = STATE_ALIAS.get(raw)
+    if known is None:
         raise SystemExit(f'private note: unknown estado {raw!r}; known: ' + ', '.join(sorted(STATE_ALIAS)))
+    key = known
     closed = fields.get('fecha de cierre') or fields.get('reapertura') or ''
     return key, closed, fields.get('cierre previo', '')
 
@@ -416,18 +417,34 @@ def states_from_notes(objs, tree):
     return out, warnings
 
 
-OWN_ACTS = ('Birth', 'Baptism', 'Christening')
+OWN_ACTS = ('Birth', 'Baptism', 'Christening', 'Death', 'Burial')   # the acts a person is the subject of
+OWN_FAMILY_ACTS = ('Marriage', 'Marriage Banns', 'Marriage Settlement', 'Engagement')   # and the one they are a party to
+
+
+def own_events(tree, person):
+    """The events that are the person's own act: their birth, baptism, death and burial, and the marriage of a couple
+    they belong to. A citation hung anywhere else on the record does not make the tip read."""
+    handles = [str(ref.get('ref')) for ref in person.get('event_ref_list') or []]
+    for family_handle in person.get('family_list') or []:
+        family = tree.families.get(str(family_handle)) or {}
+        for ref in family.get('event_ref_list') or []:
+            handles.append(str(ref.get('ref')))
+    events = []
+    for handle in handles:
+        event = tree.events.get(handle)
+        if not event:
+            continue
+        kind = event.get('type') or ''
+        if kind in OWN_ACTS or kind in OWN_FAMILY_ACTS:
+            events.append(event)
+    return events
 
 
 def own_act_state(tree, person):
-    """The state a tip gets from its own birth or baptism: 'conacta' when the citation carries a source (the act is
-    read, the parents are simply not linked), 'sinrevisar' when there are citations but none with a source, and
-    'sinacta' when the tree records no citation at all."""
-    events = []
-    for ref in person.get('event_ref_list') or []:
-        event = tree.events.get(str(ref.get('ref')))
-        if event and (event.get('type') or '') in OWN_ACTS:
-            events.append(event)
+    """The state a tip gets from its own acts: 'conacta' when the citation carries a source (the act is read, the
+    parents are simply not linked), 'sinrevisar' when there are citations but none with a source, and 'sinacta' when
+    the tree cites none of the person's own acts."""
+    events = own_events(tree, person)
     if not events:
         return 'sinrevisar'
     cited = [c for event in events for c in (event.get('citation_list') or [])]

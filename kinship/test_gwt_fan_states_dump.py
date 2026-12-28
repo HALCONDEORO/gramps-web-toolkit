@@ -87,6 +87,29 @@ class OwnActTest(unittest.TestCase):
     def test_a_tip_with_no_citation_at_all_is_missing_its_own_act(self):
         self.assertEqual(F.own_act_state(self.tree, self.people['I1']), 'sinacta')
 
+    def test_the_own_death_or_burial_act_counts_as_the_tips_own_act(self):
+        self.data['objects']['events'].append({'handle': 'BurI1', 'type': 'Burial', 'date': {'dateval': [0, 0, 1910, False]},
+                                               'citation_list': [{'ref': 'c9', 'source_handle': 's9'}]})
+        self.people['I1']['event_ref_list'].append({'ref': 'BurI1'})
+        self.tree = sib.Tree(self.data['objects'])
+        self.assertEqual(F.own_act_state(self.tree, self.people['I1']), 'conacta')
+
+    def test_the_tips_own_marriage_counts_as_its_own_act(self):
+        self.data['objects']['families'].append({'handle': 'fm', 'father_handle': 'I1', 'mother_handle': None,
+                                                 'event_ref_list': [{'ref': 'M1'}]})
+        self.data['objects']['events'].append({'handle': 'M1', 'type': 'Marriage',
+                                               'citation_list': [{'ref': 'c9', 'source_handle': 's9'}]})
+        self.people['I1']['family_list'] = ['fm']
+        self.tree = sib.Tree(self.data['objects'])
+        self.assertEqual(F.own_act_state(self.tree, self.people['I1']), 'conacta')
+
+    def test_a_citation_on_another_event_does_not_make_the_tip_read(self):
+        self.data['objects']['events'].append({'handle': 'R1', 'type': 'Residence',
+                                               'citation_list': [{'ref': 'c9', 'source_handle': 's9'}]})
+        self.people['I1']['event_ref_list'].append({'ref': 'R1'})
+        self.tree = sib.Tree(self.data['objects'])
+        self.assertEqual(F.own_act_state(self.tree, self.people['I1']), 'sinacta')
+
     def test_a_tip_with_no_events_is_not_evaluated(self):
         self.assertEqual(F.own_act_state(self.tree, self.people['I5']), 'sinrevisar')
 
