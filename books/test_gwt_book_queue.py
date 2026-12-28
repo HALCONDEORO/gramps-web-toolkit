@@ -531,3 +531,24 @@ def test_a_book_that_names_itself_as_its_own_copy_is_not_a_copy(tmp_path):
     rows, _ = Q.queue_rows(dict(people=[person('P1', 1770)]),
                            books(('DEMO-1', 'Zorvalo', 1700, 1800, 640)), [], Q.book_copies(str(sheet)))
     assert [r['book'] for r in rows] == ['DEMO-1']
+
+
+def test_a_stopped_read_comes_back_as_the_same_view_and_not_the_next_one():
+    # la nota 'parada:' dice que alli se dejo de leer: el siguiente lector retoma esa vista, no salta a ciegas
+    cells = _ready_with_log([person('P1', 1770)], [('B1', '', '1700', '1800', '640', '')],
+                            ['B1\t420\t1765\tparada: falta la cara derecha\t\n'])
+    assert cells['vista'] == '420'
+    assert cells['retomar'].startswith('parada:')
+
+
+def test_a_read_with_no_act_is_not_a_stopped_read():
+    cells = _ready_with_log([person('P1', 1770)], [('B1', '', '1700', '1800', '640', '')],
+                            ['B1\t420\t1765\tsin acta: no habia bautizo\t\n'])
+    assert cells['vista'] != '420', 'una vista leida sin acta no se vuelve a ofrecer'
+
+
+def test_only_the_last_view_decides_whether_the_read_is_stopped():
+    cells = _ready_with_log([person('P1', 1770)], [('B1', '', '1700', '1800', '640', '')],
+                            ['B1\t420\t1765\tparada: falta la cara derecha\t\n',
+                             'B1\t430\t1766\tleida entera\t\n'])
+    assert cells['vista'] != '420', 'una parada vieja no manda sobre la ultima vista leida'
