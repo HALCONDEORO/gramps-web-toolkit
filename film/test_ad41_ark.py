@@ -70,6 +70,14 @@ class Arks(TestCase):
         self.assertEqual(code, 2)
         self.assertIn('no es cota, ark y fecha', err)
 
+    def test_a_row_with_three_cells_but_a_bad_ark_or_cote_stops_the_read(self):
+        for bad in ('DEMO-900/6\tno-es-un-ark\t2026-12-28', '900\tvtaDEMO1234\t2026-12-28'):
+            tmp = Path(tempfile.mkdtemp())
+            (tmp / 'arks.tsv').write_text('cote\tark\trecorded\n' + bad + '\n', encoding='utf-8')
+            code, out, err = run(['ark', '--cote', COTE], tmp)
+            self.assertEqual(code, 2, bad)
+            self.assertIn('no es cota, ark y fecha', err)
+
     def test_the_json_carries_the_manifest_and_the_file(self):
         tmp = Path(tempfile.mkdtemp())
         code, out, _ = run(['ark', '--cote', COTE, '--ark', ARK, '--fecha', '2026-12-28', '--json'], tmp)
