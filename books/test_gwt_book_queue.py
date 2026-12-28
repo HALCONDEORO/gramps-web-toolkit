@@ -588,7 +588,6 @@ def test_only_the_last_view_decides_whether_the_read_is_stopped():
                              'B1\t430\t1766\tleida entera\t\n'])
     assert cells['vista'] != '420', 'una parada vieja no manda sobre la ultima vista leida'
 
-<<<<<<< HEAD
 def _filas_file(tmp_path, lines, header='id_gramps\tsosa\tgen\tnombre\tparroquia\tacta\tanios\tcote\tark_vista1\n'):
     path = tmp_path / 'filas.tsv'
     path.write_text(header + ''.join(l + '\n' for l in lines), encoding='utf-8')
