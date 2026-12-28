@@ -157,6 +157,12 @@ class Verdicts(unittest.TestCase):
         row = one(tree(), '', 'F', '', 'matrimonio', 'antes de 1880', 'San Pedro')
         self.assertEqual(row['veredicto'], F.DOUBT)
 
+    def test_a_bound_is_open_on_the_side_the_word_says(self):
+        # «antes de» deja el año como tope superior y «después de» como suelo: sin esto, el año se lee exacto
+        self.assertEqual(F.act_span('antes de 1796'), (None, 1796))
+        self.assertEqual(F.act_span('después de 1880'), (1880, None))
+        self.assertEqual(F.act_span('1778-1780'), (1778, 1780))
+
     def test_an_approximate_year_widens_by_one(self):
         self.assertEqual((F.act_span('c. 1796'), F.act_span('hacia 1778-1780')), ((1795, 1797), (1777, 1781)))
 

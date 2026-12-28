@@ -13,3 +13,4 @@ gwt_preflight.py | if (row.get('via_gratuita') or '').strip(): | if False: | una
 gwt_preflight.py | if len(hits) > 1: | if False: | un nombre que son dos personas no se resuelve solo
 gwt_preflight.py | out['veredicto'] = DOUBT | out['veredicto'] = PAY | un motivo de duda no puede acabar en pagar
 gwt_preflight.py | if span is None: | if False: | una fila sin año no se puede comprobar y sale duda
+gwt_preflight.py | elif has_word(folded, AFTER): | elif False: | «después de» es un suelo, no un año exacto
