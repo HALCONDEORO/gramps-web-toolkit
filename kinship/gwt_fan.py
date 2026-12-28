@@ -48,18 +48,22 @@ MOBILE_WIDTH, MOBILE_RINGS, MOBILE_FONT, DESKTOP_FONT, PAD = 1080, 6, 24, 9, 20
 # y el gris rayado solo el hueco; la hipotesis lleva puntos y el limite de archivo rayas negras, para no confundirlos.
 STATE_FILL = {'guardada': '#16a34a', 'pedida': '#dc2626', 'bloqueada': '#b91c1c', 'cerrada': '#7f1d1d',
               'hipotesis': '#c026d3', 'limite': '#ffe100', 'sinacta': '#b7a184', 'leida': '#84cc16',
-              'sinevaluar': '#60a5fa'}
+              'conacta': '#7dd3fc', 'sinrevisar': '#ffffff', 'actacierra': '#a78bfa'}
 STATE_PATTERN = {'hipotesis': 'hyp-dots', 'limite': 'file-stripe'}
 STATE_LABEL = {'guardada': 'Vínculo probado con acta', 'pedida': 'Falta el acta: copia pedida, en espera',
                'bloqueada': 'Falta el acta: libro bloqueado', 'cerrada': 'Falta el acta: cerrado por acceso',
                'hipotesis': 'Hipótesis', 'limite': 'Límite de archivo', 'sinacta': 'Falta su propia acta', 'leida': 'Acta propia leída',
-               'sinevaluar': 'Enlace sin evaluar'}
+               'conacta': 'Tiene acta; padres sin enlazar', 'sinrevisar': 'Sin revisar',
+               'actacierra': 'Cerrada por el acta (los padres no constan)'}
 STATE_ALIAS = {'guardada': 'guardada', 'pedida': 'pedida', 'bloqueada': 'bloqueada',
                'cerrada por acceso': 'cerrada', 'hipotesis': 'hipotesis', 'hipótesis': 'hipotesis',
                'limite de archivo': 'limite', 'límite de archivo': 'limite',
                'falta su propia acta': 'sinacta', 'acta propia leida': 'leida', 'acta propia leída': 'leida',
-               'solo indicio': 'hipotesis', 'sin evaluar': 'sinevaluar', 'enlace sin evaluar': 'sinevaluar'}
-STATE_ORDER = ('guardada', 'leida', 'pedida', 'bloqueada', 'cerrada', 'hipotesis', 'limite', 'sinevaluar', 'sinacta')   # sinacta al final: es la mayoria y no debe tapar las demas
+               'solo indicio': 'hipotesis', 'sin evaluar': 'sinrevisar', 'enlace sin evaluar': 'sinrevisar',
+               'tiene acta, padres sin enlazar': 'conacta', 'tiene acta; padres sin enlazar': 'conacta',
+               'sin revisar': 'sinrevisar', 'cerrada por el acta': 'actacierra',
+               'cerrada por el acta (los padres no constan)': 'actacierra'}
+STATE_ORDER = ('guardada', 'leida', 'pedida', 'bloqueada', 'cerrada', 'actacierra', 'hipotesis', 'limite', 'conacta', 'sinrevisar', 'sinacta')   # sinacta al final: es la mayoria y no debe tapar las demas
 STATE_BAND = 0.035      # grosor del anillo de estado, como fraccion del radio: se ve a simple vista en la punta
 OUTER_RING, OUTER_FONT = 9, 5   # past this ring the cells are narrow: a label may be as small as OUTER_FONT px (the SVG zooms)
 LOOK = {'outer_from': None, 'no_ids': False, 'private': False, 'title': None}   # --outer-from, --no-ids, --private, and the centre label used as the legend title
@@ -416,20 +420,30 @@ OWN_ACTS = ('Birth', 'Baptism', 'Christening')
 
 
 def own_act_state(tree, person):
-    """The state a tip gets from its own birth or baptism: 'leida' when the citation carries a source, 'sinevaluar'
-    when there are citations but none with a source, and 'sinacta' when the tree records no citation at all."""
+    """The state a tip gets from its own birth or baptism: 'conacta' when the citation carries a source (the act is
+    read, the parents are simply not linked), 'sinrevisar' when there are citations but none with a source, and
+    'sinacta' when the tree records no citation at all."""
     events = []
     for ref in person.get('event_ref_list') or []:
         event = tree.events.get(str(ref.get('ref')))
         if event and (event.get('type') or '') in OWN_ACTS:
             events.append(event)
     if not events:
-        return 'sinevaluar'
+        return 'sinrevisar'
     cited = [c for event in events for c in (event.get('citation_list') or [])]
     if not cited:
         return 'sinacta'
     with_source = [c for c in cited if (c.get('source_handle') if isinstance(c, dict) else None)]
-    return 'leida' if with_source else 'sinevaluar'
+    return 'conacta' if with_source else 'sinrevisar'
+
+
+def one_parent_child(tree, sosa, n):
+    """True when the empty slot n sits above a person of the chart who has one parent and lacks this one."""
+    child = sosa.get(n // 2)
+    if not child:
+        return False
+    father, mother = parents_of(tree, child)
+    return bool(father) != bool(mother)
 
 
 def is_gap_place(sosa, n, rings):
@@ -663,7 +677,7 @@ def render(tree, sosa, new, root_label, rings, theme='dark', dumped='', mobile=F
         r0, r1 = core + ring_w * rel, core + ring_w * (rel + 1)
         a0 = -90.0 + (n - base) * full / sectors
         a1 = a0 + full / sectors
-        st = None if is_gap else (states or {}).get(n)
+        st = (states or {}).get(n) if (not is_gap or (states or {}).get(n)) else None
         fill = STATE_FILL[st] if st else colour(branch_of(n), g, n in new, theme, gap=is_gap, alt=bool(n & 1))
         narrow = compact and r1 * math.radians(a1 - a0) < 2.5
         path = sector_path(cx, cy, r0, r1, a0, a1, digits=4 if compact else 1)
@@ -686,7 +700,11 @@ def render(tree, sosa, new, root_label, rings, theme='dark', dumped='', mobile=F
                 mx, my = polar(cx, cy, (r0 + r1) / 2, (a0 + a1) / 2)
                 markers.append((mx, my))
         if is_gap:
-            body.append(f'<path d="{path}" fill="url(#gap-hatch)" stroke="none"/>')
+            if st:                            # the empty slot above a one-parent tip carries that tip's state
+                body.append(f'<path d="{path}" fill="{STATE_FILL[st]}" stroke="{pal["line"]}" stroke-width="1.5">'
+                            f'<title>Sosa {n}: {STATE_LABEL[st]}</title></path>')
+            else:
+                body.append(f'<path d="{path}" fill="url(#gap-hatch)" stroke="none"/>')
             continue
         if colour_only(g):
             continue
@@ -1104,10 +1122,17 @@ def main(argv=None):
             if n == 1:
                 continue
             person = by_id.get(person_id)
-            if not person or parents_of(tree, person_id) != (None, None):
-                continue                      # only a tip carries a state: a person with parents is the middle of a branch
+            if not person:
+                continue
+            father, mother = parents_of(tree, person_id)
+            if father and mother:
+                continue                      # a person with both parents is the middle of a branch, never a tip
             mark = noted.get(str(person.get('handle')))
-            derived[n] = mark[0] if mark else own_act_state(tree, person)
+            state = mark[0] if mark else own_act_state(tree, person)
+            if not father and not mother:
+                derived[n] = state
+            else:                             # a tip missing one parent: the state belongs to the empty slot above it
+                derived[2 * n + (1 if father else 0)] = state
         for n, key in derived.items():
             states.setdefault(n, key)
     try:
@@ -1140,6 +1165,8 @@ def main(argv=None):
         painted = {}
         for n, st in sorted(states.items()):
             if n in sosa and n != 1 and parents_of(tree, sosa[n]) == (None, None) and n.bit_length() - 1 <= rings:
+                painted[n] = st
+            elif is_gap_place(sosa, n, rings) and one_parent_child(tree, sosa, n):
                 painted[n] = st
             else:
                 why = ('is the centre' if n == 1 else 'has parents, so it is not a tip'

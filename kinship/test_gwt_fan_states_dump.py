@@ -78,17 +78,17 @@ class OwnActTest(unittest.TestCase):
 
     def test_a_tip_with_its_own_act_cited_and_sourced_is_read(self):
         self.data['objects']['events'][0]['citation_list'] = [{'ref': 'c1', 'source_handle': 's1'}]
-        self.assertEqual(F.own_act_state(self.tree, self.people['I1']), 'leida')
+        self.assertEqual(F.own_act_state(self.tree, self.people['I1']), 'conacta')
 
     def test_a_tip_with_a_citation_and_no_source_is_not_evaluated(self):
         self.data['objects']['events'][0]['citation_list'] = [{'ref': 'c1'}]
-        self.assertEqual(F.own_act_state(self.tree, self.people['I1']), 'sinevaluar')
+        self.assertEqual(F.own_act_state(self.tree, self.people['I1']), 'sinrevisar')
 
     def test_a_tip_with_no_citation_at_all_is_missing_its_own_act(self):
         self.assertEqual(F.own_act_state(self.tree, self.people['I1']), 'sinacta')
 
     def test_a_tip_with_no_events_is_not_evaluated(self):
-        self.assertEqual(F.own_act_state(self.tree, self.people['I5']), 'sinevaluar')
+        self.assertEqual(F.own_act_state(self.tree, self.people['I5']), 'sinrevisar')
 
 
 class CommandTest(unittest.TestCase):
@@ -115,16 +115,32 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(code, 0, err)
         svg = open(out, encoding='utf-8').read()
         self.assertIn(F.STATE_FILL['bloqueada'], svg)       # the note of I6
-        self.assertIn(F.STATE_FILL['leida'], svg)          # the own act of I8
-        self.assertIn(F.STATE_FILL['sinevaluar'], svg)     # a tip with no event at all
+        self.assertIn(F.STATE_FILL['conacta'], svg)          # the own act of I8
+        self.assertIn(F.STATE_FILL['sinrevisar'], svg)     # a tip with no event at all
 
     def test_the_legend_names_the_unevaluated_tips_too(self):
         data = with_notes([], citations={})
         code, err, out = self.run_fan(data, '--states-from-dump')
         self.assertEqual(code, 0, err)
         svg = open(out, encoding='utf-8').read()
-        self.assertIn(F.STATE_FILL['sinevaluar'], svg)
-        self.assertIn('Enlace sin evaluar', svg)
+        self.assertIn(F.STATE_FILL['sinrevisar'], svg)
+        self.assertIn('Sin revisar', svg)
+
+    def test_a_tip_missing_one_parent_paints_the_empty_slot_above_it(self):
+        data = with_notes([], citations={'I4': 's1'})     # I4 has a father and no mother: Sosa 9 is the empty slot
+        code, err, out = self.run_fan(data, '--states-from-dump')
+        self.assertEqual(code, 0, err)
+        svg = open(out, encoding='utf-8').read()
+        self.assertIn('Sosa 9: Tiene acta; padres sin enlazar', svg)
+        self.assertIn('painted, 0 not painted', err)
+
+    def test_the_note_can_close_a_branch_by_the_act_itself(self):
+        data = with_notes([('I6', 'CERRADA POR EL ACTA', '03/12/2026')])
+        code, err, out = self.run_fan(data, '--states-from-dump')
+        self.assertEqual(code, 0, err)
+        svg = open(out, encoding='utf-8').read()
+        self.assertIn(F.STATE_FILL['actacierra'], svg)
+        self.assertIn('Cerrada por el acta', svg)
 
     def test_an_explicit_states_row_wins_over_the_dump(self):
         data = with_notes([('I6', 'BLOQUEADA', '03/12/2026')])
