@@ -71,3 +71,10 @@ def test_blank_paper_is_not_an_overlap():
     blank = Image.new("L", (100, 200), 255)
     with pytest.raises(SystemExit):
         mosaic.find_offset(blank, blank)
+
+
+def test_a_blank_margin_does_not_mislead_the_offset():
+    page = Image.effect_noise((200, 500), 60).convert("L")
+    page.paste(255, (0, 180, 200, 210))
+    page.paste(255, (0, 270, 200, 300))
+    assert mosaic.find_offset(page.crop((0, 0, 200, 300)), page.crop((0, 180, 200, 480))) == 180
