@@ -1,0 +1,4 @@
+gwt_book_queue.py | if not rule: | if False: | a row without a rule says a dash
+gwt_book_queue.py | return 'acta' if rule in ACT_RULES else 'estimada' | return 'acta' | a year derived from a relative is a guess
+gwt_book_queue.py | ACT_RULES = ('baptism', 'age-in-act', 'burial') | ACT_RULES = () | the person's own act makes the year a date
+gwt_book_queue.py | 'fecha': folio.get('fecha') or '-', | 'fecha': '-', | the ready row carries the provenance

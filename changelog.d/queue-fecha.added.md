@@ -1,0 +1,1 @@
+- `gwt-book-queue --ready`: a new `fecha` column says where the year of each folio comes from (`acta` when the person's own act gives it, `estimada` when it was derived from a relative's act, a dash when there is no hint), so a window opened by a guess is marked as one before the book is opened.

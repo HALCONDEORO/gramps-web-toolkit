@@ -214,6 +214,18 @@ def same_place(book, place):
     return not book['place'] or not place or fold(book['place']) == fold(place)
 
 
+# A year taken from an act of the person itself is a date; any other comes from a relative's act, so it is a guess
+# and the window it opens is a conjecture.
+ACT_RULES = ('baptism', 'age-in-act', 'burial')
+
+
+def provenance(rule):
+    """Where the year of a row comes from: `acta` when the person's own act gives it, `estimada` otherwise."""
+    if not rule:
+        return '-'
+    return 'acta' if rule in ACT_RULES else 'estimada'
+
+
 def applicable_missing(book, row):
     """An untyped or mixed book stays as orientation; match a single declared register kind when known."""
     act = ACT_BY_REGISTER.get(fold(book.get('tipo')))
@@ -260,7 +272,8 @@ def queue_rows(missing, books, log, copies=None):
             else:  # an index or a transcription is searched by name: no image to open
                 image, why = None, 'search the name here first'
             rows.append(dict(kind=book['kind'], person=person['person'], generation=person['generation'], missing='+'.join(applicable_missing(book, person)),
-                             priority=person['priority'], year=year, book=book['book'], image=image, why=why))
+                             priority=person['priority'], year=year, book=book['book'], image=image, why=why,
+                             fecha=provenance(person['hint'].get('rule'))))
     return rows, no_year
 
 
@@ -275,7 +288,7 @@ def folio_rows(rows):
         folio = seen.get(key)
         if folio is None:
             folio = seen[key] = dict(book=r['book'], image=r['image'], kind=r['kind'], why=r['why'],
-                                     people=[], missing=[], years=[], generations={})
+                                     people=[], missing=[], years=[], generations={}, fechas=[])
             out.append(folio)
         if r['person'] not in folio['people']:
             folio['people'].append(r['person'])
@@ -285,16 +298,20 @@ def folio_rows(rows):
                 folio['missing'].append(act)
         if r['year'] not in folio['years']:
             folio['years'].append(r['year'])
+        fecha = r.get('fecha') or '-'
+        if fecha not in folio['fechas']:
+            folio['fechas'].append(fecha)
     for folio in out:
         folio['generacion'] = ','.join(generation_label(folio['generations'].get(p)) for p in folio['people'])
         folio['people'] = ','.join(folio['people'])
         folio['missing'] = '+'.join(folio['missing'])
         folio['years'] = ','.join(str(year) for year in folio['years'])
+        folio['fecha'] = ','.join(folio['fechas']) or '-'
     return out
 
 
-READY = ('persona', 'acta', 'parroquia', 'años', 'coleccion', 'vista', 'visor', 'ultima_vista', 'fiable',
-         'generacion', 'retomar')
+READY = ('persona', 'acta', 'parroquia', 'años', 'fecha', 'porque', 'coleccion', 'vista', 'visor',
+         'ultima_vista', 'fiable', 'generacion', 'retomar')
 
 
 def generation_label(value):
@@ -403,6 +420,8 @@ def ready_rows(rows, books, last=None, solo_pendientes=False, notes=None, resume
         collection = folio['book'] + (f" ({book['url']})" if book.get('url') else '')
         out.append({'persona': folio['people'], 'acta': folio['missing'] or '-',
                     'parroquia': book.get('place') or '-', 'años': folio['years'] or '-',
+                    'fecha': folio.get('fecha') or '-',
+                    'porque': folio.get('porque') or '-',
                     'coleccion': collection,
                     'vista': folio['image'] if folio['image'] is not None else '-',
                     'visor': viewer_link((arks or {}).get(folio['book']), folio['image']),
