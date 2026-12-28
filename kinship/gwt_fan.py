@@ -1144,8 +1144,8 @@ def main(argv=None):
             father, mother = parents_of(tree, person_id)
             if father and mother:
                 continue                      # a person with both parents is the middle of a branch, never a tip
-            mark = noted.get(str(person.get('handle')))
-            state = mark[0] if mark else own_act_state(tree, person)
+            noted_state = noted.get(str(person.get('handle')))
+            state = noted_state[0] if noted_state else own_act_state(tree, person)
             if not father and not mother:
                 derived[n] = state
             else:                             # a tip missing one parent: the state belongs to the empty slot above it

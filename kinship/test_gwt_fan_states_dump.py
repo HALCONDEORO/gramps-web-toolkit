@@ -165,6 +165,15 @@ class CommandTest(unittest.TestCase):
         self.assertIn(F.STATE_FILL['actacierra'], svg)
         self.assertIn('Cerrada por el acta', svg)
 
+    def test_the_dump_mark_survives_the_derived_states(self):
+        data = with_notes([('I6', 'BLOQUEADA', '03/12/2026')])
+        code, err, out = self.run_fan(data, '--states-from-dump')
+        self.assertEqual(code, 0, err)
+        svg = open(out, encoding='utf-8').read()
+        mark = F.dump_mark(data['objects'])
+        self.assertIn(f'data-dump-mark="{mark}"', svg)   # the private note must not stand in for the dump mark
+        self.assertIn(f'marca {mark}', svg)
+
     def test_an_explicit_states_row_wins_over_the_dump(self):
         data = with_notes([('I6', 'BLOQUEADA', '03/12/2026')])
         path = os.path.join(self.dir.name, 'e.tsv')
