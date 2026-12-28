@@ -387,7 +387,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** M
 
-**Abierta** (PR_REF): `gwt-fetch mosaic` calcula nivel y teselas y monta el PNG con teselas guardadas. Falta decidir (Marco) si la herramienta debe descargarlas de FamilySearch desde un `<ark>`; hoy no lo hace.
+**Cerrada** (PR_REF): `gwt-fetch mosaic` calcula nivel y teselas y monta el PNG con teselas guardadas. Decidido: la herramienta no descarga de FamilySearch.
 
 ## 41. El nivel de zoom nativo no se deduce de `image.xml`
 
