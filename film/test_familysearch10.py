@@ -84,3 +84,25 @@ def test_cite_resolves_a_gramps_citation(tmp_path, capsys):
     assert code == 0 and 'region 1,2,30,40, zoom 2' in out and out.strip().endswith(f'{ARK}?i=11')
     assert run(capsys, gwt_cite.main, 'fs', '--page', f'{ARK} imagen 13', '--map', amap)[0] == 1
     assert run(capsys, gwt_cite.main, 'fs', '--page', 'sin ark')[0] == 2
+
+
+def test_fsview_says_no_when_the_map_gives_another_ark(tmp_path, capsys):
+    amap = tmp_path / 'map.tsv'
+    amap.write_text('image\tref\n12\t3:1:DEMO-BBBB\n', encoding='utf-8')
+    code, out = run(capsys, gwt_film.main, 'fsview', '--ark', ARK, '--image', 12, '--map', amap)
+    assert code == 1 and 'NO coincide' in out
+
+
+def test_fsview_does_not_take_a_volume_of_another_film(tmp_path, capsys):
+    amap, books = tmp_path / 'map.tsv', tmp_path / 'tomos.tsv'
+    amap.write_text(f'image\tref\n12\t{ARK}\n', encoding='utf-8')
+    books.write_text('film\tfirst\tlast\ttomo\twaypoint\nOTRO\t1\t50\tT9\tWP-OTRO\n', encoding='utf-8')
+    code, out = run(capsys, gwt_film.main, 'fsview', '--ark', ARK, '--image', 12, '--map', amap,
+                    '--tomos', books, '--film', 'DEMO')
+    assert code == 1 and 'tomo desconocido' in out and 'T9' not in out
+
+
+def test_cite_refuses_image_zero():
+    # una cita que dice "imagen 0" no resuelve a ninguna vista: el visor cuenta desde 1
+    with pytest.raises(ValueError):
+        gwt_cite.reference(f'{ARK} imagen 0')
