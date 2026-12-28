@@ -582,3 +582,20 @@ so a match is exactly what needs checking.
 
 **Rule.** Write down what is being looked for before opening the page, and treat
 a hit as something to check, not as a finding.
+
+### 70. A name seen through the paper is not a reading
+
+**What happened.** In a Thoré unit, "Pierre Godineau and Catherine Courtin" was
+read off the neighbouring leaf showing through the page. The act on that face
+belonged to another couple, and withdrawing it took with it the 1662 date, the
+narrowed range for the baptism and the guess at the father's generation.
+
+**Why.** A leaf that shows the next one through it returns names, dates and even
+another act's formula, and it can invent a whole couple that is not on that face.
+
+**Rule.** Three signals are seen before writing anything: strokes that run
+backwards, faint ink with a double edge, and an act formula that does not match
+the names read. When they appear, change face, to the next leaf or to the other
+face of the same folio, before writing a word. An act read this way is not
+corrected, it is withdrawn, and everything derived from its date, generation or
+parentage goes with it.
