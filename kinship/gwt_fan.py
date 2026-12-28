@@ -47,17 +47,19 @@ MOBILE_WIDTH, MOBILE_RINGS, MOBILE_FONT, DESKTOP_FONT, PAD = 1080, 6, 24, 9, 20
 # Estado de la punta (--states): lo que se sabe de esa rama, no de la persona. El ambar sigue siendo solo "nuevo hoy"
 # y el gris rayado solo el hueco; la hipotesis lleva puntos y el limite de archivo rayas negras, para no confundirlos.
 STATE_FILL = {'guardada': '#16a34a', 'pedida': '#dc2626', 'bloqueada': '#b91c1c', 'cerrada': '#7f1d1d',
-              'hipotesis': '#c026d3', 'limite': '#ffe100', 'sinacta': '#b7a184', 'leida': '#84cc16'}
+              'hipotesis': '#c026d3', 'limite': '#ffe100', 'sinacta': '#b7a184', 'leida': '#84cc16',
+              'sinevaluar': '#60a5fa'}
 STATE_PATTERN = {'hipotesis': 'hyp-dots', 'limite': 'file-stripe'}
 STATE_LABEL = {'guardada': 'Vínculo probado con acta', 'pedida': 'Falta el acta: copia pedida, en espera',
                'bloqueada': 'Falta el acta: libro bloqueado', 'cerrada': 'Falta el acta: cerrado por acceso',
-               'hipotesis': 'Hipótesis', 'limite': 'Límite de archivo', 'sinacta': 'Falta su propia acta', 'leida': 'Acta propia leída'}
+               'hipotesis': 'Hipótesis', 'limite': 'Límite de archivo', 'sinacta': 'Falta su propia acta', 'leida': 'Acta propia leída',
+               'sinevaluar': 'Enlace sin evaluar'}
 STATE_ALIAS = {'guardada': 'guardada', 'pedida': 'pedida', 'bloqueada': 'bloqueada',
                'cerrada por acceso': 'cerrada', 'hipotesis': 'hipotesis', 'hipótesis': 'hipotesis',
                'limite de archivo': 'limite', 'límite de archivo': 'limite',
                'falta su propia acta': 'sinacta', 'acta propia leida': 'leida', 'acta propia leída': 'leida',
-               'solo indicio': 'hipotesis'}
-STATE_ORDER = ('guardada', 'leida', 'pedida', 'bloqueada', 'cerrada', 'hipotesis', 'limite', 'sinacta')   # sinacta al final: es la mayoria y no debe tapar las demas
+               'solo indicio': 'hipotesis', 'sin evaluar': 'sinevaluar', 'enlace sin evaluar': 'sinevaluar'}
+STATE_ORDER = ('guardada', 'leida', 'pedida', 'bloqueada', 'cerrada', 'hipotesis', 'limite', 'sinevaluar', 'sinacta')   # sinacta al final: es la mayoria y no debe tapar las demas
 STATE_BAND = 0.035      # grosor del anillo de estado, como fraccion del radio: se ve a simple vista en la punta
 OUTER_RING, OUTER_FONT = 9, 5   # past this ring the cells are narrow: a label may be as small as OUTER_FONT px (the SVG zooms)
 LOOK = {'outer_from': None, 'no_ids': False, 'private': False, 'title': None}   # --outer-from, --no-ids, --private, and the centre label used as the legend title
@@ -303,6 +305,131 @@ def load_states(path):
         for n in nums:
             states[n] = key
     return states, unplaced
+
+
+NOTE_SEP = ' | '
+
+
+def note_fields(text):
+    """{field in lowercase without accents: value} of one private state note: the fields are separated by ' | '."""
+    out = {}
+    for part in str(text or '').split(NOTE_SEP):
+        if ':' in part:
+            name, value = part.split(':', 1)
+            out[sib.fold(name).strip()] = value.strip()
+    return out
+
+
+def note_state(text):
+    """(state key, closure date, previous note id) of one private note, or None when it carries no state.
+
+    A reopening carries no state of its own: it names the closing note it replaces, and the state that survives is the
+    one that note recorded.
+    """
+    fields = note_fields(text)
+    if fields.get('reapertura') and not fields.get('estado'):
+        return 'reapertura', fields.get('reapertura', ''), fields.get('cierre previo', '')
+    raw = sib.fold(fields.get('estado', '')).strip()
+    if not raw:
+        return None
+    key = STATE_ALIAS.get(raw)
+    if key is None:
+        raise SystemExit(f'private note: unknown estado {raw!r}; known: ' + ', '.join(sorted(STATE_ALIAS)))
+    closed = fields.get('fecha de cierre') or fields.get('reapertura') or ''
+    return key, closed, fields.get('cierre previo', '')
+
+
+def _date_key(value):
+    """A DD/MM/YYYY date as a sortable tuple; an unreadable one sorts first, never last."""
+    parts = [p for p in str(value or '').replace('-', '/').split('/') if p.strip()]
+    if len(parts) == 3 and all(p.strip().isdigit() for p in parts):
+        d, m, y = (int(p) for p in parts)
+        return (y, m, d)
+    return (0, 0, 0)
+
+
+def note_links(person):
+    """The handles a person's note_list points at."""
+    out = []
+    for ref in person.get('note_list') or []:
+        handle = ref.get('ref') if isinstance(ref, dict) else ref
+        if handle:
+            out.append(str(handle))
+    return out
+
+
+def states_from_notes(objs, tree):
+    """(handle -> (state key, reason), notes it could not use) from the private state notes of the dump.
+
+    The format is the one docs/fan.md documents: one private General note linked from the person's note_list, fields
+    separated by ' | ', 'Estado:' naming the state and 'Fecha de cierre:' the day it was decided. A reopening is a new
+    note with 'Reapertura:' and 'Cierre previo:' naming the note it replaces; the closing note is never edited.
+    """
+    notes = {}
+    for note in objs.get('notes') or []:
+        if isinstance(note, dict) and note.get('handle'):
+            notes[str(note['handle'])] = note
+    by_handle = {}
+    for person in objs.get('people') or []:
+        if isinstance(person, dict) and person.get('handle'):
+            by_handle[str(person['handle'])] = person
+    closures, reopenings, warnings = [], [], []
+    for handle, person in by_handle.items():
+        for note_handle in note_links(person):
+            note = notes.get(note_handle)
+            if not note:
+                continue
+            text = ((note.get('text') or {}).get('string') if isinstance(note.get('text'), dict) else note.get('text')) or ''
+            try:
+                parsed = note_state(text)
+            except SystemExit as exc:
+                warnings.append(str(exc))
+                continue
+            if not parsed:
+                continue
+            key, when, previous = parsed
+            if sib.fold(previous).strip() or 'reapertura:' in str(text):
+                reopenings.append((handle, key, when, str(previous).strip(), note.get('gramps_id') or ''))
+            else:
+                closures.append((handle, key, when, str(note.get('gramps_id') or note_handle)))
+    superseded = set()
+    for handle, _key, when, previous, _own in reopenings:
+        for h, _k, closed_on, note_id in closures:
+            if h != handle:
+                continue
+            if previous and previous in (note_id, ):
+                if _date_key(when) >= _date_key(closed_on):
+                    superseded.add((h, note_id))
+            elif not previous and _date_key(when) >= _date_key(closed_on):
+                superseded.add((h, note_id))
+    out = {}
+    for handle, key, when, note_id in sorted(closures, key=lambda row: _date_key(row[2])):
+        if (handle, note_id) in superseded:
+            continue
+        out[handle] = (key, f'marca privada del {when}' if when else 'marca privada')
+    # A reopening means the closure no longer holds: the tip goes back to what the tree itself says (its own act),
+    # so it carries no state from a note until someone writes a new closure.
+    return out, warnings
+
+
+OWN_ACTS = ('Birth', 'Baptism', 'Christening')
+
+
+def own_act_state(tree, person):
+    """The state a tip gets from its own birth or baptism: 'leida' when the citation carries a source, 'sinevaluar'
+    when there are citations but none with a source, and 'sinacta' when the tree records no citation at all."""
+    events = []
+    for ref in person.get('event_ref_list') or []:
+        event = tree.events.get(str(ref.get('ref')))
+        if event and (event.get('type') or '') in OWN_ACTS:
+            events.append(event)
+    if not events:
+        return 'sinevaluar'
+    cited = [c for event in events for c in (event.get('citation_list') or [])]
+    if not cited:
+        return 'sinacta'
+    with_source = [c for c in cited if (c.get('source_handle') if isinstance(c, dict) else None)]
+    return 'leida' if with_source else 'sinevaluar'
 
 
 def is_gap_place(sosa, n, rings):
@@ -873,7 +1000,8 @@ def main(argv=None):
     ap.add_argument('--generations', type=int, default=None,
                     help=f'rings to draw, 1 to {MAX_GEN} (default: the tree\'s own depth, up to {DEFAULT_GEN}); an explicit number draws that many, the outer ones empty when the tree is shallower')
     ap.add_argument('--new', help='text file of tree ids or Sosa numbers to draw in amber')
-    ap.add_argument('--states', help='TSV of tip states (sosa, estado, motivo...): GUARDADA, PEDIDA, BLOQUEADA, CERRADA POR ACCESO, HIPOTESIS, LIMITE DE ARCHIVO; a summary of what was not painted goes to stderr')
+    ap.add_argument('--states-from-dump', action='store_true', help='read the tip states from the dump itself: the private state notes of each tip, and its own birth or baptism citation when it has no note (see docs/fan.md); an explicit --states row wins over this'),
+    ap.add_argument('--states', help='TSV of tip states (sosa, estado, motivo...): GUARDADA, PEDIDA, BLOQUEADA, CERRADA POR ACCESO, HIPOTESIS, LIMITE DE ARCHIVO, SIN EVALUAR; a summary of what was not painted goes to stderr')
     ap.add_argument('--theme', choices=('dark', 'light'), default='dark')
     layout = ap.add_mutually_exclusive_group()
     layout.add_argument('--compact', action='store_true', help='one full-width 1080 px fan, without splitting into quarters')
@@ -963,6 +1091,25 @@ def main(argv=None):
     except (OSError, SystemExit) as e:
         print(f'gwt-fan: cannot read --states: {e}', file=sys.stderr)
         return 2
+    if args.states_from_dump:
+        noted, note_warnings = states_from_notes(objs, tree)
+        for warning in note_warnings:
+            print(f'gwt-fan: {warning}', file=sys.stderr)
+        derived = {}
+        by_id = {}
+        for person in objs.get('people') or []:
+            if isinstance(person, dict) and person.get('gramps_id') and person.get('handle'):
+                by_id[person['gramps_id']] = person
+        for n, person_id in sorted(sosa.items()):
+            if n == 1:
+                continue
+            person = by_id.get(person_id)
+            if not person or parents_of(tree, person_id) != (None, None):
+                continue                      # only a tip carries a state: a person with parents is the middle of a branch
+            mark = noted.get(str(person.get('handle')))
+            derived[n] = mark[0] if mark else own_act_state(tree, person)
+        for n, key in derived.items():
+            states.setdefault(n, key)
     try:
         new = read_new(args.new, tree, sosa) if args.new else set()
     except SystemExit as e:            # a table with columns and no header: a clear message, exit 2 like the rest
@@ -987,7 +1134,7 @@ def main(argv=None):
         print(f'gwt-fan: --auto read {deep} generations; the extra ring has {empty} empty cells', file=sys.stderr)
     if args.compact and not args.auto:
         rings = args.generations or DEFAULT_GEN
-    if args.states:
+    if args.states or args.states_from_dump:
         # A tip is a person with no parents in the tree: a state anywhere else would colour the middle of a branch.
         unpainted = [(repr(name), 'names no Sosa number') for name in unplaced]
         painted = {}
