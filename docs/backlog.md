@@ -419,7 +419,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** M
 
-**Cerrada** (PR_REF): `gwt-viewmap folio-alta`, `folio` y `vista`.
+**Cerrada** (#873): `gwt-viewmap folio-alta`, `folio` y `vista`.
 
 ## 46. Nada liga un indice con el tomo que describe
 
@@ -541,7 +541,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Cerrada** (PR_REF): resultado `ilegible-tinta` (`unreadable-ink`) en `gwt-coverage`.
+**Cerrada** (#873): resultado `ilegible-tinta` (`unreadable-ink`) en `gwt-coverage`.
 
 ## 60. No hay ruta de descarga masiva con la sesion del visor
 
@@ -641,7 +641,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** M
 
-**Cerrada** (PR_REF): `gwt-fetch crop IMG... --halves --max 1900 --contrast 1.5`.
+**Cerrada** (#873): `gwt-fetch crop IMG... --halves --max 1900 --contrast 1.5`.
 
 ## 71. Falta registrar la orientacion por vue
 
@@ -651,7 +651,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Cerrada** (PR_REF): `gwt-viewmap giro` registra la orientacion por vista o unidad; `gwt-fetch crop --rotate 180` la lee. Nada la detecta sola.
+**Cerrada** (#873): `gwt-viewmap giro` registra la orientacion por vista o unidad; `gwt-fetch crop --rotate 180` la lee. Nada la detecta sola.
 
 ## 72. La ayuda de `gwt-fetch` no recoge el caso AD41 tal cual se comprobo
 
@@ -675,7 +675,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Origen.** Nota de lector-soriano, 2026-12-28 (hueco). Relacionada con la 45: aquella pide vista a folio, esta pide el tramo del libro.
 
-**Cerrada** (PR_REF): `gwt-viewmap corte` dice que imagen abrir, por mitades, hasta dar con la primera del libro. Sigue habiendo que mirar esas imagenes.
+**Cerrada** (#873): `gwt-viewmap corte` dice que imagen abrir, por mitades, hasta dar con la primera del libro. Sigue habiendo que mirar esas imagenes.
 
 ## 74. `missing-acts` devuelve cero sin decir que ha excluido todo por privacidad
 
@@ -761,7 +761,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** M
 
-**Cerrada** (PR_REF): `gwt-fetch crop --save-recipe` y `--recipe`, una receta por unidad.
+**Cerrada** (#873): `gwt-fetch crop --save-recipe` y `--recipe`, una receta por unidad.
 
 ## 82. Los píxeles por centímetro de una unidad no se saben hasta sufrirla
 
@@ -779,7 +779,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Cerrada** (PR_REF): cada recorte dice su aumento (1300/ancho) y `--min-zoom` se niega; el minimo no va activo por defecto.
+**Cerrada** (#873): cada recorte dice su aumento (1300/ancho) y `--min-zoom` se niega; el minimo no va activo por defecto.
 
 ## 84. No hay forma de preguntar qué imagen del ark es la vue N
 
