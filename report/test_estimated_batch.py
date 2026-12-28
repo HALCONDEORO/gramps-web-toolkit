@@ -192,7 +192,16 @@ class Batch(unittest.TestCase):
         rows = [dict(person=f'I{n}', birth_year=1800, rule='child-25', sources=['E1']) for n in range(5)]
         parts = B.csv_batches(rows, 2)
         self.assertEqual([p.count('\n') for p in parts], [3, 3, 2])
-        self.assertTrue(parts[0].startswith('id_persona,campo,anio_estimado,regla,id_evento\nI0,Birth,1800,child-25,E1\n'))
+        self.assertTrue(parts[0].startswith('id_persona,campo,anio_estimado,regla,id_evento,edad,anio_muerte\n'
+                                        'I0,Birth,1800,child-25,E1,,\n'))
+
+    def test_the_csv_carries_the_age_and_the_death_year_the_rule_read(self):
+        # quien aplica la estimacion puede comprobar la resta: edad escrita en el acta y ano de ese acta
+        rows = [dict(person='I0', birth_year=1800, rule='age-in-act', sources=['E1'], age=62, act_year=1862),
+                dict(person='I1', birth_year=1801, rule='child-25', sources=['E2'])]
+        parts = B.csv_batches(rows, 10)
+        self.assertIn('I0,Birth,1800,age-in-act,E1,62,1862', parts[0])
+        self.assertIn('I1,Birth,1801,child-25,E2,,', parts[0], 'a rule that reads no age leaves the cells empty')
 
     def test_the_command_prints_json_and_writes_the_batch_files(self):
         t = tree()
