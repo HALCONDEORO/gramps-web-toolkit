@@ -1,0 +1,1 @@
+Diez ayudas para FamilySearch: `gwt-fulltext parecido`, `bloqueo`, `indice-renglon` y `nombres`; `gwt-film fsview` y `folio`; `gwt-fsrestrict --ark`; presupuesto diario y aparcamiento en `gwt-gate`; `gwt-fetch fs-crop`; y `gwt-cite fs`.
