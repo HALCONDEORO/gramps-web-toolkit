@@ -466,14 +466,14 @@ def remark_books(rows):
 
 def test_a_unit_that_declares_lacunae_does_not_claim_those_years():
     """The years a unit's own remark declares missing are not coverage: the report shows them as a gap."""
-    books = remark_books([('Thore 4 E 259/1', 'Thore', '1680', '1746', '200', 'baptisms',
+    books = remark_books([('Villazul DEMO-4E259/1', 'Villazul', '1680', '1746', '200', 'baptisms',
                            'Lacunes 1681-98, 1711-1714, 1720, 1721, 1727-1736.')])
     item = G.report(books)[0]
     assert item['gaps'] == [[1681, 1698], [1711, 1714], [1720, 1721], [1727, 1736]]
     assert item['covered'] == [[1680, 1680], [1699, 1710], [1715, 1719], [1722, 1726], [1737, 1746]]
-    assert item['declared_lacunae'] == [dict(book='Thore 4 E 259/1', years=[
+    assert item['declared_lacunae'] == [dict(book='Villazul DEMO-4E259/1', years=[
         [1681, 1698], [1711, 1714], [1720, 1721], [1727, 1736]])]
-    assert 'declared missing by Thore 4 E 259/1: 1681-1698, 1711-1714, 1720-1721, 1727-1736' in G.text(item)
+    assert 'declared missing by Villazul DEMO-4E259/1: 1681-1698, 1711-1714, 1720-1721, 1727-1736' in G.text(item)
 
 
 def test_a_declared_lacuna_another_unit_covers_is_not_a_gap():
@@ -542,11 +542,11 @@ def restrictions_file(tmp_path, rows):
 def test_per_book_gives_one_row_per_unit_with_what_it_covers_and_declares(tmp_path):
     """The table the coordinator asked for: per unit, its years, what it covers, what its remark declares missing."""
     books = remark_books([
-        ('Thore 4 E 259/1', 'Thore', '1680', '1746', '200', 'baptisms', 'Lacunes 1681-1698'),
-        ('Thore 4 E 259/2', 'Thore', '1747', '1790', '180', 'baptisms', ''),
+        ('Villazul DEMO-4E259/1', 'Villazul', '1680', '1746', '200', 'baptisms', 'Lacunes 1681-1698'),
+        ('Villazul DEMO-4E259/2', 'Villazul', '1747', '1790', '180', 'baptisms', ''),
     ])
     got = G.per_book(books)
-    assert [r['book'] for r in got] == ['Thore 4 E 259/1', 'Thore 4 E 259/2']
+    assert [r['book'] for r in got] == ['Villazul DEMO-4E259/1', 'Villazul DEMO-4E259/2']
     assert got[0]['covered'] == [[1680, 1680], [1699, 1746]]
     assert got[0]['declared'] == [[1681, 1698]]
     assert got[1]['declared'] == [] and got[1]['covered'] == [[1747, 1790]]
@@ -555,13 +555,13 @@ def test_per_book_gives_one_row_per_unit_with_what_it_covers_and_declares(tmp_pa
 
 def test_per_book_names_the_image_level_and_says_unknown_for_a_unit_the_file_does_not_list(tmp_path):
     books = remark_books([
-        ('Thore 4 E 259/1', 'Thore', '1680', '1746', '200', 'baptisms', ''),
-        ('Thore 4 E 259/2', 'Thore', '1747', '1790', '180', 'baptisms', ''),
+        ('Villazul DEMO-4E259/1', 'Villazul', '1680', '1746', '200', 'baptisms', ''),
+        ('Villazul DEMO-4E259/2', 'Villazul', '1747', '1790', '180', 'baptisms', ''),
     ])
     got = G.per_book(books, G.read_restrictions(restrictions_file(
-        tmp_path, [('Thore 4 E 259/1', 'restriction')])))
+        tmp_path, [('Villazul DEMO-4E259/1', 'restriction')])))
     by_book = {r['book']: r['restriction'] for r in got}
-    assert by_book == {'Thore 4 E 259/1': 'restriction', 'Thore 4 E 259/2': 'unknown'}
+    assert by_book == {'Villazul DEMO-4E259/1': 'restriction', 'Villazul DEMO-4E259/2': 'unknown'}
 
 
 def test_per_book_cli_prints_the_table_and_exits_1_when_a_unit_declares_a_lacuna(tmp_path, capsys):
