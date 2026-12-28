@@ -588,6 +588,7 @@ def test_only_the_last_view_decides_whether_the_read_is_stopped():
                              'B1\t430\t1766\tleida entera\t\n'])
     assert cells['vista'] != '420', 'una parada vieja no manda sobre la ultima vista leida'
 
+<<<<<<< HEAD
 def _filas_file(tmp_path, lines, header='id_gramps\tsosa\tgen\tnombre\tparroquia\tacta\tanios\tcote\tark_vista1\n'):
     path = tmp_path / 'filas.tsv'
     path.write_text(header + ''.join(l + '\n' for l in lines), encoding='utf-8')
@@ -672,3 +673,17 @@ def test_an_index_with_ark_but_no_image_has_no_viewer_address(tmp_path):
     cells = dict(zip(out.getvalue().splitlines()[0].split('\t'), out.getvalue().splitlines()[1].split('\t')))
     assert cells['vista'] == '-'
     assert cells['visor'] == '-'
+
+
+def test_a_repeated_id_in_the_list_is_counted_and_kept_once(tmp_path):
+    # la lista puede venir con la misma persona dos veces: se queda su primera fila y se dice cuantas se repiten
+    miss = tmp_path / 'm.json'
+    miss.write_text(json.dumps(dict(people=[person('P1', 1770), person('P1', 1770)])), encoding='utf-8')
+    sheet = tmp_path / 'b.tsv'
+    sheet.write_text('book\tplace\tfirst_year\tlast_year\ttotal\tkind\nDEMO-1\tZorvalo\t1700\t1800\t640\t\n', encoding='utf-8')
+    log = tmp_path / 'l.tsv'
+    log.write_text(LOG_HEADER, encoding='utf-8')
+    err = StringIO()
+    with redirect_stdout(StringIO()), redirect_stderr(err):
+        Q.main(['--missing', str(miss), '--books', str(sheet), '--log', str(log), '--ready'])
+    assert '1 id(s) repetidos en la lista' in err.getvalue()

@@ -4,7 +4,7 @@ fetches an image and never touches the tree. The books sheet is the user's own: 
 last_year, total (tab-separated, with a header) and, optionally, kind: indice, transcripcion or imagen (the default).
 A name index or a transcription is listed before the images of the same person: look up the name first, open an image
 only when the index does not answer."""
-import argparse
+import argparse, collections
 import datetime
 import json
 import os
@@ -464,6 +464,11 @@ def run(args):
     books = read_books(args.books)
     log = B.read_log(args.log or 'libros.tsv')
     rows, no_year = queue_rows(missing, books, log, book_copies(args.books))
+    repeated = sorted(pid for pid, n in collections.Counter(
+        person.get('person') for person in missing.get('people', []) if person.get('person')).items() if n > 1)
+    if repeated:
+        print(f'gwt-book-queue: {len(repeated)} id(s) repetidos en la lista: se queda la primera fila de cada uno '
+              f'({", ".join(repeated[:5])})', file=sys.stderr)
     if getattr(args, 'exigir_parroquia', False):
         con = [r for r in rows if r.get('lugar')]
         sin = {r['person'] for r in rows if not r.get('lugar')}
