@@ -121,7 +121,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** M
 
-**Cerrada** (PR_REF): `gwt-check dump --max-age` comparte un volcado completo y dice su edad.
+**Cerrada** (#878): `gwt-check dump --max-age` comparte un volcado completo y dice su edad.
 
 ## 12. Falta la cobertura y el ruido de una busqueda por palabras
 
@@ -131,7 +131,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Cerrada** (PR_REF): `gwt-fulltext cobertura` da las imagenes cubiertas y las palabras de ruido.
+**Cerrada** (#878): `gwt-fulltext cobertura` da las imagenes cubiertas y las palabras de ruido.
 
 ## 13. Falta un mapa versionado de que indices existen por parroquia y periodo
 
@@ -141,7 +141,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** M
 
-**Abierta** (PR_REF): ya existen el formato y `gwt-books indices`, sin datos. Decision de Marco: si el mapa con parroquias reales puede vivir en este repo publico o debe quedarse en privado.
+**Abierta** (#878): ya existen el formato y `gwt-books indices`, sin datos. Decision de Marco: si el mapa con parroquias reales puede vivir en este repo publico o debe quedarse en privado.
 
 ## 14. Falta el localizador de los indices de matrimonio por letra del nombre de pila
 
@@ -151,7 +151,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** M
 
-**Cerrada** (PR_REF): `gwt-books letter` registra donde empieza cada letra y devuelve el bloque.
+**Cerrada** (#878): `gwt-books letter` registra donde empieza cada letra y devuelve el bloque.
 
 ## 15. Falta avisar cuando la fecha de apertura y la del cuerpo del acta no son la misma
 
@@ -161,7 +161,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Cerrada** (PR_REF): la tarjeta admite `opening_date` y `gwt-acts` avisa si difiere de `date_iso`.
+**Cerrada** (#878): la tarjeta admite `opening_date` y `gwt-acts` avisa si difiere de `date_iso`.
 
 ## 16. La foliacion de tinta no es regular y nada lo comprueba cuando el lector la mide
 
@@ -171,7 +171,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** M
 
-**Cerrada** (PR_REF): `gwt-film` mide folios por imagen, avisa y extrapola con ese ritmo.
+**Cerrada** (#878): `gwt-film` mide folios por imagen, avisa y extrapola con ese ritmo.
 
 ## 17. Falta el aviso "esta vista la leyo otro esta semana"
 
@@ -181,7 +181,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Cerrada** (PR_REF): `gwt-ledger seen` avisa con carril y fecha antes de abrir la vista.
+**Cerrada** (#878): `gwt-ledger seen` avisa con carril y fecha antes de abrir la vista.
 
 ## 18. Falta el relevo de una pagina por libro
 
@@ -191,7 +191,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** M
 
-**Cerrada** (PR_REF): `gwt-books relevo` imprime la pagina del libro.
+**Cerrada** (#878): `gwt-books relevo` imprime la pagina del libro.
 
 ## 19. Con Python 3.10 las herramientas fallan sin decir como ejecutarlas
 
@@ -351,7 +351,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Cerrada** (PR_REF): `gwt-ledger reparto` reparte desde el ledger y da el `mark` de cada parte.
+**Cerrada** (#878): `gwt-ledger reparto` reparte desde el ledger y da el `mark` de cada parte.
 
 ## 36. La restriccion de un film se descubre al abrirlo
 
@@ -505,7 +505,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Cerrada** (PR_REF): `gwt-books direction` guarda el sentido por libro y la navegacion lo sigue.
+**Cerrada** (#878): `gwt-books direction` guarda el sentido por libro y la navegacion lo sigue.
 
 ## 54. No se detectan vistas duplicadas ni vistas que no existen
 
@@ -597,7 +597,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** M
 
-**Cerrada** (PR_REF): `gwt-books missing` avisa de los anos declarados ausentes; `relevo` muestra las fechas que retroceden (series paralelas).
+**Cerrada** (#878): `gwt-books missing` avisa de los anos declarados ausentes; `relevo` muestra las fechas que retroceden (series paralelas).
 
 ## 64. `gwt-fetch` contra AD37 devuelve 403 sin decir que es un bloqueo deliberado
 
