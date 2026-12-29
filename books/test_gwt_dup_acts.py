@@ -215,3 +215,24 @@ class DupActsTable(unittest.TestCase):
         self.assertEqual(lines[1].split('\t')[3:5], ['DEMO-1:10', 'DEMO-2:55'])
         self.assertEqual(lines[2].split('\t')[3:5], ['DEMO-3:8;DEMO-4:9', '-'],
                          'the portal that has nothing on that entry prints a dash, not a blank')
+
+
+class DupActsDashIsNotAReading(unittest.TestCase):
+    """The log writes "none" as a lone dash. Counting that dash as a reading says an entry was read when nobody
+    opened it, which is the mistake the table exists to stop."""
+
+    def found(self, note, acts=''):
+        return B.dup_acts([row('DEMO-1', 10, '1692-03-02', acts, note), row('DEMO-2', 55, '1692-03-02', acts, note)],
+                          portals={'DEMO-1': 'familysearch', 'DEMO-2': 'geneanet'})
+
+    def test_a_dash_note_is_not_a_reading(self):
+        for note in ('-', '\u2013', '\u2014'):
+            entry = self.found(note)
+            self.assertFalse(entry[0]['original_read'], f'note {note!r} says nothing was read')
+            self.assertEqual(entry[0]['verdict'], 'review', f'note {note!r} is no evidence either')
+
+    def test_a_dash_act_is_not_a_reading(self):
+        self.assertFalse(self.found('-', acts='-')[0]['original_read'])
+
+    def test_a_real_note_is_still_a_reading(self):
+        self.assertTrue(self.found('fol. 3, bautismos')[0]['original_read'])

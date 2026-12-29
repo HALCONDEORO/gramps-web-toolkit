@@ -1000,6 +1000,16 @@ def _folded(text):
     return ' '.join(re.sub(r'[^0-9a-z]+', ' ', flat).split())
 
 
+DASHES = ('-', '\u2013', '\u2014')
+
+
+def _said(value):
+    """What a log cell says, or '' when it says nothing: a lone dash, short or long, is how the log writes "none",
+    and counting it as a reading would say an entry was read when nobody opened it."""
+    text = (value or '').strip()
+    return '' if text in DASHES else text
+
+
 def dup_acts(rows, places=None, portals=None):
     """The same entry seen in more than one book: one original, several copies. Two rows from different books on
     the same date are a candidate; when what was read on them folds to the same words, the candidate is strong.
@@ -1027,7 +1037,7 @@ def dup_acts(rows, places=None, portals=None):
             books = sorted({r['book'] for r in group})
             if len(books) < 2:
                 continue
-            words = {_folded((r.get('acts') or '') + ' ' + (r.get('note') or '')) for r in group}
+            words = {_folded(_said(r.get('acts')) + ' ' + _said(r.get('note'))) for r in group}
             one = len(words) == 1 and all(words)
             seen_in = sorted({portals[b] for b in books if portals.get(b)})
             by_portal = {}
@@ -1035,7 +1045,7 @@ def dup_acts(rows, places=None, portals=None):
                 portal = portals.get(r['book'])
                 if portal:
                     by_portal.setdefault(portal, []).append(f"{r['book']}:{r['image']}")
-            read = any((r.get('acts') or '').strip() or (r.get('note') or '').strip() for r in group)
+            read = any(_said(r.get('acts')) or _said(r.get('note')) for r in group)
             out.append({'date': day, 'books': books, 'portals': seen_in or [],
                         'by_portal': by_portal, 'original_read': read,
                         'place': place or '-',
