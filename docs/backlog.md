@@ -1513,13 +1513,13 @@ y para que nadie las busque en el codigo del toolkit.
 
 **Abierta**.
 
-## 140. La sesion de FamilySearch es una sola, y un muro anti-bot se nombra y se para
+## 140. La sesion de FamilySearch es un asiento mas, y `gwt-read` no llama a `challenge()`
 
-**Que pasa.** Hoy cinco lectores compartian una sola sesion de FamilySearch: dos a la vez en el visor hacen que el indice devuelva errores o que la sesion se caiga, y una busqueda asignada se cuenta como trabajo en marcha aunque no tenga navegador. Y en los visores de AD41 y AD37 aparecen muros cuando se piden vistas seguidas: reto, 403, 429 o 503. El lector se queda parado sin saber si lo que ha encontrado es un hueco de cobertura o un muro.
+**Que pasa.** Hoy cinco lectores compartian una sola sesion de FamilySearch. `gwt-lease` ya reparte asientos (`SEATS = 5`) y sabe pausar (`pause`, con sus codigos: 0 concedido, 3 pausado, 4 sin asiento ni turno), pero no distingue una sesion de navegador de una peticion suelta: nada impide que dos carriles usen la misma sesion a la vez, y una busqueda asignada se cuenta como lector ocupado aunque no tenga navegador. Por otro lado, `gwt-gate` ya sabe nombrar un muro (`challenge(body, url)`, que devuelve `perfdrive`, `imperva`, `cloudflare`, `anubis`, `hcaptcha` o `recaptcha`, o nada) y `gwt-access` ya separa los estados del indice (`not-checked`, `blocked`, `zero`, `hits`) de los del original (`not-opened`, `located`, `blocked`, `opened`, `read`); lo que falta es que `gwt-read` llame a `challenge()`: hoy trata el bloqueo por el codigo de respuesta (429 y 403 van al codigo 3, y el 503 al 8), pero una pagina de reto servida con 200 no la reconoce nadie y se puede leer como si fuera la vista pedida.
 
-**Que haria falta.** Tres cosas. (a) La sesion de FamilySearch se trata como recurso unico: la cola la reserva con dueno y lease (ya existen las reservas `r1.` de `gwt-queue`) y una busqueda que la necesita no cuenta como lector ocupado hasta tenerla. (b) Un muro anti-bot se nombra por su codigo y se para: no se resuelve, no se rodea y no se reintenta en bucle; la via queda marcada por causa y se pasa a la siguiente lista. (c) El estado de la via distingue "sin cobertura" de "bloqueada": cero resultados en un indice no cierra nada, como ya dice la 133.
+**Que haria falta.** (a) Que la sesion de FamilySearch se reserve como un asiento mas de `gwt-lease`, con dueno y caducidad, y que una busqueda que la necesita no cuente como lector ocupado hasta tenerla. (b) Que `gwt-read` llame a `gate.challenge()` sobre el cuerpo recibido y, si lo reconoce, pare esa via como bloqueada por muro, nombrando el proveedor, sin resolverlo ni rodearlo; el estado ya tiene donde ir (`blocked` en `gwt-access`) y "sin cobertura" sigue siendo otra cosa (ver 31, 64 y 128).
 
-**Como comprobarlo.** Dos tareas inventadas que piden la misma sesion: la segunda espera y no se cuenta como lector ocupado. Un servidor local inventado que responde 403, 429 o 503: la via queda "bloqueada por muro" con su codigo, sin reintentos, y el planificador recibe la siguiente via. Y un indice inventado con cero resultados: la via queda "sin cobertura", no "bloqueada".
+**Como comprobarlo.** Dos tareas inventadas que piden la misma sesion: la segunda espera su asiento y no se cuenta como lector ocupado. Y una pagina de reto inventada servida con 200: `gwt-read` la nombra como muro, con su proveedor, y no la da por leida; la misma pagina con 403 y con 429 tiene que seguir saliendo por el codigo 3, como hoy.
 
 **Coste.** M
 
