@@ -53,6 +53,29 @@ class Relevo(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn('from image 30 (where J starts) to image 42', out)
 
+    def test_the_letter_block_is_located_in_a_book_read_downwards(self):
+        """In a downward index a later letter sits at a lower image: the block is looked for going down, not up."""
+        self.run_books('direction', '--book', 'DEMO-IDX', 'descending')
+        self.run_books('letter', '--book', 'DEMO-IDX', '--letter', 'J', '--image', '42')
+        self.run_books('letter', '--book', 'DEMO-IDX', '--letter', 'M', '--image', '30')
+        code, out = self.run_books('letter', '--book', 'DEMO-IDX', '--letter', 'L')
+        self.assertEqual(code, 1)
+        self.assertIn('look from image 42 (where J starts) down to image 30 (where M starts)', out)
+        self.assertNotIn('to image 30 (where M starts)', out.split('look')[0])
+
+    def test_the_ends_of_a_downward_index_are_the_books_own_ends(self):
+        """With no earlier letter the search runs past the last image; with no later one, down to the first image."""
+        self.run_books('direction', '--book', 'DEMO-IDX', 'descending')
+        self.run_books('letter', '--book', 'DEMO-IDX', '--letter', 'J', '--image', '42')
+        self.run_books('letter', '--book', 'DEMO-IDX', '--letter', 'M', '--image', '30')
+        code, out = self.run_books('letter', '--book', 'DEMO-IDX', '--letter', 'C')
+        self.assertEqual(code, 1)
+        self.assertIn('look from image 42 (where J starts) to the end of the book', out)
+        self.assertNotIn('from the first image', out)
+        code, out = self.run_books('letter', '--book', 'DEMO-IDX', '--letter', 'P')
+        self.assertEqual(code, 1)
+        self.assertIn('look from image 30 (where M starts) down to the first image', out)
+
     def test_the_relevo_page(self):
         self.add(2, '1750')
         self.add(3, '1751')

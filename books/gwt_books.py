@@ -582,6 +582,7 @@ def cmd_letter(args):
         print(f'{args.book}: letter {letter} starts at image {args.image}')
         return 0
     known = letters(log, args.book)
+    desc = descending(log, args.book)
     before = max((x for x in known if x < letter), default=None)
     after = min((x for x in known if x > letter), default=None)
     end = f'to image {known[after]} (where {after} starts)' if after else 'to the end of the index'
@@ -589,6 +590,19 @@ def cmd_letter(args):
         print(f'letter {letter}: image {known[letter]} {end}')
         return 0
     start = f'from image {known[before]} (where {before} starts)' if before else 'from the first image'
+    if desc and (before is not None or after is not None):
+        # a book read downwards runs the other way: a later letter sits at a lower image, so a missing letter is
+        # looked for going down the book, and its ends are the book's own ends, not its first images.
+        if before is not None and after is not None:
+            print(f'letter {letter} has no recorded start: look from image {known[before]} (where {before} starts) '
+                  f'down to image {known[after]} (where {after} starts)')
+        elif after is not None:  # no earlier letter known: in a downward index it sits past the last image
+            print(f'letter {letter} has no recorded start: look from image {known[after]} (where {after} starts) '
+                  'to the end of the book')
+        else:  # no later letter known: it sits past the lowest image read
+            print(f'letter {letter} has no recorded start: look from image {known[before]} (where {before} starts) '
+                  'down to the first image')
+        return 1
     print(f'letter {letter} has no recorded start: look {start} {end}')
     return 1
 
