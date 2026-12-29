@@ -968,3 +968,113 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 **Cost.** S
 
 **Cerrada** (#927): dos vistas con los mismos bytes se piden a otro ancho antes de dar una por copia.
+
+## 94. `--books` no casa la parroquia escrita despues de otro nivel
+
+**Que pasa.** La hoja trae el nombre de la parroquia y solo se comparaba el primer nivel de la cadena de lugares: en un arbol real no casaba ninguna ficha.
+
+**Como comprobarlo.** Una ficha `Iglesia Demo, Demo-sur-Test, Departamento` contra una hoja con `Demo-sur-Test`.
+
+**Coste.** S
+
+**Cerrada** (#PR_REF).
+
+## 95. Un rango de anos no numerico aborta la hoja de libros entera
+
+**Que pasa.** Una fila `1793-An 10` termina con exit 2.
+
+**Como comprobarlo.** Pasar esa hoja a `gwt-leads --books`.
+
+**Coste.** S
+
+**Cerrada** (#PR_REF).
+
+## 96. Una comilla en una celda hace desaparecer filas de los registros compartidos
+
+**Que pasa.** En `gwt-coverage` y `gwt-clues` una celda que empieza por `"` se traga las filas siguientes: `seen` dice que nadie las miro y `add` puede fallar con traceback.
+
+**Como comprobarlo.** `add --place '"Demo'`, dos `add` mas y `seen`.
+
+**Coste.** S
+
+**Cerrada** (#PR_REF).
+
+## 97. `gwt-coverage seen --book DEMO-1` responde tambien por DEMO-10
+
+**Que pasa.** El libro se compara como subcadena y un lector da por vistas paginas de otro libro.
+
+**Como comprobarlo.** Una fila de `DEMO-10` y `seen --book DEMO-1`.
+
+**Coste.** S
+
+**Cerrada** (#PR_REF).
+
+## 98. `gwt-acts check` pierde fichas con una comilla y la primera columna con BOM
+
+**Que pasa.** La comilla se traga las fichas siguientes sin aviso; con BOM la primera columna no se reconoce.
+
+**Como comprobarlo.** Tres fichas y una nota que empieza por `"`.
+
+**Coste.** S
+
+**Cerrada** (#PR_REF).
+
+## 99. Una comilla oculta filas en las hojas de `gwt-film` y `gwt-viewmap`
+
+**Que pasa.** La tabla de tomos devuelve vacio para una imagen que si esta.
+
+**Como comprobarlo.** `gwt-film` con un `tomo` que empieza por `"`.
+
+**Coste.** S
+
+**Cerrada** (#PR_REF).
+
+## 100. Las hojas de `gwt-noise`, `dispensas`, `vocab`, `doubts` y `sponsors` pierden filas por comillas o BOM
+
+**Que pasa.** Misma causa; en `gwt-sponsors` desaparecen todas las filas con exit 0. `sponsors` y `grandparents` admiten campos entre comillas, asi que ahi una comilla sin cerrar es un error.
+
+**Como comprobarlo.** Una celda que empieza por `"`; un fichero guardado con BOM.
+
+**Coste.** S
+
+**Cerrada** (#PR_REF).
+
+## 101. `gwt-sponsors` ignora sin decirlo una columna mal escrita
+
+**Que pasa.** Con `godmothr` las madrinas desaparecen y el resultado parece completo.
+
+**Como comprobarlo.** Dos actas con esa cabecera.
+
+**Coste.** S
+
+**Cerrada** (#PR_REF).
+
+## 102. `gwt-siblings --candidates` con la cabecera mal escrita no lee a nadie y no lo dice
+
+**Que pasa.** Sin columna `person` la lista queda vacia y la cola sale sin esos hermanos.
+
+**Como comprobarlo.** Un fichero con la columna `persona`.
+
+**Coste.** S
+
+**Abierta**.
+
+## 103. `gwt-coverage add` acepta una fila sin libro ni imagen
+
+**Que pasa.** Queda un `vacio` que no dice de que.
+
+**Como comprobarlo.** `gwt-coverage add --file x.tsv --result vacio`.
+
+**Coste.** S
+
+**Abierta**.
+
+## 104. El resto de lectores de TSV sigue interpretando comillas
+
+**Que pasa.** `independent`, `negative`, `siblings`, `daily`, `ruta`, `batch`, `access`, `georef` y `atlas` usan el mismo lector; falta comprobar cada uno con una celda que empiece por `"`.
+
+**Como comprobarlo.** La misma prueba, herramienta por herramienta.
+
+**Coste.** M
+
+**Abierta**.
