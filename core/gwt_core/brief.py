@@ -35,15 +35,15 @@ def pick(rows, tools):
 def version_line(start=__file__, fetch=False):
     """Whether there is a newer version, always in words: silence would read as "no"."""
     repo = stalecopy.checkout(start)
-    if repo is None:
-        return (f'gwt-brief: installed package {version()}: it cannot tell whether there is a newer one; '
-                'to update, run pipx upgrade gramps-web-toolkit')
-    failed = fetch and stalecopy._git(repo, 'fetch', '-q', 'origin', 'main') is None
+    failed = fetch and repo is not None and stalecopy._git(repo, 'fetch', '-q', 'origin', 'main') is None
     said = stale_line(start)
     if failed:
         return '\n'.join(filter(None, (said, 'gwt-brief: git fetch failed: origin/main may be old')))
     if said:
         return said
+    if repo is None:
+        return (f'gwt-brief: installed package {version()}: it cannot tell whether there is a newer one; '
+                'to update, run pipx upgrade gramps-web-toolkit')
     if stalecopy.state(repo)['state'] != 'current':
         return 'gwt-brief: cannot tell whether there is a newer version'
     return ('gwt-brief: up to date with origin/main' if fetch else
