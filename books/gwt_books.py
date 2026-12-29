@@ -595,6 +595,10 @@ def cmd_letter(args):
         raise SystemExit(f'--letter {args.letter!r}: give the initial of the given name')
     log = log_path(args)
     if args.image:
+        known = letters(log, args.book)
+        if letter in known and known[letter] != args.image:  # an index starts where it starts: one reading is wrong
+            print(f'gwt-books: {args.book} letter {letter} was recorded at image {known[letter]}; this says '
+                  f'{args.image}: one of the two is wrong, look at the index again', file=sys.stderr)
         add_note(log, args.book, 'letter', f'{letter} {args.image}')
         print(f'{args.book}: letter {letter} starts at image {args.image}')
         return 0

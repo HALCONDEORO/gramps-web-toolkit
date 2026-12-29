@@ -102,6 +102,14 @@ class Relevo(unittest.TestCase):
             self.assertIn(['B2', 'direction', 'descending', kept[0][3]], kept)
             b1 = [r[2] for r in kept if r[0] == 'B1' and r[1] == 'direction']
             self.assertEqual(b1, ['descending'], 'the correction in the output survives a later merge')
+    def test_a_letter_recorded_twice_at_two_images_is_named(self):
+        """The start of a letter block is one fact: a second, different image means one of the readings is wrong."""
+        self.run_books('letter', '--book', 'DEMO-IDX', '--letter', 'J', '--image', '30')
+        code, out = self.run_books('letter', '--book', 'DEMO-IDX', '--letter', 'J', '--image', '30')
+        self.assertNotIn('one of the two is wrong', out)
+        code, out = self.run_books('letter', '--book', 'DEMO-IDX', '--letter', 'J', '--image', '42')
+        self.assertIn('letter J was recorded at image 30', out)
+        self.assertIn('one of the two is wrong', out)
 
     def test_the_letter_block_is_located(self):
         self.run_books('letter', '--book', 'DEMO-IDX', '--letter', 'J', '--image', '30')
