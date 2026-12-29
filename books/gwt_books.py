@@ -532,6 +532,9 @@ def cmd_total(args):
     check_total(landmarks(read_log(log), args.book), args.total)  # a size below an image already read is refused here
     path = totals_path(log)
     rows = read_totals(log)
+    if args.book in rows and rows[args.book] != args.total:  # a book has one size: one of the two counts is wrong
+        print(f'gwt-books: {args.book} was recorded as {rows[args.book]} images; this says {args.total}: one of the '
+              'two is wrong, count the images again', file=sys.stderr)
     rows[args.book] = args.total
     os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
     with open(path, 'w', encoding='utf-8') as fh:

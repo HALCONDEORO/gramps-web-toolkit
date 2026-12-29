@@ -8,6 +8,7 @@ Every release has a **Change lists** heading. It names each change that makes a 
 
 ### Fixed
 
+- `gwt-books total` names a book whose size is recorded a second time with another number, saying that one of the two counts is wrong; before, the new number replaced the old one in silence and the end of the book moved with it.
 - `gwt-report missing-acts` lists a person once, at the lowest pedigree slot, when the same person fills two slots (pedigree collapse). Before, the counts (`ancestors_listed`, `people_missing_acts`, `by_priority`) counted slots, not people.
 - `gwt-check` reads a doubled s in a name as one letter, so "Lasa" and "Lassa" count as the same name in the duplicate checks that compare names. "ll" and "rr" stay distinct. This can add duplicate hints for names that differ only by a doubled s.
 - The sibling rule of `estimated-years` and `estimated-batch` counts each sibling once (the earliest of the birth, baptism or christening year), so a sibling with both no longer weighs double in the median.
