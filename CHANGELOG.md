@@ -8,9 +8,12 @@ Every release has a **Change lists** heading. It names each change that makes a 
 
 ### Fixed
 
+- `gwt-books` now follows the direction a book was read in and stops overwriting what a log already recorded. `read-so-far` in a book read downwards names the lowest image read as the last one and opens the image below it, says the reading reached the end of the book instead of naming an image 0, and takes `--total` for a size not recorded. `letter` looks for a missing letter from the earlier letter's image down to the later one in a downward index, names the book's own ends when a neighbouring letter is unknown, and both `letter` and `total` name a block or a size recorded a second time at another image or number, saying that one of the two readings is wrong; `add` names a second, different date for an image the log already holds. `merge` carries what each log keeps beside it (direction, size, years declared missing, what is sought) into the merged log; before, merging two logs from different folders turned a book read downwards into one read upwards, forgot how big it was and dropped the missing years. It names two logs that disagree on a book and keeps the first one read, reads the output log's own notes first like one more log of the merge, and writes the sidecars from scratch: merging twice into the same log neither repeats a note nor changes a criterion the output already had without saying so, and what the output says about a book the merge does not touch is kept. Inside one log the note that holds is the last one written, so a correction made in the output survives a later merge.
 - `gwt-report missing-acts` lists a person once, at the lowest pedigree slot, when the same person fills two slots (pedigree collapse). Before, the counts (`ancestors_listed`, `people_missing_acts`, `by_priority`) counted slots, not people.
 - `gwt-check` reads a doubled s in a name as one letter, so "Lasa" and "Lassa" count as the same name in the duplicate checks that compare names. "ll" and "rr" stay distinct. This can add duplicate hints for names that differ only by a doubled s.
 - The sibling rule of `estimated-years` and `estimated-batch` counts each sibling once (the earliest of the birth, baptism or christening year), so a sibling with both no longer weighs double in the median.
+- `gwt-read genae` refuses every command before any request. Genae's robots.txt disallows `/buscar` and `/registro` to robots, so the toolkit does not read the site: a lane reads Genae in its own browser and enters the row with `gwt-acts check`. The refusal names the reason, writes nothing, caches nothing and never touches the shared gate. Before, a search could reach the site, and a `/buscar` page that had moved behind a script was read as a soft block that paused every lane on that gate for 20 minutes.
+
 
 ### Added
 
@@ -47,6 +50,9 @@ Every release has a **Change lists** heading. It names each change that makes a 
 - `gwt-mailcheck check` tells you before an email to an archive goes out whether the same mail (recipient and subject) was already sent, from exported sent mail or a sent-mail sheet; `gwt-mailcheck due` lists the follow-ups that have come due and have no reply. Offline; the mailbox is never opened.
 - `gwt-geneanet` reads saved Geneanet archival-index pages (Cercles marriage records in English and French; birth, baptism, death and burial records in French) into structured records, compares them with a tree dump (`confirms`, `possible`, `conflict`, `new`), queues people with no parents by a closed surname and place list, and exports CSV rows. Offline and read-only. A person stored under another spelling of the surname is found through the parents (`possible`, never `new`), and a `gwt-apply` snapshot file reads as a dump.
 
+### Change lists
+
+- `gwt-read genae search` and its flags now exit 1 with a refusal message instead of searching: any script that called it gets a refusal, not rows. The search flow and its command-level tests are gone; the parser keeps its unit tests.
 ### Changed
 
 - `gwt-act` refuses a transcript that does not name the native crop the identity lines were read on (`zoom`, for example `4x`). A transcription on its own never certifies an act: an automatic reading called a page "viudo" that the margin denies, and only the native crop settles it.
