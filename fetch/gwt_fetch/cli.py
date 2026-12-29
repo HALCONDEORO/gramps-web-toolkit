@@ -66,6 +66,7 @@ def parser() -> argparse.ArgumentParser:
                        allow_abbrev=False)
     s.add_argument("term", help="the name to search for in the catalogue")
     s.add_argument("--serie", help="only call numbers starting with this series, e.g. 'E-dépôt 209'")
+    s.add_argument("--page", metavar="FILE", help="parse a results page saved from your own browser; asks the archive for nothing")
     s.add_argument("--save", metavar="FILE", help="the saved search to read first and update (JSON)")
     s.add_argument("--today", help="the day to stamp as the probe date (default: today)")
     s.add_argument("--filas", action="store_true", help="print rows for gwt-book-queue --filas, not a summary")

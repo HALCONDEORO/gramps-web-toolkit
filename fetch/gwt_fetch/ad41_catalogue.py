@@ -47,6 +47,22 @@ def text(fragment: str) -> str:
     return re.sub(r'\s+', ' ', htmllib.unescape(TAG.sub('', fragment or ''))).strip()
 
 
+GATE = ('making sure you\'re not a bot', 'anubis', 'proof-of-work')
+
+
+def is_challenge(page: str) -> bool:
+    """Whether the answer is the archive's proof-of-work gate instead of a results page. The catalogue now serves
+    one to a client that is not a browser; the toolkit does not solve it, it says so."""
+    low = (page or '').lower()
+    return all(marker in low for marker in GATE[:2]) or 'proof-of-work' in low and 'anubis' in low
+
+
+def from_page(path: str) -> str:
+    """The HTML of a results page the reader saved from their own browser."""
+    with open(path, encoding='utf-8', errors='replace') as fh:
+        return fh.read()
+
+
 def search_url(term: str) -> str:
     """The site's simple search for one term; it answers with a redirect to the results page."""
     from urllib.parse import quote
@@ -115,14 +131,25 @@ def _fold(s: str) -> str:
     return re.sub(r'\s+', ' ', s.lower().translate(table)).strip()
 
 
-def probe(term: str, serie: str | None = None, *, client: Client | None = None, today: str | None = None) -> dict:
-    """One search, as a record ready to save: the term, the series, the day and the registers found."""
-    client = client or Client(delay=PACE, stop_on_refusal=True)
-    answer = client.get(search_url(term), referer=VIEWER)
-    answer.raise_for_status()
-    rows = keep_serie(notices(answer.text), serie)
+def probe(term: str, serie: str | None = None, *, client: Client | None = None, today: str | None = None,
+          page: str | None = None) -> dict:
+    """One search, as a record ready to save: the term, the series, the day and the registers found.
+
+    With `page`, the HTML is one the reader saved from their own browser and nothing is requested. Without it the
+    archive is asked once; if it answers with its proof-of-work gate instead of results, the run stops: the toolkit
+    does not solve the gate, it says which one it met and how to get the page the other way."""
+    if page is None:
+        client = client or Client(delay=PACE, stop_on_refusal=True)
+        answer = client.get(search_url(term), referer=VIEWER)
+        answer.raise_for_status()
+        page = answer.text
+    if is_challenge(page):
+        raise SystemExit('gwt-fetch: the archive answered with its proof-of-work gate ("Making sure you are not a '
+                         'bot!"), not with results. Nothing was retried and no gate was solved: save the results '
+                         'page from your own browser and pass it with --page FILE')
+    rows = keep_serie(notices(page), serie)
     return {'term': term.strip(), 'serie': serie or '', 'probed': today or date.today().isoformat(),
-            'answers': (total(answer.text) or (0, 0))[0], 'cotes': {r['cote']: r for r in rows}}
+            'answers': (total(page) or (0, 0))[0], 'cotes': {r['cote']: r for r in rows}}
 
 
 def merge(saved: dict | None, record: dict) -> tuple[dict, list[str]]:
@@ -172,7 +199,8 @@ def save(path: str, record: dict) -> None:
 def run(args) -> int:
     """The command: search, keep the record, and say which call numbers were not there last time."""
     saved = load(args.save) if getattr(args, 'save', None) else None
-    record = probe(args.term, getattr(args, 'serie', None), today=getattr(args, 'today', None))
+    record = probe(args.term, getattr(args, 'serie', None), today=getattr(args, 'today', None),
+                    page=from_page(args.page) if getattr(args, 'page', None) else None)
     merged, fresh = merge(saved, record)
     if getattr(args, 'save', None):
         save(args.save, merged)

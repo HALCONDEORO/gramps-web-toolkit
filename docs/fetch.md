@@ -247,8 +247,19 @@ years in `span.date` and the commune after `strong.arc_libelle_strong`. A row wi
 counted and left out, and a page that answers with no results says zero instead of reading as "the archive has
 nothing".
 
-It uses the toolkit's own User-Agent with the archive's viewer as Referer, one request every three seconds, and it
-stops on a refusal instead of trying another route. It asks for one page of results, never for images.
+### The archive's gate
+
+The catalogue answers a client that is not a browser with a proof-of-work page ("Making sure you're not a bot!",
+Anubis). The toolkit does not solve it, does not retry it and does not look for another route: it says which gate it
+met and stops. The way through is the reader's own browser, which the archive lets in:
+
+1. Run the search in the browser.
+2. Save the results page (`Ctrl+S`, "web page, HTML only").
+3. `gwt-fetch ad41-catalogue TERM --page saved.html --save demo-search.json`
+
+`--page` parses the saved page and asks the archive for nothing. Without `--page` the command asks once, with the
+toolkit's own User-Agent and the viewer as Referer, one request every three seconds, and stops on the gate or on a
+refusal. It never asks for an image.
 
 ## `locate`: where a word is on a saved image
 

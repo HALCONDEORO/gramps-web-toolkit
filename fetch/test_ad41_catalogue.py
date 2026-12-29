@@ -102,3 +102,26 @@ def test_a_saved_search_round_trips_and_a_bad_file_is_refused():
             assert 'is not a saved catalogue search' in str(e)
         else:
             raise AssertionError('a list is not a saved search')
+
+
+CHALLENGE = ('<!doctype html><html lang="en"><head><title>Making sure you&#39;re not a bot!</title></head>'
+             '<body><p>Proof-of-Work</p><script src="/.within.website/x/cmd/anubis/static/main.mjs"></script></body></html>')
+
+
+def test_the_proof_of_work_gate_is_named_and_never_solved():
+    assert C.is_challenge(CHALLENGE) is True
+    assert C.is_challenge(PAGE) is False
+    try:
+        C.probe('Demo', page=CHALLENGE)
+    except SystemExit as e:
+        assert 'proof-of-work gate' in str(e) and '--page FILE' in str(e)
+    else:
+        raise AssertionError('the gate must stop the run')
+
+
+def test_a_page_saved_from_a_browser_is_parsed_without_asking_anything(tmp_path):
+    path = tmp_path / 'saved.html'
+    path.write_text(PAGE, encoding='utf-8')
+    record = C.probe('Demo', 'E-dépôt 039', page=C.from_page(str(path)), today='2026-12-29')
+    assert record['probed'] == '2026-12-29' and record['answers'] == 12
+    assert sorted(record['cotes']) == ['E-dépôt 039/1', 'E-dépôt 039/2']
