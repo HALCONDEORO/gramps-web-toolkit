@@ -316,7 +316,7 @@ DEMO-Parish|matrimonios|1700|1750|index|alphabetical by groom|DEMO-1|2026-01-01
 
 ## A reviewed round, and the view a portal counts differently
 
-`--ready --revisado RONDA.json` reads the round `gwt-round-reconcile` produces: a reading whose review admitted that leaf (`same-leaf-reviewed`, `other-exemplar-reviewed`) keeps the folio out of the list, and one left as `possible-duplicate` goes out flagged, with `revisado=posible-duplicado` on the row and in the task the queue receives.
+`--ready --revisado RONDA.json` reads the round `ledger/gwt_round_reconcile.py` produces: a reading whose review admitted that leaf (`same-leaf-reviewed`, `other-exemplar-reviewed`) keeps the folio out of the list, and one left as `possible-duplicate` goes out flagged, with `revisado=posible-duplicado` on the row and in the task the queue receives.
 
 A round speaks in the portal's coordinates, and a portal may renumber a view: the FamilySearch viewer counts from zero, so the sheet image 66 is `?i=65`. Declare that with a `view_offset` column in the books sheet (the number to add to the portal's view to reach the sheet image, `1` for that viewer) and the marks are applied to the right image. Without the column nothing is converted, which is only right while the round and the sheet number views the same way.
 
