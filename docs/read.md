@@ -1,6 +1,6 @@
 ---
 title: "Search genealogy record sites from the terminal: gwt-read"
-description: "Run searches on FamilySearch, PARES, Genae and the BOE, or read INSEE death files offline, with slow pacing, a cache and one shared output format."
+description: "Run searches on FamilySearch, PARES and the BOE, or read INSEE death files offline, with slow pacing, a cache and one shared output format. Genae is read by hand."
 ---
 
 # gwt-read
@@ -19,7 +19,7 @@ gwt read insee search --files deces-1985.txt deces-1986.txt --surname Ortega --s
 
 `gwt-read` runs a record search, or reads one record, on a record site, and writes the answer in the shape every record-site reader in the toolkit shares. It reads three sites: [FamilySearch](#familysearch) historical records, [PARES](#pares), the catalogue of the Spanish state archives, and the [BOE and Gaceta de Madrid](#boe-and-gaceta-de-madrid) text search, whose hits are mentions of a name in an official act. [Genae](#genae), a volunteer index of parish records, is not read at all: its robots.txt disallows its search pages to robots, so `gwt-read genae` refuses and the lane reads the site by hand. It also reads one source offline: [INSEE's French deaths files](#insee-french-deaths-files), downloaded once and read with no request at all. It is slow on purpose and cached, because FamilySearch suspends accounts for volume: one of ours was suspended in 2026 after about 15 parallel lanes called the API through one night ([hard-won lesson 1](hard-won.md#1-volume-got-a-familysearch-account-suspended-and-an-ip-blocked)).
 
-It never logs in and never asks for a password. PARES, Genae, the BOE and the INSEE files need no account. For FamilySearch you sign in in your own browser, and the tool uses that session's token. Standard library only.
+It never logs in and never asks for a password. PARES, the BOE and the INSEE files need no account. Genae is not read at all: its robots.txt disallows its search pages to robots. For FamilySearch you sign in in your own browser, and the tool uses that session's token. Standard library only.
 
 ## The reader shape
 
@@ -251,6 +251,9 @@ Genae (https://genae.org) is a free volunteer index of parish baptisms, marriage
 
 ```bash
 gwt read genae search --given Ana --surname Zorvalo --province mu --out runs/
+# gwt-read: genae.org disallows /buscar and /registro to robots, so this toolkit does not read Genae: open the site
+# in your own browser, search by hand, and enter the row you find with gwt-acts check. Nothing was requested,
+# nothing was cached, and the gate was not touched.                                     (exit 1)
 ```
 
 | Option | Meaning |

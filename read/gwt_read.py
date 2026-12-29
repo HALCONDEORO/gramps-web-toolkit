@@ -3,8 +3,7 @@
 
   gwt-read pares search [--given G] [--surname S [--surname S2]] [--words "W ..."] --out DIR
   gwt-read pares record ID --out DIR                  ID: a PARES description id or its URL
-  gwt-read genae search [--given G] [--surname S [--surname S2]] [--province mu] [--locality L] [--from Y] [--to Y]
-                        --out DIR
+  gwt-read genae ...                                   refused: genae.org disallows /buscar and /registro to robots
   gwt-read boe search --name "Given Surname1 [Surname2]" [--from Y] [--to Y] [--born Y] [--parents "F y M"]
                       [--pdf-context N] [--near W] [--pages N] --out DIR
   gwt-read insee search --files FILE [FILE ...] --surname S [--surname S2 ...] --out DIR
