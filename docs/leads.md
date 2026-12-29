@@ -123,9 +123,9 @@ The fichas gain `book_fit`, `cote`, `book_years`, `book_archive`, `book_note`, `
 - A range the `note` gives for one parish of a bound register (`Paroisse de Val-Demo (1602-1610)`) replaces the volume's years for that parish.
 - `full`: one book holds the whole window, lacunae apart.
 - `slice`: no book holds it, so there is one row per stretch that does overlap (at most three, the widest), each with its window cut to it and its own key.
-- `none`, with `next` = `next-book`: nothing overlaps, the window is open on one side, or the parish is empty or says `necesita parroquia`. A book that does not touch the window is never offered.
+- `none`, with `next` = `next-book`: nothing overlaps, the window has no year, or the parish is empty or says `necesita parroquia`. A book that does not touch the window is never offered.
 
-The window is the first `YYYY-YYYY` of its text. A missing sheet is a warning and every ficha is `none`. A row whose `years` or `lacunae` are not numeric ranges (`1793-An 10`) is skipped with a warning. A malformed sheet, or one left with no usable row, stops with exit 2.
+The window is the first `YYYY-YYYY` of its text; a year alone is a window of that year. When the ficha knows only one end (`window_from` or `window_to`), a book that holds that year is offered with `next` = `next-book` and a `reason` saying the act may be outside it. A missing sheet is a warning and every ficha is `none`. A row whose `years` or `lacunae` are not numeric ranges (`1793-An 10`) is skipped with a warning. A malformed sheet, or one left with no usable row, stops with exit 2.
 
 ### Queue tasks
 

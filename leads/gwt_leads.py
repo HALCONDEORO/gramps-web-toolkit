@@ -2057,13 +2057,19 @@ BOOK_RECORDS = ('birth', 'marriage', 'death')
 BOOK_FICHA_COLUMNS = ('book_fit', 'cote', 'book_years', 'book_archive', 'book_note', 'next', 'reason')
 MAX_SLICES = 3
 YEAR_RANGE = re.compile(r'(?<!\d)(\d{4})\s*-\s*(\d{4})(?!\d)')
+ONE_YEAR = re.compile(r'\s*-?\s*(\d{4})\s*-?\s*')
+ONE_END = 'ventana con un solo extremo: el acta puede estar fuera de este libro'
 PARISH_RANGE = re.compile(r'([^;()]+?)\s*\(\s*(\d{4})\s*-\s*(\d{4})\s*\)')
 PARISH_PREFIX = re.compile(r"^.*?\b(?:paroisse|parroquia)\s+(?:de\s+|d['’]\s*)?", re.IGNORECASE)
 NEEDS_PARISH = 'necesita parroquia'
 
 
 def window_of_text(text):
-    """The first YYYY-YYYY of a window text, never the years of a remark after it; None when there is none."""
+    """The first YYYY-YYYY of a window text, never the years of a remark after it. A year alone, with or without its
+    hyphen, is a window of that year. None when there is neither."""
+    one = ONE_YEAR.fullmatch(text or '')
+    if one:
+        return int(one.group(1)), int(one.group(1))
     m = YEAR_RANGE.search(text or '')
     if not m or int(m.group(2)) < int(m.group(1)):
         return None
@@ -2171,6 +2177,8 @@ def close_books(rows, books):
         text = f"{r['window_from'] or ''}-{r['window_to'] or ''}"
         for hit in fit_books(r['parish'], r['act'], text, books):
             row = dict(r, **{k: hit.get(k, '') for k in BOOK_FICHA_COLUMNS})
+            if hit['book_fit'] != 'none' and bool(r['window_from']) != bool(r['window_to']):
+                row['next'], row['reason'] = 'next-book', ONE_END
             if hit['book_fit'] == 'slice':
                 row['window_from'], row['window_to'] = hit['window']
                 row['key'] = f"{r['key']}:{fold(hit['cote'])}:{hit['window'][0]}"

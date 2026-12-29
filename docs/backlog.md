@@ -1078,3 +1078,13 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 **Coste.** M
 
 **Abierta**.
+
+## 105. `--books` da por no acotada una ventana de un solo ano
+
+**Que pasa.** Una ficha con un solo extremo de ventana salia `book_fit=none` aunque un libro cubriera ese ano.
+
+**Como comprobarlo.** `window_of_text('1742')`.
+
+**Coste.** S
+
+**Cerrada** (#941).
