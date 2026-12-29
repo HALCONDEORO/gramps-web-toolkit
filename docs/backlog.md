@@ -583,7 +583,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Abierta** (#869): el repo no define ninguna salida de "barrido del lector" con persona, fecha, imagen, recorte y dos lecturas. Falta un ejemplo inventado de ese formato para escribir el conversor.
+**Abierta** (#869): el repo no define ninguna salida de "barrido del lector" con persona, fecha, imagen, recorte y dos lecturas. Pendiente: hace falta el TSV real que usan los lectores (cabecera y filas, con los datos cambiados) para escribir el conversor; un formato inventado daria una compatibilidad falsa.
 
 ## 59. Falta un estado de vista "ilegible por tinta"
 
