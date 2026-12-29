@@ -65,6 +65,26 @@ class Relevo(unittest.TestCase):
             self.assertIn('(1-50)', page)
             self.assertIn('1792', page)
 
+    def test_a_second_merge_into_one_log_neither_repeats_nor_overwrites(self):
+        """Merging twice into the same output keeps one note per criterion, and what the output already said wins."""
+        with tempfile.TemporaryDirectory() as one, tempfile.TemporaryDirectory() as two, tempfile.TemporaryDirectory() as out:
+            first, second = os.path.join(one, 'log.tsv'), os.path.join(two, 'log.tsv')
+            merged = os.path.join(out, 'log.tsv')
+            for path, image, date in ((first, '40', '1791-03-04'), (second, '39', '1793-07-19')):
+                self.assertEqual(B.main(['--log', path, 'add', '--book', 'B1', '--image', image, '--date', date]), 0)
+            self.assertEqual(B.main(['--log', merged, 'merge', '--out', merged, first, second]), 0)
+            self.assertEqual(B.main(['--log', merged, 'direction', '--book', 'B1', 'ascending']), 0)
+            self.assertEqual(B.main(['--log', first, 'direction', '--book', 'B1', 'descending']), 0)
+            err = io.StringIO()
+            with redirect_stderr(err):
+                code = B.main(['--log', merged, 'merge', '--out', merged, first, second])
+            self.assertEqual(code, 0)
+            self.assertIn('disagree on direction', err.getvalue())
+            with open(os.path.join(out, 'notas.tsv'), encoding='utf-8') as fh:
+                rows = [line.split('\t') for line in fh.read().splitlines()]
+            directions = [r[2] for r in rows if r[1] == 'direction']
+            self.assertEqual(directions, ['ascending'], 'the output keeps what it already said, and says it once')
+
     def test_the_letter_block_is_located(self):
         self.run_books('letter', '--book', 'DEMO-IDX', '--letter', 'J', '--image', '30')
         self.run_books('letter', '--book', 'DEMO-IDX', '--letter', 'M', '--image', '42')

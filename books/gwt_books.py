@@ -791,9 +791,11 @@ def fold_text(text):
 def carry_sidecars(paths, out, books):
     """Bring what the logs keep beside them into the merged log: each book's direction, its size, the years declared
     missing and what is sought. Without this a merge silently turns a book read downwards into one read upwards and
-    forgets how big it is. Two logs that disagree on a book are named, and the first one read is kept."""
+    forgets how big it is. What the output already said is read first, like another log of the merge, so merging twice
+    neither repeats a note nor changes a criterion the output already had without saying so: the first one read is
+    kept and a disagreement is named."""
     notes, totals, warnings = [], {}, []
-    for path in paths:
+    for path in [out, *paths]:
         for book, kind, value in note_rows(path):
             if book not in books:
                 continue
@@ -811,15 +813,14 @@ def carry_sidecars(paths, out, books):
                 warnings.append(f'{book}: the logs disagree on its size ({totals[book]} and {size}); keeping {totals[book]}')
                 continue
             totals.setdefault(book, size)
-    if notes:
+    if notes:  # written from scratch: the sidecars of the output are the merged ones, not a growing pile
         path = notes_path(out)
         os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
-        with open(path, 'a', encoding='utf-8') as fh:
+        with open(path, 'w', encoding='utf-8') as fh:
             for book, kind, value in notes:
                 fh.write('\t'.join([book, kind, value, datetime.date.today().isoformat()]) + '\n')
     if totals:
-        path = totals_path(out)
-        with open(path, 'a', encoding='utf-8') as fh:
+        with open(totals_path(out), 'w', encoding='utf-8') as fh:
             for book, size in totals.items():
                 fh.write(f'{book}\t{size}\n')
     return warnings
