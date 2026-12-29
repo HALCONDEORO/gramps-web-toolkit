@@ -795,9 +795,10 @@ def carry_sidecars(paths, out, books):
     neither repeats a note nor changes a criterion the output already had without saying so: the first one read is
     kept and a disagreement is named."""
     notes, totals, warnings = [], {}, []
-    for path in [out, *paths]:
+    for position, path in enumerate([out, *paths]):
+        keep_all = position == 0  # what the output already says is kept, also for books this merge does not touch
         for book, kind, value in note_rows(path):
-            if book not in books:
+            if book not in books and not keep_all:
                 continue
             had = next((v for b, k, v in notes if (b, k) == (book, kind)), None)
             if had is not None and had != value and kind in ('direction', 'missing'):
@@ -807,7 +808,7 @@ def carry_sidecars(paths, out, books):
                 continue
             notes.append((book, kind, value))
         for book, size in read_totals(path).items():
-            if book not in books:
+            if book not in books and not keep_all:
                 continue
             if book in totals and totals[book] != size:
                 warnings.append(f'{book}: the logs disagree on its size ({totals[book]} and {size}); keeping {totals[book]}')

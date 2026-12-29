@@ -84,6 +84,12 @@ class Relevo(unittest.TestCase):
                 rows = [line.split('\t') for line in fh.read().splitlines()]
             directions = [r[2] for r in rows if r[1] == 'direction']
             self.assertEqual(directions, ['ascending'], 'the output keeps what it already said, and says it once')
+            # a book the merge does not touch keeps what the output already said about it
+            self.assertEqual(B.main(['--log', merged, 'direction', '--book', 'B2', 'descending']), 0)
+            self.assertEqual(B.main(['--log', merged, 'merge', '--out', merged, first, second]), 0)
+            with open(os.path.join(out, 'notas.tsv'), encoding='utf-8') as fh:
+                kept = [line.split('\t') for line in fh.read().splitlines()]
+            self.assertIn(['B2', 'direction', 'descending', kept[0][3]], kept)
 
     def test_the_letter_block_is_located(self):
         self.run_books('letter', '--book', 'DEMO-IDX', '--letter', 'J', '--image', '30')
