@@ -111,6 +111,16 @@ class PlaceGuard(unittest.TestCase):
         self.assertEqual([x['book'] for x in got], ['B1'])
 
 
+class ReadMarksWiring(unittest.TestCase):
+    def test_the_doubtful_folio_is_kept_and_flagged_not_dropped(self):
+        siguen, leidas, dudosas = Q.apply_marks(
+            [dict(libro='B1', vista=7), dict(libro='B1', vista=8)],
+            {('B1', '7'): 'leida', ('B1', '8'): 'posible-duplicado'})
+        self.assertEqual([r['vista'] for r in siguen], [])
+        self.assertEqual([r['vista'] for r in leidas], [7])
+        self.assertEqual([(r['vista'], r['revisado']) for r in dudosas], [(8, 'posible-duplicado')])
+
+
 class Queue(unittest.TestCase):
     def test_a_book_covering_the_year_with_a_margin_of_five_is_a_candidate(self):
         b = books(('B1', '', 1850, 1900, 100))

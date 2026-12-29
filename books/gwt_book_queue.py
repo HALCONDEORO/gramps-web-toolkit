@@ -640,6 +640,7 @@ def run(args):
             with open(args.revisado, encoding='utf-8') as fh:  # skipcq: PTC-W6004
                 marks = read_marks(json.load(fh))
             ready, leidas, dudosas = apply_marks(ready, marks)
+            ready = ready + dudosas
             if leidas:
                 print(f'gwt-book-queue: {len(leidas)} folio(s) already admitted in the reviewed round stay out of '
                       f'the list', file=sys.stderr)
