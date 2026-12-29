@@ -265,10 +265,10 @@ def report(tree, root, *, private_counts=False):
 
 def arguments(parser):
     parser.add_argument('volcado', help='copia JSON completa y autorizada, solo local')
-    parser.add_argument('--raiz', required=True, help='ID exacto de la raíz Sosa')
+    parser.add_argument('--raiz', required=True, help='exact id of the Sosa root')
     parser.add_argument('--estadisticas-privadas', action='store_true', help='solo recuentos, incluidos privados')
     parser.add_argument('--volcado-autorizado', action='store_true',
-                        help='el operador declara que verificó el alcance; el comando no lo certifica')
+                        help='the operator states that the scope was verified; the command does not certify it')
 
 
 class _PrivateParser(argparse.ArgumentParser):

@@ -135,7 +135,7 @@ def _compare(left, right):
 
 def _rows(value, limit):
     if type(value) is not list or len(value) > limit:
-        raise BatchError(f'se espera una lista de {limit} filas como máximo')
+        raise BatchError(f'a list of at most {limit} rows is expected')
     return value
 
 
@@ -435,11 +435,11 @@ def cross(data):
         for group in groups.values():
             for d in group[1].get('depende_de', ()):
                 if d not in wedding_ids | baptism_ids:
-                    raise BatchError('depende_de no corresponde a ningún id del lote', (part, 'depende_de'))
+                    raise BatchError('depende_de matches no id in the batch', (part, 'depende_de'))
                 if d in group[0]:
                     raise BatchError('depende_de apunta al propio acta; debe ser otra', (part, 'depende_de'))
                 if d in wedding_ids and d in baptism_ids:
-                    raise BatchError('depende_de no es inequívoco: el id está en bodas y en bautismos',
+                    raise BatchError('depende_de is ambiguous: the id is in both weddings and baptisms',
                                      (part, 'depende_de'))
     b_idx, families = defaultdict(set), {}
     for key, group in baptisms.items():
@@ -483,7 +483,7 @@ def run(args):
     else:
         problem = None
     if problem:
-        print('gwt-check cruza-boda-bautismo: lote no válido: '+problem,file=sys.stderr)
+        print('gwt-check cruza-boda-bautismo: invalid batch: '+problem,file=sys.stderr)
         return 2
     print(json.dumps(report,ensure_ascii=False))
     return 0

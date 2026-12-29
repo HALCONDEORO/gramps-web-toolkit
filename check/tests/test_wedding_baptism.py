@@ -138,7 +138,7 @@ def test_duplicate_invalid_json_never_emits_partial_results():
             out,err=io.StringIO(),io.StringIO()
             with redirect_stdout(out),redirect_stderr(err):
                 assert W.run(SimpleNamespace(lote=p))==2
-            assert out.getvalue()=='' and err.getvalue().startswith('gwt-check cruza-boda-bautismo: lote no válido: ')
+            assert out.getvalue()=='' and err.getvalue().startswith('gwt-check cruza-boda-bautismo: invalid batch: ')
             assert 'privado' not in err.getvalue() and 'campo_no_admitido' not in err.getvalue()
 
 
@@ -457,7 +457,7 @@ def test_documented_limits_are_the_last_accepted_size():
         return data
     for name,limit in [('bodas',1200),('bautismos',1200),('objetivos',50)]:
         W.cross(sized(name,limit))
-        assert refusal(sized(name,limit+1))==f'{name}: se espera una lista de {limit} filas como máximo'
+        assert refusal(sized(name,limit+1))==f'{name}: a list of at most {limit} rows is expected'
     data=fixture(); data['objetivos'][0]['nombres_bautismales_cotejados']=['Zorvalo']*20
     W.cross(data)
     data['objetivos'][0]['nombres_bautismales_cotejados'].append('Zorvalo')

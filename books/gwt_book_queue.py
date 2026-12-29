@@ -563,7 +563,7 @@ def main(argv=None):
     p.add_argument('--folios', action='store_true',
                    help='one row per book and image, with the people it serves, instead of one per person')
     p.add_argument('--desde-ultima', action='store_true',
-                   help='con --ready, incluye también los folios que el registro ya da por leídos; por defecto la '
+                   help='with --ready, also include the folios the log already counts as read; by default the '
                         'lista es solo lo que queda por abrir')
     p.add_argument('--limite', type=int, help='con --ready, solo los N primeros folios que quedan por abrir')
     p.add_argument('--exigir-parroquia', action='store_true', dest='exigir_parroquia',

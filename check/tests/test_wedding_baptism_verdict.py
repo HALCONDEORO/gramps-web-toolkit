@@ -246,7 +246,7 @@ def test_an_id_in_both_lists_is_not_an_unambiguous_dependency():
     data['bodas'][1].update(id='M2', asiento=place('LM-2', '010v', '1'), depende_de='X1')
     with pytest.raises(W.BatchError) as e:
         W.cross(data)
-    assert 'inequívoco' in str(e.value) and 'X1' not in str(e.value)
+    assert 'ambiguous' in str(e.value) and 'X1' not in str(e.value)
 
 
 @pytest.mark.parametrize('spouse,state,verdict,slot', [
