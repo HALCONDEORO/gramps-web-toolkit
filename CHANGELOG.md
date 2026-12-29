@@ -47,6 +47,14 @@ Every release has a **Change lists** heading. It names each change that makes a 
 - `gwt-mailcheck check` tells you before an email to an archive goes out whether the same mail (recipient and subject) was already sent, from exported sent mail or a sent-mail sheet; `gwt-mailcheck due` lists the follow-ups that have come due and have no reply. Offline; the mailbox is never opened.
 - `gwt-geneanet` reads saved Geneanet archival-index pages (Cercles marriage records in English and French; birth, baptism, death and burial records in French) into structured records, compares them with a tree dump (`confirms`, `possible`, `conflict`, `new`), queues people with no parents by a closed surname and place list, and exports CSV rows. Offline and read-only. A person stored under another spelling of the surname is found through the parents (`possible`, never `new`), and a `gwt-apply` snapshot file reads as a dump.
 
+### Fixed
+
+- `gwt-read genae` refuses every command before any request. Genae's robots.txt disallows `/buscar` and `/registro` to robots, so the toolkit does not read the site: a lane reads Genae in its own browser and enters the row with `gwt-acts check`. The refusal names the reason, writes nothing, caches nothing and never touches the shared gate. Before, a search could reach the site, and a `/buscar` page that had moved behind a script was read as a soft block that paused every lane on that gate for 20 minutes.
+
+### Change lists
+
+- `gwt-read genae search` and its flags now exit 1 with a refusal message instead of searching: any script that called it gets a refusal, not rows. The search flow and its command-level tests are gone; the parser keeps its unit tests.
+
 ### CI
 
 - Pull requests run only the mutants for the files they change, within 20 minutes; the full mutant list runs nightly on `main`. `run_tests.py --mutants` gains `--changed-files` and `--budget`.
