@@ -605,25 +605,39 @@ def ready_rows(rows, books, last=None, solo_pendientes=False, notes=None, resume
 
 
 def read_portadas(path):
-    """{book: portada} from the `gwt-sweep` state: what the title page itself says (place, from, to, who read it).
-    A book with no portada record, or a record missing its place or a year, is not in the map."""
+    """({book: portada}, {book: [missing field]}) from the `gwt-sweep` state: what the title page itself says
+    (place, from, to, who read it). A book with no record at all is in neither map; a record missing its place or a
+    year is in the second one, because a title page half read is not a book without a title page."""
     with open(path, encoding='utf-8') as fh:  # skipcq: PTC-W6004
         state = json.load(fh)
-    out = {}
+    if not isinstance(state, dict):
+        raise ValueError('the state is not an object')
+    out, incomplete = {}, {}
     for name, book in (state.get('books') or {}).items():
         portada = (book or {}).get('portada')
-        if isinstance(portada, dict) and portada.get('place') and portada.get('from') and portada.get('to'):
+        if not isinstance(portada, dict):
+            continue
+        missing = [k for k in ('place', 'from', 'to') if not portada.get(k)]
+        if missing:
+            incomplete[name] = missing
+        else:
             out[name] = portada
-    return out
+    return out, incomplete
 
 
-def apply_portadas(books, portadas, exigir=False):
+def apply_portadas(books, portadas, exigir=False, incompletas=None):
     """(kept books, books with no title page, books whose sheet years the title page contradicts). A book with a
     title page takes the parish and the years the page itself says: the label on the catalogue card is not the
     book. With `exigir`, a book with no title page recorded is left out, because its years are the label's."""
+    incompletas = incompletas or {}
     kept, sin, contradicen = [], [], []
     for book in books:
         portada = portadas.get(book['book'])
+        if not portada and book['book'] in incompletas:
+            # a title page half read is not a book without one: it is counted on its own, and `exigir` holds it
+            if not exigir:
+                kept.append(book)
+            continue
         if not portada:
             sin.append(book)
             if not exigir:
@@ -661,10 +675,25 @@ def run(args):
     exigir_portada = getattr(args, 'exigir_portada', False) is True
     portadas_path = getattr(args, 'portadas', None)
     if exigir_portada and not isinstance(portadas_path, str):
-        raise SystemExit('gwt-book-queue: --exigir-portada needs --portadas STATE: the title page record lives in '
-                         'the gwt-sweep state')
+        print('gwt-book-queue: --exigir-portada needs --portadas STATE: the title page record lives in the gwt-sweep '
+              'state', file=sys.stderr)
+        return 2
     if isinstance(portadas_path, str):
-        books, sin_portada, contradicen = apply_portadas(books, read_portadas(portadas_path), exigir_portada)
+        try:
+            portadas, incompletas = read_portadas(portadas_path)
+        except OSError as exc:
+            print(f'gwt-book-queue: {exc}', file=sys.stderr)
+            return 2
+        except ValueError as exc:
+            print(f'gwt-book-queue: {portadas_path}: {exc}', file=sys.stderr)
+            return 2
+        if incompletas:
+            names = ', '.join('%s (no %s)' % (b, '/'.join(m)) for b, m in list(incompletas.items())[:5])
+            left_out = 'left out of the queue; ' if exigir_portada else ''
+            print(f'gwt-book-queue: {len(incompletas)} book(s) with a title page recorded but incomplete: {names}. '
+                  f'{left_out}Read it again and record it: gwt-sweep portada --book BOOK --place PARISH --from YEAR '
+                  f'--to YEAR', file=sys.stderr)
+        books, sin_portada, contradicen = apply_portadas(books, portadas, exigir_portada, incompletas)
         if contradicen:
             book, sheet_years, page_years = contradicen[0]
             print(f'gwt-book-queue: {len(contradicen)} book(s) whose sheet years the title page contradicts: '
