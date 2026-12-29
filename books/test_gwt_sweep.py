@@ -192,3 +192,23 @@ def test_a_title_page_needs_a_parish_on_one_line(tmp_path):
 def test_a_title_page_needs_years_in_order(tmp_path):
     with pytest.raises(SystemExit):
         raw(tmp_path, 'portada', '--book', 'B', '--place', 'Villa Brumazul', '--from', '1731', '--to', '1695')
+
+
+def test_a_second_start_keeps_the_title_page(tmp_path, capsys):
+    raw(tmp_path, 'portada', '--book', 'B', '--place', 'Villa Brumazul', '--from', '1695', '--to', '1731')
+    raw(tmp_path, 'start', '--book', 'B', '--total', '25')
+    raw(tmp_path, 'start', '--book', 'B', '--total', '40')  # un segundo start no puede borrar la ficha
+    assert 'images 1-40' in out(capsys)
+    state = __import__('json').loads((tmp_path / 's.json').read_text(encoding='utf-8'))
+    assert state['books']['B']['portada']['place'] == 'Villa Brumazul'
+    assert (state['books']['B']['first'], state['books']['B']['total']) == (1, 40)
+
+
+def test_a_start_keeps_what_the_book_already_had(tmp_path):
+    raw(tmp_path, 'portada', '--book', 'B', '--place', 'Villa Brumazul', '--from', '1695', '--to', '1731')
+    raw(tmp_path, 'start', '--book', 'B', '--total', '10')
+    raw(tmp_path, 'done', '--book', 'B', '--images', '1-5')
+    raw(tmp_path, 'start', '--book', 'B', '--total', '20')
+    state = __import__('json').loads((tmp_path / 's.json').read_text(encoding='utf-8'))
+    assert state['books']['B']['done'] == [1, 2, 3, 4, 5]
+    assert state['books']['B']['portada']['from'] == 1695

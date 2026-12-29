@@ -105,9 +105,10 @@ def cmd_start(state, args, _at):
         raise SystemExit(f'{args.book}: no title page recorded: a sweep does not start on a catalogue label. Read '
                          f'the title page and record it first: gwt-sweep portada --book {args.book} --place PARISH '
                          f'--from YEAR --to YEAR')
-    old = state['books'].get(args.book)
-    done = [n for n in old['done'] if args.first <= n <= args.total] if old else []
-    state['books'][args.book] = {'first': args.first, 'total': args.total, 'done': done}
+    book = state['books'].setdefault(args.book, {})
+    done = [n for n in book.get('done') or [] if args.first <= n <= args.total]
+    book['first'], book['total'], book['done'] = args.first, args.total, done
+    # la ficha de la portada y lo demas que el libro ya tuviera se quedan: start solo mueve el tramo y lo hecho
     return f'{args.book}: images {args.first}-{args.total}, {len(done)} already done'
 
 
