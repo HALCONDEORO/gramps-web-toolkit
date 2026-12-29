@@ -1,0 +1,1 @@
+The private handoff cursor now carries the three fields a lane's handoff sheet is made of: the last view read (`last`), what was being sought (`sought`) and what is missing to resume (`missing`). `sought` and `missing` are required, so a handoff that says neither is refused instead of leaving the next reader to rebuild it from the log.
