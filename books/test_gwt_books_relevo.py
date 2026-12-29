@@ -109,6 +109,15 @@ class Relevo(unittest.TestCase):
         self.assertNotIn('one of the two is wrong', out)
         code, out = self.run_books('letter', '--book', 'DEMO-IDX', '--letter', 'J', '--image', '42')
         self.assertIn('letter J was recorded at image 30', out)
+    def test_a_book_size_recorded_twice_with_two_numbers_is_named(self):
+        """The size of a book is one fact: recording a different one moves the end of the book, so it is said."""
+        self.add(10, '1750-01-01')
+        code, out = self.run_books('total', '--book', 'DEMO-209/3', '--total', '50')
+        self.assertNotIn('one of the two is wrong', out)
+        code, out = self.run_books('total', '--book', 'DEMO-209/3', '--total', '50')
+        self.assertNotIn('one of the two is wrong', out)
+        code, out = self.run_books('total', '--book', 'DEMO-209/3', '--total', '80')
+        self.assertIn('was recorded as 50 images', out)
         self.assertIn('one of the two is wrong', out)
 
     def test_the_letter_block_is_located(self):
