@@ -468,6 +468,58 @@ def relay_gate(ready, last=None, notes=None):
         else:
             siguen.append(row)
     return siguen, sin_relevo
+ADMITTED_REVIEWS = ('same-leaf-reviewed', 'other-exemplar-reviewed')
+
+
+def read_marks(reviewed):
+    """The views a reviewed round already has, by `(unit, view)`: `leida` when a review admitted that leaf as the
+    same original (or as another exemplar of it), `posible-duplicado` when a review left it open as a possible
+    duplicate. The round is the one `gwt-round-reconcile` reads: `readings[].manifestation` carries the physical
+    coordinates (`unit`, `view`) and `reviews[]` decides. Nothing is inferred: a reading without a decision, or a
+    decision of another kind, marks nothing."""
+    if not isinstance(reviewed, dict):
+        raise ValueError('the reviewed round must be a JSON object')
+    readings = reviewed.get('readings') or []
+    reviews = reviewed.get('reviews') or []
+    where = {}
+    for reading in readings:
+        if not isinstance(reading, dict):
+            continue
+        man = reading.get('manifestation') or {}
+        key, unit, view = reading.get('key'), man.get('unit'), man.get('view')
+        if key is None or unit is None or view is None:
+            continue
+        where[key] = (str(unit), str(view))
+    marks = {}
+    for review in reviews:
+        if not isinstance(review, dict):
+            continue
+        spot = where.get(review.get('reading'))
+        if spot is None:
+            continue
+        status = review.get('status')
+        if status in ADMITTED_REVIEWS:
+            marks[spot] = 'leida'
+        elif status == 'possible-duplicate' and marks.get(spot) != 'leida':
+            marks[spot] = 'posible-duplicado'
+    return marks
+
+
+def apply_marks(ready, marks):
+    """Split the ready folios by what the reviewed round already knows: `leidas` (already admitted, not handed out
+    again), `dudosas` (handed out, flagged as a possible duplicate) and `siguen` (nothing known). The mark travels in
+    the row as `revisado`, so the reader sees why a folio is repeated."""
+    siguen, leidas, dudosas = [], [], []
+    for row in ready:
+        spot = (str(row.get('libro') or ''), str(row.get('vista') if row.get('vista') is not None else ''))
+        mark = marks.get(spot)
+        if mark == 'leida':
+            leidas.append(row)
+        elif mark == 'posible-duplicado':
+            dudosas.append(dict(row, revisado='posible-duplicado'))
+        else:
+            siguen.append(row)
+    return siguen, leidas, dudosas
 
 
 def ready_rows(rows, books, last=None, solo_pendientes=False, notes=None, resume=None, arks=None):
@@ -584,6 +636,16 @@ def run(args):
             ready, sin_relevo = relay_gate(ready, last, last_notes(log))
             if sin_relevo:
                 print(f'gwt-book-queue: {len(sin_relevo)} folio(s) held back, {NO_RELAY}', file=sys.stderr)
+        if isinstance(getattr(args, 'revisado', None), str):
+            with open(args.revisado, encoding='utf-8') as fh:  # skipcq: PTC-W6004
+                marks = read_marks(json.load(fh))
+            ready, leidas, dudosas = apply_marks(ready, marks)
+            if leidas:
+                print(f'gwt-book-queue: {len(leidas)} folio(s) already admitted in the reviewed round stay out of '
+                      f'the list', file=sys.stderr)
+            if dudosas:
+                print(f'gwt-book-queue: {len(dudosas)} folio(s) go out flagged as a possible duplicate',
+                      file=sys.stderr)
         if getattr(args, 'por_persona', False) is True:
             acts = {}
             for r in rows:
@@ -600,9 +662,10 @@ def run(args):
         if skipped and not desde_ultima:
             print(f'gwt-book-queue: {skipped} folio(s) already read stay out of the list; --desde-ultima shows them',
                   file=sys.stderr)
-        print('\t'.join(READY))
+        header = READY + (('revisado',) if isinstance(getattr(args, 'revisado', None), str) else ())
+        print('\t'.join(header))
         for row in ready:
-            print('\t'.join(str(row[k]) for k in READY))
+            print('\t'.join(str(row.get(k, '-')) for k in header))
     elif args.folios:
         print('book\timage\tkind\tpeople\tmissing\tyears\twhy')
         for f in folios:
@@ -652,6 +715,9 @@ def main(argv=None):
     p.add_argument('--ready', action='store_true',
                    help='the folios as a reader opens them: persona, acta, parroquia, años, coleccion, vista, '
                         'the next view first')
+    p.add_argument('--revisado', help='with --ready, the reviewed round gwt-round-reconcile reads: a folio the '
+                                      'round already admitted as the same original stays out, and one left as a '
+                                      'possible duplicate goes out flagged')
     p.add_argument('--por-persona', action='store_true', dest='por_persona',
                    help='with --ready, one line per person (their first folio to open) instead of one per folio')
     p.add_argument('--filas', help='a list of folios already prepared (nombre, sosa, gen, acta, parroquia, anios, '
