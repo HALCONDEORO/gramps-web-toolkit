@@ -784,3 +784,51 @@ def test_a_repeated_id_in_the_list_is_counted_and_kept_once(tmp_path):
     with redirect_stdout(StringIO()), redirect_stderr(err):
         Q.main(['--missing', str(miss), '--books', str(sheet), '--log', str(log), '--ready'])
     assert '1 id(s) repeated in the list' in err.getvalue()
+
+
+class PortalViewOffset(unittest.TestCase):
+    """A portal may count views from zero: the round says 369 where the sheet says image 370. The offset the sheet
+    declares is applied, and a round naming a book the sheet does not have stops the run instead of marking nothing."""
+
+    def files(self, offset_column=False, unit='DEMO-1'):
+        tmp = Path(tempfile.mkdtemp())
+        miss = tmp / 'm.json'
+        miss.write_text(json.dumps(dict(people=[person('P1', 1770)])), encoding='utf-8')
+        sheet = tmp / 'books.tsv'
+        head = HEADER.rstrip('\n') + '\tkind' + ('\tview_offset\n' if offset_column else '\n')
+        sheet.write_text(head + 'DEMO-1\tZorvalo\t1700\t1800\t640\t\t' + ('1\n' if offset_column else '\n'),
+                         encoding='utf-8')
+        log = tmp / 'l.tsv'
+        log.write_text(LOG_HEADER + 'DEMO-1\t100\t1750\t-\t\n', encoding='utf-8')
+        reviewed = tmp / 'r.json'
+        reviewed.write_text(json.dumps(dict(
+            readings=[dict(key='r1', manifestation=dict(unit=unit, view='369'))],
+            reviews=[dict(reading='r1', status='possible-duplicate')])), encoding='utf-8')
+        return str(miss), str(sheet), str(log), str(reviewed)
+
+    def run_it(self, offset_column=False, unit='DEMO-1'):
+        miss, sheet, log, reviewed = self.files(offset_column, unit)
+        out, err = StringIO(), StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = Q.main(['--missing', miss, '--books', sheet, '--log', log, '--ready', '--revisado', reviewed])
+        return code, out.getvalue(), err.getvalue()
+
+    def rows(self, out):
+        lines = out.splitlines()
+        return [dict(zip(lines[0].split('\t'), line.split('\t'))) for line in lines[1:]]
+
+    def test_a_portal_that_counts_from_zero_is_converted_to_the_sheet_image(self):
+        code, out, _ = self.run_it(offset_column=True)
+        self.assertEqual(code, 0)
+        self.assertEqual([(r['vista'], r['revisado']) for r in self.rows(out)], [('370', 'posible-duplicado')],
+                         'the round view 369 is the sheet image 370 once the declared offset is applied')
+
+    def test_without_the_offset_the_same_round_marks_nothing(self):
+        code, out, _ = self.run_it(offset_column=False)
+        self.assertEqual(code, 0)
+        self.assertNotIn('posible-duplicado', out, 'without the offset declared, nothing is matched, as before')
+
+    def test_a_round_naming_a_book_the_sheet_does_not_have_stops_the_run(self):
+        code, out, err = self.run_it(offset_column=True, unit='OTRO-LIBRO')
+        self.assertEqual(code, 2, 'a round and a sheet that do not share their labels must not pass in silence')
+        self.assertIn('not a book of the books sheet', err)
