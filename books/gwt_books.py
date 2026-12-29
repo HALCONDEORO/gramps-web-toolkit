@@ -618,6 +618,21 @@ def view_states(rows, total=None):
     return out
 
 
+def handover_ends(marks, desc, total=None):
+    """(the view the reading stopped at, the next image to open or None) for a book read up or down.
+
+    `views()` sorts by image number, so the last row of the list is the highest image whatever the direction: in a
+    book read downwards the reading stopped at the lowest image. The next image follows the direction, and it is
+    None when it would fall outside the book: image 0 is not a view."""
+    if not marks:
+        return None, None
+    last = min(marks) if desc else max(marks)
+    nxt = last - 1 if desc else last + 1
+    if nxt < 1 or (total and nxt > total):
+        return last, None
+    return last, nxt
+
+
 def relevo_page(args, log, book, vrows):
     """The lines of one book's handover page: where the reading stopped, what is left, and what was sought."""
     lines = []
@@ -626,11 +641,15 @@ def relevo_page(args, log, book, vrows):
     check_total(marks, total)
     desc = descending(log, book)
     lines += [f'# Relevo: {book}', '', f'Direction: {"descending" if desc else "ascending"}']
-    if vrows:
-        last = vrows[-1]
-        lines.append(f'Last view: image {int(last["image"])} ({last["date"]}, recorded {last["seen"]}'
+    stopped, nxt = handover_ends([n for n, _, _ in marks], desc, total)
+    if stopped is not None:
+        last = next(r for r in vrows if int(r['image']) == stopped)
+        lines.append(f'Last view: image {stopped} ({last["date"]}, recorded {last["seen"]}'
                      + (f', by {last["reader"]}' if last.get('reader') else '') + ')')
-        lines.append(f'Next view to open: image {int(last["image"]) + (-1 if desc else 1)}')
+        if nxt is None:
+            lines.append('Next view to open: none, the reading reached the end of the book in this direction')
+        else:
+            lines.append(f'Next view to open: image {nxt}')
     else:
         lines.append('Last view: none recorded')
     seen = [n for n, _, _ in marks]
@@ -688,11 +707,12 @@ def cmd_relevo(args):
         print(f'# Relevo: {len(pages)} book(s)' + (f' read by {args.reader}' if getattr(args, 'reader', '') else ''))
         print('libro\tvistas\tultima_vista\tultima_fecha\tsiguiente\tbuscado')
         for book, vrows in pages:
-            last = vrows[-1] if vrows else None
             desc = descending(log, book)
-            print('\t'.join([book, str(len(vrows)),
-                             str(int(last['image'])) if last else '-', last['date'] if last else '-',
-                             str(int(last['image']) + (-1 if desc else 1)) if last else '-',
+            total = read_totals(log).get(book)
+            stopped, nxt = handover_ends([int(r['image']) for r in vrows], desc, total)
+            last = next((r for r in vrows if int(r['image']) == stopped), None)
+            print('\t'.join([book, str(len(vrows)), str(stopped) if stopped is not None else '-',
+                             last['date'] if last else '-', str(nxt) if nxt is not None else '-',
                              str(len(read_notes(log, book, 'sought')))]))
         print('')
     for book, vrows in pages:

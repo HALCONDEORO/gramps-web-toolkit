@@ -79,6 +79,39 @@ class RelevoReader(unittest.TestCase):
         self.assertIn('nothing to hand over', err)
         self.assertEqual(out, '')
 
+    def cli(self, *argv):
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(gb.main(['--log', self.log] + list(argv)), 0)
+
+    def test_a_book_read_downwards_opens_the_image_below_the_lowest_one_read(self):
+        self.cli('direction', '--book', 'B1', 'descending')
+        self.add('B1', 40, '1750-01-01', reader='lane-a')
+        self.add('B1', 39, '1749-12-01', reader='lane-a')
+        code, out, _err = self.run_cli('relevo', '--all')
+        self.assertEqual(code, 0)
+        self.assertIn('Last view: image 39', out)
+        self.assertIn('Next view to open: image 38', out)
+        self.assertNotIn('image 41', out)
+        summary = out.splitlines()[2].split('\t')
+        self.assertEqual(summary[:5], ['B1', '2', '39', '1749-12-01', '38'])
+
+    def test_a_book_read_downwards_to_its_first_image_has_nowhere_to_go(self):
+        self.cli('direction', '--book', 'B1', 'descending')
+        self.add('B1', 1, '1700-01-01')
+        code, out, _err = self.run_cli('relevo', '--all')
+        self.assertEqual(code, 0)
+        self.assertIn('reached the end of the book in this direction', out)
+        self.assertNotIn('image 0', out)
+        self.assertEqual(out.splitlines()[2].split('\t')[4], '-')
+
+    def test_a_book_read_to_its_last_image_has_nowhere_to_go_either(self):
+        self.cli('total', '--book', 'B1', '--total', '50')
+        self.add('B1', 50, '1800-01-01')
+        code, out, _err = self.run_cli('relevo', '--all')
+        self.assertEqual(code, 0)
+        self.assertIn('reached the end of the book in this direction', out)
+        self.assertEqual(out.splitlines()[2].split('\t')[4], '-')
+
     def test_relevo_needs_a_book_or_all(self):
         self.add('B1', 10, '1750-01-01')
         with self.assertRaises(SystemExit) as caught:
