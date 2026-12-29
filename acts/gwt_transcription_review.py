@@ -391,7 +391,7 @@ def _resolution_text(value, limit, *, multiline=False):
 
 def _resolution_rows(value):
     if not isinstance(value, list) or len(value) > 64:
-        raise ReviewError('se requiere una lista de hasta 64 filas')
+        raise ReviewError('a list of up to 64 rows is required')
     return value
 
 
@@ -421,7 +421,7 @@ def resolution_card(doc):
         if start < 0 or literal.find(quote, start + 1) != -1:
             raise ReviewError('use one unambiguous literal passage per mention')
         if any(start < right and left < end for left, right in spans):
-            raise ReviewError('los pasajes de dos menciones no deben solaparse')
+            raise ReviewError('the passages of two mentions must not overlap')
         used_ids.add(mention)
         spans.append((start, end))
 
@@ -432,10 +432,10 @@ def resolution_card(doc):
         _resolution_text(row['motivo'], 1000)
         status = row['estado']
         if not isinstance(status, str) or status not in _RESOLUTION_STATUSES:
-            raise ReviewError('estado de inferencia no admitido')
+            raise ReviewError('inference status not accepted')
         refs = _resolution_rows(row['menciones'])
         if any(not isinstance(ref, str) or ref not in used_ids for ref in refs) or len(set(refs)) != len(refs):
-            raise ReviewError('la inferencia debe remitir a menciones distintas del acta')
+            raise ReviewError('the inference must point to distinct mentions of the act')
         if status != 'no-resuelto' and not refs:
             raise ReviewError('an inference that is not left open needs at least one mention')
 
