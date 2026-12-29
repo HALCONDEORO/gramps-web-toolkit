@@ -53,6 +53,8 @@ Every release has a **Change lists** heading. It names each change that makes a 
 
 - `gwt-act` requires a `cotejo` object: the portals where the entry was looked for and, when it names more than one, whether they hold one original (`si`) or different acts (`no`). Two portals with the same entry are one original, so an act is not certified before someone has looked for it in the other portals.
 
+- `gwt-acts check` rejects a `verificado-zoom` card with no `portales`: a certified act names the portals where the entry was looked for, and a card that names more than one has to say `original=si` (one original) or `original=no` (different acts), because two portals with the same entry are one original. A card that is not certified needs neither. Same rule as `gwt-act`, so a change list written by hand cannot skip the cotejo without its card failing first.
+
 ### Change lists
 
 - `gwt-act` now requires `cotejo` in the fields JSON: `{"portales": ["..."], "original": "si"|"no"|"unico"}`. A fields JSON written before this version is refused with exit 2 until the portals are named; a `cotejo` that names two portals without saying `si` or `no` is refused too. The change list itself is unchanged: `cotejo` gates the build and is not written to the tree.
