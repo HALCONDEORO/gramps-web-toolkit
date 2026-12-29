@@ -51,7 +51,11 @@ Every release has a **Change lists** heading. It names each change that makes a 
 
 - `gwt-act` refuses a transcript that does not name the native crop the identity lines were read on (`zoom`, for example `4x`). A transcription on its own never certifies an act: an automatic reading called a page "viudo" that the margin denies, and only the native crop settles it.
 
+- `gwt-act` requires a `cotejo` object: the portals where the entry was looked for and, when it names more than one, whether they hold one original (`si`) or different acts (`no`). Two portals with the same entry are one original, so an act is not certified before someone has looked for it in the other portals.
+
 ### Change lists
+
+- `gwt-act` now requires `cotejo` in the fields JSON: `{"portales": ["..."], "original": "si"|"no"|"unico"}`. A fields JSON written before this version is refused with exit 2 until the portals are named; a `cotejo` that names two portals without saying `si` or `no` is refused too. The change list itself is unchanged: `cotejo` gates the build and is not written to the tree.
 
 - `gwt-act` now requires `zoom` whenever the act carries a `transcript`. A fields JSON written before this version, without `zoom`, is refused with exit 2 until the crop is named or the transcript dropped. The change list is unchanged: `zoom` gates the build and is not written to the tree.
 
