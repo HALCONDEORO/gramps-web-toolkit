@@ -128,6 +128,36 @@ def read_filas(path):
                 sin_ark += 1
             rows.append(row)
         return rows, sin_ark
+def book_view_offsets(path):
+    """The number to add to a portal's view to reach the sheet's image number, per book, from the sheet's `book` and
+    `view_offset` columns: a portal that counts views from zero needs 1. A sheet without the column changes nothing,
+    which is right only while the round and the sheet number views the same way."""
+    if not path:
+        return {}
+    try:
+        with open(path, encoding='utf-8-sig') as fh:
+            head = [h.strip().lower() for h in fh.readline().rstrip('\n').split('\t')]
+            if 'book' not in head or 'view_offset' not in head:
+                return {}
+            ib, io = head.index('book'), head.index('view_offset')
+            out = {}
+            for line in fh:
+                cells = line.rstrip('\n').split('\t')
+                if len(cells) <= max(ib, io):
+                    continue
+                book, offset = cells[ib].strip(), cells[io].strip()
+                if book and offset:
+                    try:
+                        out[book] = int(offset)
+                    except ValueError:
+                        print(f'gwt-book-queue: {book}: view_offset {offset!r} is not a number, so no offset is '
+                              'applied for that book', file=sys.stderr)
+                        continue
+            return out
+    except OSError:
+        return {}
+
+
 def book_arks(path):
     """The ark of each book, from the catalogue sheet (`book` and `ark`): with it, the folio row carries the
     viewer address ready and the reader opens from there without copying the ark by hand. With no such column
@@ -471,17 +501,23 @@ def relay_gate(ready, last=None, notes=None):
 ADMITTED_REVIEWS = ('same-leaf-reviewed', 'other-exemplar-reviewed')
 
 
-def read_marks(reviewed):
+def read_marks(reviewed, units=None, offsets=None):
     """The views a reviewed round already has, by `(unit, view)`: `leida` when a review admitted that leaf as the
     same original (or as another exemplar of it), `posible-duplicado` when a review left it open as a possible
     duplicate. The round is the one `gwt-round-reconcile` reads: `readings[].manifestation` carries the physical
     coordinates (`unit`, `view`) and `reviews[]` decides. Nothing is inferred: a reading without a decision, or a
-    decision of another kind, marks nothing."""
+    decision of another kind, marks nothing.
+
+    A portal may renumber a view: the FamilySearch viewer counts from zero, so the sheet image 66 is `?i=65` and that
+    portal's offset is 1. `offsets` carries that number per book, added to the round's view to reach the sheet image;
+    without it a round and a sheet that number differently match nothing in silence. `units`, when given, is the set
+    of books the sheet knows: a round naming a unit the sheet does not have stops the run instead of dropping every
+    mark without a word."""
     if not isinstance(reviewed, dict):
         raise ValueError('the reviewed round must be a JSON object')
     readings = reviewed.get('readings') or []
     reviews = reviewed.get('reviews') or []
-    where = {}
+    where, unknown = {}, {}
     for reading in readings:
         if not isinstance(reading, dict):
             continue
@@ -489,6 +525,15 @@ def read_marks(reviewed):
         key, unit, view = reading.get('key'), man.get('unit'), man.get('view')
         if key is None or unit is None or view is None:
             continue
+        if units is not None and str(unit) not in units:
+            unknown[key] = str(unit)  # solo para cuando una revision apunte a esa lectura
+            continue
+        if offsets:
+            try:
+                view = int(view) + int(offsets.get(str(unit), 0))
+            except (TypeError, ValueError):
+                raise ValueError(f'the reviewed round gives view {str(view)!r} for {str(unit)!r}: it is not an image '
+                                 'number, so the portal offset cannot be applied')
         where[key] = (str(unit), str(view))
     marks = {}
     for review in reviews:
@@ -496,6 +541,9 @@ def read_marks(reviewed):
             continue
         spot = where.get(review.get('reading'))
         if spot is None:
+            if review.get('reading') in unknown:
+                raise ValueError(f"the reviewed round decides on {unknown[review['reading']]!r}, which is not a book "
+                                 'of the books sheet: its marks would match no folio, so nothing is applied')
             continue
         status = review.get('status')
         if status in ADMITTED_REVIEWS:
@@ -556,6 +604,54 @@ def ready_rows(rows, books, last=None, solo_pendientes=False, notes=None, resume
     return out
 
 
+def read_portadas(path):
+    """({book: portada}, {book: [missing field]}) from the `gwt-sweep` state: what the title page itself says
+    (place, from, to, who read it). A book with no record at all is in neither map; a record missing its place or a
+    year is in the second one, because a title page half read is not a book without a title page."""
+    with open(path, encoding='utf-8') as fh:  # skipcq: PTC-W6004
+        state = json.load(fh)
+    if not isinstance(state, dict):
+        raise ValueError('the state is not an object')
+    out, incomplete = {}, {}
+    for name, book in (state.get('books') or {}).items():
+        portada = (book or {}).get('portada')
+        if not isinstance(portada, dict):
+            continue
+        missing = [k for k in ('place', 'from', 'to') if not portada.get(k)]
+        if missing:
+            incomplete[name] = missing
+        else:
+            out[name] = portada
+    return out, incomplete
+
+
+def apply_portadas(books, portadas, exigir=False, incompletas=None):
+    """(kept books, books with no title page, books whose sheet years the title page contradicts). A book with a
+    title page takes the parish and the years the page itself says: the label on the catalogue card is not the
+    book. With `exigir`, a book with no title page recorded is left out, because its years are the label's."""
+    incompletas = incompletas or {}
+    kept, sin, contradicen = [], [], []
+    for book in books:
+        portada = portadas.get(book['book'])
+        if not portada and book['book'] in incompletas:
+            # a title page half read is not a book without one: it is counted on its own, and `exigir` holds it
+            if not exigir:
+                kept.append(book)
+            continue
+        if not portada:
+            sin.append(book)
+            if not exigir:
+                kept.append(book)
+            continue
+        years = (int(portada['from']), int(portada['to']))
+        if years != (book['first_year'], book['last_year']):
+            contradicen.append((book['book'], '%s-%s' % (book['first_year'], book['last_year']),
+                                '%s-%s' % years))
+        kept.append(dict(book, place=portada['place'], first_year=years[0], last_year=years[1],
+                         portada=portada))
+    return kept, sin, contradicen
+
+
 def run(args):
     warning = _stale_line()
     if warning:
@@ -576,6 +672,41 @@ def run(args):
     with open(args.missing, encoding='utf-8') as fh:  # skipcq: PTC-W6004
         missing = json.load(fh)
     books = read_books(args.books)
+    exigir_portada = getattr(args, 'exigir_portada', False) is True
+    portadas_path = getattr(args, 'portadas', None)
+    if exigir_portada and not isinstance(portadas_path, str):
+        print('gwt-book-queue: --exigir-portada needs --portadas STATE: the title page record lives in the gwt-sweep '
+              'state', file=sys.stderr)
+        return 2
+    if isinstance(portadas_path, str):
+        try:
+            portadas, incompletas = read_portadas(portadas_path)
+        except OSError as exc:
+            print(f'gwt-book-queue: {exc}', file=sys.stderr)
+            return 2
+        except ValueError as exc:
+            print(f'gwt-book-queue: {portadas_path}: {exc}', file=sys.stderr)
+            return 2
+        if incompletas:
+            names = ', '.join('%s (no %s)' % (b, '/'.join(m)) for b, m in list(incompletas.items())[:5])
+            left_out = 'left out of the queue; ' if exigir_portada else ''
+            print(f'gwt-book-queue: {len(incompletas)} book(s) with a title page recorded but incomplete: {names}. '
+                  f'{left_out}Read it again and record it: gwt-sweep portada --book BOOK --place PARISH --from YEAR '
+                  f'--to YEAR', file=sys.stderr)
+        books, sin_portada, contradicen = apply_portadas(books, portadas, exigir_portada, incompletas)
+        if contradicen:
+            book, sheet_years, page_years = contradicen[0]
+            print(f'gwt-book-queue: {len(contradicen)} book(s) whose sheet years the title page contradicts: '
+                  f'{book} sheet {sheet_years} page {page_years}; the page wins', file=sys.stderr)
+        if sin_portada:
+            names = ', '.join(b['book'] for b in sin_portada[:5])
+            if exigir_portada:
+                print(f'gwt-book-queue: {len(sin_portada)} book(s) left out, no title page recorded: {names}. Read '
+                      f'it and record it first: gwt-sweep portada --book BOOK --place PARISH --from YEAR --to YEAR',
+                      file=sys.stderr)
+            else:
+                print(f'gwt-book-queue: {len(sin_portada)} book(s) with no title page recorded ({names}): their '
+                      f'years are the catalogue label\'s', file=sys.stderr)
     log = B.read_log(args.log or 'libros.tsv')
     rows, no_year = queue_rows(missing, books, log, book_copies(args.books))
     repeated = sorted(pid for pid, n in collections.Counter(
@@ -638,7 +769,12 @@ def run(args):
                 print(f'gwt-book-queue: {len(sin_relevo)} folio(s) held back, {NO_RELAY}', file=sys.stderr)
         if isinstance(getattr(args, 'revisado', None), str):
             with open(args.revisado, encoding='utf-8') as fh:  # skipcq: PTC-W6004
-                marks = read_marks(json.load(fh))
+                try:
+                    marks = read_marks(json.load(fh), units={b['book'] for b in books},
+                                       offsets=book_view_offsets(args.books))
+                except ValueError as exc:
+                    print(f'gwt-book-queue: {exc}', file=sys.stderr)
+                    return 2
             ready, leidas, dudosas = apply_marks(ready, marks)
             ready = ready + dudosas
             if leidas:
@@ -647,6 +783,21 @@ def run(args):
             if dudosas:
                 print(f'gwt-book-queue: {len(dudosas)} folio(s) go out flagged as a possible duplicate',
                       file=sys.stderr)
+        if getattr(args, 'queue_jsonl', False) is True:
+            if not args.fuente:
+                print('gwt-book-queue: no --fuente: the tasks carry no source, so a lane that claims by source '
+                      'will not take them', file=sys.stderr)
+            for row in ready:  # una tarea por folio: la clave es libro y vista, no la persona
+                book, vista = row.get('libro'), row.get('vista')
+                note = (f"libro {book}, vista {vista}; ultima leida {row.get('ultima_vista')}; "
+                        f"retomar: {row.get('retomar')}; visor: {row.get('visor')}")
+                if row.get('revisado'):
+                    note += f"; revisado={row['revisado']}"
+                print(json.dumps({'person': str(row.get('persona') or '-').split(',')[0],
+                                  'label': row.get('persona') or '', 'kind': 'sweep',
+                                  'source': args.fuente or '', 'query': f'{book} {vista}', 'priority': 0,
+                                  'note': note, 'dedupe_key': f'{book}:{vista}'}, ensure_ascii=False))
+            return 0
         if getattr(args, 'por_persona', False) is True:
             acts = {}
             for r in rows:
@@ -713,12 +864,22 @@ def main(argv=None):
     p.add_argument('--exigir-lugar', action='store_true', dest='exigir_lugar',
                    help='leaves out the rows whose book names no place, and the books of another place, counting '
                         'each side on stderr: a book of unknown place is quarantined, not used (see place_verdict)')
+    p.add_argument('--portadas', help='the gwt-sweep state JSON: a book whose title page was read takes the parish '
+                   'and the years the page itself says, not the sheet\'s')
+    p.add_argument('--exigir-portada', action='store_true', dest='exigir_portada',
+                   help='with --portadas, leaves out the books with no title page recorded: their years are the '
+                        'catalogue label\'s, and a sweep on a label reads the wrong register')
     p.add_argument('--ready', action='store_true',
                    help='the folios as a reader opens them: persona, acta, parroquia, años, coleccion, vista, '
                         'the next view first')
     p.add_argument('--revisado', help='with --ready, the reviewed round gwt-round-reconcile reads: a folio the '
                                       'round already admitted as the same original stays out, and one left as a '
                                       'possible duplicate goes out flagged')
+    p.add_argument('--queue-jsonl', action='store_true', dest='queue_jsonl',
+                   help='with --ready, print the folios as JSON lines for `gwt-queue add --jsonl --dedupe`: one task '
+                        'per folio, keyed by book and view, so a folio a lane is reading is not handed to another. '
+                        'It prints the folios as they are and returns, so --limite and --por-persona do not apply')
+    p.add_argument('--fuente', default='', help='with --queue-jsonl, the source a lane claims these folios for')
     p.add_argument('--por-persona', action='store_true', dest='por_persona',
                    help='with --ready, one line per person (their first folio to open) instead of one per folio')
     p.add_argument('--filas', help='a list of folios already prepared (nombre, sosa, gen, acta, parroquia, anios, '

@@ -121,6 +121,36 @@ class ReadMarksWiring(unittest.TestCase):
         self.assertEqual([(r['vista'], r['revisado']) for r in dudosas], [(8, 'posible-duplicado')])
 
 
+class ReadMarksThroughRun(unittest.TestCase):
+    """The doubtful folio has to reach the reader flagged, coming out of run() and not only out of apply_marks: a
+    ready list built without it leaves the reader without the folio the review left open."""
+
+    def test_the_doubtful_folio_comes_out_of_the_ready_list_flagged(self):
+        tmp = Path(tempfile.mkdtemp())
+        miss = tmp / 'm.json'
+        miss.write_text(json.dumps(dict(people=[person('P1', 1770)])), encoding='utf-8')
+        sheet = tmp / 'books.tsv'
+        sheet.write_text(HEADER.rstrip('\n') + '\tkind\nDEMO-1\tZorvalo\t1700\t1800\t640\t\n', encoding='utf-8')
+        log = tmp / 'l.tsv'
+        log.write_text(LOG_HEADER + 'DEMO-1\t100\t1750\t-\t\n', encoding='utf-8')
+        reviewed = tmp / 'reviewed.json'
+        reviewed.write_text(json.dumps(dict(
+            readings=[dict(key='r1', manifestation=dict(unit='DEMO-1', view='370'))],
+            reviews=[dict(reading='r1', status='possible-duplicate')])), encoding='utf-8')
+        out, err = StringIO(), StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = Q.main(['--missing', str(miss), '--books', str(sheet), '--log', str(log),
+                           '--ready', '--revisado', str(reviewed)])
+        self.assertEqual(code, 0)
+        lines = out.getvalue().splitlines()
+        self.assertEqual(lines[0].split('\t')[-1], 'revisado', 'the ready view gains the column of the mark')
+        rows = [dict(zip(lines[0].split('\t'), line.split('\t'))) for line in lines[1:]]
+        self.assertEqual([(r['persona'], r['vista'], r['revisado']) for r in rows],
+                         [('P1', '370', 'posible-duplicado')],
+                         'the folio the review left open is handed out, marked, not dropped')
+        self.assertIn('1 folio(s) go out flagged as a possible duplicate', err.getvalue())
+
+
 class Queue(unittest.TestCase):
     def test_a_book_covering_the_year_with_a_margin_of_five_is_a_candidate(self):
         b = books(('B1', '', 1850, 1900, 100))
@@ -206,6 +236,96 @@ class Folios(unittest.TestCase):
         with redirect_stdout(out):
             Q.main(list(argv))
         return out.getvalue()
+
+    def portadas(self, books):
+        """A gwt-sweep state with one title page per (book, place, from, to)."""
+        path = Path(tempfile.mkdtemp()) / 'barrido.json'
+        path.write_text(json.dumps(dict(books={b[0]: dict(first=1, total=600, done=[], portada=dict(
+            place=b[1], **{'from': b[2]}, to=b[3], read_by='lane-a', at='2026-12-29')) for b in books})),
+            encoding='utf-8')
+        return str(path)
+
+    def run_err(self, *argv):
+        out, err = StringIO(), StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = Q.main(list(argv))
+        return code, out.getvalue(), err.getvalue()
+
+    def test_the_title_page_years_win_over_the_sheet(self):
+        miss, sheet, log = self.files([person('P1', 1770)], ['B1\tVillazul\t1700\t1800\t640\t'])
+        page = self.portadas([('B1', 'Villazul', 1750, 1760)])
+        sin = self.run_folios('--missing', miss, '--books', sheet, '--log', log, '--folios').splitlines()
+        self.assertEqual(len(sin), 2, 'the sheet alone serves the folio')
+        con = self.run_folios('--missing', miss, '--books', sheet, '--log', log, '--folios',
+                              '--portadas', page).splitlines()
+        self.assertEqual(len(con), 1, 'the title page says 1750-1760: 1770 is not in this book')
+
+    def test_a_book_with_no_title_page_is_left_out_with_the_command_that_records_it(self):
+        miss, sheet, log = self.files([person('P1', 1770)], ['B1\tVillazul\t1700\t1800\t640\t'])
+        page = self.portadas([('OTRO', 'Villazul', 1700, 1800)])
+        code, out, err = self.run_err('--missing', miss, '--books', sheet, '--log', log, '--folios',
+                                      '--portadas', page, '--exigir-portada')
+        self.assertEqual(code, 0)
+        self.assertEqual(out.splitlines()[1:], [], 'no folio from a book with no title page')
+        self.assertIn('gwt-sweep portada --book BOOK', err)
+
+    def test_a_contradiction_between_the_sheet_and_the_page_is_reported(self):
+        miss, sheet, log = self.files([person('P1', 1755)], ['B1\tVillazul\t1700\t1800\t640\t'])
+        page = self.portadas([('B1', 'Villazul', 1750, 1760)])
+        code, _out, err = self.run_err('--missing', miss, '--books', sheet, '--log', log, '--folios',
+                                       '--portadas', page)
+        self.assertEqual(code, 0)
+        self.assertIn('the page wins', err)
+        self.assertIn('1700-1800', err)
+        self.assertIn('1750-1760', err)
+
+    def test_the_title_page_parish_fills_a_sheet_with_no_place(self):
+        miss, sheet, log = self.files([person('P1', 1755, place='Villazul')],
+                                      ['B1\t\t1700\t1800\t640\t'])
+        page = self.portadas([('B1', 'Villazul', 1700, 1800)])
+        code, out, err = self.run_err('--missing', miss, '--books', sheet, '--log', log, '--folios',
+                                      '--portadas', page, '--exigir-parroquia')
+        self.assertEqual(code, 0)
+        self.assertEqual(len(out.splitlines()), 2, 'the parish comes from the page now')
+        self.assertNotIn('no parish', err)
+
+    def test_exigir_portada_without_portadas_is_a_usage_error(self):
+        miss, sheet, log = self.files([person('P1', 1770)], ['B1\tVillazul\t1700\t1800\t640\t'])
+        code, _out, err = self.run_err('--missing', miss, '--books', sheet, '--log', log, '--ready',
+                                       '--exigir-portada')
+        self.assertEqual(code, 2)
+        self.assertIn('--portadas STATE', err)
+
+    def test_a_portadas_file_that_does_not_exist_is_a_clean_exit_2(self):
+        miss, sheet, log = self.files([person('P1', 1770)], ['B1\tVillazul\t1700\t1800\t640\t'])
+        code, _out, err = self.run_err('--missing', miss, '--books', sheet, '--log', log, '--folios',
+                                       '--portadas', str(Path(self.files([person('P1', 1770)],
+                                                                        ['B1\tV\t1700\t1800\t1\t'])[1]
+                                                            ).parent / 'no-existe.json'))
+        self.assertEqual(code, 2)
+        self.assertIn('no-existe.json', err)
+        self.assertNotIn('Traceback', err)
+
+    def test_a_broken_state_json_is_a_clean_exit_2_naming_the_file(self):
+        miss, sheet, log = self.files([person('P1', 1770)], ['B1\tVillazul\t1700\t1800\t640\t'])
+        broken = Path(tempfile.mkdtemp()) / 'roto.json'
+        broken.write_text('{no es json', encoding='utf-8')
+        code, _out, err = self.run_err('--missing', miss, '--books', sheet, '--log', log, '--folios',
+                                       '--portadas', str(broken))
+        self.assertEqual(code, 2)
+        self.assertIn('roto.json', err)
+        self.assertNotIn('Traceback', err)
+
+    def test_a_title_page_recorded_but_incomplete_is_not_a_book_without_one(self):
+        miss, sheet, log = self.files([person('P1', 1755)], ['B1\tVillazul\t1700\t1800\t640\t'])
+        half = Path(tempfile.mkdtemp()) / 'barrido.json'
+        half.write_text(json.dumps(dict(books={'B1': dict(portada=dict(place='Villazul'))})), encoding='utf-8')
+        code, _out, err = self.run_err('--missing', miss, '--books', sheet, '--log', log, '--folios',
+                                       '--portadas', str(half))
+        self.assertEqual(code, 0)
+        self.assertIn('recorded but incomplete', err)
+        self.assertIn('no from/to', err)
+        self.assertNotIn('with no title page recorded', err)
 
     def test_three_people_of_one_year_open_one_image(self):
         miss, sheet, log = self.files([person('P1', 1770), person('P2', 1770), person('P3', 1770)],
@@ -784,3 +904,183 @@ def test_a_repeated_id_in_the_list_is_counted_and_kept_once(tmp_path):
     with redirect_stdout(StringIO()), redirect_stderr(err):
         Q.main(['--missing', str(miss), '--books', str(sheet), '--log', str(log), '--ready'])
     assert '1 id(s) repeated in the list' in err.getvalue()
+
+
+class PortalViewOffset(unittest.TestCase):
+    """A portal may count views from zero: the round says 369 where the sheet says image 370. The offset the sheet
+    declares is applied, and a round naming a book the sheet does not have stops the run instead of marking nothing."""
+
+    def files(self, offset_column=False, unit='DEMO-1'):
+        tmp = Path(tempfile.mkdtemp())
+        miss = tmp / 'm.json'
+        miss.write_text(json.dumps(dict(people=[person('P1', 1770)])), encoding='utf-8')
+        sheet = tmp / 'books.tsv'
+        head = HEADER.rstrip('\n') + '\tkind' + ('\tview_offset\n' if offset_column else '\n')
+        sheet.write_text(head + 'DEMO-1\tZorvalo\t1700\t1800\t640\t\t' + ('1\n' if offset_column else '\n'),
+                         encoding='utf-8')
+        log = tmp / 'l.tsv'
+        log.write_text(LOG_HEADER + 'DEMO-1\t100\t1750\t-\t\n', encoding='utf-8')
+        reviewed = tmp / 'r.json'
+        reviewed.write_text(json.dumps(dict(
+            readings=[dict(key='r1', manifestation=dict(unit=unit, view='369'))],
+            reviews=[dict(reading='r1', status='possible-duplicate')])), encoding='utf-8')
+        return str(miss), str(sheet), str(log), str(reviewed)
+
+    def run_it(self, offset_column=False, unit='DEMO-1'):
+        miss, sheet, log, reviewed = self.files(offset_column, unit)
+        out, err = StringIO(), StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = Q.main(['--missing', miss, '--books', sheet, '--log', log, '--ready', '--revisado', reviewed])
+        return code, out.getvalue(), err.getvalue()
+
+    def rows(self, out):
+        lines = out.splitlines()
+        return [dict(zip(lines[0].split('\t'), line.split('\t'))) for line in lines[1:]]
+
+    def test_a_portal_that_counts_from_zero_is_converted_to_the_sheet_image(self):
+        code, out, _ = self.run_it(offset_column=True)
+        self.assertEqual(code, 0)
+        self.assertEqual([(r['vista'], r['revisado']) for r in self.rows(out)], [('370', 'posible-duplicado')],
+                         'the round view 369 is the sheet image 370 once the declared offset is applied')
+
+    def test_without_the_offset_the_same_round_marks_nothing(self):
+        code, out, _ = self.run_it(offset_column=False)
+        self.assertEqual(code, 0)
+        self.assertNotIn('posible-duplicado', out, 'without the offset declared, nothing is matched, as before')
+
+    def test_a_round_naming_a_book_the_sheet_does_not_have_stops_the_run(self):
+        code, out, err = self.run_it(offset_column=True, unit='OTRO-LIBRO')
+        self.assertEqual(code, 2, 'a round and a sheet that do not share their labels must not pass in silence')
+        self.assertIn('not a book of the books sheet', err)
+class FoliosAsQueueTasks(unittest.TestCase):
+    """A folio handed to a lane is a task of its own, keyed by book and view, so a folio a lane is reading is not
+    handed to a second one: the queue's claim and lease then protect it, and its state changes instead."""
+
+    def files(self):
+        tmp = Path(tempfile.mkdtemp())
+        miss = tmp / 'm.json'
+        miss.write_text(json.dumps(dict(people=[person('P1', 1770), person('P2', 1772)])), encoding='utf-8')
+        sheet = tmp / 'books.tsv'
+        sheet.write_text(HEADER.rstrip('\n') + '\tkind\tark\n'
+                         'DEMO-1\tZorvalo\t1700\t1800\t640\t\tARK1\n', encoding='utf-8')
+        log = tmp / 'l.tsv'
+        log.write_text(LOG_HEADER + 'DEMO-1\t100\t1750\t-\t\n', encoding='utf-8')
+        return str(miss), str(sheet), str(log)
+
+    def tasks(self, *extra):
+        out = StringIO()
+        with redirect_stdout(out), redirect_stderr(StringIO()):
+            Q.main(['--missing', self.files()[0], '--books', self.files()[1], '--log', self.files()[2],
+                    '--ready', '--queue-jsonl', *extra])
+        return [json.loads(line) for line in out.getvalue().splitlines()]
+
+    def test_the_emitted_lines_are_one_task_per_folio_after_two_deduped_adds(self):
+        import os, subprocess, sys
+        tasks = self.tasks('--fuente', 'familysearch')
+        self.assertTrue(tasks, 'the ready folios come out as tasks')
+        self.assertTrue(all(task['kind'] == 'sweep' and task['source'] == 'familysearch' for task in tasks))
+        tmp = tempfile.mkdtemp()
+        lines, cola = os.path.join(tmp, 'folios.jsonl'), os.path.join(tmp, 'cola.tsv')
+        with open(lines, 'w', encoding='utf-8') as fh:
+            fh.write(''.join(json.dumps(task, ensure_ascii=False) + '\n' for task in tasks))
+        queue = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'queue', 'gwt-queue')
+        for _ in range(2):  # sembrar dos veces no duplica el folio
+            subprocess.run([sys.executable, queue, '--queue', cola, 'add', '--jsonl', lines, '--dedupe'],
+                           check=True, capture_output=True)
+        rows = [line.split('\t') for line in Path(cola).read_text(encoding='utf-8').splitlines()[1:]]
+        self.assertEqual(len(rows), len(tasks), 'a folio is one task, however many times the list is seeded')
+        self.assertEqual(sorted(row[18] for row in rows), sorted(task['dedupe_key'] for task in tasks))
+        self.assertEqual([row[18] for row in rows], ['DEMO-1:370'], 'the key is book and view, spelled as the folio')
+
+    def test_the_task_says_which_book_and_view_in_words(self):
+        task = self.tasks()[0]
+        self.assertRegex(task['note'], r'libro \S+, vista \d+')
+
+    def test_the_review_mark_travels_in_the_task(self):
+        reviewed = Path(tempfile.mkdtemp()) / 'reviewed.json'
+        reviewed.write_text(json.dumps(dict(
+            readings=[dict(key='r1', manifestation=dict(unit='DEMO-1', view='370'))],
+            reviews=[dict(reading='r1', status='possible-duplicate')])), encoding='utf-8')
+        task = self.tasks('--fuente', 'familysearch', '--revisado', str(reviewed))[0]
+        self.assertIn('revisado=posible-duplicado', task['note'],
+                      'the mark the review left has to reach the lane, or the folio comes back unflagged')
+
+    def test_the_task_carries_where_the_reading_stopped(self):
+        task = self.tasks()[0]
+        self.assertIn('vista ', task['note'])
+        self.assertIn('ultima leida', task['note'])
+        self.assertIn('retomar', task['note'])
+
+    def test_the_task_does_not_carry_the_whole_person_list_as_its_key(self):
+        tasks = self.tasks()
+        self.assertTrue(all(',' not in task['person'] for task in tasks),
+                        'a queue task belongs to one person: the others are in the label')
+class PortalViewOffset(unittest.TestCase):
+    """A portal may count views from zero: the round says 369 where the sheet says image 370. The offset the sheet
+    declares is applied, and a round naming a book the sheet does not have stops the run instead of marking nothing."""
+
+    def files(self, offset_column=False, unit='DEMO-1'):
+        tmp = Path(tempfile.mkdtemp())
+        miss = tmp / 'm.json'
+        miss.write_text(json.dumps(dict(people=[person('P1', 1770)])), encoding='utf-8')
+        sheet = tmp / 'books.tsv'
+        head = HEADER.rstrip('\n') + '\tkind' + ('\tview_offset\n' if offset_column else '\n')
+        sheet.write_text(head + 'DEMO-1\tZorvalo\t1700\t1800\t640\t\t' + ('1\n' if offset_column else '\n'),
+                         encoding='utf-8')
+        log = tmp / 'l.tsv'
+        log.write_text(LOG_HEADER + 'DEMO-1\t100\t1750\t-\t\n', encoding='utf-8')
+        reviewed = tmp / 'r.json'
+        reviewed.write_text(json.dumps(dict(
+            readings=[dict(key='r1', manifestation=dict(unit=unit, view='369'))],
+            reviews=[dict(reading='r1', status='possible-duplicate')])), encoding='utf-8')
+        return str(miss), str(sheet), str(log), str(reviewed)
+
+    def run_it(self, offset_column=False, unit='DEMO-1'):
+        miss, sheet, log, reviewed = self.files(offset_column, unit)
+        out, err = StringIO(), StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = Q.main(['--missing', miss, '--books', sheet, '--log', log, '--ready', '--revisado', reviewed])
+        return code, out.getvalue(), err.getvalue()
+
+    def rows(self, out):
+        lines = out.splitlines()
+        return [dict(zip(lines[0].split('\t'), line.split('\t'))) for line in lines[1:]]
+
+    def test_a_portal_that_counts_from_zero_is_converted_to_the_sheet_image(self):
+        code, out, _ = self.run_it(offset_column=True)
+        self.assertEqual(code, 0)
+        self.assertEqual([(r['vista'], r['revisado']) for r in self.rows(out)], [('370', 'posible-duplicado')],
+                         'the round view 369 is the sheet image 370 once the declared offset is applied')
+
+    def test_without_the_offset_the_same_round_marks_nothing(self):
+        code, out, _ = self.run_it(offset_column=False)
+        self.assertEqual(code, 0)
+        self.assertNotIn('posible-duplicado', out, 'without the offset declared, nothing is matched, as before')
+
+    def test_a_round_naming_a_book_the_sheet_does_not_have_stops_the_run(self):
+        code, out, err = self.run_it(offset_column=True, unit='OTRO-LIBRO')
+        self.assertEqual(code, 2, 'a round and a sheet that do not share their labels must not pass in silence')
+        self.assertIn('not a book of the books sheet', err)
+
+    def test_a_reading_of_an_unknown_book_without_a_decision_does_not_stop_the_run(self):
+        miss, sheet, log, reviewed = self.files(offset_column=True)
+        data = json.loads(Path(reviewed).read_text(encoding='utf-8'))
+        data['readings'].append(dict(key='r2', manifestation=dict(unit='NO-ESTA', view='5')))
+        Path(reviewed).write_text(json.dumps(data), encoding='utf-8')
+        out, err = StringIO(), StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = Q.main(['--missing', miss, '--books', sheet, '--log', log, '--ready', '--revisado', reviewed])
+        self.assertEqual(code, 0, 'a partial sheet is not a reason to stop when nothing was decided on that book')
+        self.assertIn('posible-duplicado', out.getvalue())
+
+    def test_a_sheet_offset_that_is_not_a_number_is_said_out_loud(self):
+        miss, sheet, log, reviewed = self.files(offset_column=True)
+        lines = Path(sheet).read_text(encoding='utf-8').splitlines()
+        cells = lines[1].split('\t')
+        cells[-1] = 'mucho'
+        Path(sheet).write_text('\n'.join([lines[0], '\t'.join(cells)]) + '\n', encoding='utf-8')
+        out, err = StringIO(), StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = Q.main(['--missing', miss, '--books', sheet, '--log', log, '--ready', '--revisado', reviewed])
+        self.assertEqual(code, 0)
+        self.assertIn('is not a number', err.getvalue())
