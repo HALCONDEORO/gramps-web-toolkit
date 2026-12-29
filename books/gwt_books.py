@@ -500,6 +500,16 @@ RESUME_NEEDS = ('the date the image shows', 'the acts it holds, as read', 'the o
 MERGE_FIELDS = ('note', 'acts', 'priest')
 
 
+def note_rows(log):
+    """Every note the sidecar beside a log holds, as (book, kind, value), in the order it was written."""
+    path = notes_path(log)
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding='utf-8') as fh:
+        cells = [line.split('\t') for line in fh.read().splitlines()]
+    return [(c[0], c[1], c[2]) for c in cells if len(c) == 4 and c[0].strip()]
+
+
 def merge_logs(paths):
     """Unite logs into one: one row per book, image and date, the row read earliest, and the disagreements between
     the rows of one view named. Returns (rows, warnings, counts)."""
@@ -778,6 +788,43 @@ def fold_text(text):
     return ' '.join(''.join(c for c in plain if not unicodedata.combining(c)).split())
 
 
+def carry_sidecars(paths, out, books):
+    """Bring what the logs keep beside them into the merged log: each book's direction, its size, the years declared
+    missing and what is sought. Without this a merge silently turns a book read downwards into one read upwards and
+    forgets how big it is. Two logs that disagree on a book are named, and the first one read is kept."""
+    notes, totals, warnings = [], {}, []
+    for path in paths:
+        for book, kind, value in note_rows(path):
+            if book not in books:
+                continue
+            had = next((v for b, k, v in notes if (b, k) == (book, kind)), None)
+            if had is not None and had != value and kind in ('direction', 'missing'):
+                warnings.append(f'{book}: the logs disagree on {kind} ({had} and {value}); keeping {had}')
+                continue
+            if (book, kind) in {(b, k) for b, k, _ in notes}:
+                continue
+            notes.append((book, kind, value))
+        for book, size in read_totals(path).items():
+            if book not in books:
+                continue
+            if book in totals and totals[book] != size:
+                warnings.append(f'{book}: the logs disagree on its size ({totals[book]} and {size}); keeping {totals[book]}')
+                continue
+            totals.setdefault(book, size)
+    if notes:
+        path = notes_path(out)
+        os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
+        with open(path, 'a', encoding='utf-8') as fh:
+            for book, kind, value in notes:
+                fh.write('\t'.join([book, kind, value, datetime.date.today().isoformat()]) + '\n')
+    if totals:
+        path = totals_path(out)
+        with open(path, 'a', encoding='utf-8') as fh:
+            for book, size in totals.items():
+                fh.write(f'{book}\t{size}\n')
+    return warnings
+
+
 def cmd_merge(args):
     paths = args.logs
     if len(paths) < 2:
@@ -792,6 +839,7 @@ def cmd_merge(args):
         fh.write('\t'.join(COLUMNS) + '\n')
         for r in rows:
             fh.write('\t'.join(str(r[c]) for c in COLUMNS) + '\n')
+    warnings += carry_sidecars(paths, args.out, {r['book'] for r in rows})
     for warning in warnings:
         print(f'gwt-books: {warning}', file=sys.stderr)
     print(f"merged {len(paths)} logs: {read['in']} rows read, {read['twice']} of them on a view another log "

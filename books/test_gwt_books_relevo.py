@@ -45,6 +45,26 @@ class Relevo(unittest.TestCase):
         self.assertIn('declared missing', self.run_books('read-so-far', '--book', 'DEMO-209/3')[1])
         self.assertEqual(self.run_books('next', '--book', 'DEMO-209/3', '--target', '1760')[0], 0)
 
+    def test_a_merge_carries_what_the_logs_keep_beside_them(self):
+        """A book read downwards stays downwards after a merge, with its size and the years declared missing: the
+        sidecars beside each log travel with the rows, which the merged file alone cannot hold."""
+        with tempfile.TemporaryDirectory() as one, tempfile.TemporaryDirectory() as two, tempfile.TemporaryDirectory() as out:
+            first, second = os.path.join(one, 'log.tsv'), os.path.join(two, 'log.tsv')
+            merged = os.path.join(out, 'log.tsv')
+            for path, image, date in ((first, '40', '1791-03-04'), (second, '39', '1793-07-19')):
+                self.assertEqual(B.main(['--log', path, 'add', '--book', 'B1', '--image', image, '--date', date]), 0)
+            self.assertEqual(B.main(['--log', first, 'direction', '--book', 'B1', 'descending']), 0)
+            self.assertEqual(B.main(['--log', first, 'total', '--book', 'B1', '--total', '50']), 0)
+            self.assertEqual(B.main(['--log', first, 'missing', '--book', 'B1', '--years', '1792']), 0)
+            self.assertEqual(B.main(['--log', merged, 'merge', '--out', merged, first, second]), 0)
+            out_text = io.StringIO()
+            with redirect_stdout(out_text):
+                B.main(['--log', merged, 'relevo', '--book', 'B1'])
+            page = out_text.getvalue()
+            self.assertIn('Direction: descending', page)
+            self.assertIn('(1-50)', page)
+            self.assertIn('1792', page)
+
     def test_the_letter_block_is_located(self):
         self.run_books('letter', '--book', 'DEMO-IDX', '--letter', 'J', '--image', '30')
         self.run_books('letter', '--book', 'DEMO-IDX', '--letter', 'M', '--image', '42')
