@@ -7,6 +7,15 @@ T0 = datetime.datetime(2026, 1, 1, 12, 0, 0)
 
 
 def run(tmp_path, *argv, at=T0):
+    """Run the command. A sweep no longer starts on a catalogue label, so a start records the title page first;
+    the tests that care about the rule itself call `raw`."""
+    if argv and argv[0] == 'start':
+        book = argv[argv.index('--book') + 1]
+        raw(tmp_path, 'portada', '--book', book, '--place', 'Villa Brumazul', '--from', '1700', '--to', '1800', at=at)
+    sw.main(['--state', str(tmp_path / 's.json'), *argv], at=at)
+
+
+def raw(tmp_path, *argv, at=T0):
     sw.main(['--state', str(tmp_path / 's.json'), *argv], at=at)
 
 
@@ -157,3 +166,29 @@ def test_json_without_a_books_map_is_refused(tmp_path):
     (tmp_path / 's.json').write_text('{"pause": null}')
     with pytest.raises(SystemExit):
         run(tmp_path, 'status')
+
+
+def test_a_sweep_does_not_start_on_a_catalogue_label(tmp_path):
+    with pytest.raises(SystemExit) as exc:
+        raw(tmp_path, 'start', '--book', 'B', '--total', '25')
+    assert 'no title page recorded' in str(exc.value)
+    assert 'gwt-sweep portada --book B' in str(exc.value), 'the refusal says what to do'
+
+
+def test_the_title_page_is_recorded_and_then_the_sweep_starts(tmp_path, capsys):
+    raw(tmp_path, 'portada', '--book', 'B', '--place', 'Villa Brumazul', '--from', '1695', '--to', '1731',
+        '--read-by', 'reader-demo')
+    assert 'title page read, Villa Brumazul 1695-1731' in out(capsys)
+    raw(tmp_path, 'start', '--book', 'B', '--total', '25')
+    assert 'images 1-25' in out(capsys)
+
+
+def test_a_title_page_needs_a_parish_on_one_line(tmp_path):
+    for bad in ('', '   ', 'dos\nlineas'):
+        with pytest.raises(SystemExit):
+            raw(tmp_path, 'portada', '--book', 'B', '--place', bad, '--from', '1695', '--to', '1731')
+
+
+def test_a_title_page_needs_years_in_order(tmp_path):
+    with pytest.raises(SystemExit):
+        raw(tmp_path, 'portada', '--book', 'B', '--place', 'Villa Brumazul', '--from', '1731', '--to', '1695')

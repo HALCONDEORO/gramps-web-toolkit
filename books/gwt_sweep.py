@@ -81,9 +81,30 @@ def get_book(state, name):
     return state['books'][name]
 
 
+def cmd_portada(state, args, at):
+    """Record the book's title page: the parish and the years as the page itself says them. The label on the
+    catalogue card is not the book: only what the page says keeps a sweep from being aimed at the wrong register."""
+    place = (args.place or '').strip()
+    if not place or any(c in place for c in '\t\r\n'):
+        raise SystemExit('--place needs the parish the title page names, on one line')
+    if not (3 <= len(str(args.from_year)) <= 4 and 3 <= len(str(args.to_year)) <= 4):
+        raise SystemExit('--from and --to are the years the title page covers')
+    if args.from_year > args.to_year:
+        raise SystemExit('--from cannot be after --to')
+    book = state['books'].setdefault(args.book, {'first': 1, 'total': 0, 'done': []})
+    book['portada'] = {'place': place, 'from': args.from_year, 'to': args.to_year,
+                       'read_by': args.read_by, 'at': at.isoformat() if hasattr(at, 'isoformat') else at}
+    return f'{args.book}: title page read, {place} {args.from_year}-{args.to_year}'
+
+
 def cmd_start(state, args, _at):
     if args.total < args.first or args.first < 1:
         raise SystemExit('--total must be at least --first, and --first at least 1')
+    portada = (state['books'].get(args.book) or {}).get('portada')
+    if not portada:
+        raise SystemExit(f'{args.book}: no title page recorded: a sweep does not start on a catalogue label. Read '
+                         f'the title page and record it first: gwt-sweep portada --book {args.book} --place PARISH '
+                         f'--from YEAR --to YEAR')
     old = state['books'].get(args.book)
     done = [n for n in old['done'] if args.first <= n <= args.total] if old else []
     state['books'][args.book] = {'first': args.first, 'total': args.total, 'done': done}
@@ -260,9 +281,9 @@ def cmd_relevo(state, args, at):
     return '\n'.join(lines)
 
 
-COMMANDS = {'start': cmd_start, 'next': cmd_next, 'done': cmd_done, 'pause': cmd_pause,
+COMMANDS = {'portada': cmd_portada, 'start': cmd_start, 'next': cmd_next, 'done': cmd_done, 'pause': cmd_pause,
             'resume': cmd_resume, 'status': cmd_status, 'relevo': cmd_relevo}
-CHANGES = ('start', 'done', 'pause', 'resume')
+CHANGES = ('portada', 'start', 'done', 'pause', 'resume')
 
 
 def build_parser():
@@ -273,6 +294,11 @@ def build_parser():
         p = sub.add_parser(name)
         if name not in ('pause', 'resume'):
             p.add_argument('--book', required=name != 'status')
+        if name == 'portada':
+            p.add_argument('--place', required=True, help='the parish the title page names')
+            p.add_argument('--from', dest='from_year', type=int, required=True, help='first year on the title page')
+            p.add_argument('--to', dest='to_year', type=int, required=True, help='last year on the title page')
+            p.add_argument('--read-by', dest='read_by', default='', help='who read the title page')
         if name == 'relevo':
             p.add_argument('--log', help='the gwt-books log (default ./libros.tsv)')
             p.add_argument('--target', help='the date the search is after, to say which window is left')
