@@ -222,6 +222,34 @@ Checked on archives41.fr: with the toolkit's own descriptive User-Agent and the 
 
 When `info.json` answers 404 the message says that the server has no IIIF Image API endpoint for that unit (AD41 E-dépôt 259 is one): take the image from the archive's viewer instead, for AD41 with `gwt-ad41`.
 
+## `ad41-catalogue`: a name search on the archive's own catalogue, kept
+
+The AD41 catalogue answers a search by name with the registers that name it, and that list is reading work already
+done. `gwt-fetch ad41-catalogue TERM` asks the archive's own simple search
+(`/archives/recherche/simple?RECH_S=<term>`) and reads the notices out of its answer: the call number, the commune,
+the years, how many views the register holds and the ark its viewer opens.
+
+```sh
+gwt-fetch ad41-catalogue Demo --serie "E-dépôt 209" --save demo-search.json
+gwt-fetch ad41-catalogue Demo --serie "E-dépôt 209" --save demo-search.json --filas > filas.tsv
+```
+
+- `--save FILE` keeps the term, the series, the day it was probed and every call number with its commune, years,
+  views, title and ark. The second run prints the call numbers that were **not** there the first time: a new call
+  number is a register to open, the rest is already known. A call number keeps the day it first appeared.
+- `--filas` prints rows for `gwt-book-queue --filas` (the name searched, the commune as `parroquia`, the years, the
+  call number and the viewer of its first view). Nothing is invented: a field the notice does not give is empty.
+- `--json` prints the whole record; `--today` stamps a different probe date.
+
+The notice shape was read off the archive's own answer: a row carries the ark in an `/ark:/57457/<ark>/...` link,
+the call number in `span.cote`, the view count in `p.nb_vues`, the title in the `toglong` `span.unittitle`, the
+years in `span.date` and the commune after `strong.arc_libelle_strong`. A row with no ark or no call number is
+counted and left out, and a page that answers with no results says zero instead of reading as "the archive has
+nothing".
+
+It uses the toolkit's own User-Agent with the archive's viewer as Referer, one request every three seconds, and it
+stops on a refusal instead of trying another route. It asks for one page of results, never for images.
+
 ## `locate`: where a word is on a saved image
 
 ```
