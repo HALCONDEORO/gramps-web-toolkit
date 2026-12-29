@@ -51,6 +51,8 @@ Every release has a **Change lists** heading. It names each change that makes a 
 
 - `gwt-act` refuses a transcript that does not name the native crop the identity lines were read on (`zoom`, for example `4x`). A transcription on its own never certifies an act: an automatic reading called a page "viudo" that the margin denies, and only the native crop settles it.
 
+- The docs build pins `zensical==0.1.8`, the release our pages are written for; ported from upstream #385.
+
 ### Change lists
 
 - `gwt-act` now requires `zoom` whenever the act carries a `transcript`. A fields JSON written before this version, without `zoom`, is refused with exit 2 until the crop is named or the transcript dropped. The change list is unchanged: `zoom` gates the build and is not written to the tree.
