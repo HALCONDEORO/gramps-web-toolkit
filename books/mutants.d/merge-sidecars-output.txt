@@ -1,1 +1,1 @@
-gwt_books.py |     for path in [out, *paths]: |     for path in paths: | a second merge into the same log would repeat its notes and change a criterion it already had
+gwt_books.py |     for position, path in enumerate([out, *paths]): |     for position, path in enumerate(paths): | a second merge into the same log would repeat its notes and change a criterion it already had
