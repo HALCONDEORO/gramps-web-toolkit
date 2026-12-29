@@ -794,18 +794,27 @@ def carry_sidecars(paths, out, books):
     forgets how big it is. What the output already said is read first, like another log of the merge, so merging twice
     neither repeats a note nor changes a criterion the output already had without saying so: the first one read is
     kept and a disagreement is named."""
-    notes, totals, warnings = [], {}, []
+    notes, seen, totals, warnings = [], {}, {}, []
     for position, path in enumerate([out, *paths]):
         keep_all = position == 0  # what the output already says is kept, also for books this merge does not touch
+        current = {}  # inside one log the note that holds is the last one written: a reader corrects by adding
         for book, kind, value in note_rows(path):
             if book not in books and not keep_all:
                 continue
-            had = next((v for b, k, v in notes if (b, k) == (book, kind)), None)
-            if had is not None and had != value and kind in ('direction', 'missing'):
-                warnings.append(f'{book}: the logs disagree on {kind} ({had} and {value}); keeping {had}')
+            if kind in ('missing', 'sought'):  # declared, not corrected: every value of the log stands
+                current[(book, kind, value)] = value
+            elif kind == 'letter':  # one note per letter, and the last one for that letter holds
+                current[(book, kind, value.split()[0] if value.split() else value)] = value
+            else:
+                current[(book, kind)] = value
+        for key, value in current.items():
+            book, kind = key[0], key[1]
+            had = seen.get(key)
+            if had is not None:
+                if had != value:
+                    warnings.append(f'{book}: the logs disagree on {kind} ({had} and {value}); keeping {had}')
                 continue
-            if (book, kind) in {(b, k) for b, k, _ in notes}:
-                continue
+            seen[key] = value
             notes.append((book, kind, value))
         for book, size in read_totals(path).items():
             if book not in books and not keep_all:
