@@ -40,6 +40,12 @@ def test_two_portals_have_to_say_whether_they_hold_one_original():
     assert A.check([card(portales='familysearch, genae', original='no')])[0][1] == 'ok'
 
 
+def test_portals_are_folded_and_deduplicated_before_counting():
+    assert A.check([card(portales='FamilySearch; familysearch ')])[0][1] == 'ok', 'one portal, written twice'
+    assert A.check([card(portales='FamilySearch;GENAE', original='unico')])[0][1] == 'rejected', \
+        'unico is a verdict about one portal only'
+
+
 def test_an_original_verdict_that_is_none_of_the_three_is_rejected():
     out = A.check([card(original='quizas')])[0]
     assert out[1] == 'rejected' and 'si, no or unico' in out[2]

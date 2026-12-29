@@ -147,12 +147,24 @@ def zoom_problems(get):
 
 
 
+def cotejo_portales(value):
+    """The portals named on a card, folded to lowercase and without repeats: "FamilySearch" and " familysearch "
+    are one portal, not two."""
+    seen, out = set(), []
+    for name in re.split(r'[;,]', value or ''):
+        name = name.strip().lower()
+        if name and name not in seen:
+            seen.add(name)
+            out.append(name)
+    return out
+
+
 def cotejo_problems(get):
     """A certified act says where it was looked for. Two portals holding the same entry are one original, so a card
     that names two of them has to say whether they are one original, and no card is certified before someone has
     looked in the other portals."""
     out = []
-    portales = [p.strip() for p in re.split(r'[;,]', get('portales')) if p.strip()]
+    portales = cotejo_portales(get('portales'))
     original = get('original').strip().lower()
     if get('state') == 'verificado-zoom' and not portales:
         out.append('verificado-zoom needs portales: the portals where the entry was looked for')
