@@ -237,6 +237,64 @@ class Folios(unittest.TestCase):
             Q.main(list(argv))
         return out.getvalue()
 
+    def portadas(self, books):
+        """A gwt-sweep state with one title page per (book, place, from, to)."""
+        path = Path(tempfile.mkdtemp()) / 'barrido.json'
+        path.write_text(json.dumps(dict(books={b[0]: dict(first=1, total=600, done=[], portada=dict(
+            place=b[1], **{'from': b[2]}, to=b[3], read_by='lane-a', at='2026-12-29')) for b in books})),
+            encoding='utf-8')
+        return str(path)
+
+    def run_err(self, *argv):
+        out, err = StringIO(), StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = Q.main(list(argv))
+        return code, out.getvalue(), err.getvalue()
+
+    def test_the_title_page_years_win_over_the_sheet(self):
+        miss, sheet, log = self.files([person('P1', 1770)], ['B1\tVillazul\t1700\t1800\t640\t'])
+        page = self.portadas([('B1', 'Villazul', 1750, 1760)])
+        sin = self.run_folios('--missing', miss, '--books', sheet, '--log', log, '--folios').splitlines()
+        self.assertEqual(len(sin), 2, 'the sheet alone serves the folio')
+        con = self.run_folios('--missing', miss, '--books', sheet, '--log', log, '--folios',
+                              '--portadas', page).splitlines()
+        self.assertEqual(len(con), 1, 'the title page says 1750-1760: 1770 is not in this book')
+
+    def test_a_book_with_no_title_page_is_left_out_with_the_command_that_records_it(self):
+        miss, sheet, log = self.files([person('P1', 1770)], ['B1\tVillazul\t1700\t1800\t640\t'])
+        page = self.portadas([('OTRO', 'Villazul', 1700, 1800)])
+        code, out, err = self.run_err('--missing', miss, '--books', sheet, '--log', log, '--folios',
+                                      '--portadas', page, '--exigir-portada')
+        self.assertEqual(code, 0)
+        self.assertEqual(out.splitlines()[1:], [], 'no folio from a book with no title page')
+        self.assertIn('gwt-sweep portada --book BOOK', err)
+
+    def test_a_contradiction_between_the_sheet_and_the_page_is_reported(self):
+        miss, sheet, log = self.files([person('P1', 1755)], ['B1\tVillazul\t1700\t1800\t640\t'])
+        page = self.portadas([('B1', 'Villazul', 1750, 1760)])
+        code, _out, err = self.run_err('--missing', miss, '--books', sheet, '--log', log, '--folios',
+                                       '--portadas', page)
+        self.assertEqual(code, 0)
+        self.assertIn('the page wins', err)
+        self.assertIn('1700-1800', err)
+        self.assertIn('1750-1760', err)
+
+    def test_the_title_page_parish_fills_a_sheet_with_no_place(self):
+        miss, sheet, log = self.files([person('P1', 1755, place='Villazul')],
+                                      ['B1\t\t1700\t1800\t640\t'])
+        page = self.portadas([('B1', 'Villazul', 1700, 1800)])
+        code, out, err = self.run_err('--missing', miss, '--books', sheet, '--log', log, '--folios',
+                                      '--portadas', page, '--exigir-parroquia')
+        self.assertEqual(code, 0)
+        self.assertEqual(len(out.splitlines()), 2, 'the parish comes from the page now')
+        self.assertNotIn('no parish', err)
+
+    def test_exigir_portada_without_portadas_is_a_usage_error(self):
+        miss, sheet, log = self.files([person('P1', 1770)], ['B1\tVillazul\t1700\t1800\t640\t'])
+        with self.assertRaises(SystemExit) as caught:
+            Q.main(['--missing', miss, '--books', sheet, '--log', log, '--ready', '--exigir-portada'])
+        self.assertIn('--portadas STATE', str(caught.exception))
+
     def test_three_people_of_one_year_open_one_image(self):
         miss, sheet, log = self.files([person('P1', 1770), person('P2', 1770), person('P3', 1770)],
                                       ['B1\t\t1700\t1800\t640\t'])
