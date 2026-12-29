@@ -19,7 +19,7 @@ never talks to a site. A person opens the image, then types what it showed.
                                                                next and status need no --total
   gwt-books books                                              every book in the log, one line each: how much
                                                                of it is indexed, to pick the next book to work
-  gwt-books read-so-far --book B [--from D1] [--to D2]         what one reader left for the next: the views in a
+  gwt-books read-so-far --book B [--from D1] [--to D2] [--total N]  what one reader left for the next: the views in a
                                                                range, the last one read, the image to open next
   gwt-books merge A.tsv B.tsv [C.tsv ...] --out FILE          unite two or more logs into a third: one row per
                                                                book, image and date, the earliest seen, and a warning
@@ -428,7 +428,7 @@ def cmd_books(args):
     return 0
 
 
-def read_so_far(vrows, lo=None, hi=None, desc=False):
+def read_so_far(vrows, lo=None, hi=None, desc=False, total=None):
     """What a second reader needs to resume: the views whose date falls in the range, the last of them read, the
     image to open next, and the warnings that keep the range from being read as finished when the log only covers
     part of it. A view is a landmark a person recorded after opening the image, so the last one is the furthest
@@ -450,8 +450,9 @@ def read_so_far(vrows, lo=None, hi=None, desc=False):
     marks = [(int(r['image']), parse_date(r['date']), r['note']) for r in inside]
     if issue := chronology_issue(marks, desc):
         warnings.append(issue)
-    last = inside[-1]
-    return dict(views=inside, last_view=last, next_image=int(last['image']) + 1, warnings=warnings)
+    stopped, nxt = handover_ends([n for n, _, _ in marks], desc, total)
+    last = next(r for r in inside if int(r['image']) == stopped)
+    return dict(views=inside, last_view=last, next_image=nxt, warnings=warnings)
 
 
 def cmd_read_so_far(args):
@@ -463,7 +464,8 @@ def cmd_read_so_far(args):
     if not vrows:
         print(f'{args.book}: no views recorded yet; there is nothing to hand over', file=sys.stderr)
         return 1
-    got = read_so_far(vrows, lo, hi, descending(log_path(args), args.book))
+    got = read_so_far(vrows, lo, hi, descending(log_path(args), args.book),
+                       book_total(args, args.book))
     if gone := missing_years(log_path(args), args.book, lo.year if lo else 0, hi.year if hi else 9999):
         got['warnings'].append(missing_warning(log_path(args), args.book, gone))
     if not got['views']:
@@ -487,7 +489,11 @@ def cmd_read_so_far(args):
             print(f"{int(r['image'])}\t{r['date']}\t{r['acts']}\t{r['priest']}\t{r['seen']}")
         last = got['last_view']
         print(f"last view read: image {int(last['image'])} ({last['date']}, recorded {last['seen']})")
-        print(f"next view to open: image {got['next_image']} (no landmark yet: open it and record what it shows)")
+        if got['next_image'] is None:
+            print('next view to open: none, the reading reached the end of the book in this direction')
+        else:
+            print(f"next view to open: image {got['next_image']} "
+                  '(no landmark yet: open it and record what it shows)')
         print('resume needs: ' + '; '.join(RESUME_NEEDS))
     for warning in got['warnings']:
         print(f'gwt-books: {warning}', file=sys.stderr)
@@ -1277,6 +1283,7 @@ def main(argv=None):
     r.add_argument('--book', type=book_name, required=True)
     r.add_argument('--from', dest='from_date', help='first date of the stretch, YYYY[-MM[-DD]]')
     r.add_argument('--to', dest='to_date', help='last date of the stretch, YYYY[-MM[-DD]]')
+    r.add_argument('--total', type=positive, help="the book's size, when it is not recorded with `total`")
     r.add_argument('--json', action='store_true')
     tot = sub.add_parser('total', help='record how many images a book has, once, so next and status need no --total')
     tot.add_argument('--book', type=book_name, required=True)
