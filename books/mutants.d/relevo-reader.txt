@@ -1,0 +1,4 @@
+gwt_books.py | if not reader: | if False: | --reader would filter nothing and every book would come out
+gwt_books.py | want = fold_text(reader) | want = reader | a reader name differing only in case or accents would match nothing
+gwt_books.py | str(int(last['image']) + (-1 if desc else 1)) if last else '-', | '-', | the summary would not say which image to open next
+gwt_books.py | if not vrows and not getattr(args, 'all', False): | if False: | a book with no views would print an empty page instead of saying so

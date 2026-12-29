@@ -51,6 +51,8 @@ Every release has a **Change lists** heading. It names each change that makes a 
 
 - `gwt-act` refuses a transcript that does not name the native crop the identity lines were read on (`zoom`, for example `4x`). A transcription on its own never certifies an act: an automatic reading called a page "viudo" that the margin denies, and only the native crop settles it.
 
+- `gwt-books add --reader NAME` records who read a view, and `gwt-books relevo --all [--reader NAME]` prints one handover page per book in the log, with a summary table first (last view, last date, next image to open, how many notes say what is sought): what a reader taking over a lane needs, where each book stands. A log written before this version still reads; its views carry no reader. Offline.
+
 ### Change lists
 
 - `gwt-act` now requires `zoom` whenever the act carries a `transcript`. A fields JSON written before this version, without `zoom`, is refused with exit 2 until the crop is named or the transcript dropped. The change list is unchanged: `zoom` gates the build and is not written to the tree.
