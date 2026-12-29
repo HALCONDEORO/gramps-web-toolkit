@@ -1467,11 +1467,11 @@ y para que nadie las busque en el codigo del toolkit.
 
 ## 136. La cola de folios solo acepta un libro cuya parroquia y pais coinciden con la persona
 
-**Que pasa.** Una cola de folios listos para abrir que se llene con lo que devuelve un catalogo mete libros de otra comuna o de otro pais bajo una persona concreta. Caso real de esta manana: diez puntas de Beniel (Murcia) aparecieron con libros AD41 de Pezou (serie 175) asignados, porque el cotejo se hizo por apellido y no por parroquia. Leer ese libro no puede dar el acta de nadie de Beniel, y el lector gasta el navegador en una via muerta.
+**Que pasa.** Una cola de folios listos para abrir que se llene con lo que devuelve un catalogo mete libros de otra comuna o de otro pais bajo una persona concreta. Caso visto: diez puntas de una parroquia aparecieron con libros de una comuna de otro pais asignados, porque el cotejo se hizo por apellido y no por parroquia. Leer ese libro no puede dar el acta de nadie de esa parroquia, y el lector gasta el navegador en una via muerta.
 
 **Que haria falta.** En la cola, cada folio lleva persona, acta, parroquia, tramo de anos y coleccion, y el alta rechaza el folio cuando (a) la parroquia de la persona no esta resuelta, o (b) la comuna o el pais del libro no coinciden con la parroquia. El rechazo no es silencioso: se cuenta y se devuelve el motivo, para que el planificador vea cuantas vias se han caido y por que. Un folio sin parroquia resuelta se queda en cuarentena, no se descarta. Sin datos de la familia en repositorios publicos: la prueba se hace con casos inventados.
 
-**Como comprobarlo.** Un folio inventado de una persona de Beniel con un libro de Pezou: el alta lo rechaza por comuna y pais. El mismo folio con la parroquia vacia: cuarentena, con su motivo. El mismo folio con la parroquia de Beniel y el libro de Beniel: entra, y es el primero en salir por prioridad.
+**Como comprobarlo.** Un folio inventado de una persona de la parroquia inventada A, con un libro de la comuna inventada B: el alta lo rechaza por comuna y pais. El mismo folio con la parroquia vacia: cuarentena, con su motivo. El mismo folio con la parroquia A y un libro de esa misma parroquia: entra, y es el primero en salir por prioridad.
 
 **Coste.** M
 
