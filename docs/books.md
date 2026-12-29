@@ -317,3 +317,7 @@ DEMO-Parish|matrimonios|1700|1750|index|alphabetical by groom|DEMO-1|2026-01-01
 ### One ark or waypoint
 
 `gwt-fsrestrict --registro fs.csv --ark 3:1:DEMO-AAAA` says `RESTRICTED` (exit 1), `OPEN` or `UNKNOWN`, with the date it was checked, before you spend a session on it. After opening one, note it: `gwt-fsrestrict apuntar-ark --registro fs.csv --ark 3:1:DEMO-AAAA --estado restringido`. The notes live beside the register, in `fs-arks.csv` (`--arks`).
+
+## Hand the folios to the queue, one task per folio
+
+`--ready --queue-jsonl` prints the same folios as JSON lines for `gwt-queue add --jsonl --dedupe`: one task per folio, `kind` `sweep`, `dedupe_key` `<book>:<view>`, the first person the folio serves in `person` and everyone it serves in `label`, and a `note` carrying the view, the last view read in that book, the handover and the viewer address. The queue's claim and lease then hold the folio: a folio a lane is reading is not handed to a second lane, and its state changes with `done`, `fail` or `release` instead of the folio being reassigned to someone else. `--fuente` sets the `source` a lane claims these folios for, so a lane signed in to one site takes only its own. The log stays the proof of what was read; the queue is the state of what is left.

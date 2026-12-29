@@ -784,3 +784,45 @@ def test_a_repeated_id_in_the_list_is_counted_and_kept_once(tmp_path):
     with redirect_stdout(StringIO()), redirect_stderr(err):
         Q.main(['--missing', str(miss), '--books', str(sheet), '--log', str(log), '--ready'])
     assert '1 id(s) repeated in the list' in err.getvalue()
+
+
+class FoliosAsQueueTasks(unittest.TestCase):
+    """A folio handed to a lane is a task of its own, keyed by book and view, so a folio a lane is reading is not
+    handed to a second one: the queue's claim and lease then protect it, and its state changes instead."""
+
+    def files(self):
+        tmp = Path(tempfile.mkdtemp())
+        miss = tmp / 'm.json'
+        miss.write_text(json.dumps(dict(people=[person('P1', 1770), person('P2', 1772)])), encoding='utf-8')
+        sheet = tmp / 'books.tsv'
+        sheet.write_text(HEADER.rstrip('\n') + '\tkind\tark\n'
+                         'DEMO-1\tZorvalo\t1700\t1800\t640\t\tARK1\n', encoding='utf-8')
+        log = tmp / 'l.tsv'
+        log.write_text(LOG_HEADER + 'DEMO-1\t100\t1750\t-\t\n', encoding='utf-8')
+        return str(miss), str(sheet), str(log)
+
+    def tasks(self, *extra):
+        out = StringIO()
+        with redirect_stdout(out), redirect_stderr(StringIO()):
+            Q.main(['--missing', self.files()[0], '--books', self.files()[1], '--log', self.files()[2],
+                    '--ready', '--queue-jsonl', *extra])
+        return [json.loads(line) for line in out.getvalue().splitlines()]
+
+    def test_one_task_per_folio_keyed_by_book_and_view(self):
+        tasks = self.tasks('--fuente', 'familysearch')
+        self.assertTrue(tasks, 'the ready folios come out as tasks')
+        for task in tasks:
+            self.assertEqual(task['kind'], 'sweep')
+            self.assertEqual(task['source'], 'familysearch')
+            self.assertEqual(task['dedupe_key'], f"{task['query'].split()[0]}:{task['query'].split()[1]}")
+
+    def test_the_task_carries_where_the_reading_stopped(self):
+        task = self.tasks()[0]
+        self.assertIn('vista ', task['note'])
+        self.assertIn('ultima leida', task['note'])
+        self.assertIn('retomar', task['note'])
+
+    def test_the_task_does_not_carry_the_whole_person_list_as_its_key(self):
+        tasks = self.tasks()
+        self.assertTrue(all(',' not in task['person'] for task in tasks),
+                        'a queue task belongs to one person: the others are in the label')
