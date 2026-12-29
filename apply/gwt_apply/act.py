@@ -52,7 +52,7 @@ def build(f: dict) -> list[dict]:
                          "certified before someone has looked for it in the other portals")
     portales = cotejo_portales(cotejo["portales"])
     original = str(cotejo.get("original") or "").strip().lower()
-    if len(portales) > 1 and original not in ("si", "no"):
+    if len(portales) > 1 and original not in MULTI_PORTAL_VERDICTS:
         raise ValueError("cotejo names %d portals (%s): say whether they hold one original, because two portals with "
                          "the same entry are one original and are not certified twice: \"original\": \"si\" or "
                          "\"no\"" % (len(portales), ", ".join(portales)))
