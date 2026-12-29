@@ -313,7 +313,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Cerrada** (PR_REF): `gwt-fulltext url` exige `--collection` y nunca escribe `q.groupName`.
+**Cerrada** (#875): `gwt-fulltext url` exige `--collection` y nunca escribe `q.groupName`.
 
 ## 31. `gwt-fulltext` no controla el ritmo y un 429 se lee como "no hay resultados"
 
@@ -323,7 +323,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Cerrada** (PR_REF): `sweep-js` espera 25 s entre paginas y consultas y para con aviso ante 429 o una respuesta que no es JSON. Las direcciones de `url` se abren a mano: su ritmo lo pone quien las abre (documentado).
+**Cerrada** (#875): `sweep-js` espera 25 s entre paginas y consultas y para con aviso ante 429 o una respuesta que no es JSON. Las direcciones de `url` se abren a mano: su ritmo lo pone quien las abre (documentado).
 
 ## 32. Falta documentar el limite de zoom del visor de FamilySearch
 
@@ -333,7 +333,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Cerrada** (PR_REF): limite documentado en `familysearch-viewer.md`.
+**Cerrada** (#875): limite documentado en `familysearch-viewer.md`.
 
 ## 33. `gwt-act-packet` no tiene campo explicito de "no legible" o "parcial" por nombre
 
@@ -373,7 +373,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Cerrada** (PR_REF): `gwt-fsrestrict --film N` antes de abrir. Solo sabe lo que alguien haya apuntado.
+**Cerrada** (#875): `gwt-fsrestrict --film N` antes de abrir. Solo sabe lo que alguien haya apuntado.
 
 ## 37. Un negativo necesita su cautela impresa
 
@@ -413,7 +413,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** M
 
-**Cerrada** (PR_REF): `gwt-fetch mosaic` calcula nivel y teselas y monta el PNG con teselas guardadas. La herramienta no descarga teselas de FamilySearch; la descarga desde un `<ark>` la decide Marco.
+**Cerrada** (#875): `gwt-fetch mosaic` calcula nivel y teselas y monta el PNG con teselas guardadas. La herramienta no descarga teselas de FamilySearch; la descarga desde un `<ark>` la decide Marco.
 
 ## 41. El nivel de zoom nativo no se deduce de `image.xml`
 
@@ -423,7 +423,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Cerrada** (PR_REF): `gwt-fetch mosaic` deduce el nivel nativo de `image.xml`.
+**Cerrada** (#875): `gwt-fetch mosaic` deduce el nivel nativo de `image.xml`.
 
 ## 42. El ark de la vista no es el de la portada del tomo y no hay forma documentada de obtenerlo
 
@@ -441,7 +441,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Cerrada** (PR_REF): la doc recoge ambas observaciones y ya no manda montar la cabecera de antemano. No verificado aqui contra el sitio.
+**Cerrada** (#875): la doc recoge ambas observaciones y ya no manda montar la cabecera de antemano. No verificado aqui contra el sitio.
 
 ## 44. Falta el recorte entregable cuando el acta no cabe en pantalla
 
@@ -451,7 +451,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** M
 
-**Cerrada** (PR_REF): `gwt-fetch stitch a b --ark ARK [--offset N]`.
+**Cerrada** (#875): `gwt-fetch stitch a b --ark ARK [--offset N]`.
 
 ## 45. `gwt-viewmap` mapea vista a ano, pero faltan vista a folio y folio a vista
 
@@ -489,7 +489,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Cerrada** (PR_REF): documentado en `familysearch-viewer.md`. No verificado aqui contra el sitio.
+**Cerrada** (#877): documentado en `familysearch-viewer.md`. No verificado aqui contra el sitio.
 
 ## 49. El "Image Index" automatico se cuela como dato si uno se fia
 
@@ -499,7 +499,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Cerrada** (PR_REF): dicho explicitamente en `familysearch-viewer.md`.
+**Cerrada** (#877): dicho explicitamente en `familysearch-viewer.md`.
 
 ## 50. No hay donde apuntar un entregable prometido con su estado
 
@@ -573,7 +573,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Cerrada** (PR_REF): `gwt-access set --max-px N`, y la doc pide probar una region antes de anotar el limite.
+**Cerrada** (#877): `gwt-access set --max-px N`, y la doc pide probar una region antes de anotar el limite.
 
 ## 58. `gwt-act-packet` pide un TSV con formato distinto al del barrido del lector
 
@@ -603,7 +603,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** M
 
-**Abierta** (PR_REF): `gwt-film images-js` lee hasta 40 imagenes por tanda en la pestana con sesion. Una orden que descargue sola desde un `<ark>` no se ha hecho; la decide Marco (igual que en la 40).
+**Abierta** (#877): `gwt-film images-js` lee hasta 40 imagenes por tanda en la pestana con sesion. Una orden que descargue sola desde un `<ark>` no se ha hecho; la decide Marco (igual que en la 40).
 
 ## 61. No hay recorte a resolucion nativa
 
@@ -613,7 +613,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** M
 
-**Cerrada** (PR_REF): `gwt-film images-js --region` (en la pestana) y `gwt-ad41 image --recorte`.
+**Cerrada** (#877): `gwt-film images-js --region` (en la pestana) y `gwt-ad41 image --recorte`.
 
 ## 62. No hay inventario de unidades por parroquia
 
@@ -661,7 +661,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Cerrada** (PR_REF): `gwt-film images-save` desenvuelve la respuesta del trabajo en segundo plano.
+**Cerrada** (#877): `gwt-film images-save` desenvuelve la respuesta del trabajo en segundo plano.
 
 ## 67. El estado HIPOTESIS no tiene color en la leyenda de `gwt-fan`
 
@@ -809,7 +809,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** M
 
-**Cerrada** (PR_REF): `gwt-ad41 info` y `count` con la direccion `info.json`. No probado contra el archivo.
+**Cerrada** (#877): `gwt-ad41 info` y `count` con la direccion `info.json`. No probado contra el archivo.
 
 ## 80. Falta una sonda de unidades: `gwt-fetch iiif` descarga pero no dice si una unidad existe
 
@@ -839,7 +839,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Cerrada** (PR_REF): `gwt-ad41 info --ancho-cm` da pixeles por cm; el ancho del papel lo pone quien lee y no hay umbral automatico.
+**Cerrada** (#877): `gwt-ad41 info --ancho-cm` da pixeles por cm; el ancho del papel lo pone quien lee y no hay umbral automatico.
 
 ## 83. El aumento efectivo de un recorte no lo dice ninguna herramienta
 
