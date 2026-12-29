@@ -315,10 +315,26 @@ def _raw_rows(path, columns=COLUMNS):
     return rows
 
 
-def read_rows(path, columns=COLUMNS):
+_SHIPPED = None
+
+
+def shipped_registry():
+    """The shipped source registry, loaded once: reading a row needs the kind of its source to know whether a
+    stored `none` can stand as proven, and every command reads rows."""
+    global _SHIPPED
+    if _SHIPPED is None:
+        try:
+            _SHIPPED = load_registry()
+        except (OSError, ValueError):
+            _SHIPPED = Registry()
+    return _SHIPPED
+
+
+def read_rows(path, columns=COLUMNS, reg=None):
     rows = _raw_rows(path, columns)
     if columns != COLUMNS:
         return rows
+    reg = reg or shipped_registry()
     for row in rows:
         row['line'] = '\t'.join(row.get(c, '') for c in COLUMNS)
         if not row.get('ark'):
@@ -326,7 +342,7 @@ def read_rows(path, columns=COLUMNS):
             if result not in RESULTS:
                 word = key(result)
                 result = word if word in RESULTS else SYNONYMS.get(word, result)
-            row['result'] = proven(result, row['control'])
+            row['result'] = proven(result, row['control'], source_kind(reg, row.get('source') or ''))
     return rows
 
 
@@ -1746,8 +1762,12 @@ def main(argv=None):
             problem = control_problem(args.control_ok)
             if problem:
                 return err('--control-ok: %s' % problem)
-        result = proven(args.result, args.control_ok)
-        if result != args.result:
+        kind = source_kind(reg, source)
+        result = proven(args.result, args.control_ok, kind)
+        if result != args.result and kind == 'fulltext':
+            sys.stderr.write('gwt-ledger: stored as unproven: a full-text source cannot prove a none, its text can be '
+                             'missing the act while the act is in the book; the search counts as not done\n')
+        elif result != args.result:
             sys.stderr.write('gwt-ledger: stored as unproven: a none needs --control-ok, the proof the source could '
                              'answer; the search counts as not done\n')
         row = {'person_key': key(args.person), 'person_label': args.label,
