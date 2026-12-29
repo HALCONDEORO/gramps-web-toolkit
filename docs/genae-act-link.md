@@ -54,16 +54,15 @@ TSV columns: `link_id`, `candidate_id`, `stage`, `index_url`, `name_in_index`, `
 
 ## The «Fuente» link of a Genae card is a template, not an identifier
 
-Checked on a live card set: two different marriages of the same parish and year cite the same «Fuente» URL, and four
-baptisms of the same house cite four different collections. So the link says where the search was made, not which
-entry it is. The book, the page and the image must come from the card's own fields (`book`, `page`, `ark`,
+Checked on a live card set: different entries of the same parish and year cite the same «Fuente» URL, and entries of
+the same house cite different collections. So the link says where the search was made, not which entry it is. The book, the page and the image must come from the card's own fields (`book`, `page`, `ark`,
 `image_url` in the input), never from that link, and a card whose only address is the template link is not an
 address: leave `ark` and `image_url` empty and let `blockers` say so.
 
 ## Genae is read by hand
 
 `genae.org/robots.txt` disallows automated access (`Disallow: /`, with a short allow-list that includes the help
-pages and the statistics; `/registro/` is allowed only to Facebook's link previewer). So the toolkit makes no request
+pages; `/registro/` is allowed only to Facebook's link previewer). So the toolkit makes no request
 to Genae at all: `gwt read genae` refuses, and the pattern that respects the file is the one this page follows, the
 one `geneanet/` follows too: save the page by hand, then process it offline. What was already read stays as an index;
 an entry that is needed is opened by a person, one at a time, in a normal browser.
