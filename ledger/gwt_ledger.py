@@ -667,9 +667,22 @@ def control_problem(ref):
     return None
 
 
-def proven(result, control):
-    """`none` without proof the source could answer is stored as `unproven`, so the search runs again."""
+def source_kind(reg, source):
+    """The kind the registry gives a source (`index`, `image`, `fulltext`, `catalogue`, `newspaper`), or '' when it
+    does not know it. A text-only source answers for its own text, not for the book."""
+    row = reg.row(reg.canon(source)) or {}
+    return (row.get('kind') or '').strip()
+
+
+def proven(result, control, kind=''):
+    """`none` without proof the source could answer is stored as `unproven`, so the search runs again.
+
+    A text-only source never proves a `none`, whatever control it carries: its text can be missing the act while the
+    act sits in the book, which is how an OCR sweep reported "not there" about a stretch that does hold the entry
+    being sought. The proof that the text search works says nothing about the register behind it."""
     if result == 'none' and not control:
+        return 'unproven'
+    if result == 'none' and kind == 'fulltext':
         return 'unproven'
     return result
 
@@ -1083,7 +1096,7 @@ def import_tsv(args, reg, err):
             if checked[control]:
                 problems.append('line %d: control %s' % (n, checked[control]))
                 continue
-        if proven(result, control) != result:
+        if proven(result, control, source_kind(reg, source)) != result:
             result, unproven = 'unproven', unproven + 1
         row = {'person_key': key(v.get('person_key', '')), 'person_label': v.get('person_label', ''),
                'source': source, 'query': normalize(v['query']), 'date': date, 'result': result,
@@ -1187,8 +1200,12 @@ def scan_command(args, reg, err, stray, lane_path, source, paths):
             problem = control_problem(args.control_ok)
             if problem:
                 return err('--control-ok: %s' % problem)
-        result = proven(args.result, args.control_ok)
-        if result != args.result:
+        kind = source_kind(reg, source)
+        result = proven(args.result, args.control_ok, kind)
+        if result != args.result and kind == 'fulltext':
+            sys.stderr.write('gwt-ledger: stored as unproven: a full-text source cannot prove a none, its text can be '
+                             'missing the act while the act is in the book; the images count as not read\n')
+        elif result != args.result:
             sys.stderr.write('gwt-ledger: stored as unproven: a none needs --control-ok, the proof the source could '
                              'answer; the images count as not read\n')
         for first, last in runs:

@@ -341,3 +341,28 @@ class LedgerTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class FullTextNeverProvesANone(unittest.TestCase):
+    """An OCR or full-text sweep that finds nothing says its text is missing the act, not that the act is not in the
+    book: Beniel 1824 came back "not there" from a transcription sweep over a stretch that does hold the entry."""
+
+    def test_a_fulltext_source_never_proves_a_none(self):
+        self.assertEqual(L.proven('none', 'run-1', 'fulltext'), 'unproven',
+                         'a control that the text search works says nothing about the register behind it')
+
+    def test_an_image_source_with_a_control_still_proves_it(self):
+        self.assertEqual(L.proven('none', 'run-1', 'image'), 'none')
+
+    def test_no_control_is_unproven_whatever_the_kind(self):
+        for kind in ('image', 'index', 'fulltext', ''):
+            self.assertEqual(L.proven('none', '', kind), 'unproven')
+
+    def test_a_hit_or_a_partial_is_untouched_by_the_kind(self):
+        for result in ('hit', 'partial', 'blocked'):
+            self.assertEqual(L.proven(result, 'run-1', 'fulltext'), result)
+
+    def test_the_registry_says_the_fulltext_source_is_one(self):
+        reg = L.load_registry()
+        self.assertEqual(L.source_kind(reg, 'familysearch-fulltext'), 'fulltext')
+        self.assertNotEqual(L.source_kind(reg, 'familysearch'), 'fulltext')

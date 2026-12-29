@@ -653,11 +653,11 @@ class RegistryTest(unittest.TestCase):
                         '--map', 'person_key=who,source=where,query=what,result=outcome,date=when,control=proof')
         self.assertEqual(code, 0)
         self.assertIn('imported\t3', out)
-        self.assertIn('unproven\t1', out)
+        self.assertIn('unproven\t2', out)  # gazeta is a full-text source: its none proves nothing, control or not
         self.assertIn('synonym\tfound->hit\t1', out)
         rows = L.read_rows(self.path)
         self.assertEqual([(r['source'], r['result']) for r in rows],
-                         [('familysearch', 'hit'), ('gazeta', 'none'), ('bvph', 'unproven')])
+                         [('familysearch', 'hit'), ('gazeta', 'unproven'), ('bvph', 'unproven')])
         self.assertEqual(rows[0]['agent'], 'import')
 
     def test_a_write_with_no_ledger_named_never_creates_one(self):
@@ -711,7 +711,7 @@ class RegistryTest(unittest.TestCase):
             self.assertIn('line 2: control', err)
         self.assertFalse(os.path.exists(self.path))
 
-    def test_import_control_ok_vouches_for_a_batch_of_old_nones(self):
+    def test_import_control_ok_does_not_vouch_for_a_fulltext_none(self):
         good = os.path.join(self.dir.name, 'good.txt')
         write(good, 'control\tcontrol\t--name x\t25 read, want at least 10\tok\n')
         src = os.path.join(self.dir.name, 'old-log.tsv')
@@ -720,9 +720,10 @@ class RegistryTest(unittest.TestCase):
         argv = ('--ledger', self.path, 'import-tsv', src, '--map', 'person_key=who,source=where,query=what,result=outcome')
         code, out = run(*argv, '--control-ok', good)
         self.assertEqual(code, 0)
-        self.assertIn('unproven\t0', out)
-        self.assertEqual([(r['result'], r['control']) for r in L.read_rows(self.path)], [('none', good), ('hit', good)])
-        self.assertEqual(run('--ledger', self.path, 'check', '--person', 'ana-zorvalo', '--source', 'boe')[0], 0)
+        self.assertIn('unproven\t1', out)  # boe is full text: the control says the search works, not that the act is absent
+        self.assertEqual([(r['result'], r['control']) for r in L.read_rows(self.path)],
+                         [('unproven', good), ('hit', good)])
+        self.assertEqual(run('--ledger', self.path, 'check', '--person', 'ana-zorvalo', '--source', 'boe')[0], 1)
         self.assertEqual(fail(*argv, '--control-ok', 'runs/typo.txt')[0], 2)
 
     def test_import_refuses_an_empty_query_a_bad_date_and_a_ledger_dir_without_agent(self):
