@@ -21,6 +21,19 @@ from .ops import validate
 
 REQUIRED = ("ruling", "slug", "title", "page", "event")
 ORIGINAL_VERDICTS = ("si", "no", "unico")   # one original in several portals, different acts, or only one portal
+MULTI_PORTAL_VERDICTS = ("si", "no")        # "unico" is a verdict about one portal only
+
+
+def cotejo_portales(values):
+    """The portals named in `cotejo`, folded to lowercase and without repeats: "FamilySearch" and " familysearch "
+    are one portal, not two."""
+    seen, out = set(), []
+    for name in values or []:
+        name = str(name).strip().lower()
+        if name and name not in seen:
+            seen.add(name)
+            out.append(name)
+    return out
 
 
 def build(f: dict) -> list[dict]:
@@ -37,9 +50,9 @@ def build(f: dict) -> list[dict]:
         raise ValueError("missing cotejo: name the portals where this entry was looked for, for example "
                          "\"cotejo\": {\"portales\": [\"familysearch\"], \"original\": \"unico\"}. An act is not "
                          "certified before someone has looked for it in the other portals")
-    portales = [str(p).strip() for p in cotejo["portales"] if str(p).strip()]
+    portales = cotejo_portales(cotejo["portales"])
     original = str(cotejo.get("original") or "").strip().lower()
-    if len(portales) > 1 and original not in ORIGINAL_VERDICTS:
+    if len(portales) > 1 and original not in ("si", "no"):
         raise ValueError("cotejo names %d portals (%s): say whether they hold one original, because two portals with "
                          "the same entry are one original and are not certified twice: \"original\": \"si\" or "
                          "\"no\"" % (len(portales), ", ".join(portales)))

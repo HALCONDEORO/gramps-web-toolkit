@@ -22,6 +22,12 @@ def test_build_makes_source_citations_media_and_transcript_in_order():
     assert ops[3]["path"] == "a.pdf" and ops[3]["attach"] == [{"citation": "key:c-x-1900"}]
 
 
+def test_cotejo_portals_are_folded_and_deduplicated():
+    assert build({**F, "cotejo": {"portales": ["FamilySearch", " familysearch "]}}), "one portal, written twice"
+    with pytest.raises(ValueError, match="one original"):
+        build({**F, "cotejo": {"portales": ["familysearch", "genae"], "original": "unico"}})
+
+
 def test_a_cotejo_of_two_portals_says_they_hold_one_original():
     ops = build({**F, "cotejo": {"portales": ["familysearch", "genae"], "original": "si"}})
     assert [o["op"] for o in ops][0] == "add_source"
