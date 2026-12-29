@@ -118,7 +118,11 @@ def cmd_next(state, args, at):
         raise SystemExit(f"PAUSED until {p['until']} ({p['reason']}): no batch given")
     if args.size < 1:
         raise SystemExit('--size must be at least 1')
-    todo = pending(get_book(state, args.book))
+    book = get_book(state, args.book)
+    if not book.get('total'):
+        # una ficha de portada sin tramo no es un barrido acabado: no hay nada que pedir ni que dar por hecho
+        return f'{args.book}: not started: gwt-sweep start --book {args.book} --total N'
+    todo = pending(book)
     if not todo:
         return f'{args.book}: sweep finished'
     return f'{args.book}: next batch {",".join(map(str, todo[:args.size]))} ({len(todo)} left)'

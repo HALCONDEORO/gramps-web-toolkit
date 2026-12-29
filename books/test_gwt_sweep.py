@@ -212,3 +212,11 @@ def test_a_start_keeps_what_the_book_already_had(tmp_path):
     state = __import__('json').loads((tmp_path / 's.json').read_text(encoding='utf-8'))
     assert state['books']['B']['done'] == [1, 2, 3, 4, 5]
     assert state['books']['B']['portada']['from'] == 1695
+
+
+def test_a_book_with_a_title_page_but_no_span_is_not_started(tmp_path, capsys):
+    raw(tmp_path, 'portada', '--book', 'B', '--place', 'Villa Brumazul', '--from', '1695', '--to', '1731')
+    raw(tmp_path, 'next', '--book', 'B')
+    printed = out(capsys)
+    assert 'not started' in printed, 'a title page alone is not a finished sweep'
+    assert 'gwt-sweep start --book B' in printed
