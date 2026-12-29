@@ -23,6 +23,35 @@ def books(*rows):
             for r in rows]
 
 
+class RelayGate(unittest.TestCase):
+    def row(self, book='B1', vista=7):
+        return dict(libro=book, vista=vista)
+
+    def test_a_route_with_no_views_read_is_fresh_and_keeps_going(self):
+        siguen, sin = Q.relay_gate([self.row()], {}, {})
+        self.assertEqual(len(siguen), 1)
+        self.assertEqual(sin, [])
+
+    def test_a_route_with_a_view_read_and_a_note_keeps_going(self):
+        siguen, sin = Q.relay_gate([self.row()], {'B1': 6}, {'B1': 'seguir por la vista 7'})
+        self.assertEqual(len(siguen), 1)
+        self.assertEqual(sin, [])
+
+    def test_a_route_with_a_view_read_and_no_note_is_held_with_its_reason(self):
+        siguen, sin = Q.relay_gate([self.row()], {'B1': 6}, {})
+        self.assertEqual(siguen, [])
+        self.assertEqual([(r['libro'], r['motivo']) for r in sin], [('B1', Q.NO_RELAY)])
+
+    def test_a_dash_note_is_no_relay(self):
+        siguen, sin = Q.relay_gate([self.row()], {'B1': 6}, {'B1': '-'})
+        self.assertEqual(len(sin), 1)
+
+    def test_another_book_is_not_affected_by_a_held_route(self):
+        siguen, sin = Q.relay_gate([self.row('B1'), self.row('B2')], {'B1': 6}, {})
+        self.assertEqual([r['libro'] for r in siguen], ['B2'])
+        self.assertEqual([r['libro'] for r in sin], ['B1'])
+
+
 class Queue(unittest.TestCase):
     def test_a_book_covering_the_year_with_a_margin_of_five_is_a_candidate(self):
         b = books(('B1', '', 1850, 1900, 100))

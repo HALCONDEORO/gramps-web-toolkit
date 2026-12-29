@@ -421,6 +421,28 @@ def per_person(ready):
     return [(person, row) for person, row in out.items()]
 
 
+NO_RELAY = 'sin relevo: el libro tiene vistas leidas y ninguna nota de donde retomar'
+
+
+def relay_gate(ready, last=None, notes=None):
+    """Split the ready folios by whether the route left a relay. A book with views already read in the log and no
+    note saying where the reading stopped is held in `sin_relevo` with its reason, instead of handing the next reader
+    a folio with nothing to resume from; a book with no views read yet is a fresh route and keeps going. `last` maps
+    a book to its last read view and `notes` to the note that says how to resume, as `last_views` and `last_notes`
+    return them; a dash means there is none."""
+    last, notes = last or {}, notes or {}
+    siguen, sin_relevo = [], []
+    for row in ready:
+        book = row.get('libro')
+        read = str(last.get(book) or '-') != '-'
+        relay = str(notes.get(book) or '-') != '-'
+        if read and not relay:
+            sin_relevo.append(dict(row, motivo=NO_RELAY))
+        else:
+            siguen.append(row)
+    return siguen, sin_relevo
+
+
 def ready_rows(rows, books, last=None, solo_pendientes=False, notes=None, resume=None, arks=None):
     """The folios as the six things a reader needs to open one: who it serves, which act, the parish, the years,
     the collection and the view. The next view to open comes first inside each book, and the books keep the order
@@ -511,6 +533,10 @@ def run(args):
         _, skipped = pending_folios(folio_rows(rows), last, resume)
         ready = ready_rows(rows, books, last, solo_pendientes=not desde_ultima, notes=last_notes(log),
                            resume=resume, arks=book_arks(args.books))
+        if getattr(args, 'exigir_relevo', False) is True:
+            ready, sin_relevo = relay_gate(ready, last, last_notes(log))
+            if sin_relevo:
+                print(f'gwt-book-queue: {len(sin_relevo)} folio(s) held back, {NO_RELAY}', file=sys.stderr)
         if getattr(args, 'por_persona', False) is True:
             acts = {}
             for r in rows:
@@ -570,6 +596,9 @@ def main(argv=None):
     p.add_argument('--limite', type=int, help='with --ready, only the first N folios still to be opened')
     p.add_argument('--exigir-parroquia', action='store_true', dest='exigir_parroquia',
                    help='leaves out the rows whose person brings no parish, and counts them on stderr')
+    p.add_argument('--exigir-relevo', action='store_true', dest='exigir_relevo',
+                   help='with --ready, holds back the folios of a book that has views read and no note saying where '
+                        'the reading stopped: a route is resumed from its relay, not reopened from the first view')
     p.add_argument('--ready', action='store_true',
                    help='the folios as a reader opens them: persona, acta, parroquia, años, coleccion, vista, '
                         'the next view first')
