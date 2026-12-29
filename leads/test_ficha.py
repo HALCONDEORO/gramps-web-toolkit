@@ -47,9 +47,10 @@ class FichaTest(unittest.TestCase):
 
     def test_marriage_names_the_couple_and_bounds_it_by_the_first_child(self):
         T = placed()
-        T['families']['f1']['child_ref_list'].append({'ref': 'lo'})  # an older child, born 1870
+        T['families']['f1']['child_ref_list'].append({'ref': 'lo'})
+        T['events']['eb9'] = event('eb9', 'Birth', 1880)  # an older child
         r = next(r for r in make(T) if r['persons'] == 'I2+I3')
-        self.assertEqual((r['act'], r['window_to'], r['parish_from']), ('marriage', 1870, 'child'))
+        self.assertEqual((r['act'], r['window_to'], r['parish_from']), ('marriage', 1880, 'child'))
         self.assertEqual((r['source'], r['archive']), (L.NO_SOURCE, ''))
 
     def test_window_from_the_children_when_the_person_has_no_year(self):
