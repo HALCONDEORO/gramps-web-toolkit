@@ -977,7 +977,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Cerrada** (#PR_REF).
+**Cerrada** (#941).
 
 ## 95. Un rango de anos no numerico aborta la hoja de libros entera
 
@@ -987,7 +987,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Cerrada** (#PR_REF).
+**Cerrada** (#941).
 
 ## 96. Una comilla en una celda hace desaparecer filas de los registros compartidos
 
@@ -997,7 +997,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Cerrada** (#PR_REF).
+**Cerrada** (#941).
 
 ## 97. `gwt-coverage seen --book DEMO-1` responde tambien por DEMO-10
 
@@ -1007,7 +1007,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Cerrada** (#PR_REF).
+**Cerrada** (#941).
 
 ## 98. `gwt-acts check` pierde fichas con una comilla y la primera columna con BOM
 
@@ -1017,7 +1017,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Cerrada** (#PR_REF).
+**Cerrada** (#941).
 
 ## 99. Una comilla oculta filas en las hojas de `gwt-film` y `gwt-viewmap`
 
@@ -1027,7 +1027,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Cerrada** (#PR_REF).
+**Cerrada** (#941).
 
 ## 100. Las hojas de `gwt-noise`, `dispensas`, `vocab`, `doubts` y `sponsors` pierden filas por comillas o BOM
 
@@ -1037,7 +1037,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Cerrada** (#PR_REF).
+**Cerrada** (#941).
 
 ## 101. `gwt-sponsors` ignora sin decirlo una columna mal escrita
 
@@ -1047,7 +1047,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** S
 
-**Cerrada** (#PR_REF).
+**Cerrada** (#941).
 
 ## 102. `gwt-siblings --candidates` con la cabecera mal escrita no lee a nadie y no lo dice
 
