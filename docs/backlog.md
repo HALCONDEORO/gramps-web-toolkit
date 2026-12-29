@@ -617,7 +617,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** M
 
-**Cerrada, no se hara** (#PR_REF): los visores prohiben la descarga masiva y el toolkit respeta sus terminos; no habra orden que descargue un rango desde un `<ark>`. Para una vista suelta: verla y guardarla en el visor, una cada vez y con pausa, en la medida en que sus terminos lo permitan. `gwt-film images-js` lee de una en una con pausa, pero hasta 40 por tanda: antes de usarlo en un sitio, comprobar que sus terminos lo permiten.
+**Cerrada, no se hara** (#939): los visores prohiben la descarga masiva y el toolkit respeta sus terminos; no habra orden que descargue un rango desde un `<ark>`. Para una vista suelta: verla y guardarla en el visor, una cada vez y con pausa, en la medida en que sus terminos lo permitan. `gwt-film images-js` lee de una en una con pausa, pero hasta 40 por tanda: antes de usarlo en un sitio, comprobar que sus terminos lo permiten.
 
 ## 61. No hay recorte a resolucion nativa
 
@@ -919,7 +919,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Sigue abierta** (#880): sin cambios; el motor y el modelo HTR los elige Marco.
 
-**Pendiente** (#PR_REF): se deja por ahora. Hace falta OCR sobre la imagen de manuscritos y eso no esta en el toolkit; no se implementa a medias.
+**Pendiente** (#939): se deja por ahora. Hace falta OCR sobre la imagen de manuscritos y eso no esta en el toolkit; no se implementa a medias.
 
 ## 89. Una búsqueda de catálogo por apellido y serie no se guarda ni entra en la cola de folios
 
