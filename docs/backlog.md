@@ -617,7 +617,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** M
 
-**Cerrada, no se hara** (#939): los visores prohiben la descarga masiva y el toolkit respeta sus terminos; no habra orden que descargue un rango desde un `<ark>`. Para una vista suelta: verla y guardarla en el visor, una cada vez y con pausa, en la medida en que sus terminos lo permitan. `gwt-film images-js` lee de una en una con pausa, pero hasta 40 por tanda: antes de usarlo en un sitio, comprobar que sus terminos lo permiten.
+**Cerrada por ahora** (#939): los visores prohiben la descarga masiva y el toolkit respeta sus terminos, asi que no se implementa una orden que descargue un rango desde un `<ark>`. Es un valor por defecto conservador y reversible, no una decision de Marco: si quiere esa orden, se retoma. Para una vista suelta: verla y guardarla en el visor, una cada vez y con pausa, en la medida en que sus terminos lo permitan. `gwt-film images-js` lee de una en una con pausa, pero hasta 40 por tanda: antes de usarlo en un sitio, comprobar que sus terminos lo permiten.
 
 ## 61. No hay recorte a resolucion nativa
 
