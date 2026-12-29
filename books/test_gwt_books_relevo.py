@@ -45,6 +45,15 @@ class Relevo(unittest.TestCase):
         self.assertIn('declared missing', self.run_books('read-so-far', '--book', 'DEMO-209/3')[1])
         self.assertEqual(self.run_books('next', '--book', 'DEMO-209/3', '--target', '1760')[0], 0)
 
+    def test_a_letter_recorded_twice_at_two_images_is_named(self):
+        """The start of a letter block is one fact: a second, different image means one of the readings is wrong."""
+        self.run_books('letter', '--book', 'DEMO-IDX', '--letter', 'J', '--image', '30')
+        code, out = self.run_books('letter', '--book', 'DEMO-IDX', '--letter', 'J', '--image', '30')
+        self.assertNotIn('one of the two is wrong', out)
+        code, out = self.run_books('letter', '--book', 'DEMO-IDX', '--letter', 'J', '--image', '42')
+        self.assertIn('letter J was recorded at image 30', out)
+        self.assertIn('one of the two is wrong', out)
+
     def test_the_letter_block_is_located(self):
         self.run_books('letter', '--book', 'DEMO-IDX', '--letter', 'J', '--image', '30')
         self.run_books('letter', '--book', 'DEMO-IDX', '--letter', 'M', '--image', '42')
