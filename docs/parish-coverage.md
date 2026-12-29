@@ -1,5 +1,6 @@
 ---
 title: "Parish coverage without opening the FamilySearch catalogue"
+description: "Which books a parish has filmed, which years they cover and which are open or restricted, from open sources, with no browser and no account."
 ---
 
 # Parish coverage without opening the FamilySearch catalogue
