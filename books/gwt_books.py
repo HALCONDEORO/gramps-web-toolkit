@@ -298,6 +298,13 @@ def cmd_add(args):
     book = args.book
     note, acts, priest, reader = (clean(getattr(args, k) or '', f'--{k}') for k in ('note', 'acts', 'priest', 'reader'))
     path = log_path(args)
+    if os.path.exists(path):  # the same image read twice with two dates: one of the readings is wrong
+        for row in read_log(path):
+            if (row.get('book') == book and str(row.get('image')) == str(args.image)
+                    and (row.get('date') or '') != args.date):
+                print(f'gwt-books: {book} image {args.image} was recorded as {row["date"]}; this reading says '
+                      f'{args.date}: one of the two is wrong, look at the image again', file=sys.stderr)
+                break
     new = not os.path.exists(path) or os.path.getsize(path) == 0
     with open(path, 'a', encoding='utf-8') as fh:
         if new:
