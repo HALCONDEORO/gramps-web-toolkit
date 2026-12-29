@@ -529,7 +529,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **Coste.** M
 
-**Cerrada** (PR_NUM): `gwt-ad41 caja` convierte la caja de pantalla en la region `x,y,w,h`, con una escala por eje y aviso si no coinciden.
+**Cerrada** (#928): `gwt-ad41 caja` convierte la caja de pantalla en la region `x,y,w,h`, con una escala por eje y aviso si no coinciden.
 
 ## 53. El registro de libros no guarda la direccion de las vistas por cote
 
@@ -940,7 +940,7 @@ ya no pinta "vivo" a difuntos del XVII-XVIII (en revision).
 
 **What it would take.** Read the manifest for an item and use it as the source of the view list and of the full-size image addresses, with the same invented fixture data the rest of the tests use. Two cautions belong in the code and in the docs: a volume can bind loose yearly booklets out of chronological order, so a year is located by its booklet cover and never by proportion of the volume; and the manifest fetch must rate-limit and stop on 403 or 429 instead of retrying.
 
-**Cerrada** (PR_NUM): `gwt-ad41 views` lee el manifiesto una vez y da cada vista con su imagen a tamaño completo; el aviso de los cuadernillos fuera de orden esta en `docs/film.md`.
+**Cerrada** (#928): `gwt-ad41 views` lee el manifiesto una vez y da cada vista con su imagen a tamaño completo; el aviso de los cuadernillos fuera de orden esta en `docs/film.md`.
 
 ## 93. The IIIF server can return the same bytes for two different views at one requested size
 
