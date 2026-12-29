@@ -8,6 +8,7 @@ Every release has a **Change lists** heading. It names each change that makes a 
 
 ### Fixed
 
+- An interrupted `gwt-apply --until-done` no longer replays an edit whose record a later op of the same list merged away or deleted and that removal landed: the edit skips, naming the removal, instead of reporting the record as missing and stopping the run.
 - `gwt-report missing-acts` lists a person once, at the lowest pedigree slot, when the same person fills two slots (pedigree collapse). Before, the counts (`ancestors_listed`, `people_missing_acts`, `by_priority`) counted slots, not people.
 - `gwt-check` reads a doubled s in a name as one letter, so "Lasa" and "Lassa" count as the same name in the duplicate checks that compare names. "ll" and "rr" stay distinct. This can add duplicate hints for names that differ only by a doubled s.
 - The sibling rule of `estimated-years` and `estimated-batch` counts each sibling once (the earliest of the birth, baptism or christening year), so a sibling with both no longer weighs double in the median.
