@@ -150,6 +150,8 @@ def book_view_offsets(path):
                     try:
                         out[book] = int(offset)
                     except ValueError:
+                        print(f'gwt-book-queue: {book}: view_offset {offset!r} is not a number, so no offset is '
+                              'applied for that book', file=sys.stderr)
                         continue
             return out
     except OSError:
@@ -515,7 +517,7 @@ def read_marks(reviewed, units=None, offsets=None):
         raise ValueError('the reviewed round must be a JSON object')
     readings = reviewed.get('readings') or []
     reviews = reviewed.get('reviews') or []
-    where = {}
+    where, unknown = {}, {}
     for reading in readings:
         if not isinstance(reading, dict):
             continue
@@ -524,8 +526,8 @@ def read_marks(reviewed, units=None, offsets=None):
         if key is None or unit is None or view is None:
             continue
         if units is not None and str(unit) not in units:
-            raise ValueError(f'the reviewed round names {str(unit)!r}, which is not a book of the books sheet: '
-                             'its marks would match no folio, so nothing is applied')
+            unknown[key] = str(unit)  # solo para cuando una revision apunte a esa lectura
+            continue
         if offsets:
             try:
                 view = int(view) + int(offsets.get(str(unit), 0))
@@ -539,6 +541,9 @@ def read_marks(reviewed, units=None, offsets=None):
             continue
         spot = where.get(review.get('reading'))
         if spot is None:
+            if review.get('reading') in unknown:
+                raise ValueError(f"the reviewed round decides on {unknown[review['reading']]!r}, which is not a book "
+                                 'of the books sheet: its marks would match no folio, so nothing is applied')
             continue
         status = review.get('status')
         if status in ADMITTED_REVIEWS:
