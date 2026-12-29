@@ -2051,6 +2051,17 @@ def test_an_edit_whose_person_a_later_merge_removed_is_not_replayed(fake):
     assert [r.status for r in res] == ["skip", "skip"], [r.actions for r in res]
     assert len(fake.writes()) == writes
     assert fake.store["people"]["anna"]["primary_name"]["first_name"] == "Anna"
+def test_a_family_merge_recognizes_the_merged_id_the_survivor_records(fake):
+    """Gramps joins two families on its own when a person merge makes them one pair, and the survivor carries the ID
+    it received. The merge is done even though this list wrote no note of it: it skips instead of conflicting."""
+    fake.add("families", {"handle": "survivor", "attribute_list": [{"type": "Merged Gramps ID", "value": "F0002"}]})
+    ops = [_merge("Family", "m1", "F0001", "F0002")]
+    assert validate(ops) == []
+    writes = len(fake.writes())
+    result = run(fake, ops)
+    assert [r.status for r in result] == ["skip"], [r.actions for r in result]
+    assert "already combined" in result[0].actions[-1]
+    assert len(fake.writes()) == writes
 
 
 REUSE_THEN_MERGE = {  # the add finds an object of the tree by its fields and reuses it, then the list merges it away
