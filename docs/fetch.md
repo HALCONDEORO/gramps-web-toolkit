@@ -824,6 +824,8 @@ The comparison is on folded words, so an accent or a capital letter is not a dif
 The least sure comes first, so a reader who has ten minutes reads the ten worst. A word that is not listed is not a word that was read well: it is a word this screen has no reason to doubt. Offline, standard library only; the result is marked a screen and never a reading.
 `faint` is refined by the page's own quarters: a page whose ink is low in the whole view but still stands out in one quarter is `faint`, and a page where no quarter reaches the threshold is `illegible`. The difference is the decision a reader has to make: `faint` is read, carefully, and `illegible` is fetched again, because there is nothing anywhere to read harder.
 
+`--pick A B` answers the other question a reader has after a second fetch of the same view: which of the two to keep. The sharper one wins, because softness cannot be recovered and contrast can be stretched; when they are within 5% of each other in sharpness the ink contrast decides, which is the case of two sharp fetches of different quality. It prints `a`, `b`, `keep` and `why`, and the reason is always a number.
+
 ## `coverage`: which views of a register a sweep read
 
 Some portals show every view as a double page, and the views are consecutive. A sweep that opens only the odd views, or the first of each pair, reads half of the register and raises no error. `coverage` is offline: it reads numbers, never a page.

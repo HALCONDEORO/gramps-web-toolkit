@@ -40,6 +40,8 @@ INK_SHARE_FLOOR = 0.001  # a view with less ink than this share of its pixels is
 SKEW_PITCH_MAX = 1.0  # a page this far off level does not give a line pitch to trust
 COVER_SHARE = 0.05  # below this share of ink the page holds a title or a stamp, and its sharpness is read on it
 COLUMNS = ["file", "sharpness", "ink_contrast", "skew", "px_per_line", "flag"]
+PICK_COLUMNS = ["a", "b", "keep", "why"]
+PICK_SHARPNESS = 0.05  # two downloads this close in sharpness are told apart by their ink contrast
 REPORT_COLUMNS = ["folder", "views", "unreadable", "blank", "px_per_line", "pitch_unreliable", "sharpness",
                   "ink_contrast", "skew", "soft", "faint"]
 COLUMNS = ["file", "sharpness", "ink_contrast", "skew", "flag"]
@@ -277,6 +279,29 @@ def flag(sharp: float, contrast: float, blur_threshold: float, contrast_threshol
     return "+".join(marks)
 
 
+def pick(a: Path, b: Path) -> dict:
+    """Which of two downloads of the same view to keep, and why.
+
+    Two fetches of one view are rarely identical: a server that served a rescaled copy, a connection that dropped a
+    band, a viewer that answered a different zoom. The sharper one is the one to keep, because softness cannot be
+    recovered and contrast can be stretched; when they are within PICK_SHARPNESS of each other the ink contrast
+    decides, which is the case of two sharp fetches of different quality."""
+    first, second = _load_measured(a)[0], _load_measured(b)[0]
+    sharp_a, sharp_b = _sharpness_of(first), _sharpness_of(second)
+    contrast_a, contrast_b = contrast_of(first), contrast_of(second)
+    if abs(sharp_a - sharp_b) <= max(sharp_a, sharp_b) * PICK_SHARPNESS:
+        keep = "a" if contrast_a >= contrast_b else "b"
+        why = (f"sharpness within {PICK_SHARPNESS:.0%} of each other, so the higher ink contrast decides "
+               f"({contrast_a:.3f} against {contrast_b:.3f})")
+    else:
+        keep = "a" if sharp_a > sharp_b else "b"
+        why = (f"the sharper view ({sharp_a:.0f} against {sharp_b:.0f}): softness cannot be recovered and "
+               f"contrast can be stretched")
+    return {"a": a.name, "b": b.name, "keep": keep, "why": why,
+            "a_sharpness": f"{sharp_a:.2f}", "b_sharpness": f"{sharp_b:.2f}",
+            "a_ink_contrast": f"{contrast_a:.3f}", "b_ink_contrast": f"{contrast_b:.3f}"}
+
+
 def rows(folder: Path, blur_threshold: float = BLUR_THRESHOLD,
          contrast_threshold: float = CONTRAST_THRESHOLD, regions: bool = False) -> list[dict]:
     from .viewmap import _files  # the same list viewmap reads: manifest.tsv first, then the folder
@@ -390,6 +415,23 @@ def _summary(data: list[dict], blur_threshold: float, contrast_threshold: float,
 
 
 def run(args, _client) -> int:
+    chosen = getattr(args, "pick", None)
+    if chosen:
+        first, second = Path(chosen[0]), Path(chosen[1])
+        for path in (first, second):
+            if not path.is_file():
+                print(f"gwt-fetch quality: not a file: {path}", file=sys.stderr)
+                return 2
+        row = pick(first, second)
+        if args.json:
+            print(json.dumps([row], ensure_ascii=False))
+        else:
+            print("\t".join(PICK_COLUMNS))
+            print("\t".join(row[c] for c in PICK_COLUMNS))
+            print("\t".join(row[c] for c in ("a_sharpness", "b_sharpness", "a_ink_contrast", "b_ink_contrast")))
+        print(f"gwt-fetch quality: keep {row['keep']} ({first.name if row['keep'] == 'a' else second.name}): "
+              f"{row['why']}", file=sys.stderr)
+        return 0
     folders = args.folder if isinstance(args.folder, (list, tuple)) else [args.folder]
     folders = [f for f in folders if f] or ["."]
     for name in folders:

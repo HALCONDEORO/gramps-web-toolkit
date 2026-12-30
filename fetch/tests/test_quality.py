@@ -196,3 +196,35 @@ def test_a_folder_that_is_not_a_folder_is_refused(tmp_path, capsys):
                           "contrast_threshold": 0.35, "out": None, "json": False})()
     assert quality.run(args, None) == 2
     assert "not a folder" in capsys.readouterr().err
+
+def test_pick_keeps_the_sharper_of_two_downloads(tmp_path):
+    """Dos descargas de la misma vista: la blanda no se puede recuperar, asi que se queda la nitida."""
+    sharp = _page(tmp_path, "a.png", ink=0)
+    soft = _page(tmp_path, "b.png", ink=0, blur=3.0)
+    row = quality.pick(sharp, soft)
+    assert row["keep"] == "a" and "sharper" in row["why"]
+
+
+def test_pick_falls_to_the_ink_contrast_when_both_are_equally_sharp(tmp_path, monkeypatch):
+    """Con la misma nitidez manda el contraste, y da igual en que orden se pasen los ficheros."""
+    monkeypatch.setattr(quality, "_sharpness_of", lambda im: 1000.0)
+    dark = _page(tmp_path, "a.png", ink=0)
+    faint = _page(tmp_path, "b.png", ink=140)
+    row = quality.pick(dark, faint)
+    assert row["keep"] == "a" and "contrast" in row["why"]
+    assert quality.pick(faint, dark)["keep"] == "b"
+
+
+def test_pick_runs_from_the_cli_and_says_which_to_keep(tmp_path, capsys):
+    a = _page(tmp_path, "a.png", ink=0)
+    b = _page(tmp_path, "b.png", ink=0, blur=3.0)
+    assert cli.main(["quality", "--pick", str(a), str(b), "--json"]) == 0
+    out = capsys.readouterr()
+    rows = json.loads(out.out)
+    assert rows[0]["keep"] == "a" and "keep a" in out.err
+
+
+def test_pick_refuses_a_path_that_is_not_a_file(tmp_path, capsys):
+    a = _page(tmp_path, "a.png", ink=0)
+    assert cli.main(["quality", "--pick", str(a), str(tmp_path / "nope.png")]) == 2
+    assert "not a file" in capsys.readouterr().err
