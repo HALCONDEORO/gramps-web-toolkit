@@ -107,6 +107,8 @@ Known municipal links can also be classified as a `ficha`, a `buscador_manual`, 
 
 An unsupported link returns `modo: sin_ruta` (exit 3). It does not invoke `iiif`, guess another URL, or recommend an alternate route through a restriction. It does not say there is no record. Use the archive's ordinary viewer or contact process where allowed. A malformed URL exits 2. No URL, image or credentials are written to disk.
 
+Every provider the router can answer for has one invented fixture in `fetch/tests/test_provider_conformance.py`, and a test fails when a profile in its tables has none: a new catalogue page or published reference cannot land without its fixture. The suite also asks each fixture's URL and checks that no other provider claims it, and that a URL belonging to none is reported as no route.
+
 ## `archive-meta`: one public Gallica or Memòria Digital de Catalunya manifest
 
 Pass the exact public manifest link to `gwt-fetch archive-meta URL --vista 1`. The selector recognizes the documented Gallica API on `openapi.bnf.fr` (Presentation 3) and the CSUC service on `mdc.csuc.cat` (Presentation 2). The command requests at most one manifest and reports the number of canvases and the selected canvas's advertised size. The ordinal is its position in the manifest, not a printed folio. References to an image service or to the observed CONTENTdm identifier are not followed. A refusal, challenge or redirect stops access. No download, image URL, credentials, automatic alternate route or permission to reuse an image.
@@ -792,6 +794,20 @@ Pieces are named `<original>_box-x-y-w-h.jpg`, `<original>_grid2x3-r1c2.jpg` or 
 - Processing, applied in this order: `--rotate 180` (a page bound upside down; the manifest row keeps the box in the saved file's pixels), `--flatten R` (divides the paper by its blur of radius R; grey output), `--levels LOW,HIGH` (percentiles stretched to black and white), `--contrast F`, `--scale F`, `--max N`. A processed piece has the values in its name and label, so it never passes for the plain cut.
 - `--save-recipe unit.json` writes the processing used (a new file); `--recipe unit.json` applies it to the next image of the unit, and a flag given on top wins. What was learned about a paper and an ink is then read, not worked out again.
 - Every cut prints its magnification on stderr: the view width (`--view-width`, default 1300, what a reader's viewer shows at most) over the cut's width in source pixels. `--min-zoom 8` (800 %) refuses, before writing anything from that image, a cut that does not reach it.
+
+### `--dry-run`: walk the whole image chain before it writes anything
+
+Every command of the local image chain writes files, and a wrong box, a wrong fold or a wrong region costs a look at the output to notice. `--dry-run` takes the same arguments, does the same work, and says what it would write instead of writing it: the file it would make and the pixels it would hold. Nothing is created, not even the output folder or a `manifest.tsv`, and `--save-recipe` writes no recipe.
+
+```
+$ gwt-fetch crop /tmp/reg/0012_f12.jpg --box 100,200,900,1200 --contrast 1.5 --dry-run
+would write /tmp/reg/0012_f12_box-100-200-900-1200_c1.5.jpg  900x1200 px  box 100,200,900,1200 of 0012_f12.jpg
+dry run: 1 image(s) read, nothing written
+```
+
+- The flag is on `crop`, `mosaic`, `stitch`, `spread` and `fs-crop`, so a chain can be walked step by step (cut, join, level) and looked at before the first byte is written.
+- `enhance`, `straighten` and `refetch` are already dry unless `--apply` is given, so the whole chain can be run without writing.
+- Exit codes are the ones the command gives without the flag: a box that reaches past the image is still refused in a dry run, because that is what would happen.
 
 ## `digibib`: DIGIBIB viewers without IIIF
 
