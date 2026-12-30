@@ -407,6 +407,37 @@ A log that names leaves (`12`, `13`) is read by leaves; a log that names a side 
 
 A repeat is the same bytes, sha256, and nothing else. Comparing layout was tried and dropped: a page reduced to a grid of grey values does not separate two leaves of one register from one leaf photographed twice, because the leaves share their ruling, their margins and their hand, and the drift of a second scan is as large as the difference between two pages. A near-duplicate class was measured on a real register and called distinct acts the same page (0.013 to 0.024 apart), so this command only names what is provably one file. Two views that look alike are for the reader to judge. Exit 0 no repeat, 1 some repeat, 2 error. No Pillow needed.
 
+## `folder-report`: a folder of views in five rows
+
+```
+gwt-fetch folder-report --dir /tmp/reg
+gwt-fetch folder-report --dir /tmp/reg --json
+```
+
+| Row | What it counts |
+|---|---|
+| `views` | The image files of the folder. |
+| `refusals` | Files that cannot be opened as an image, and files that are not images at all: a refusal saved as a `.jpg` or an HTML body beside the views. |
+| `holes` | The view numbers the folder skips between the first and the last it holds, as ranges. |
+| `duplicates` | The pages it repeats, by the same bytes (`duplicates`): a repeat here is a sha256, not a lookalike. |
+| `flagged` | The views too soft or too faint to read, measured by `quality` with its own thresholds. |
+
+Each row carries the names it counted, so the next step is a command and not a search. A refusal is not counted again among the flagged views: a file that cannot be opened is a refusal, not a page to fetch again. Exit 0 a clean folder, 1 something a reader would trip over, 2 error. Offline; needs Pillow.
+
+## `folder-diff`: what changed between two sweeps of one register
+
+```
+gwt-fetch folder-diff /tmp/reg-pass1 /tmp/reg-pass2
+```
+
+| Column | What it is |
+|---|---|
+| `what` | `removed` (only the first pass has it), `added` (only the second) or `changed` (both have it with different bytes). |
+| `view` | The file of the pass being read: the second one for `added` and `changed`, the first for `removed`. |
+| `detail` | Why it is there, and which file the changed one differs from. |
+
+The two folders are matched by the number their names start with, and the bytes are compared with sha256: a second download that came back different is the one thing a comparison of names alone never shows, and it is worth opening. Exit 0 no change, 1 some change, 2 error. Offline.
+
 ## `touraine`: civil registers of Indre-et-Loire (AD37)
 
 `archives.touraine.fr` serves its digitised civil registers (cotes `6NUM...`) without a browser. `search` lists registers and `pages` lists or downloads their images. It is read only and keeps to one request a second whatever `--delay` says.
