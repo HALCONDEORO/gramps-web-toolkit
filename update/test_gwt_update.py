@@ -99,3 +99,36 @@ def test_a_checkout_ahead_is_not_rewound(origin_and_clone, capsys):
 def test_a_folder_that_is_not_a_checkout_is_refused(tmp_path, capsys):
     assert U.main(["--repo", str(tmp_path)]) == 2
     assert "no git checkout" in capsys.readouterr().err
+
+
+def test_a_hung_fetch_is_offline_and_never_a_crash(origin_and_clone, monkeypatch, capsys):
+    # una red colgada (sin rechazo y sin respuesta) es el caso normal de estar sin red: se dice y se sigue
+    _, clone = origin_and_clone
+
+    def hung(*args, **kwargs):  # git no contesta ni rechaza: lo que hace una red colgada
+        raise subprocess.TimeoutExpired(cmd="git fetch", timeout=kwargs.get("timeout", 60))
+
+    monkeypatch.setattr(U.subprocess, "run", hung)
+    ok, why = U.fetch(clone, "main")
+    assert ok is False and "did not answer" in why
+    monkeypatch.setattr(U, "fetch", lambda repo, branch, timeout=60: (False, "git fetch did not answer in 60s"))
+    assert U.main(["--repo", str(clone)]) == 0
+    assert "staying on" in capsys.readouterr().out
+
+
+def test_check_says_ahead_when_the_checkout_has_its_own_commit(origin_and_clone, capsys):
+    seed, clone = origin_and_clone
+    U.write_stamp(U.head(seed))  # la marca es el main de origin
+    commit(clone, "mine.txt")  # este clon lleva un commit propio encima
+    assert U.main(["--repo", str(clone), "--check"]) == 0
+    out = capsys.readouterr().out
+    assert "is ahead of the stamped main" in out and "run gwt-update" not in out
+    assert U.main(["--repo", str(clone), "--check", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["relation"] == "ahead"
+
+
+def test_offline_stamp_records_the_commit_this_lane_is_on(origin_and_clone, capsys):
+    _, clone = origin_and_clone
+    assert U.main(["--repo", str(clone), "--offline", "--stamp"]) == 0
+    assert "stamped" in capsys.readouterr().out
+    assert U.read_stamp()[0] == U.head(clone)

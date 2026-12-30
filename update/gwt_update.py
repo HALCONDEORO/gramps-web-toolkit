@@ -43,7 +43,14 @@ def repo_root(start: Path | None = None) -> Path | None:
 
 
 def _git(repo: Path, *args: str, timeout: int = 60) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, timeout=timeout)
+    """Run git. A timeout, a killed process or no git binary is a failed run, not an exception to raise: a hung
+    network is the ordinary way a lane finds itself offline, and it must end in "offline", not in a traceback."""
+    try:
+        return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(args, 124, "", f"git {args[0] if args else ''} did not answer in {timeout}s")
+    except (OSError, subprocess.SubprocessError) as exc:
+        return subprocess.CompletedProcess(args, 127, "", f"git {args[0] if args else ''} failed: {exc}")
 
 
 def head(repo: Path) -> str:
@@ -93,6 +100,29 @@ def behind(repo: Path, branch: str) -> tuple[int, int]:
     return behind_, ahead
 
 
+def relation(repo: Path, other: str) -> str:
+    """How HEAD stands against `other`: same, ahead (HEAD carries commits it lacks), behind, unrelated, or unknown
+    when this checkout does not hold that commit. "Ahead" matters: a lane told it is behind runs an update it does
+    not need and meets the refusal that protects its own commits."""
+    here = head(repo)
+    if not here or not other:
+        return "unknown"
+    if here == other:
+        return "same"
+    if _git(repo, "cat-file", "-e", f"{other}^{{commit}}").returncode != 0:
+        return "unknown"
+    if _git(repo, "merge-base", "--is-ancestor", other, "HEAD").returncode == 0:
+        return "ahead"
+    if _git(repo, "merge-base", "--is-ancestor", "HEAD", other).returncode == 0:
+        return "behind"
+    return "unrelated"
+
+
+def commits_between(repo: Path, older: str, newer: str) -> int:
+    out = _git(repo, "rev-list", "--count", f"{older}..{newer}")
+    return int(out.stdout.strip()) if out.returncode == 0 and out.stdout.strip().isdigit() else 0
+
+
 def write_stamp(commit: str, repo: Path | None = None) -> Path:
     path = stamp_path()
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -128,17 +158,28 @@ def main(argv: list[str] | None = None) -> int:
     report["stamped"] = stamped[0] if stamped else None
 
     if args.check:
-        same = report["stamped"] is not None and report["before"] == report["stamped"]
-        report.update(action="check", up_to_date=bool(same))
+        rel = relation(repo, report["stamped"] or "")
+        report.update(action="check", up_to_date=rel == "same", relation=rel)
+        if rel == "behind":
+            report["behind"] = commits_between(repo, report["before"], report["stamped"])
         if args.json:
             print(json.dumps(report, ensure_ascii=False))
+        elif report["stamped"] is None:
+            print(f"gwt-update: no stamped main yet; this checkout is {report['version']}")
+        elif rel == "same":
+            print(f"gwt-update: {report['version']} is the stamped main")
+        elif rel == "ahead":
+            print(f"gwt-update: {report['version']} is ahead of the stamped main {report['stamped'][:8]}: this "
+                  f"checkout has commits that main does not, so there is nothing to fetch for it")
+        elif rel == "behind":
+            print(f"gwt-update: {report['version']} is behind the stamped main {report['stamped'][:8]} by "
+                  f"{report['behind']} commit(s); run gwt-update")
+        elif rel == "unrelated":
+            print(f"gwt-update: {report['version']} and the stamped main {report['stamped'][:8]} share no history; "
+                  f"that stamp belongs to another checkout")
         else:
-            if report["stamped"] is None:
-                print(f"gwt-update: no stamped main yet; this checkout is {report['version']}")
-            elif same:
-                print(f"gwt-update: {report['version']} is the stamped main")
-            else:
-                print(f"gwt-update: {report['version']} is behind the stamped main {report['stamped'][:8]}; run gwt-update")
+            print(f"gwt-update: the stamped main {report['stamped'][:8]} is not in this checkout; run gwt-update to "
+                  f"fetch it")
         return 0
 
     if dirty(repo):
@@ -148,10 +189,16 @@ def main(argv: list[str] | None = None) -> int:
     fetched, why = (False, "offline") if args.offline else fetch(repo, args.branch)
     if not fetched:
         report.update(action="offline", reason=why)
+        note = ""
+        if args.stamp:  # sin red, la marca dice donde esta esta lane: sirve mientras el main no se mueva
+            on_branch = _git(repo, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip() == args.branch
+            report["stamp"] = str(write_stamp(report["before"], repo)) if on_branch else None
+            note = (f"; stamped {report['before'][:8]}" if on_branch
+                    else f"; nothing stamped: HEAD is not on {args.branch}")
         if args.json:
             print(json.dumps(report, ensure_ascii=False))
         else:
-            print(f"gwt-update: {why}: staying on {report['version']} (nothing was touched)")
+            print(f"gwt-update: {why}: staying on {report['version']} (nothing was fetched{note})")
         return 0
     n_behind, n_ahead = behind(repo, args.branch)
     if n_ahead:
