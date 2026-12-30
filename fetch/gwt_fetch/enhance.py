@@ -25,7 +25,7 @@ import sys
 from pathlib import Path
 
 COLUMNS = ["file", "before", "after", "kept", "out"]
-MODES = ("normalise", "stretch", "threshold")
+MODES = ("normalise", "stretch", "threshold", "showthrough")
 BLUR = 9  # the radius of the copy a page is divided by: wider than a stroke, narrower than a shadow
 K = 0.2  # how far below the local mean a pixel has to be to count as ink
 MARGIN = 0.05  # how much the contrast has to gain before a clean-up is kept: less than this is noise, not reading
@@ -77,6 +77,17 @@ def stretch(im):
     return im.point(lambda v: max(0, min(255, int((v - low) * scale))))
 
 
+def showthrough(im):
+    """The page seen from the other side: mirrored, then the paper's tone divided out.
+
+    Ink on the back of a sheet shows through the front as a faint mirror image of itself, so mirroring the view
+    puts that writing back the right way round, and dividing out the paper leaves the strokes that came through.
+    The copy is a hint of what the other face may say, never an act read: the front's own writing is mirrored with
+    it, and a stroke that came through is thinner and greyer than the hand that wrote it."""
+    from PIL import Image
+    return normalise(im.transpose(Image.FLIP_LEFT_RIGHT))
+
+
 def threshold(im):
     """Only the ink, cut against a local mean so a shadow does not swallow half the page."""
     from PIL import ImageChops, ImageFilter
@@ -92,7 +103,7 @@ def contrast(im) -> float:
 
 
 def clean(im, mode: str):
-    return {"normalise": normalise, "stretch": stretch, "threshold": threshold}[mode](im)
+    return {"normalise": normalise, "stretch": stretch, "threshold": threshold, "showthrough": showthrough}[mode](im)
 
 
 def run(args, _client) -> int:
