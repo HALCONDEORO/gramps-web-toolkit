@@ -31,6 +31,7 @@ gwt-fetch europeana QUERY [--provider any|NAME] [--data-provider NAME] [--countr
 gwt-fetch archive-map fuentes.json --sha256 HASH [--territory CODE] [--municipality INE] [--year YEAR] [--level LEVEL]
 gwt-fetch notarial-plan CATALOGUE.json --locality PLACE --from YEAR --to YEAR
 gwt-fetch geo PLACE [...] [--types Municipio,poblacion] [--province NAME] [--limit N]
+gwt-fetch ocr-screen --tsv PAGE.tsv [--bands N] [--min-conf 60] [--band-conf 70] [--json]
 gwt-fetch --delay 2 ...   # seconds between requests to one host, default 1
 gwt-fetch iiif URL --out DIR --rawstore   # also digibib and gazeta fetch: images go to the bucket
 ```
@@ -418,6 +419,25 @@ gwt-fetch quality --folder /tmp/reg --out quality.tsv
 Softness is asked twice, against `--blur-threshold` (default 120) and against half the folder's own median, because a register scanned at a lower resolution is soft as a whole and that is not a fault of one view. The stderr line carries the counts and the median the comparison used.
 
 The command reads local files only: it never opens the network, and an `unreadable` view is reported, never measured as if it were blank. Treat file names as private, as with `viewmap`. Needs Pillow. Exit 2 on a missing folder or a write error.
+
+## `ocr-screen`: what an OCR pass over a page is worth
+
+An OCR pass over a register is a screen, never a reading: it says where to look. `ocr-screen` reads the word table Tesseract writes and says what that pass is worth, without pretending to transcribe the page.
+
+```
+tesseract page.jpg stdout -l fra --psm 11 tsv > page.tsv   # the table ocr-screen reads
+gwt-fetch ocr-screen --tsv page.tsv                        # which bands can be trusted
+gwt-fetch ocr-screen --tsv page.tsv --bands 6 --min-conf 50 --band-conf 65 --json
+```
+
+| Column | What it is |
+|---|---|
+| `band` | One of `--bands` horizontal bands (default 4), numbered from the top. The bands divide the page's own height as the table declares it, or the stretch the words occupy when it does not. |
+| `words`, `kept` | The words the engine read in that band, and the ones kept. A word whose confidence is under `--min-conf` (default 60) is dropped rather than joined into a text that reads as if every word had been seen. |
+| `mean` | The mean confidence of the kept words. |
+| `verdict` | `read` when the kept words average at least `--band-conf` (default 70), `doubt` when they do not or when every word was dropped, `empty` when the band holds no word at all. |
+
+The words it keeps are printed under the table, band by band, so a reader sees which part of the page the pass is worth before trusting the rest. The engine's own page, block and line rows hold no word and are not counted. `--json` marks the result `"kind": "screen"` and `"reading": false`: a word the OCR missed is not a word that is not on the page, and the ink is what counts. It reads a local file or `-` for stdin, fetches nothing, and needs only the standard library.
 
 ## `coverage`: which views of a register a sweep read
 
