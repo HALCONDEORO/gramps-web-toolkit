@@ -309,6 +309,24 @@ gwt-fetch reconcile /tmp/unit.json --dir /tmp/reg  # a saved answer that carries
 
 A file counts as a view when its name starts with four or more digits and an underscore, which is what the toolkit's downloaders write; the downloader's `.part` files and empty files are not views yet. The declared count is read from a number or from a saved JSON that carries `counts.media` (an AD37 unit) or `media`; anything else is refused rather than guessed, because a wrong total hides the gaps. Exit 0 complete, 1 views missing, 2 error.
 
+## `holes`: the numbers a folder skips and the dates a log jumps
+
+A declared count is not always there, and a numbering that skips is not always a gap in the reading: a folder can be complete against its own numbers and still have a hole in the middle.
+
+```
+gwt-fetch holes --dir /tmp/reg                        # the view numbers the folder skips
+gwt-fetch holes --dates /tmp/acts.tsv                 # the jumps between the act dates of a log
+gwt-fetch holes --dir /tmp/reg --dates /tmp/acts.tsv --months 6
+```
+
+| Column | What it is |
+|---|---|
+| `kind` | `numbering` or `dates`. |
+| `from`, `to` | The first and last number the folder skips, or the two acts a jump falls between. |
+| `detail` | How many views are skipped, or how many months the two acts are apart. |
+
+Nothing is claimed outside the range the folder or the log covers: a folder that starts at 12 is not missing 1 to 11, it is a sweep that began at 12, and the declared count (`reconcile`) is what says otherwise. A jump between two acts wider than `--months` (default 3) is a hole, because the dates are the acts' own and a register whose acts run to 1750 and pick up in 1752 has a hole whatever the file names do. A hole is a fact to write down, not to fill. Exit 0 no hole, 1 some hole, 2 error.
+
 ## `touraine`: civil registers of Indre-et-Loire (AD37)
 
 `archives.touraine.fr` serves its digitised civil registers (cotes `6NUM...`) without a browser. `search` lists registers and `pages` lists or downloads their images. It is read only and keeps to one request a second whatever `--delay` says.
