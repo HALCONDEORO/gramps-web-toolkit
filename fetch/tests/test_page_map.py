@@ -148,3 +148,53 @@ def test_a_page_drenched_in_ink_has_no_stamp(tmp_path):
     im.save(path)
     header, body, margin, stamp = page_map.page_map(Image.open(path))
     assert header is None and body is not None and stamp is None
+
+
+HEAD = "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n"
+
+
+def _reading(rows):
+    """A Tesseract TSV from (line, [words]) rows, which is the shape a page's text comes back in."""
+    body, n = "", 1
+    for line, words in enumerate(rows, 1):
+        for word in words:
+            body += f"5\t1\t1\t1\t{line}\t{n}\t10\t10\t40\t20\t88\t{word}\n"
+            n += 1
+    return HEAD + body
+
+
+def test_a_page_of_dotted_leaders_and_numbers_is_an_index(tmp_path, capsys):
+    path = tmp_path / "index.tsv"
+    path.write_text(_reading([["Almarzo", "Juan", "......", "12"], ["Quirell", "Ana", "....", "18"],
+                              ["Villazul", "Luis", ".....", "31"]]), encoding="utf-8")
+    assert cli.main(["page-kind", str(tmp_path / "x.png"), "--tsv", str(path)]) == 0
+    assert "index" in capsys.readouterr().out
+
+
+def test_a_page_of_a_few_lines_is_a_title_page(tmp_path, capsys):
+    path = tmp_path / "title.tsv"
+    path.write_text(_reading([["REGISTRE"], ["PAROISSIAL"], ["VERNou"]]), encoding="utf-8")
+    assert cli.main(["page-kind", str(tmp_path / "x.png"), "--tsv", str(path), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["verdict"] == "title"
+
+
+def test_a_page_of_running_text_is_an_act(tmp_path, capsys):
+    path = tmp_path / "act.tsv"
+    path.write_text(_reading([[f"mot{i}", "de", "lacte"] for i in range(14)]), encoding="utf-8")
+    assert cli.main(["page-kind", str(tmp_path / "x.png"), "--tsv", str(path)]) == 0
+    assert "act" in capsys.readouterr().out
+
+
+def test_a_list_without_numbers_is_undecided_and_says_why(tmp_path, capsys):
+    path = tmp_path / "list.tsv"
+    path.write_text(_reading([["Almarzo", "...."], ["Quirell", "...."], ["Villazul", "...."]]), encoding="utf-8")
+    assert cli.main(["page-kind", str(tmp_path / "x.png"), "--tsv", str(path)]) == 1
+    got = capsys.readouterr()
+    assert "undecided" in got.out and "not necessarily an index" in got.err
+
+
+def test_a_short_page_of_many_words_is_not_a_title_page_and_not_an_act(tmp_path, capsys):
+    path = tmp_path / "short.tsv"
+    path.write_text(_reading([[f"palabra{n}" for n in range(15)] for _line in range(3)]), encoding="utf-8")
+    assert cli.main(["page-kind", str(tmp_path / "x.png"), "--tsv", str(path)]) == 1
+    assert "undecided" in capsys.readouterr().out

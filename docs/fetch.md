@@ -324,6 +324,22 @@ gwt-fetch page-map page.jpg --json
 
 The header is the top block of ink when it ends in the top third of the page and a corridor of paper wider than a line spacing separates it from what follows; the body is the largest block below it; the margin is a narrow strip of ink beside the body, narrower than a fifth of the width, with paper between them; the stamp is a small block of ink much denser than writing, smaller than a fifth of the page both ways. Lines closer than 12 rows are one block, because a line of text is not a part of the page. It reads no letter: which datum sits in a box is the reader's to say. Exit 0 a body found, 1 no body, 2 error. Needs Pillow.
 
+## `page-kind`: an index or a title page, so they are skipped and not read
+
+An index and a title page are the pages a sweep spends readings on and gets nothing back from. `page-kind` says which kind of page it is, from the words the reading returned.
+
+```
+gwt-fetch page-kind page.jpg
+gwt-fetch page-kind page.jpg --tsv saved.tsv
+```
+
+| Column | What it is |
+|---|---|
+| `verdict` | `index`, `title`, `act` or `undecided`. |
+| `why` | The counts the verdict rests on. |
+
+An index is dotted leaders with numbers at the end of the rows; a title page is a few lines and a few words; an act is many lines of running text. **Ink density is not a signal and is not used:** two density detectors were tried on a register whose tables are dotted lists and they gave identical values for known tables and for known acts, so a page like that is not told apart by how much ink it carries. A page of dotted entries without numbers is `undecided`, with the reason, and so is a short page of many words: a page the reading does not decide goes to a contact sheet (`sheet`) and an eye, not to a guess. Exit 0 decided, 1 undecided, 2 error. Needs Tesseract.
+
 ## `touraine`: civil registers of Indre-et-Loire (AD37)
 
 `archives.touraine.fr` serves its digitised civil registers (cotes `6NUM...`) without a browser. `search` lists registers and `pages` lists or downloads their images. It is read only and keeps to one request a second whatever `--delay` says.
