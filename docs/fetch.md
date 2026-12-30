@@ -41,6 +41,7 @@ gwt-fetch ocr-mark --folder DIR --view N --tsv PAGE.tsv [--json]
 gwt-fetch ocr-years --image VIEW [--where top|bottom] [--share 0.15] [--lang spa] [--json]
 gwt-fetch ocr-twice --first A.txt --second B.txt [--json]
 gwt-fetch ocr-cost --folder DIR [--max N] [--budget-seconds S] [--lang spa] [--json]
+gwt-fetch ocr-unsure --tsv PAGE.tsv [--min-conf 70] [--json]
 gwt-fetch --delay 2 ...   # seconds between requests to one host, default 1
 gwt-fetch iiif URL --out DIR --rawstore   # also digibib and gazeta fetch: images go to the bucket
 ```
@@ -610,6 +611,13 @@ An OCR pass over a folder is work nobody can see: a register of 300 views is a f
 ```
 gwt-fetch ocr-cost --folder /tmp/reg
 gwt-fetch ocr-cost --folder /tmp/reg --budget-seconds 600 --max 40 --json
+## `ocr-unsure`: the few words worth a reader's turn
+
+A pass over a page of a register is 400 words, and a reader who goes through them one by one spends the afternoon on the words the machine read well. `ocr-unsure` names the few worth the turn, and where they are.
+
+```
+gwt-fetch ocr-unsure --tsv page.tsv
+gwt-fetch ocr-unsure --tsv page.tsv --min-conf 60 --json
 ```
 
 | Column | What it is |
@@ -670,6 +678,12 @@ The comparison is on folded words, so an accent or a capital letter is not a dif
 | `note` | `error: ...` when the page could not be read at all; the run goes on and the summary counts it. |
 
 `--budget-seconds` stops the run before starting a page that would begin past the budget, and the stderr line says how many views were left: a run cut short on purpose knows what it did not do. `--max` reads at most that many views. Needs Tesseract, and the result is marked a screen and never a reading.
+| `word` | The word as the engine read it. |
+| `conf` | Its confidence. |
+| `reason` | `faint` when the confidence is under `--min-conf` (default 70), `mixed` when the word holds a letter and a digit at once (an `l` read for a `1`, an `o` for a `0`), `odd` when no word of an act looks like it (a run of three of the same letter, or four letters with no vowel). A word can be unsure for more than one reason, and the reasons are not ranked. |
+| `x`, `y`, `width`, `height` | Its box in pixels, ready for `crop --box`. |
+
+The least sure comes first, so a reader who has ten minutes reads the ten worst. A word that is not listed is not a word that was read well: it is a word this screen has no reason to doubt. Offline, standard library only; the result is marked a screen and never a reading.
 
 ## `coverage`: which views of a register a sweep read
 
