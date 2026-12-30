@@ -575,6 +575,18 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("image", metavar="IMG")
     s.add_argument("--tsv", metavar="FILE", help="read a saved Tesseract TSV instead of running it")
     s.add_argument("--lang", default="fra", help="Tesseract language (default fra)")
+    s = sub.add_parser("band-align", help="whether two consecutive views carry the same header (needs Pillow)",
+                       description="Compare the header strip of two views, allowing for the few pixels a scanner "
+                                   "drifts between them, and say whether it is the same header, so the year, the "
+                                   "parish and the folio are read once and not on every view. Exit 0 the same, "
+                                   "1 different, 2 error.")
+    s.add_argument("first", metavar="IMG")
+    s.add_argument("second", metavar="IMG")
+    s.add_argument("--band", help="x,y,w,h as fractions of the view (default 0,0,1,0.16: the top sixth)")
+    s.add_argument("--shift", type=int, default=12, metavar="N",
+                   help="pixels of drift to allow between the two views (default 12)")
+    s.add_argument("--threshold", type=float, metavar="D",
+                   help="mean grey difference under which the headers are the same (default 0.06)")
     s.add_argument("--json", action="store_true")
     leads.add_parser(sub)
     catalogo_fuentes.add_parser(sub)
@@ -665,6 +677,9 @@ def main(argv=None, bucket=None) -> int:
     if args.cmd == "page-kind":
         from . import page_map
         return page_map.run_kind(args)
+    if args.cmd == "band-align":
+        from . import bands
+        return bands.run_align(args)
     if args.cmd == "iiif" and (args.count or args.probe) and not args.image_base:
         p.error("--count and --probe need --image-base")
     if args.cmd == "iiif" and args.count and args.probe:

@@ -1,4 +1,5 @@
-"""bands: read the strip at the top of a view, where the year, the parish and the folio stand.
+"""bands: read the strip at the top of a view, where the year, the parish and the folio stand, and tell when two
+views carry the same one.
 
 A register writes the three things that place an act in a header strip: the year, the parish and the folio.
 Reading the whole view to get them spends the engine on the act, and on a long scan the strip is a small
@@ -8,6 +9,10 @@ the words it returned, each one with the word it came from.
 Tesseract is made for print. On a printed header, or a clear hand, the band is the cheapest way to place a
 view; on a running hand it returns little, and a field it does not return stays empty. An empty field is not
 a page without a year, and a number read here is a screen, never a certified reading.
+
+Consecutive views of one register repeat the same printed header, and a sweep that reads it on every view pays
+for the same words a hundred times. `band-align` compares the strip of two views, allows for the few pixels a
+scanner drifts between them, and says whether it is the same header, so the header is read once.
 """
 from __future__ import annotations
 
@@ -25,6 +30,8 @@ from .locate import Unreadable, ocr
 HEADER = "0,0,1,0.16"  # x,y,w,h as fractions of the view: the top sixth, where a header strip sits
 FOOTER = "0,0.84,1,0.16"  # the bottom sixth, where a marginal note or an amendment is written
 NOTE_MIN_CONF = 40.0  # Tesseract's own confidence, below which a word of a note is left out and counted
+ALIGN_SHIFT = 12  # pixels a scan can drift between two consecutive views
+SAME = 0.06  # mean grey difference, over 255, under which two strips are the same header
 YEAR = re.compile(r"(?<!\d)(\d{4})(?!\d)")
 NUMBER = re.compile(r"(?<!\d)(\d{1,3})(?!\d)")
 SIDE = re.compile(r"^([rv])\b", re.IGNORECASE)
@@ -89,6 +96,47 @@ def words(tsv: str):
 def is_name_word(text: str) -> bool:
     """A word a place name can be made of: letters, an apostrophe or a hyphen, and no digit."""
     return any(c.isalpha() for c in text) and not any(c.isdigit() for c in text)
+
+
+def strip(im, band):
+    """The band of an image as a grey picture, the shape two views are compared in."""
+    grey = im.convert("L")
+    x, y, w, h = box(band, grey.size)
+    return grey.crop((x, y, x + w, y + h))
+
+
+def difference(first, second, shift: int = 0) -> float:
+    """Mean grey difference of two strips, with the second read `shift` rows lower on the page, over the part
+    they share.
+
+    A scanner feeds the same leaf a few pixels higher or lower, so a comparison at no shift calls two copies of
+    one header different; the overlap is what is measured, never the edge that falls outside."""
+    width = min(first.width, second.width)
+    top, bottom = max(0, -shift), min(first.height, second.height - shift)
+    if bottom <= top or width < 1:
+        raise ValueError("the two strips do not overlap at that shift")
+    one, two = first.load(), second.load()
+    step_x = max(1, width // 200)
+    step_y = max(1, (bottom - top) // 200)
+    total = count = 0
+    for y in range(top, bottom, step_y):
+        for x in range(0, width, step_x):
+            total += abs(one[x, y] - two[x, y + shift])
+            count += 1
+    return total / count
+
+
+def align(first, second, shift_max: int = ALIGN_SHIFT):
+    """(shift, difference) for how far the second strip sits below the first when the two agree best, or None."""
+    best = None
+    for shift in range(-shift_max, shift_max + 1):
+        try:
+            got = difference(first, second, shift)
+        except ValueError:
+            continue
+        if best is None or got < best[1]:
+            best = (shift, got)
+    return best
 
 
 def lines(tsv: str):
@@ -237,6 +285,48 @@ def _print_footer(tsv: str, band, args) -> int:
         if row[4]:
             print(f"gwt-fetch band: line {row[0]}: {row[4]} word(s) left out below confidence {min_conf:.0f}",
                   file=sys.stderr)
+    return 0
+
+
+def run_align(args) -> int:
+    """Say whether two consecutive views carry the same header, and how far one sits from the other."""
+    try:
+        band = parse_band(args.band or HEADER)
+        images = []
+        for path in (args.first, args.second):
+            image = Path(path)
+            if not image.is_file():
+                raise Unreadable(f"no such file {image}")
+            images.append(image)
+        try:
+            from PIL import Image
+        except ImportError:
+            raise Unreadable("comparing two bands needs Pillow: pip install 'gramps-web-toolkit[crop]'") from None
+        if args.shift < 0:
+            raise ValueError("--shift is pixels of drift to allow: zero or more")
+        with Image.open(images[0]) as one, Image.open(images[1]) as two:
+            got = align(strip(one, band), strip(two, band), args.shift)
+    except (Unreadable, ValueError, OSError) as e:
+        print(f"gwt-fetch band-align: {e}", file=sys.stderr)
+        return 2
+    if got is None:
+        print("gwt-fetch band-align: the two strips do not overlap at any shift tried", file=sys.stderr)
+        return 2
+    shift, diff = got
+    threshold = SAME if args.threshold is None else args.threshold
+    verdict = "same" if diff <= threshold else "different"
+    if args.json:
+        print(json.dumps({"verdict": verdict, "shift": shift, "difference": round(diff, 4),
+                          "threshold": threshold}, ensure_ascii=False, indent=1))
+    else:
+        print("\t".join(("verdict", "shift", "difference")))
+        print("\t".join((verdict, str(shift), f"{diff:.3f}")))
+    if verdict == "different":
+        print(f"gwt-fetch band-align: the two headers differ by {diff:.1f} grey levels at the best shift: read "
+              "this one", file=sys.stderr)
+        return 1
+    print(f"gwt-fetch band-align: the same header, {diff:.1f} grey levels apart at shift {shift}: the year, the "
+          "parish and the folio are the ones already read", file=sys.stderr)
     return 0
 
 

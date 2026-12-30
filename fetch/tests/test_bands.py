@@ -162,3 +162,59 @@ def test_a_footer_with_nothing_it_can_use_exits_1(tmp_path, capsys):
     path = _saved(tmp_path, [("~~", 60, 900, 60, 40, 5.0)])
     assert cli.main(["band", str(tmp_path / "x.png"), "--tsv", str(path), "--footer"]) == 1
     assert "nothing read in the footer" in capsys.readouterr().err
+
+
+def _view(tmp_path, name, header=((40, 30, 200, 30), (260, 30, 160, 30)), dy=0, extra=False):
+    """A view whose header sits at the top and whose body is far below it, so only the band is compared."""
+    image_mod = pytest.importorskip("PIL.Image")
+    draw_mod = pytest.importorskip("PIL.ImageDraw")
+    im = image_mod.new("L", (600, 400), 255)
+    draw = draw_mod.Draw(im)
+    for left, top, w, h in header:
+        draw.rectangle([left, top + dy, left + w, top + dy + h], fill=0)
+    if extra:
+        draw.rectangle([440, 30 + dy, 560, 60 + dy], fill=0)
+    for i in range(8):
+        draw.rectangle([40, 200 + i * 20, 560, 208 + i * 20], fill=0)
+    path = tmp_path / name
+    im.save(path)
+    return path
+
+
+def test_two_views_with_the_same_header_are_the_same_band(tmp_path, capsys):
+    first = _view(tmp_path, "v1.png")
+    second = _view(tmp_path, "v2.png")
+    assert cli.main(["band-align", str(first), str(second)]) == 0
+    out = capsys.readouterr().out
+    assert "same\t0\t0.000" in out
+
+
+def test_a_header_that_differs_is_not_the_same_band(tmp_path, capsys):
+    first = _view(tmp_path, "v1.png")
+    second = _view(tmp_path, "v2.png", extra=True)
+    assert cli.main(["band-align", str(first), str(second)]) == 1
+    assert "different" in capsys.readouterr().out
+
+
+def test_a_header_a_few_pixels_lower_is_still_the_same_band(tmp_path, capsys):
+    first = _view(tmp_path, "v1.png")
+    second = _view(tmp_path, "v2.png", dy=5)
+    assert cli.main(["band-align", str(first), str(second), "--json"]) == 0
+    got = json.loads(capsys.readouterr().out)
+    assert got["verdict"] == "same" and got["shift"] == 5
+
+
+def test_the_alignment_measures_the_whole_band_and_not_the_shift_it_likes(tmp_path):
+    first = _view(tmp_path, "v1.png")
+    second = _view(tmp_path, "v2.png", dy=5)
+    one = bands.strip(__import__("PIL.Image", fromlist=["Image"]).open(first), bands.parse_band(bands.HEADER))
+    two = bands.strip(__import__("PIL.Image", fromlist=["Image"]).open(second), bands.parse_band(bands.HEADER))
+    assert bands.align(one, two)[0] == 5
+    assert bands.difference(one, two, 0) > bands.difference(one, two, 5)
+
+
+def test_a_negative_shift_is_refused(tmp_path, capsys):
+    first = _view(tmp_path, "v1.png")
+    second = _view(tmp_path, "v2.png")
+    assert cli.main(["band-align", str(first), str(second), "--shift", "-1"]) == 2
+    assert "--shift" in capsys.readouterr().err
