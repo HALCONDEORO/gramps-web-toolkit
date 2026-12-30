@@ -134,7 +134,7 @@ def order(text: str):
     if not found:
         raise ValueError(f"not a folio: {text!r}")
     leaf = int(found.group(1))
-    if not 1 <= leaf <= LEAF_TOP:
+    if leaf < 1 or leaf > LEAF_TOP:
         raise ValueError(f"a leaf is 1 to {LEAF_TOP}, not {leaf}")
     return leaf, (found.group(2) or "r").lower(), bool(found.group(2))
 
@@ -163,7 +163,7 @@ def sequence(rows, allow=()):
     by_pages = any(named for _view, (_leaf, _side, named) in got)
     problems, previous = [], None
     for view, (leaf, side, named) in got:
-        if previous is not None:
+        if previous:
             was = _page(*previous)
             now = _page(leaf, side)
             want = (previous[0], "v") if by_pages and previous[1] == "r" else (previous[0] + 1, "r")
