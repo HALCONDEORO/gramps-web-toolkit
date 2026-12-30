@@ -338,6 +338,14 @@ The three things that place an act in a register stand in a strip at the top of 
 gwt-fetch band page.jpg                        # the top sixth, with Tesseract
 gwt-fetch band page.jpg --band 0,0,1,0.10      # a narrower strip
 gwt-fetch band page.jpg --tsv saved.tsv        # a TSV saved earlier: runs nothing
+## `holes`: the numbers a folder skips and the dates a log jumps
+
+A declared count is not always there, and a numbering that skips is not always a gap in the reading: a folder can be complete against its own numbers and still have a hole in the middle.
+
+```
+gwt-fetch holes --dir /tmp/reg                        # the view numbers the folder skips
+gwt-fetch holes --dates /tmp/acts.tsv                 # the jumps between the act dates of a log
+gwt-fetch holes --dir /tmp/reg --dates /tmp/acts.tsv --months 6
 ```
 
 | Column | What it is |
@@ -474,6 +482,11 @@ gwt-fetch view-order /tmp/acts.tsv
 | `problem` | Which number it comes after in the calendar and before in the book. |
 
 The rows are the log's own (one per view, the act date in the last column) and are put in the order of their dates; a view whose number comes before the one before it in the calendar is what a book bound out of order looks like. Exit 0 the numbering follows the acts, 1 it does not, 2 error.
+| `kind` | `numbering` or `dates`. |
+| `from`, `to` | The first and last number the folder skips, or the two acts a jump falls between. |
+| `detail` | How many views are skipped, or how many months the two acts are apart. |
+
+Nothing is claimed outside the range the folder or the log covers: a folder that starts at 12 is not missing 1 to 11, it is a sweep that began at 12, and the declared count (`reconcile`) is what says otherwise. A jump between two acts wider than `--months` (default 3) is a hole, because the dates are the acts' own and a register whose acts run to 1750 and pick up in 1752 has a hole whatever the file names do. A hole is a fact to write down, not to fill. Exit 0 no hole, 1 some hole, 2 error.
 
 ## `touraine`: civil registers of Indre-et-Loire (AD37)
 

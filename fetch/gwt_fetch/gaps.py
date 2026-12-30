@@ -14,6 +14,9 @@ can be complete against its own numbers and still have a hole in the middle, and
 which. `holes` looks for both, the numbers a folder skips and the years a log of dates jumps over. And a register can be
 bound out of order: the numbers run one way and the acts another, so a reader who follows the numbering reads the
 book backwards. `view-order` puts the views in the order of their acts and names the ones whose number disagrees.
+A declared count is not always there, and a numbering that skips is not always a gap in the reading: a folder
+can be complete against its own numbers and still have a hole in the middle, and the dates of the acts say
+which. `holes` looks for both, the numbers a folder skips and the years a log of dates jumps over.
 """
 from __future__ import annotations
 
@@ -28,6 +31,8 @@ from .locate import Unreadable
 VIEW = re.compile(r"^(\d{4,})_")
 TEMPORARY = (".part", ".tmp", ".crdownload")
 COLUMNS = ("declared", "downloaded", "missing", "extra")
+HOLE_COLUMNS = ("kind", "from", "to", "detail")
+DATE = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
 
 HOLE_COLUMNS = ("kind", "from", "to", "detail")
 ORDER_COLUMNS = ("view", "date", "problem")
@@ -168,8 +173,6 @@ def run_order(args) -> int:
               "dates of its acts, or the book is read backwards", file=sys.stderr)
         return 1
     return 0
-
-
 def run_holes(args) -> int:
     """Look for the holes a folder has: the numbers it skips, and the dates a log jumps over."""
     try:
