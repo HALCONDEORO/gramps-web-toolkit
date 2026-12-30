@@ -15,6 +15,7 @@ Python 3.11 or newer with `requests` for downloads. The offline `coverage`, `vie
 gwt-fetch iiif URL [--pages 1-5,9] [--labels REGEX] [--native] [--region X,Y,W,H] [--out DIR] [--list]
 gwt-fetch iiif --image-base URL/info.json [--pages 1-20] [--out DIR] [--list]
 gwt-fetch crop IMG [...] (--box x,y,w,h [--from-size WxH] | --grid 2x3 [--overlap 10%] | --half left|right | --frac X,Y,W,H [--of-half left|right]) [--max 1600] [--out DIR]
+gwt-fetch spread LEFT RIGHT [--fold N] [--out FILE.png]   # the two halves of one opening, joined at the fold
 gwt-fetch digibib URL [--pages ...] [--out DIR] [--list]
 gwt-fetch touraine search QUERY [--start N] [--limit N]
 gwt-fetch touraine catalogue "<place>" [--per-page 20|40|80] [--max-pages N]
@@ -289,6 +290,46 @@ gwt-fetch locate page.jpg --word Testname --box 0,0,1500,2000
 ```
 
 It runs Tesseract (install it with its language data, e.g. `tesseract-ocr-fra`; `--lang`, default `fra`) and prints `word`, `read`, `x`, `y`, `w`, `h`, `conf`, `match` in pixels of the original image, ready for `crop --box`. Matching ignores case and accents; a word of four letters or more may be `near` (a misread letter or two), a year is only `exact`. `--box` needs Pillow. Exit 0 found, 1 not found, 2 error. **Tesseract is made for print.** On a manuscript register it misses most words: no hit is never proof of absence.
+
+## `reconcile`: the views a source declares against the files a folder holds
+
+A register that declares seventeen views and a folder of fifteen files looks complete in a listing: nothing says the two in the middle were never downloaded, and the reader finds out when the act they need is one of them.
+
+```
+gwt-fetch reconcile 17 --dir /tmp/reg              # a count as it stands
+gwt-fetch reconcile /tmp/unit.json --dir /tmp/reg  # a saved answer that carries counts.media
+```
+
+| Column | What it is |
+|---|---|
+| `declared` | The count the source gives. |
+| `downloaded` | How many views the folder holds. |
+| `missing` | The numbers the count declares and no file carries, or `-`. |
+| `extra` | Files numbered past the count, or `-`: another unit, or a wrong count. |
+
+A file counts as a view when its name starts with four or more digits and an underscore, which is what the toolkit's downloaders write; the downloader's `.part` files and empty files are not views yet. The declared count is read from a number or from a saved JSON that carries `counts.media` (an AD37 unit) or `media`; anything else is refused rather than guessed, because a wrong total hides the gaps. Exit 0 complete, 1 views missing, 2 error.
+
+## `band`: the year, the parish and the folio of the header strip
+
+The three things that place an act in a register stand in a strip at the top of the view. Reading the whole view to get them spends the engine on the act; `band` cuts the strip and asks Tesseract for that alone, then picks the three fields out of the words it returned.
+
+```
+gwt-fetch band page.jpg                        # the top sixth, with Tesseract
+gwt-fetch band page.jpg --band 0,0,1,0.10      # a narrower strip
+gwt-fetch band page.jpg --tsv saved.tsv        # a TSV saved earlier: runs nothing
+```
+
+| Column | What it is |
+|---|---|
+| `field` | `year`, `parish` or `folio`. Every field gets a row, read or not. |
+| `value` | What was read, or empty. |
+| `word` | The word of the strip the value came from. |
+| `conf` | Tesseract's confidence for that word. |
+| `note` | Why a field is empty, or how it was read: `unmarked number`, `2 different years in the band`, `no word naming a parish in the band`. |
+
+The rules are narrow on purpose. A year is a four-digit number inside 1400-2099, so a shelfmark or a house number in the same strip is not one, and two different years are reported as two rather than hidden behind the one the engine was surest of. A parish is taken only after the word that says it is one (`parroquia`, `parroisse`, `paroisse`, `iglesia`, `eglise`, `villa`, `lugar`, `concejo`...), so a line of the act that falls inside the strip is not read as a parish. A folio is a number the strip marks as one (`fol. 12`, `fº 12v`, with the side letter kept); an unmarked number is taken only when it is the only one there, because on a header a bare number can be the year of the act below, the page of the volume or a shelfmark.
+
+`--band` is `x,y,w,h` as fractions of the view and has to sit inside it; `--lang` is Tesseract's language (default `fra`). `--tsv` reads a Tesseract TSV saved earlier and runs nothing, which is how the tests read a strip without the engine. **Tesseract is made for print:** on a printed header or a clear hand the strip is the cheapest way to place a view, on a running hand it returns little, and an empty field is not a page without a year. Exit 0 something read, 1 nothing read, 2 error. Needs Tesseract and Pillow.
 
 ## `touraine`: civil registers of Indre-et-Loire (AD37)
 
