@@ -15,7 +15,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import revert, snapshot, version
-from .client import ApiError, Client, Retryable, url_problem
+from .client import NAMESPACE, ApiError, Client, Retryable, url_problem
 from .dupes import preflight
 from .lock import LockHeld, TreeLock, read_lock
 from .ops import Applier, load_change_list, validate
@@ -130,13 +130,42 @@ def _loose_in_plan(snap: dict, planner: Client) -> list[str]:
         snap["objects"], after)]
 
 
+def _estimate_ops(snap: dict, planner: Client, ops: list[dict], root: str) -> list[dict]:
+    """The estimates the batch itself should write: for every direct ancestor of `root` that this list creates and
+    leaves without an act of their own, the year a rule can bound, as an `estimated_date` op. A person the list does
+    not create is left alone: this fills what a load leaves blank, it does not go over the tree."""
+    from . import estimates
+    from .ops import stable_handle
+
+    key_by_handle = {stable_handle(op["key"]): op["key"] for op in ops if op.get("op") == "add_person"}
+    if not key_by_handle:
+        return []
+    after = snapshot.overlay(snap, planner.pending, planner.deleted)
+    handle_of = {o.get("gramps_id"): o["handle"] for o in after.get("Person", []) if o.get("gramps_id")}
+
+    def ref_of(gid):
+        key = key_by_handle.get(handle_of.get(gid))
+        return f"key:{key}" if key else None
+
+    return estimates.ops(after, NAMESPACE, root, ref_of=ref_of)
+
+
 def _plan_on_snapshot(ops: list[dict], snap: dict, client: Client, *, tag: str | None = None,
-                      landed: frozenset = frozenset(), allow_loose: str | None = None) -> list[str]:
+                      landed: frozenset = frozenset(), allow_loose: str | None = None,
+                      estimate_root: str | None = None) -> list[str]:
     """Plan the whole list on the snapshot, offline; then what stops the plan or changed since the snapshot."""
     planner = Client(client.base[: -len("/api")], "", "", dry_run=True)
     planner.use_snapshot(snap, offline=True)
     problems = preflight(ops, planner)
     plan = Applier(planner, retries=1, retry_wait=0, tag=tag, landed=landed).run(ops)
+    if estimate_root:
+        extra = _estimate_ops(snap, planner, ops, estimate_root)
+        if extra:  # planned again, so the run writes the estimates in the same pass and the gates see them
+            ops.extend(extra)
+            planner = Client(client.base[: -len("/api")], "", "", dry_run=True)
+            planner.use_snapshot(snap, offline=True)
+            plan = Applier(planner, retries=1, retry_wait=0, tag=tag, landed=landed).run(ops)
+            print(f"estimates: {len(extra)} estimated date(s) added for the directs this list loads")
     problems += [f"[{r.status}] {r.key}: {r.actions[-1]}" for r in plan if r.status in ("conflict", "error")]
     if problems:
         return problems + ["the dry run on the snapshot does not go through"]
@@ -360,6 +389,9 @@ def main(argv: list[str] | None = None) -> int:  # skipcq: PY-R1000 - one guard 
     ap.add_argument("--config", help="KEY=VALUE file with GWT_URL, GWT_USERNAME and GWT_PASSWORD (or GWT_TOKEN), GWT_TREE")
     ap.add_argument("--log", help="JSONL log of every API call; the run id is added to the name (default: a real run "
                     "logs under $XDG_STATE_HOME/gwt-apply/<tree>/, a dry run keeps no log)")
+    ap.add_argument("--estimate-directs", metavar="ROOT",
+                    help="with --apply and --snapshot: write the estimated birth and death of every direct ancestor "
+                         "of ROOT that this list loads and leaves without an act of their own, marked as estimates")
     ap.add_argument("--allow-loose", metavar="WHY",
                     help="with --apply and --snapshot: write even if the list would leave a citation, note, media "
                          "object or event attached to nothing; WHY is printed with the run")
@@ -726,7 +758,7 @@ def _run(args, argv, client: Client, run_id: str, ops, snap, old, offline: bool,
                 print(msg, file=sys.stderr)
                 _write_json(args.json, ops, [], "not run: the snapshot check refused the list")
                 return 1
-            refused = _retried("snapshot check", lambda: _plan_on_snapshot(ops, snap, client, tag=args.tag, landed=landed, allow_loose=args.allow_loose),
+            refused = _retried("snapshot check", lambda: _plan_on_snapshot(ops, snap, client, tag=args.tag, landed=landed, allow_loose=args.allow_loose, estimate_root=args.estimate_directs),
                                client, args, lock)
             if refused:
                 client.log(event="refused", reason="snapshot-plan", problems=refused)
