@@ -567,7 +567,28 @@ gwt-fetch refetch --folder /tmp/reg --apply --max 10 --wait 5
 
 A run ends with the counts on stderr: refused views found, fetched (or would fetch), still refused, and left for the next run. Exit 2 when the folder is missing or has no `manifest.tsv` with an `image_url` column.
 
-`faint` is refined by the page's own quarters: a page whose ink is low in the whole view but still stands out in one quarter is `faint`, and a page where no quarter reaches the threshold is `illegible`. The difference is the decision a reader has to make: `faint` is read, carefully, and `illegible` is fetched again, because there is nothing anywhere to read harder.
+## `strips`: ask again for the band that came back soft, not for the whole page
+
+A page can arrive sharp at the top and soft at the bottom: a scanner that lost focus on one pass, a burst that clipped part of the image, a fold the lens never resolved. Asking the source for the whole page again costs the whole page in bytes and in the archive's time. When the view came from a IIIF Image API, the same server will cut one band out, so `strips` asks for the band and pastes it back into a copy of the page.
+
+```
+gwt-fetch strips --folder /tmp/reg                  # dry run: says which bands it would ask for, and their bytes
+gwt-fetch strips --folder /tmp/reg --apply          # writes strips/ beside the views
+gwt-fetch strips --folder /tmp/reg --apply --parts 8 --share 0.6 --out /tmp/fixed
+```
+
+| Column | What it is |
+|---|---|
+| `file` | The view the band belongs to. |
+| `band` | Which band of the page, counting from the top, or empty when there was nothing to ask for. |
+| `region` | The `pct:` region the request asks for, at `full` size: the band at its own resolution, not a rescaled cut. |
+| `bytes` | What the cut weighed, against the page it came from in the stderr line. |
+| `outcome` | `pasted into <stem>_strips.png`, `would paste (dry run)`, `nothing to repeat`, `no region to ask for: the URL is not a IIIF image`, `still refused: nothing was pasted`, `the cut came back smaller than the band: nothing was pasted`, or `left for the next run (cap reached)`. |
+
+- A page is measured in `--parts` horizontal bands (default 6) with the same sharpness measure `quality` uses, and a band is asked for when it is below `--share` (default 0.5) of the page's own median band. It is never compared with another page: one page scanned worse than its neighbours is a page, not a band.
+- A band with no ink in it is paper, not a band that came back soft. Paper has no edges, so the measure that finds a blurred line also finds a blank half page, and asking for that band would cost bytes for nothing.
+- A cut that arrives smaller than the band it should fill is not pasted: a rescaled cut reads worse than the band it would replace. A refusal body is never pasted either.
+- Nothing is overwritten: copies go to `strips/` (or `--out`), named `<stem>_strips.png`, and a name that already exists is left as it was. `--max` bands (default 20) stop the run, and the rest are reported as left for the next run. Without `--apply` nothing is written; `--wait` spaces the requests to the same host (default 2). Needs Pillow.
 
 ## `enhance`: bring faded ink back, but only when it measures better
 
@@ -662,6 +683,8 @@ gwt-fetch quality --report --folder /tmp/reg-1835 --folder /tmp/reg-1840 --folde
 Softness is asked twice, against `--blur-threshold` (default 120) and against half the folder's own median, because a register scanned at a lower resolution is soft as a whole and that is not a fault of one view. The stderr line carries the counts and the median the comparison used.
 
 Three things the numbers cannot say for themselves are named instead of being left to the reader. A view with almost no ink is `blank`: the plate a viewer serves between two registers is not a page, it is not called soft for having no edges, and it stays out of the folder's medians. A page whose ink is a title or a stamp is measured on that ink and not on the white around it, so a crisp cover is not soft for being almost empty. And `pitch?` marks a line pitch that is not a measurement to use: a page a degree or more off level smears its rows of ink and reads a pitch larger than it has, and a page whose rows did not group into two lines has none, so both are said rather than published as a number. `--report` counts them: `blank` and `pitch_unreliable`, and its `px_per_line` is the median of the pages that can support one. On a printed form the pitch measures the form's layout, not the size of the type.
+
+`faint` is refined by the page's own quarters: a page whose ink is low in the whole view but still stands out in one quarter is `faint`, and a page where no quarter reaches the threshold is `illegible`. The difference is the decision a reader has to make: `faint` is read, carefully, and `illegible` is fetched again, because there is nothing anywhere to read harder.
 
 ### `--report`: one row per folder
 
@@ -826,7 +849,6 @@ The comparison is on folded words, so an accent or a capital letter is not a dif
 | `x`, `y`, `width`, `height` | Its box in pixels, ready for `crop --box`. |
 
 The least sure comes first, so a reader who has ten minutes reads the ten worst. A word that is not listed is not a word that was read well: it is a word this screen has no reason to doubt. Offline, standard library only; the result is marked a screen and never a reading.
-`faint` is refined by the page's own quarters: a page whose ink is low in the whole view but still stands out in one quarter is `faint`, and a page where no quarter reaches the threshold is `illegible`. The difference is the decision a reader has to make: `faint` is read, carefully, and `illegible` is fetched again, because there is nothing anywhere to read harder.
 
 ## `coverage`: which views of a register a sweep read
 
