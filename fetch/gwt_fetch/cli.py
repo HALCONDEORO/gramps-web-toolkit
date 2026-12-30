@@ -389,6 +389,13 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--band", help="top,bottom as fractions of the height to look at (default the whole page)")
     s.add_argument("--gap", type=int, default=8, help="pixels a corridor needs to separate two columns (default 8)")
     s.add_argument("--json", action="store_true")
+    s = sub.add_parser("page-map", help="the header, body, margin and stamp of a page, as boxes (needs Pillow)",
+                       description="Say where the parts of a page are, so the header is cut for the year, the "
+                                   "body for the act and the margin for the note, instead of guessing a fraction "
+                                   "of the sheet for each one. A part the page does not carry comes back as none, "
+                                   "and no letter is read. Exit 0 a body found, 1 no body, 2 error.")
+    s.add_argument("image", metavar="IMG")
+    s.add_argument("--json", action="store_true")
     leads.add_parser(sub)
     catalogo_fuentes.add_parser(sub)
     return p
@@ -454,6 +461,9 @@ def main(argv=None, bucket=None) -> int:
     if args.cmd == "columns":
         from . import page_map
         return page_map.run(args)
+    if args.cmd == "page-map":
+        from . import page_map
+        return page_map.run_map(args)
     if args.cmd == "iiif" and (args.count or args.probe) and not args.image_base:
         p.error("--count and --probe need --image-base")
     if args.cmd == "iiif" and args.count and args.probe:

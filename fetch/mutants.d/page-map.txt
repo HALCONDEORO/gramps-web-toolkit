@@ -6,3 +6,9 @@ gwt_fetch/page_map.py | if merged and left - merged[-1][1] < gap: | if False: | 
 gwt_fetch/page_map.py | if len(found) < 2: | if False: | a page of prose exits as if it were a table
 gwt_fetch/page_map.py | if args.gap < 1: | if False: | a corridor of no pixels is accepted as a column boundary
 gwt_fetch/page_map.py | if not (0 <= top < bottom <= 1): | if not (0 <= top < bottom): | a band past the foot of the page is measured as if it were inside it
+gwt_fetch/page_map.py | if first[1] <= height * HEADER_SHARE and len(blocks) > 1: | if False: | a page with a header block comes back without one
+gwt_fetch/page_map.py | if head[1] <= width * MARGIN_SHARE: | if False: | a narrow strip of ink beside the body is not taken for a margin
+gwt_fetch/page_map.py | if right - left > width * STAMP_SHARE or bottom - top > height * STAMP_SHARE: | if False: | a block of ink as big as half the page is called a stamp
+gwt_fetch/page_map.py | MERGE_ROWS = 12  # rows of paper closer than this keep two lines in one block; a wider corridor separates parts | MERGE_ROWS = 0 | every line of the body is a part of the page of its own
+gwt_fetch/page_map.py | if merged and start - merged[-1][1] < gap: | if False: | two lines of one block are never joined, so the body is a single line
+gwt_fetch/page_map.py | if not parts["body"]: | if False: | a page with no ink at all exits as if it carried a body
