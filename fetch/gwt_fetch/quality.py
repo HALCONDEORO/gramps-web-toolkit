@@ -48,6 +48,10 @@ COLUMNS = ["file", "sharpness", "ink_contrast", "skew", "flag"]
 REGION_COLUMNS = ["regions", "worst"]
 REGIONS = ("top-left", "top-right", "bottom-left", "bottom-right")
 WEAK_QUARTER = 0.6  # a quarter this far below the median of the page's four quarters is the one to fetch again
+STRIP_COUNT = 8  # bands a page is cut into to find the one that came back soft
+WEAK_STRIP = 0.7  # a band this far below the median of the page's bands is soft too
+STRIP_MARGIN = 0.25  # a strip is widened by this share of its own height at each end, to keep the entry whole
+STRIP_COLUMNS = ["file", "x0", "y0", "x1", "y1", "height_share", "why"]
 
 
 def _load_measured(p: Path):
@@ -255,6 +259,56 @@ def worst_quarter(quarters: list[float]) -> str:
     return ""
 
 
+def redo_strip(p: Path, strips: int = STRIP_COUNT) -> dict:
+    """The pixel box of the one strip of a page that came back soft, in the file's own pixels.
+
+    Fetching a whole view again to fix a band of it costs a full download and, worse, loses the rest of the page the
+    reader had already got right. The soft part is where the lens was or where a fold stood up, and it is a band
+    across the page, so the page is cut into `strips` bands, each measured the way the page is. The softest band, and
+    the bands next to it that are soft too, become one box; it is widened a little at both ends so the entry that
+    straddles the edge is not cut in half.
+
+    A band that carries almost no ink has no edges to lose, so it is not judged: the foot of a page whose text stops
+    halfway would otherwise be the softest strip on every view.
+
+    The box is in the file's own pixels, so it can be handed straight to a crop of the original download. A page
+    whose bands are all alike has no strip to redo and says so."""
+    copy, factor = _load_measured(p)
+    width, height = copy.size
+    band = max(1, height // strips)
+    boxes = [(0, top, width, min(height, top + band)) for top in range(0, height, band)][:strips]
+    measured = [_sharpness_of(copy.crop(box)) for box in boxes]
+    inks = [ink_share_of(copy.crop(box)) for box in boxes]
+    ink_floor = median(inks) * 0.5  # a band with less ink than this than the page carries is not judged
+    judged = [i for i, ink in enumerate(inks) if ink >= ink_floor]
+    middle = median([measured[i] for i in judged])
+    row = {"file": p.name, "x0": "", "y0": "", "x1": "", "y1": "", "height_share": "",
+           "why": "no strip stands below the rest of the page: the whole view is as good as it gets"}
+    if not judged or not middle:
+        return row
+    lowest = min(judged, key=lambda i: measured[i])
+    if measured[lowest] >= middle * WEAK_STRIP:
+        return row
+    first = last = lowest
+    while first > 0 and first - 1 in judged and measured[first - 1] < middle * WEAK_STRIP:
+        first -= 1
+    while last < len(measured) - 1 and last + 1 in judged and measured[last + 1] < middle * WEAK_STRIP:
+        last += 1
+    top = boxes[first][1]
+    bottom = boxes[last][3]
+    margin = int((bottom - top) * STRIP_MARGIN)
+    top = max(0, top - margin)
+    bottom = min(height, bottom + margin)
+    row.update({
+        "x0": "0", "y0": str(int(round(top * factor))), "x1": str(int(round(width * factor))),
+        "y1": str(int(round(bottom * factor))),
+        "height_share": f"{(bottom - top) / height:.2f}",
+        "why": f"strip {first + 1}-{last + 1} of {len(measured)} is soft ({measured[lowest]:.0f} against "
+               f"{middle:.0f} for the page): fetch only this box again",
+    })
+    return row
+
+
 def flag(sharp: float, contrast: float, blur_threshold: float, contrast_threshold: float,
          median_sharp: float = 0.0, ink_share: float = 1.0, turned: float = 0.0, pitch: float = 1.0,
          quarters: list[float] | None = None) -> str:
@@ -428,6 +482,20 @@ def run(args, _client) -> int:
             print("\t".join(FORMAT_COLUMNS))
             print("\t".join(row[c] for c in FORMAT_COLUMNS))
         print(f"gwt-fetch quality: keep {path.name} as {row['choice']}", file=sys.stderr)
+        return 0
+    strip = getattr(args, "redo_strip", None)
+    if strip:
+        path = Path(strip)
+        if not path.is_file():
+            print(f"gwt-fetch quality: not a file: {path}", file=sys.stderr)
+            return 2
+        row = redo_strip(path)
+        if args.json:
+            print(json.dumps([row], ensure_ascii=False))
+        else:
+            print("\t".join(STRIP_COLUMNS))
+            print("\t".join(row[c] for c in STRIP_COLUMNS))
+        print(f"gwt-fetch quality: {path.name}: {row['why']}", file=sys.stderr)
         return 0
     folders = args.folder if isinstance(args.folder, (list, tuple)) else [args.folder]
     folders = [f for f in folders if f] or ["."]

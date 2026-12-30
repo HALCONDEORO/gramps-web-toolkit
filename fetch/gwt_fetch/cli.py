@@ -133,6 +133,8 @@ def parser() -> argparse.ArgumentParser:
     s = sub.add_parser("quality", help="measure a downloaded folder: sharpness, ink contrast, skew and pixels per line (reads no network)")
     s.add_argument("--folder", action="append",
                    help="folder with manifest.tsv and downloaded views; repeat it with --report, one row per folder")
+    s.add_argument("--redo-strip", metavar="FILE",
+                   help="the pixel box of the one strip of a view that came back soft, to fetch only that again")
     s.add_argument("--format-for", metavar="FILE",
                    help="say which format to keep one view in, by encoding it both ways and comparing the bytes")
     s.add_argument("--report", action="store_true",

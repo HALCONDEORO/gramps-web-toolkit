@@ -13,3 +13,5 @@ gwt_fetch/quality.py | share, sharp_quarters, region_contrast(im))) | share, sha
 
 # formato: se elige midiendo, no por regla
 gwt_fetch/quality.py | choice = "png" if png_size <= jpeg_size else "jpeg" | choice = "png" | siempre se elige PNG sin mirar los bytes
+# banda blanda: se nombra la banda y no la pagina entera
+gwt_fetch/quality.py | if measured[lowest] >= middle * WEAK_STRIP: | if False: | siempre se nombra una banda, aunque la pagina este entera bien

@@ -826,6 +826,8 @@ The least sure comes first, so a reader who has ten minutes reads the ten worst.
 
 `--format-for FILE` says which format to keep one view in, and it answers by encoding the file both ways and comparing the bytes rather than by a rule about documents: a page of writing is flat, which PNG compresses without loss, and a photographed page with grain costs PNG more than JPEG at quality 90. It prints `choice`, both sizes and the reason.
 
+`--redo-strip FILE` names the pixel box of the one strip of a view that came back soft, in the file's own pixels, so only that box is fetched again instead of the whole page: the page is cut into eight bands, each measured the way the page is, and the softest band plus the bands next to it that are soft too become one box, widened a quarter of its height at each end so an entry on the edge is not cut in half. A page whose bands are all alike prints an empty box and says so.
+
 ## `coverage`: which views of a register a sweep read
 
 Some portals show every view as a double page, and the views are consecutive. A sweep that opens only the odd views, or the first of each pair, reads half of the register and raises no error. `coverage` is offline: it reads numbers, never a page.

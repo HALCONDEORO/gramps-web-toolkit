@@ -218,3 +218,33 @@ def test_the_format_can_be_asked_for_from_the_cli(tmp_path, capsys):
     out = capsys.readouterr()
     assert json.loads(out.out)[0]["choice"] == "png" and "keep flat.png as png" in out.err
     assert cli.main(["quality", "--format-for", str(tmp_path / "nope.png")]) == 2
+
+def test_the_strip_to_fetch_again_is_the_soft_band_and_not_the_page(tmp_path):
+    """Se vuelve a pedir la banda blanda, no la vista entera: el recuadro la cubre y deja fuera el resto."""
+    from PIL import ImageFilter
+    path = _page(tmp_path, "band.png", ink=25, paper=245)
+    page = Image.open(path).convert("L")
+    banded = page.copy()
+    banded.paste(page.crop((0, 280, page.width, 420)).filter(ImageFilter.GaussianBlur(4.0)), (0, 280))
+    soft = tmp_path / "band-soft.png"
+    banded.save(soft)
+    row = quality.redo_strip(soft)
+    assert int(row["y0"]) <= 280 and int(row["y1"]) >= 420
+    assert int(row["x0"]) == 0 and int(row["x1"]) == page.width
+    assert float(row["height_share"]) < 0.5
+    even = quality.redo_strip(path)
+    assert even["y0"] == "" and "no strip" in even["why"]
+
+
+def test_the_strip_can_be_asked_for_from_the_cli(tmp_path, capsys):
+    from PIL import ImageFilter
+    path = _page(tmp_path, "band.png", ink=25, paper=245)
+    page = Image.open(path).convert("L")
+    banded = page.copy()
+    banded.paste(page.crop((0, 280, page.width, 420)).filter(ImageFilter.GaussianBlur(4.0)), (0, 280))
+    soft = tmp_path / "band-soft.png"
+    banded.save(soft)
+    assert cli.main(["quality", "--redo-strip", str(soft), "--json"]) == 0
+    out = capsys.readouterr()
+    assert int(json.loads(out.out)[0]["y0"]) <= 280 and "fetch only this box again" in out.err
+    assert cli.main(["quality", "--redo-strip", str(tmp_path / "nope.png")]) == 2
