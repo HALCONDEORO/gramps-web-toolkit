@@ -40,8 +40,9 @@ except ImportError:  # from a checkout: look for the sibling core, else note not
 
 COLUMNS = ('book', 'image', 'date', 'note', 'seen', 'acts', 'priest', 'reader')
 # The names a reading lane already writes for the same columns: a log it keeps by hand is a log
+# The header is folded first (accents and case), so a name with an accent is listed as it folds
 LOG_ALIASES = {'libro': 'book', 'volumen': 'book', 'tomo': 'book', 'vista': 'image', 'imagen': 'image',
-               'folio': 'image', 'anio': 'date', 'año': 'date', 'fecha': 'date', 'notas': 'note', 'nota': 'note',
+               'folio': 'image', 'anio': 'date', 'año': 'date', 'ano': 'date', 'fecha': 'date', 'notas': 'note', 'nota': 'note',
                'visto': 'seen', 'vistas': 'seen', 'actas': 'acts', 'sacerdote': 'priest', 'lector': 'reader'}
 # What a table of acts has and a log of views does not: it says which file it was given
 ACTS_COLUMNS = {'esposo', 'esposa', 'padres_esposo', 'padres_esposa', 'veredicto', 'novio', 'novia'}

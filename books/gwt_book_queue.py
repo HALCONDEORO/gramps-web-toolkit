@@ -116,13 +116,28 @@ BOOK_ALIASES = {'volumen': 'book', 'libro': 'book', 'tomo': 'book', 'parroquia':
                 'desde': 'first_year', 'hasta': 'last_year', 'from': 'first_year', 'to': 'last_year'}
 
 
+# The columns that name the person itself, and the ones that name one side of a couple: an explicit name wins, and
+# two sides with no name column is a file that does not say who it is about.
+NAME_COLUMNS = ('nombre', 'persona', 'persona_o_pareja', 'pareja')
+SPOUSE_COLUMNS = ('esposo', 'esposa', 'marido', 'mujer')
+
+
 def read_filas(path):
     """A list of folios already prepared to be opened: one row per person and vue, with its ark. Column names
     are accepted in Spanish and in English (`nombre`, `sosa`, `gen`, `acta`, `parroquia`, `anios`, `cote`,
     `ark_vista1`); a column it does not recognise is ignored. It returns the rows and how many come with no ark."""
     with open(path, encoding='utf-8-sig', newline='') as fh:
         head = [h.strip().lower() for h in fh.readline().rstrip('\n').split('\t')]
-        pos = {FILA_ALIASES[h]: i for i, h in enumerate(head) if h in FILA_ALIASES}
+        pos = {FILA_ALIASES[h]: i for i, h in enumerate(head) if h in FILA_ALIASES and FILA_ALIASES[h] != 'persona'}
+        named = [i for i, h in enumerate(head) if h in NAME_COLUMNS]
+        sides = [i for i, h in enumerate(head) if h in SPOUSE_COLUMNS]
+        if named:  # the person itself wins over one side of the couple, whatever the order of the columns
+            pos['persona'] = named[0]
+        elif len(sides) == 1:
+            pos['persona'] = sides[0]
+        elif len(sides) > 1:
+            raise SystemExit(f'{path}: {", ".join(head[i] for i in sides)} name two sides of a couple and there is '
+                             'no name column: give the person in one column (nombre, persona or persona_o_pareja)')
         if 'persona' not in pos:
             raise SystemExit(f'{path}: want a header with a name column (nombre, persona, persona_o_pareja, '
                              'esposo or esposa)')

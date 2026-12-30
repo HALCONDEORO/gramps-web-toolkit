@@ -30,6 +30,13 @@ class Relevo(unittest.TestCase):
         code, out = self.run_books('read-so-far', '--book', 'DEMO-209/3')
         self.assertIn('last view read: image 10', out)
 
+    def test_a_year_column_with_an_accent_is_the_date(self):
+        """El registro dice año con tilde: el nombre se pliega antes de buscarlo, así que la tilde no lo esconde."""
+        with open(self.log, 'w', encoding='utf-8') as fh:
+            fh.write('libro\tvista\taño\tnotas\nDEMO-209/3\t10\t1760-01\tprimer folio\n')
+        code, out = self.run_books('read-so-far', '--book', 'DEMO-209/3')
+        self.assertIn('last view read: image 10 (1760-01', out)
+
     def test_a_table_of_acts_is_not_a_log_of_views(self):
         """Una tabla de actas dice lo que contiene un acta, no qué imagen se leyó: se dice, no se adivina."""
         with open(self.log, 'w', encoding='utf-8') as fh:
