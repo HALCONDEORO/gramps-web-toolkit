@@ -457,7 +457,7 @@ A run ends with the counts on stderr: refused views found, fetched (or would fet
 
 ## `enhance`: bring faded ink back, but only when it measures better
 
-A page can be hard to read for reasons that are not the hand: paper that has yellowed, a photograph taken through a guard, ink gone grey. Three clean-ups answer that, and each is measured before it is kept.
+A page can be hard to read for reasons that are not the hand: paper that has yellowed, a photograph taken through a guard, ink gone grey, or the grain of a microfilm over the strokes. Four clean-ups answer that, and each is measured before it is kept.
 
 ```
 gwt-fetch enhance --folder /tmp/reg --mode normalise          # dry run
@@ -469,8 +469,9 @@ gwt-fetch enhance --folder /tmp/reg --mode stretch --apply    # writes enhanced/
 | `normalise` | Divides the page by a blurred copy of itself: the paper's tone goes, the strokes stay. |
 | `stretch` | Spreads the grey levels between the page's own ink and paper. |
 | `threshold` | Keeps only the ink, cut against a local mean, so a shadow across the page does not swallow half of it. |
+| `despeckle` | Takes the grain and the specks out: a pixel of ink with fewer than two ink neighbours is grain, unless it touches the rest of a stroke, which is how a stroke ends. The paper it leaves is the page's own, not white. |
 
-The measure is the same one `quality` uses: paper minus ink over the full grey range, taken on a copy no larger than the 900 px `quality` reads, so a page's numbers compare with a `quality` run and do not depend on how big the scan is. A clean-up is kept only when the page was **not readable to begin with** (below `0.55`) and the clean-up gains at least `0.05`; otherwise the page is left as it was and the run says `nothing to bring back`. That is what stops `threshold` from turning a faint page into a black rectangle: it measures worse, so it is not kept.
+The measure is the same one `quality` uses: paper minus ink over the full grey range, taken on a copy no larger than the 900 px `quality` reads, so a page's numbers compare with a `quality` run and do not depend on how big the scan is. `despeckle` is judged on its own measure, the share of the ink that is grain, because taking a speck out does not move a percentile and the contrast would say nothing about it: it is kept when the page had at least `0.02` of its ink as grain and at most half of that grain is left. A clean-up is kept only when the page was **not readable to begin with** (below `0.55`) and the clean-up gains at least `0.05`; otherwise the page is left as it was and the run says `nothing to bring back`. That is what stops `threshold` from turning a faint page into a black rectangle: it measures worse, so it is not kept.
 
 The copy that is written is the page at the size it was saved in: only the measure is taken on the smaller copy, and the clean-up is applied to every pixel there is. A 2000x1400 scan gives a 2000x1400 copy; a "cleaner" copy at 900 px would have lost 77% of the page and could read worse than the page it replaced.
 
