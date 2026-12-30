@@ -1535,7 +1535,7 @@ y para que nadie las busque en el codigo del toolkit.
 
 ## 141. El numero que da un indice de matrimonios puede ser numero de asiento, no folio
 
-**Que pasa.** Se busco "fº 113" en el visor del libro equivocado porque el numero que devolvio el indice de matrimonios era el asiento de la serie, no el folio del tomo. Los indices del mismo fondo no usan todos la misma convencion: unos dan folio, otros asiento, y el numero no lo dice por si mismo.
+**Que pasa.** Se tomo por folio el numero que da el indice de matrimonios y se buscaron los margenes de la hoja, que lo que numeran son asientos, en el mismo libro. No esta confirmado que cuenta ese numero: el indice no lo dice, y los indices del mismo fondo no usan todos la misma convencion (unos dan folio, otros asiento).
 
 **Que haria falta.** Que la hoja de indices declare que cuenta cada numero (folio, asiento o imagen) y que la cola de folios no convierta un asiento en folio: si la hoja no lo dice, la cola pide el folio o abre por la imagen del asiento, y lo dice.
 
@@ -1571,7 +1571,7 @@ y para que nadie las busque en el codigo del toolkit.
 
 ## 144. Una lectura que no vuelve al recorte se equivoca en la palabra que decide
 
-**Que pasa.** Dos actas de la noche se leyeron mal por no volver al recorte: "fille" donde el acta dice "femme veufve" (cambia el estado civil y con el la identificacion de la persona) y un 11 de enero donde decia 5. Las dos se habrian visto mirando el recorte nativo antes de guardar.
+**Que pasa.** Dos actas de la noche se leyeron mal por no volver al recorte: "fille" donde el acta dice "femme veufve" (cambia el estado civil y con el la identificacion de la persona) y un 5 de enero donde el acta dice 11. Las dos se habrian visto mirando el recorte nativo antes de guardar.
 
 **Que haria falta.** Que la nota de una lectura no se pueda guardar afirmando un estado civil, una relacion o una fecha sin su recorte: `gwt-books add` avisa cuando la nota dice esas cosas y no hay recorte anotado para esa vista, y `gwt-check` lo cuenta en la revision.
 
@@ -1581,13 +1581,13 @@ y para que nadie las busque en el codigo del toolkit.
 
 **Abierta**.
 
-## 145. El tramo real de un libro no es el que supone el catalogo, y hay vistas fuera de orden
+## 145. El tramo real de un libro no es el que suponiamos, y hay vistas fuera de orden
 
-**Que pasa.** En AD41 007/4 el libro empieza en 1693 y no donde decia el catalogo, y hay vistas fuera de orden dentro del tomo. Un barrido que se fia del rango supuesto empieza tarde o busca en el ano equivocado, y el desorden hace que dos lectores crean haber avanzado cuando no.
+**Que pasa.** En AD41 007/4 el libro empieza en 1693, no en 1696, que era nuestra suposicion: no consta que el catalogo dijera 1696. Hay ademas vistas fuera de orden dentro del tomo. Un barrido que se fia del tramo supuesto empieza tarde o busca en el ano equivocado, y el desorden hace que dos lectores crean haber avanzado cuando no.
 
-**Que haria falta.** Que la portada leida mande sobre el catalogo: cuando la portada dice otro ano de inicio, la hoja del libro se corrige con la cita de la portada y se avisa; y que el registro de vistas pueda marcar una vista fuera de orden sin romper el relevo (la 138).
+**Que haria falta.** Que lo supuesto se guarde como supuesto y que la portada leida mande sobre la suposicion: cuando la portada dice otro ano de inicio, la hoja del libro se corrige con la cita de la portada y se avisa; y que el registro de vistas pueda marcar una vista fuera de orden sin romper el relevo (la 138).
 
-**Como comprobarlo.** Una hoja inventada que declara 1690-1700 y una portada leida que dice 1693: la cola avisa y usa 1693. Un registro con las vistas 40, 41, 38: el relevo sigue diciendo cual fue la ultima leida y cual toca, sin dar el salto por bueno.
+**Como comprobarlo.** Una hoja inventada con un tramo supuesto de 1696-1700 y una portada leida que dice 1693: la hoja se corrige a 1693 con la cita de la portada y avisa. Un registro con las vistas 40, 41, 38: el relevo sigue diciendo cual fue la ultima leida y cual toca, sin dar el salto por bueno.
 
 **Coste.** S
 
@@ -1641,9 +1641,9 @@ y para que nadie las busque en el codigo del toolkit.
 
 **Abierta**. Pariente de la 73.
 
-## 150. El corte de 115 s obliga a tandas de unas 22 imagenes y no queda donde retomar
+## 150. El limite de 115 s por llamada obliga a tandas de unas 22 imagenes y no queda donde retomar
 
-**Que pasa.** El visor corta la sesion a los 115 segundos, asi que una tanda util son unas 22 imagenes. El corte no se distingue de un fallo, y la tanda se rehace desde el principio porque nadie apunto en que imagen se quedo.
+**Que pasa.** El limite de 115 segundos por llamada de la herramienta (no del visor) deja una tanda util en unas 22 imagenes. El corte no se distingue de un fallo, y la tanda se rehace desde el principio porque nadie apunto en que imagen se quedo.
 
 **Que haria falta.** Que la orden de tanda lleve su presupuesto de tiempo, pare antes del corte, escriba la ultima imagen leida y retome ahi. La friccion de la noche ya anota el limite de 120 s por llamada con unas diez vistas por tanda: el presupuesto tiene que ser uno, no dos numeros que se contradicen.
 
@@ -1679,7 +1679,7 @@ y para que nadie las busque en el codigo del toolkit.
 
 ## 153. La numeracion de vistas no sigue el orden cronologico: un negativo se firma por actas leidas, no por tramo de vistas
 
-**Que pasa.** En 007/3 la numeracion de vistas no va con las fechas: la vista 200 puede ser anterior a la 150. Cerrar un tramo de anos como "no consta" porque las vistas de ese tramo no lo traen es falso, porque el acta puede estar en otra vista del mismo libro.
+**Que pasa.** En 007/4 la numeracion de vistas no va con las fechas: la vista v0056, de julio a septiembre de 1696, aparece antes de la v0054 y la v0055 en un libro de 176 vistas. Cerrar un tramo de anos como "no consta" porque las vistas de ese tramo no lo traen es falso, porque el acta puede estar en otra vista del mismo libro.
 
 **Que haria falta.** La regla escrita y aplicada: un negativo se firma solo por actas leidas y fechadas, cada una con su vista, nunca por un tramo de vistas; y el mapa de anos de un libro se hace con las fechas de las actas leidas, no con la numeracion de las imagenes.
 
