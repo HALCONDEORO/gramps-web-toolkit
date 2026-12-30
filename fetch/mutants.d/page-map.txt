@@ -12,3 +12,9 @@ gwt_fetch/page_map.py | if right - left > width * STAMP_SHARE or bottom - top > 
 gwt_fetch/page_map.py | MERGE_ROWS = 12  # rows of paper closer than this keep two lines in one block; a wider corridor separates parts | MERGE_ROWS = 0 | every line of the body is a part of the page of its own
 gwt_fetch/page_map.py | if merged and start - merged[-1][1] < gap: | if False: | two lines of one block are never joined, so the body is a single line
 gwt_fetch/page_map.py | if not parts["body"]: | if False: | a page with no ink at all exits as if it carried a body
+
+# orden de lectura: una tabla se lee cruzando y una prosa se lee columna a columna
+gwt_fetch/page_map.py | if aligned >= ALIGNED: | if True: | toda pagina se lee por filas, tambien dos columnas de prosa
+gwt_fetch/page_map.py | if aligned >= ALIGNED: | if False: | una tabla se lee como dos columnas de prosa
+gwt_fetch/page_map.py | share = len(first & second) / min(len(first), len(second)) | share = 1.0 | los ritmos de dos columnas no se comparan nunca
+gwt_fetch/page_map.py | aligned = min(aligned, share) | aligned = max(aligned, share) | un solo par de columnas que no cuadra no basta

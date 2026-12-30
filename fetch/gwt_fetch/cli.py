@@ -569,6 +569,10 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("image", metavar="IMG")
     s.add_argument("--band", help="top,bottom as fractions of the height to look at (default the whole page)")
     s.add_argument("--gap", type=int, default=8, help="pixels a corridor needs to separate two columns (default 8)")
+    s.add_argument("--order", action="store_true",
+                   help="say how the page is read: row by row across, or one column down and then the next")
+    s.add_argument("--direction", choices=("ltr", "rtl"), default="ltr",
+                   help="the way the columns follow each other, which the reader says and the ink does not (default ltr)")
     s.add_argument("--json", action="store_true")
     s = sub.add_parser("page-map", help="the header, body, margin and stamp of a page, as boxes (needs Pillow)",
                        description="Say where the parts of a page are, so the header is cut for the year, the "

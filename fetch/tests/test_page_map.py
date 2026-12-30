@@ -198,3 +198,72 @@ def test_a_short_page_of_many_words_is_not_a_title_page_and_not_an_act(tmp_path,
     path.write_text(_reading([[f"palabra{n}" for n in range(15)] for _line in range(3)]), encoding="utf-8")
     assert cli.main(["page-kind", str(tmp_path / "x.png"), "--tsv", str(path)]) == 1
     assert "undecided" in capsys.readouterr().out
+
+
+def _table(tmp_path, name="tabla.png"):
+    """Una tabla: las filas de tinta caen a la misma altura en las tres columnas."""
+    im = Image.new("L", (420, 300), 255)
+    d = ImageDraw.Draw(im)
+    for i in range(7):
+        y = 30 + i * 34
+        for left in (30, 160, 300):
+            d.rectangle([left, y, left + 80, y + 8], fill=0)
+    path = tmp_path / name
+    im.save(path)
+    return path
+
+
+def _two_columns_of_prose(tmp_path, name="prosa.png"):
+    """Dos columnas de prosa: cada una lleva su propio ritmo de renglones."""
+    im = Image.new("L", (420, 300), 255)
+    d = ImageDraw.Draw(im)
+    for i in range(6):
+        y = 20 + i * 26
+        d.rectangle([30, y, 190, y + 6], fill=0)
+    for i in range(5):
+        y = 45 + i * 31
+        d.rectangle([220, y, 380, y + 6], fill=0)
+    path = tmp_path / name
+    im.save(path)
+    return path
+
+
+def test_a_tabulated_page_is_read_row_by_row_across(tmp_path):
+    """Un padron es una tabla: una fila de tinta por registro, y se lee cruzando."""
+    with Image.open(_table(tmp_path)) as im:
+        order = page_map.reading_order(im.convert("L"))
+    assert order["order"] == "row" and order["columns"] == 3
+    assert order["aligned"] >= page_map.ALIGNED
+
+
+def test_a_page_set_in_two_columns_is_read_one_column_down_then_the_next(tmp_path):
+    with Image.open(_two_columns_of_prose(tmp_path)) as im:
+        order = page_map.reading_order(im.convert("L"))
+    assert order["order"] == "column" and order["columns"] == 2
+    assert order["aligned"] < page_map.ALIGNED
+
+
+def test_a_page_with_one_column_says_column_and_says_why(tmp_path):
+    with Image.open(_page(tmp_path, ink=((40, 560),))) as im:
+        order = page_map.reading_order(im.convert("L"))
+    assert order["order"] == "column" and order["columns"] == 1
+    assert "no other column" in order["why"]
+
+
+def test_the_direction_is_the_readers_to_say_and_does_not_change_the_order(tmp_path):
+    """El sentido lo dice el lector: la tinta no lleva flechas, y decir rtl no convierte una tabla en prosa."""
+    with Image.open(_table(tmp_path)) as im:
+        left_to_right = page_map.reading_order(im.convert("L"))
+        right_to_left = page_map.reading_order(im.convert("L"), direction="rtl")
+    assert left_to_right["order"] == right_to_left["order"] == "row"
+    assert right_to_left["direction"] == "rtl" and left_to_right["direction"] == "ltr"
+
+
+def test_the_reading_order_reaches_the_table_and_the_json(tmp_path, capsys):
+    path = _table(tmp_path)
+    assert cli.main(["columns", str(path), "--order"]) == 0
+    out = capsys.readouterr().out
+    assert "row by row" in out and "ltr" in out
+    assert cli.main(["columns", str(path), "--order", "--json"]) == 0
+    got = json.loads(capsys.readouterr().out)
+    assert got["reading_order"]["order"] == "row" and got["reading_order"]["columns"] == 3

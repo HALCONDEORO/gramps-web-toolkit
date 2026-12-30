@@ -30,6 +30,8 @@ EMPTY = 0.01  # a column with less ink than this share of its pixels is a corrid
 GAP = 8  # pixels: a corridor narrower than this is a space between words, not a column boundary
 NARROW = 2  # a stretch of ink narrower than this many pixels is a speck or a scan line, not a column
 COLUMNS = ("left", "right", "width", "ink")
+ORDER_COLUMNS = ("order", "columns", "direction", "aligned", "why")
+ALIGNED = 0.6  # share of one column's rows of ink that the next column carries too, for the page to be a table
 MERGE_ROWS = 12  # rows of paper closer than this keep two lines in one block; a wider corridor separates parts
 MERGE_COLS = 16  # the same, across: a gap between two words does not make two columns
 HEADER_SHARE = 0.35  # the header ends in the top third, or the block is the body
@@ -99,6 +101,60 @@ def columns(im, band=None, gap: int = GAP, empty: float = EMPTY):
         else:
             merged.append([left, right])
     return [(left, right, round(sum(ink[left:right]) / (right - left), 4)) for left, right in merged]
+
+
+def _row_ink_within(data, left: int, right: int, height: int, step: int) -> list[float]:
+    """Ink ratio of each row, inside one column: the rhythm of the lines of that column alone."""
+    xs = range(left, right, step)
+    count = len(xs) or 1
+    return [sum(1 for x in xs if data[x, y] < INK) / count for y in range(height)]
+
+
+def _rows_of_ink(profile, empty: float = EMPTY) -> set[int]:
+    """The rows that carry ink, as a set: what one column's lines are, so two columns can be compared."""
+    return {i for i, value in enumerate(profile) if value > empty}
+
+
+def reading_order(im, band=None, gap: int = GAP, direction: str = "ltr"):
+    """How a tabulated page is read, from the ink alone: row by row across, or column by column down.
+
+    A padrón, a census and an account book are tables: the rows of ink line up across the columns, one record to
+    a row, and the page reads row by row. A page of prose set in two columns is not: each column has its own
+    rhythm of lines, and the page reads one column down and then the next. The two are told apart by asking, for
+    each pair of neighbouring columns, what share of one column's rows of ink the other carries too, and taking
+    the lowest share: a single pair that disagrees is enough to say the page is not a table.
+
+    The direction is the reader's to say, not the ink's: a page set right to left reads the same way down each
+    column, and nothing in the ink of an empty-handed page says which. `direction` is passed through and named
+    in the answer so a citation can carry it."""
+    boxes = columns(im, band, gap)
+    grey = im.convert("L")
+    width, height = grey.size
+    top, bottom = (0, height) if band is None else (int(band[0] * height), int(band[1] * height))
+    top, bottom = max(0, top), min(height, max(top + 1, bottom))
+    if len(boxes) < 2:
+        return {"order": "column", "columns": len(boxes), "direction": direction, "aligned": 0.0,
+                "why": "one column: the page is read down, and there is no other column to compare it with"}
+    data = grey.load()
+    narrowest = min(right - left for left, right, _ink in boxes)
+    step = max(1, narrowest // 20)
+    row_step = max(1, (bottom - top) // 200)
+    rhythms = []
+    for left, right, _ink in boxes:
+        rows = _rows_of_ink(_row_ink_within(data, left, right, height, step))
+        rhythms.append({y for y in rows if top <= y < bottom})
+    aligned = 1.0
+    for first, second in zip(rhythms, rhythms[1:]):
+        if not first or not second:
+            continue
+        share = len(first & second) / min(len(first), len(second))
+        aligned = min(aligned, share)
+    aligned = round(aligned, 2)
+    if aligned >= ALIGNED:
+        return {"order": "row", "columns": len(boxes), "direction": direction, "aligned": aligned,
+                "why": "the rows of ink line up across the columns: the page reads row by row, across"}
+    return {"order": "column", "columns": len(boxes), "direction": direction, "aligned": aligned,
+            "why": "each column has its own rhythm of lines: the page reads one column down, then the next"}
 
 
 def runs(profile, empty: float = EMPTY):
@@ -323,17 +379,27 @@ def run(args) -> int:
         with Image.open(image) as im:
             found = columns(im, band, args.gap)
             size = im.size
+            order = reading_order(im, band, args.gap, getattr(args, "direction", "ltr")) \
+                if getattr(args, "order", False) else None
     except (Unreadable, ValueError, OSError) as e:
         print(f"gwt-fetch columns: {e}", file=sys.stderr)
         return 2
     if args.json:
-        print(json.dumps({"size": list(size), "band": list(band) if band else None,
-                          "columns": [{"left": left, "right": right, "width": right - left, "ink": ink}
-                                      for left, right, ink in found]}, ensure_ascii=False, indent=1))
+        answer = {"size": list(size), "band": list(band) if band else None,
+                  "columns": [{"left": left, "right": right, "width": right - left, "ink": ink}
+                              for left, right, ink in found]}
+        if order is not None:
+            answer["reading_order"] = order
+        print(json.dumps(answer, ensure_ascii=False, indent=1))
     else:
         print("\t".join(COLUMNS))
         for left, right, ink in found:
             print("\t".join((str(left), str(right), str(right - left), f"{ink:.3f}")))
+        if order is not None:
+            print()
+            print("\t".join(ORDER_COLUMNS))
+            print("\t".join((order["order"], str(order["columns"]), order["direction"],
+                             f"{order['aligned']:.2f}", order["why"])))
     if len(found) < 2:
         print("gwt-fetch columns: one column: this page has no corridor wide enough to be a table "
               f"(gap {args.gap} px); a page of prose is not a padrón", file=sys.stderr)
