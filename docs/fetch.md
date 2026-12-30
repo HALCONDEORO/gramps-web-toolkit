@@ -35,6 +35,7 @@ gwt-fetch geo PLACE [...] [--types Municipio,poblacion] [--province NAME] [--lim
 gwt-fetch ocr-screen --tsv PAGE.tsv [--bands N] [--min-conf 60] [--band-conf 70] [--json]
 gwt-fetch ocr-vote --first A.tsv --second B.tsv [--json]
 gwt-fetch ocr-expect (--tsv PAGE.tsv | --text PAGE.txt) [--name NAME]... [--year Y]... [--formula 'hija de']... [--json]
+gwt-fetch ocr-nouns (--tsv PAGE.tsv | --text PAGE.txt) [--variants TABLE.json] [--json]
 gwt-fetch --delay 2 ...   # seconds between requests to one host, default 1
 gwt-fetch iiif URL --out DIR --rawstore   # also digibib and gazeta fetch: images go to the bucket
 ```
@@ -562,6 +563,13 @@ A screened pass is worth reading only if it looks like the act it came from. An 
 ```
 gwt-fetch ocr-expect --tsv page.tsv --name "Juan Corbela" --year 1732 --formula "hija de"
 gwt-fetch ocr-expect --text page.txt --name "Juan Corbela" --year 1732 --json
+## `ocr-nouns`: the names a pass read, and which of them the toolkit knows
+
+Before anyone reads the ink, a screened pass can say which names are on the page and whether those names are already in the tree: a surname the table holds is a spelling to look for in the entries already read, one of its known spellings is a variant to link with it, and anything else is a name nobody has entered yet.
+
+```
+gwt-fetch ocr-nouns --tsv page.tsv --variants variants.json
+gwt-fetch ocr-nouns --text page.txt --variants variants.json --json
 ```
 
 | Column | What it is |
@@ -585,6 +593,12 @@ A word of one engine pairs with the word of the other whose box covers at least 
 | `read` | The words of the page the expectation was matched against. |
 
 Damage is measured per word: one edit per six letters, so a four letter name may lose one letter and a nine letter one only one. A word further off is not that word, and a name or a formula held only with damage is `broken`, never `found`. A year is only ever `found` when its four digits are there, and a year one digit away is `broken` with both years printed. The last line says what the page is worth as a whole: `matches` when everything was found (exit 0), `partial` when something is broken or missing (exit 1), `nothing` when nothing expected is on the page at all (exit 1). A pass that fits the act deserves the ink read; it does not replace it. Offline, standard library only.
+| `noun` | The noun as the page reads it, the first spelling when the page reads it more than once. |
+| `count` | How many times the pass reads it. |
+| `link` | `known` when the surname table holds that surname, `variant` when the noun is one of a surname's spellings, `new` when it holds neither. |
+| `surname` | The surname a `known` or `variant` noun belongs to. |
+
+The table is the one `variants` reads: a JSON object of surname to the spellings of that surname, compared with accents and case folded. A proper noun is taken as a word that starts with a capital letter and is not a word an act capitalises for its own reasons: a sentence's first word, the headings of a register (`Item`, `Testigo`, `Bautismo`, `Ano`), the months. That rule is a screen and it is wrong in both directions, which the caution on stderr says every run: a name written in lower case is not seen, and a word that only looks like a heading is dropped. Offline, standard library only.
 
 ## `coverage`: which views of a register a sweep read
 
