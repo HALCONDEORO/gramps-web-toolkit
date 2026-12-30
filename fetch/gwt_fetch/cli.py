@@ -216,6 +216,13 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--iiif-only", action="store_true", help="only records whose provider serves IIIF")
     s.add_argument("--rows", type=int, default=20)
 
+    s = sub.add_parser("square", help="square a photo of a page to the rectangle the page is (needs Pillow)")
+    s.add_argument("image", help="the photo, with the page somewhere inside it")
+    s.add_argument("--corners", required=True,
+                   help="x,y of the four corners of the page: top-left, top-right, bottom-right, bottom-left")
+    s.add_argument("--width", type=int, help="width of the result in pixels (default: the size the corners give)")
+    s.add_argument("--out", help="the PNG to write (default: <photo>_square.png beside it)")
+
     s = sub.add_parser("mosaic", help="a region of a deep-zoom image from its image.xml and saved tiles, offline")
     s.add_argument("descriptor", help="the saved image.xml")
     s.add_argument("--region", required=True, help="x,y,w,h in pixels of the full image")
@@ -458,7 +465,7 @@ def main(argv=None, bucket=None) -> int:
         return variants.run(args)
     if args.cmd == "names" and not args.source:
         args.source = ["gazeta", "boe"]
-    mod = {"iiif": iiif, "crop": crop, "digibib": digibib, "gazeta": gazeta, "boe": boe, "names": names, "europeana": europeana, "geo": geo, "geo-fr": geo_fr, "touraine": touraine, "murcia": murcia, "coverage": coverage, "notarial-plan": notarial, "index-locate": index_locator, "viewmap": viewmap, "quality": quality, "refetch": refetch, "enhance": enhance, "straighten": straighten, "mosaic": mosaic, "stitch": mosaic}[args.cmd]
+    mod = {"iiif": iiif, "crop": crop, "digibib": digibib, "gazeta": gazeta, "boe": boe, "names": names, "europeana": europeana, "geo": geo, "geo-fr": geo_fr, "touraine": touraine, "murcia": murcia, "coverage": coverage, "notarial-plan": notarial, "index-locate": index_locator, "viewmap": viewmap, "quality": quality, "refetch": refetch, "enhance": enhance, "straighten": straighten, "mosaic": mosaic, "stitch": mosaic, "square": straighten}[args.cmd]
     if args.cmd == "touraine" and args.action == "catalogue":
         from . import touraine_catalogue
         mod = touraine_catalogue
