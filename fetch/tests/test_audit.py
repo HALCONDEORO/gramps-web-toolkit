@@ -1,6 +1,8 @@
 """audit: the views of a folder that repeat one already in it."""
 import json
 
+import pytest
+
 from gwt_fetch import audit, cli
 
 
@@ -123,3 +125,45 @@ def test_a_folder_that_is_not_there_is_an_error(tmp_path, capsys):
     first = _sweep(tmp_path, "first", {1: 4})
     assert cli.main(["folder-diff", str(first), str(tmp_path / "gone")]) == 2
     assert "no such folder" in capsys.readouterr().err
+
+
+def _catalogue(tmp_path, units, name="catalogue.json"):
+    path = tmp_path / name
+    path.write_text(json.dumps({"roll": "DEMO-1", "units": units}), encoding="utf-8")
+    return path
+
+
+def test_the_catalogue_is_read_unit_by_unit(tmp_path):
+    path = _catalogue(tmp_path, [{"shelfmark": "GG 12", "views": [1, 4]},
+                                 {"shelfmark": "GG 13", "views": [5, 8]}])
+    assert audit.catalogue(path.read_text(encoding="utf-8")) == [("GG 12", 1, 4), ("GG 13", 5, 8)]
+    for bad in ({"units": []}, {"units": [{"shelfmark": "GG 12", "views": [4, 1]}]},
+                {"units": [{"shelfmark": "GG 12", "views": [1, 5]}, {"shelfmark": "GG 13", "views": [5, 9]}]},
+                {"units": [{"shelfmark": "", "views": [1, 5]}]}):
+        with pytest.raises(ValueError):
+            audit.catalogue(json.dumps(bad))
+
+
+def test_each_unit_is_measured_against_the_folder(tmp_path, capsys):
+    folder = tmp_path / "roll"
+    folder.mkdir()
+    for number in (1, 2, 4, 5, 6, 9):  # 3 missing from GG 12, 7 and 8 missing from GG 13, 9 outside
+        _page(folder / f"{number:04d}_view.png", lines=4 + number, dot=40 + number)
+    path = _catalogue(tmp_path, [{"shelfmark": "GG 12", "views": [1, 4]},
+                                 {"shelfmark": "GG 13", "views": [5, 8]}])
+    assert cli.main(["catalogue-check", "--catalogue", str(path), "--dir", str(folder)]) == 1
+    got = capsys.readouterr()
+    assert "GG 12\t4\t3\t3\t0" in got.out
+    assert "GG 13\t4\t2\t7, 8\t1" in got.out
+    assert "GG 12: 1 view(s)" in got.err and "1 file(s) fall in no unit" in got.err
+
+
+def test_a_complete_roll_exits_0(tmp_path, capsys):
+    folder = tmp_path / "roll"
+    folder.mkdir()
+    for number in range(1, 5):
+        _page(folder / f"{number:04d}_view.png", lines=4 + number, dot=40 + number)
+    path = _catalogue(tmp_path, [{"shelfmark": "GG 12", "views": [1, 4]}])
+    assert cli.main(["catalogue-check", "--catalogue", str(path), "--dir", str(folder), "--json"]) == 0
+    got = json.loads(capsys.readouterr().out)["units"]
+    assert got[0]["missing"] == "" and got[0]["outside"] == 0
