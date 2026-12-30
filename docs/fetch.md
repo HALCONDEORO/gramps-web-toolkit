@@ -31,6 +31,7 @@ gwt-fetch europeana QUERY [--provider any|NAME] [--data-provider NAME] [--countr
 gwt-fetch archive-map fuentes.json --sha256 HASH [--territory CODE] [--municipality INE] [--year YEAR] [--level LEVEL]
 gwt-fetch notarial-plan CATALOGUE.json --locality PLACE --from YEAR --to YEAR
 gwt-fetch geo PLACE [...] [--types Municipio,poblacion] [--province NAME] [--limit N]
+gwt-fetch ocr-formulas (--tsv PAGE.tsv | --text PAGE.txt) [--json]
 gwt-fetch --delay 2 ...   # seconds between requests to one host, default 1
 gwt-fetch iiif URL --out DIR --rawstore   # also digibib and gazeta fetch: images go to the bucket
 ```
@@ -418,6 +419,26 @@ gwt-fetch quality --folder /tmp/reg --out quality.tsv
 Softness is asked twice, against `--blur-threshold` (default 120) and against half the folder's own median, because a register scanned at a lower resolution is soft as a whole and that is not a fault of one view. The stderr line carries the counts and the median the comparison used.
 
 The command reads local files only: it never opens the network, and an `unreadable` view is reported, never measured as if it were blank. Treat file names as private, as with `viewmap`. Needs Pillow. Exit 2 on a missing folder or a write error.
+
+## `ocr-formulas`: what the act says it is
+
+An act says what it is in formulas, and a name means nothing until the formula around it is known: the same surname is a father after "hijo de" and a godfather after "fue su padrino". Reading the names first reads the act backwards. `ocr-formulas` reads the pass for its formulas over a text with accents, case and punctuation folded.
+
+```
+gwt-fetch ocr-formulas --tsv page.tsv
+gwt-fetch ocr-formulas --text page.txt --json
+```
+
+| Column | What it is |
+|---|---|
+| `kind` | What the formula says: `filiation`, `marital`, `legitimacy`, `origin`, `witness`, `godparent` or `consent`. |
+| `formula` | The formula as the table writes it, e.g. `hija de`. |
+| `read` | The words of the page it was found on, so a damaged one can be seen. |
+| `after` | Up to four words that follow it: enough to say which father, which witness. |
+| `verdict` | `found` when the words are the formula's own, `broken` when they are the formula with the damage OCR does (one edit per six letters). |
+| `count` | How many times the page reads it. |
+
+Two formulas can fit the same words: `hijo de` and `hija de` are one letter apart, and that letter says whether the act names a son or a daughter. So at each place on the page the formula with the least damage wins, and an exact reading always wins over a damaged one. A formula held only with damage is `broken`, never `found`: a formula is the one part of an act whose shape is known in advance, and a shape that does not fit is a page to read again. Offline, standard library only.
 
 ## `coverage`: which views of a register a sweep read
 
