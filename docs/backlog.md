@@ -5,7 +5,7 @@ description: "Las cosas que hoy fallan o faltan en gramps-web-toolkit, cada una 
 
 # Backlog
 
-Ciento cincuenta fallos, huecos y mejoras del toolkit, compilados el 27, el 28 y el 29 de diciembre de 2026 a partir de lo que
+Ciento cincuenta y tres fallos, huecos y mejoras del toolkit, compilados el 27, el 28 y el 29 de diciembre de 2026 a partir de lo que
 reportaron el coordinador, el escritor de Gramps y los lectores esa tarde. Incluye la tanda de Villazul. Cada uno lleva el caso que lo motiva, como comprobarlo y
 un coste estimado (S, M, L). No es una promesa de fechas: es la lista de la que sale el trabajo, en el orden
 que decida quien lo lleva.
@@ -26,7 +26,8 @@ deduplicadas: el indice de matrimonios que da asiento y no folio, el indice encu
 imagen como criba y no prueba, la lectura que no vuelve al recorte, y el tramo real de un libro que no es el del
 catalogo. Las entradas 146 a 150 son las del visor de FamilySearch de esa misma noche: el
 parametro `&i=` que no salta, el Image Index que acumula filas, el full-text que no sirve de barrido, la rejilla que
-no da arks y el corte de 115 s.
+no da arks y el corte de 115 s. Las 151 a 153 son las de AD41 por IIIF: la doble pagina con el pliegue en medio
+del texto, las hojas sueltas pegadas que parecen actas, y la numeracion de vistas que no sigue las fechas.
 
 Tres entradas que estaban en la lista ya estan cerradas o en curso y no figuran: `missing-acts` ya dice cuantos
 enlaces excluye y por que, un enlace oculto por privacidad ya no se llama "padres ambiguos" (#838), y el abanico
@@ -1651,3 +1652,39 @@ y para que nadie las busque en el codigo del toolkit.
 **Coste.** S
 
 **Abierta**. Pariente de la 117 (lectura por lotes) y de la 138 (el relevo).
+
+## 151. Una vista de doble pagina con el pliegue en medio del texto pierde palabras al recortar por mitades
+
+**Que pasa.** La 113 avisa de la vue de una sola cara, que rompe el recorte por mitades. El caso contrario tambien ocurre: en AD41 007/3 la vista es doble pagina y el pliegue cae en medio del asiento, asi que el recorte por mitades corta palabras justo donde esta el dato. Nada en el manifest dice donde cae el pliegue ni si la vista es doble.
+
+**Que haria falta.** Que la hoja de la via declare el tipo de vista (sencilla, doble con el pliegue al centro, doble con el pliegue desplazado) y que el recorte use tres cajas cuando el pliegue no esta al 50%: izquierda, una banda del pliegue a resolucion nativa y derecha.
+
+**Como comprobarlo.** Una vista inventada de doble pagina con el pliegue al 46%: el recorte por mitades pierde una palabra del pliegue y el de tres cajas no. Sin tipo declarado, la orden pide mirar la vista antes de recortar en vez de recortar a ciegas.
+
+**Coste.** M
+
+**Abierta**. Pariente de la 113 y de la 51.
+
+## 152. Hojas sueltas pegadas que parecen actas: dispensa y foy et hommage
+
+**Que pasa.** Dentro del libro hay hojas sueltas pegadas, una dispensa y un foy et hommage, que a primera vista se leen como partidas: mismo papel, misma letra, fecha del mismo tramo. Contadas como actas, inflan el libro y meten hechos que no son del registro.
+
+**Que haria falta.** Un tipo de hoja para lo que no es partida (dispensa, homenaje, carta suelta) que se marque en la hoja del libro, y que la cola de folios no cuente esa hoja como acta ni la reparta como folio; la hoja se conserva con su tipo y su cita.
+
+**Como comprobarlo.** Un libro inventado con cinco actas y una dispensa pegada: la cola da cinco folios y la dispensa sale aparte con su tipo. Sin marcar, la dispensa sale como folio y la revision lo dice.
+
+**Coste.** S
+
+**Abierta**.
+
+## 153. La numeracion de vistas no sigue el orden cronologico: un negativo se firma por actas leidas, no por tramo de vistas
+
+**Que pasa.** En 007/3 la numeracion de vistas no va con las fechas: la vista 200 puede ser anterior a la 150. Cerrar un tramo de anos como "no consta" porque las vistas de ese tramo no lo traen es falso, porque el acta puede estar en otra vista del mismo libro.
+
+**Que haria falta.** La regla escrita y aplicada: un negativo se firma solo por actas leidas y fechadas, cada una con su vista, nunca por un tramo de vistas; y el mapa de anos de un libro se hace con las fechas de las actas leidas, no con la numeracion de las imagenes.
+
+**Como comprobarlo.** Un libro inventado cuyas vistas 1 a 50 son de 1700-1705 y las 51 a 60 de 1698: un cierre por tramo de vistas deja fuera 1698 y el cierre por actas leidas lo incluye. Sin actas leidas, no hay negativo que firmar.
+
+**Coste.** S
+
+**Abierta**. Pariente de la 133 y de la 145.
