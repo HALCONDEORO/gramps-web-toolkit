@@ -390,7 +390,7 @@ def test_a_file_that_is_not_an_image_is_refused_and_the_folder_goes_on(tmp_path,
     (tmp_path / "empty.png").write_bytes(b"")
     (tmp_path / "notes.png").write_text("esto no es una imagen", encoding="utf8")
     code = cli.main(["enhance", "--folder", str(tmp_path), "--mode", "normalise"])
-    err = capsys.readouterr().err
+    out, err = capsys.readouterr()
     assert code == 0
     assert "2 unreadable, left out: empty.png, notes.png" in err
-    assert "0001.png" in capsys.readouterr().out or True  # la pagina buena se mide
+    assert "0001.png" in out  # la pagina buena se mide

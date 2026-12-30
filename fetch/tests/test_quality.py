@@ -223,3 +223,5 @@ def test_a_photo_saved_on_its_side_is_measured_the_way_a_viewer_turns_it(tmp_pat
     turned = rows["0002_view.jpg"]
     assert "exif turned" in turned["flag"]
     assert abs(float(turned["skew"])) < quality.SKEW_PITCH_MAX  # medida ya enderezada, no de lado
+    # la misma pagina, el mismo paso de linea: sin girarla, la linea de texto es una columna y el paso se pierde
+    assert turned["px_per_line"] and abs(float(turned["px_per_line"]) - float(rows["0001_view.png"]["px_per_line"])) <= 1
