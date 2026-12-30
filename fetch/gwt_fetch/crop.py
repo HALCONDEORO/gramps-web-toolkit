@@ -335,9 +335,9 @@ def run(args, client=None) -> int:
                 label = f"crop {x},{y},{w},{h} of {src.name} sha256:{src_sha}{' ' + tag if tag else ''}"
                 box = (im.width - x - w, im.height - y - h, w, h) if turned else (x, y, w, h)  # in the saved file
                 url = in_root(row.get("image_url") or here, box, im.size)
-                cut = edge_warning(im, box)
-                if cut:
-                    print(f"gwt-fetch crop: {cut[0]} edge of {src.name} is the edge of the image and ink runs into "
+                edges = edge_warning(im, box)
+                if edges:
+                    print(f"gwt-fetch crop: {edges[0]} edge of {src.name} is the edge of the image and ink runs into "
                           f"it: the text there may be cut by the binding, and the box is not widened to guess the "
                           f"rest", file=sys.stderr)
                 print(f"aumento {view_width / w:.1f}x (recorte de {w} px a {view_width}): {stem}", file=sys.stderr)
