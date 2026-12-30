@@ -356,10 +356,7 @@ def queue_rows(missing, books, log, copies=None):
             continue
         chosen, _ = drop_copies(candidates(books, person), copies)
         for book in chosen:
-            if book['kind'] == 'image':
-                image, why = next_image(log, book, year)
-            else:  # an index or a transcription is searched by name: no image to open
-                image, why = None, 'search the name here first'
+            image, why = folio_target(log, book, year)
             rows.append(dict(kind=book['kind'], person=person['person'], generation=person['generation'], missing='+'.join(applicable_missing(book, person)),
                              priority=person['priority'], year=year, book=book['book'], image=image, why=why,
                              fecha=provenance(person['hint'].get('rule')),
@@ -396,10 +393,7 @@ def rows_from_filas(filas, books, log, copies=None):
             no_book.append((fila['persona'], year, place))
             continue
         for book in chosen:
-            if book['kind'] == 'image':
-                image, why = next_image(log, book, year)
-            else:  # an index or a transcription is searched by name: no image to open
-                image, why = None, 'search the name here first'
+            image, why = folio_target(log, book, year)
             rows.append(dict(kind=book['kind'], person=fila['persona'],
                              generation=fila.get('generacion') or None,
                              missing=fila.get('acta') or '-', priority=0, year=year, book=book['book'],
@@ -719,6 +713,48 @@ def apply_portadas(books, portadas, exigir=False, incompletas=None):
     return kept, sin, contradicen
 
 
+def folio_target(log, book, year):
+    """The view to open for a book and a year, and why: an index or a transcription is searched by name, so it has
+    no image to open."""
+    if book['kind'] == 'image':
+        return next_image(log, book, year)
+    return None, 'search the name here first'
+
+
+def ready_from_rows(rows, books, log, arks=None, desde_ultima=False, exigir_relevo=False):
+    """The `--ready` list for a set of queue rows, with the relay of a stopped route: the view where the reading
+    stopped is opened again instead of skipped. Shared by `--ready` and `--desde-filas`, so both hand out the same
+    folio for the same rows."""
+    last = last_views(log)
+    stopped = stopped_views(log)
+    resume = {book: view for book, (view, _note) in stopped.items()}
+    for row in rows:  # la vista donde se paro la lectura se retoma, no se salta a la siguiente
+        if row['book'] in resume:
+            row['image'] = resume[row['book']]
+            row['why'] = 'se retoma: ' + stopped[row['book']][1]
+    _, skipped = pending_folios(folio_rows(rows), last, resume)
+    ready = ready_rows(rows, books, last, solo_pendientes=not desde_ultima, notes=last_notes(log), resume=resume,
+                       arks=arks)
+    if exigir_relevo is True:
+        ready, sin_relevo = relay_gate(ready, last, last_notes(log))
+        if sin_relevo:
+            print(f'gwt-book-queue: {len(sin_relevo)} folio(s) held back, {NO_RELAY}', file=sys.stderr)
+    if skipped and not desde_ultima:
+        print(f'gwt-book-queue: {skipped} folio(s) already read stay out of the list; --desde-ultima shows them',
+              file=sys.stderr)
+    return ready
+
+
+def apply_limit(ready, limite):
+    """The next N folios. A limit below 1 is an input error and returns None."""
+    if isinstance(limite, int):
+        if limite < 1:
+            print('gwt-book-queue: --limite has to be 1 or more', file=sys.stderr)
+            return None
+        ready = ready[:limite]
+    return ready
+
+
 def run_desde_filas(args):
     """`--desde-filas`: the folios to open, built from a reading lane's own table plus the books sheet, without the
     JSON of `gwt report missing-acts`. The lane brings the person, the parish and the window of years; the sheet says
@@ -732,30 +768,12 @@ def run_desde_filas(args):
     books = read_books(args.books)
     log = B.read_log(args.log or 'libros.tsv')
     rows, no_year, no_book = rows_from_filas(filas, books, log, book_copies(args.books))
-    last = last_views(log)
-    stopped = stopped_views(log)
-    resume = {book: view for book, (view, _note) in stopped.items()}
-    for row in rows:  # la vista donde se paro la lectura se retoma, no se salta a la siguiente
-        if row['book'] in resume:
-            row['image'] = resume[row['book']]
-            row['why'] = 'se retoma: ' + stopped[row['book']][1]
-    _, skipped = pending_folios(folio_rows(rows), last, resume)
-    desde_ultima = getattr(args, 'desde_ultima', False) is True
-    ready = ready_rows(rows, books, last, solo_pendientes=not desde_ultima, notes=last_notes(log), resume=resume,
-                       arks=book_arks(args.books))
-    if getattr(args, 'exigir_relevo', False) is True:
-        ready, sin_relevo = relay_gate(ready, last, last_notes(log))
-        if sin_relevo:
-            print(f'gwt-book-queue: {len(sin_relevo)} folio(s) held back, {NO_RELAY}', file=sys.stderr)
-    limite = getattr(args, 'limite', None)
-    if isinstance(limite, int):
-        if limite < 1:
-            print('gwt-book-queue: --limite has to be 1 or more', file=sys.stderr)
-            return 2
-        ready = ready[:limite]
-    if skipped and not desde_ultima:
-        print(f'gwt-book-queue: {skipped} folio(s) already read stay out of the list; --desde-ultima shows them',
-              file=sys.stderr)
+    ready = ready_from_rows(rows, books, log, arks=book_arks(args.books),
+                            desde_ultima=getattr(args, 'desde_ultima', False) is True,
+                            exigir_relevo=getattr(args, 'exigir_relevo', False))
+    ready = apply_limit(ready, getattr(args, 'limite', None))
+    if ready is None:
+        return 2
     if sin_ark:
         print(f'gwt-book-queue: {sin_ark} row(s) of the lane bring no ark: the view comes from the book and the log, '
               'not from the row', file=sys.stderr)
@@ -886,17 +904,9 @@ def run(args):
         last = last_views(log)
         stopped = stopped_views(log)
         resume = {book: view for book, (view, _note) in stopped.items()}
-        for row in rows:  # la vista donde se paro la lectura se retoma, no se salta a la siguiente
-            if row['book'] in resume:
-                row['image'] = resume[row['book']]
-                row['why'] = 'se retoma: ' + stopped[row['book']][1]
+        ready = ready_from_rows(rows, books, log, arks=book_arks(args.books), desde_ultima=desde_ultima,
+                                exigir_relevo=getattr(args, 'exigir_relevo', False))
         _, skipped = pending_folios(folio_rows(rows), last, resume)
-        ready = ready_rows(rows, books, last, solo_pendientes=not desde_ultima, notes=last_notes(log),
-                           resume=resume, arks=book_arks(args.books))
-        if getattr(args, 'exigir_relevo', False) is True:
-            ready, sin_relevo = relay_gate(ready, last, last_notes(log))
-            if sin_relevo:
-                print(f'gwt-book-queue: {len(sin_relevo)} folio(s) held back, {NO_RELAY}', file=sys.stderr)
         if isinstance(getattr(args, 'revisado', None), str):
             with open(args.revisado, encoding='utf-8') as fh:  # skipcq: PTC-W6004
                 try:
@@ -936,14 +946,9 @@ def run(args):
             ready = [dict(row, persona=person, acta=acts.get((person, row['libro'])) or '-',
                           generacion=generation_label(generations.get(person)))
                      for person, row in per_person(ready)]
-        if isinstance(limite, int):
-            if limite < 1:
-                print('gwt-book-queue: --limite has to be 1 or more', file=sys.stderr)
-                return 2
-            ready = ready[:limite]
-        if skipped and not desde_ultima:
-            print(f'gwt-book-queue: {skipped} folio(s) already read stay out of the list; --desde-ultima shows them',
-                  file=sys.stderr)
+        ready = apply_limit(ready, limite)
+        if ready is None:
+            return 2
         header = READY + (('revisado',) if isinstance(getattr(args, 'revisado', None), str) else ())
         print('\t'.join(header))
         for row in ready:
