@@ -6,7 +6,7 @@ import pytest
 from gwt_fetch import cli, enhance
 
 PIL = pytest.importorskip("PIL")
-from PIL import Image, ImageDraw  # noqa: E402
+from PIL import Image, ImageDraw, ImageFilter  # noqa: E402
 
 
 def _page(tmp_path, name="0001.png", *, ink=90, paper=150, size=(300, 420)):
@@ -382,3 +382,53 @@ def test_the_cli_offers_every_mode_the_module_has(tmp_path, capsys):
     for mode in enhance.MODES:
         assert cli.main(["enhance", "--folder", str(tmp_path), "--mode", mode]) == 0
     capsys.readouterr()
+
+def _page_under_a_shadow(tmp_path, name="0001.png"):
+    """Una pagina de texto con ruido y la mitad de abajo en sombra: el caso de la foto o del microfilm."""
+    import random
+    random.seed(7)
+    im = Image.new("L", (600, 800), 240)
+    d = ImageDraw.Draw(im)
+    for i in range(20):
+        y = 30 + i * 38
+        for x in range(40, 560, 7):
+            d.line([(x, y), (x, y + 14)], fill=40)
+    im = im.filter(ImageFilter.GaussianBlur(0.8))
+    px = im.load()
+    for _ in range(20000):
+        x, y = random.randrange(600), random.randrange(800)
+        px[x, y] = max(0, min(255, px[x, y] + random.randint(-12, 12)))
+    dark = im.point(lambda v: int(v * 0.45))
+    im.paste(dark.crop((0, 400, 600, 800)), (0, 400))
+    path = tmp_path / name
+    im.save(path)
+    return path
+
+
+def test_clahe_brings_up_the_shadowed_part_of_a_page(tmp_path):
+    """Cada tesela se estira con sus propios niveles: la mitad en sombra sube y la que ya se leia no se estropea."""
+    path = _page_under_a_shadow(tmp_path)
+    with Image.open(path) as im:
+        page = im.convert("L")
+    out = enhance.clahe(page)
+    assert out.size == page.size and out.mode == "L"
+    assert enhance.tile_contrast(out) >= enhance.tile_contrast(page) + enhance.CLAHE_MARGIN
+    shadow_before = enhance.contrast(page.crop((0, 400, 600, 800)))
+    shadow_after = enhance.contrast(out.crop((0, 400, 600, 800)))
+    assert shadow_after >= shadow_before + 0.03
+
+
+def test_clahe_leaves_a_page_that_is_already_even_alone(tmp_path, capsys):
+    _page(tmp_path, "0001.png", ink=10, paper=250)  # sin sombra: nada que igualar
+    args = type("A", (), {"folder": str(tmp_path), "mode": "clahe", "out": None, "apply": True, "json": True})()
+    assert enhance.run(args, None) == 0
+    rows = json.loads(capsys.readouterr().out)
+    assert rows[0]["kept"] == "no"
+
+
+def test_the_lut_of_a_tile_is_monotone_and_spans_the_range():
+    """Un nivel mas oscuro no puede salir mas claro, y el extremo bajo sigue siendo el extremo bajo."""
+    lut = enhance._clahe_lut([0] * 100 + [900] * 40 + [0] * 116, enhance.CLAHE_CLIP)
+    assert len(lut) == 256
+    assert all(lut[i] <= lut[i + 1] for i in range(255))
+    assert lut[0] <= 2 and lut[255] >= 250

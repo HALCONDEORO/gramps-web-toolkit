@@ -33,6 +33,9 @@ BLUR = 9  # the radius of the copy a page is divided by: wider than a stroke, na
 K = 0.2  # how far below the local mean a pixel has to be to count as ink
 MARGIN = 0.05  # how much the contrast has to gain before a clean-up is kept: less than this is noise, not reading
 READABLE = 0.55  # a page above this paper-to-ink distance is read as it is: cleaning it changes pixels for nothing
+CLAHE_TILES = 4  # the page is cut into this many tiles across and down, and each one gets its own levels
+CLAHE_CLIP = 2.0  # how far one tile's histogram may stand above its flat share before it is cut back
+CLAHE_MARGIN = 0.02  # how much the median tile contrast has to gain before a local stretch is kept
 TWO_INK = 60  # the 3x3 mean (255/9 per pixel of ink) below which a pixel has fewer than two ink neighbours
 GRAIN = 0.02  # share of the ink that has to be grain before a despeckle has anything to take
 GRAIN_LEFT = 0.5  # a despeckle is kept when at most this share of that grain is left
@@ -89,6 +92,15 @@ STROKE_MIN = 4  # grey levels below the paper a mark needs to count as ink at al
 STROKE_LIMIT = 60  # only ink this faint is pushed: a stroke that already reads dark is left alone
 BLEED = 25  # grey levels below the paper that a mark has to pass to be a hand and not the other face
 BLEED_SHARE = 0.005  # share of the page that has to be bleed before there is anything to take away
+
+
+def median(values: list[float]) -> float:
+    """The middle value, or the mean of the two middle ones."""
+    ordered = sorted(values)
+    if not ordered:
+        return 0.0
+    middle = len(ordered) // 2
+    return ordered[middle] if len(ordered) % 2 else (ordered[middle - 1] + ordered[middle]) / 2
 
 
 def _load(p: Path):
@@ -211,6 +223,65 @@ def showthrough(im):
     it, and a stroke that came through is thinner and greyer than the hand that wrote it."""
     from PIL import Image
     return normalise(im.transpose(Image.FLIP_LEFT_RIGHT))
+
+
+def _clahe_lut(hist: list[int], clip: float) -> list[int]:
+    """One tile's grey levels spread over the full range, with the tallest bins cut back first.
+
+    A tile of plain paper has one huge bin, and mapping it straight would turn the whole tile white. The clip
+    limit caps each bin at a small multiple of its flat share and hands the surplus back to every level, which is
+    what keeps a shadow from being burned away instead of read."""
+    total = sum(hist)
+    if not total:
+        return list(range(256))
+    limit = max(1, int(clip * total / 256))
+    surplus = sum(max(0, count - limit) for count in hist)
+    share = surplus / 256
+    out, running = [], 0.0
+    for count in hist:
+        running += min(count, limit) + share
+        out.append(max(0, min(255, int(round(running * 255 / total)))))
+    return out
+
+
+def clahe(im, tiles: int = CLAHE_TILES, clip: float = CLAHE_CLIP):
+    """Local contrast: each tile of the page gets its own levels, and neighbouring tiles are blended.
+
+    A page photographed through a shadow, or a register whose ink fades from one edge to the other, has one part
+    that reads and one that does not; stretching the page as a whole cannot fix that, because it moves both parts
+    together. Each tile is spread over its own levels instead, and the sixteen results are combined with bilinear
+    weights, which is what makes the seams disappear: at any pixel the weights add up to one."""
+    from PIL import Image, ImageChops
+    if im.mode != "L":
+        im = im.convert("L")
+    width, height = im.size
+    out = Image.new("L", im.size, 0)
+    for row in range(tiles):
+        for column in range(tiles):
+            box = (column * width // tiles, row * height // tiles,
+                   (column + 1) * width // tiles, (row + 1) * height // tiles)
+            lut = _clahe_lut(im.crop(box).histogram(), clip)
+            weight = Image.new("L", (tiles, tiles), 0)
+            weight.putpixel((column, row), 255)
+            weight = weight.resize(im.size, Image.BILINEAR)  # the bilinear bump of this tile, full size
+            out = ImageChops.add(out, ImageChops.multiply(im.point(lut), weight))
+    return out
+
+
+def tile_contrast(im, tiles: int = CLAHE_TILES) -> float:
+    """The median ink contrast of the page's tiles: what a local stretch is judged on.
+
+    A page photographed through a shadow reads badly in one part and well in another, and its whole-page percentiles
+    hardly move when that part comes up. The tiles are the ones the mode works on, so the number follows it."""
+    from .quality import contrast_of
+    width, height = im.size
+    values = []
+    for row in range(tiles):
+        for column in range(tiles):
+            box = (column * width // tiles, row * height // tiles,
+                   (column + 1) * width // tiles, (row + 1) * height // tiles)
+            values.append(contrast_of(im.crop(box)))
+    return round(median(values), 3)
 
 
 def threshold(im, blur: int = BLUR, k: float = K):
@@ -364,6 +435,10 @@ def run(args, _client) -> int:
             before = faint_level(measured)
             after = faint_level(stroke(measured))
             keep = before < _percentile(measured, 0.95) and after <= before - 4
+        elif args.mode == "clahe":  # se juzga por el contraste por tesela: el de la pagina entera no se mueve
+            before = tile_contrast(measured)
+            after = tile_contrast(clahe(measured))
+            keep = after >= before + CLAHE_MARGIN
         elif args.mode == "debleed":  # se juzga por lo que quita, no por el contraste: la pagina ya se leia
             before = bleed_share(measured)
             after = bleed_share(debleed(measured))
@@ -376,7 +451,7 @@ def run(args, _client) -> int:
         digits = 4 if args.mode in ("despeckle", "debleed") else 1 if args.mode in ("showthrough", "stroke") else 3
         rows.append({"file": p.name,
                      "measure": {"despeckle": "grain", "showthrough": "faint", "stroke": "faint",
-                                 "debleed": "bleed"}.get(
+                                 "debleed": "bleed", "clahe": "tile contrast"}.get(
                          args.mode, "contrast"),
                      "before": f"{before:.{digits}f}", "after": f"{after:.{digits}f}",
                      "kept": "yes" if keep else "no", "out": name if keep else ""})
