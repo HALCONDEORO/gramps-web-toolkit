@@ -407,6 +407,16 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--tsv", metavar="FILE", help="read a saved Tesseract TSV instead of running it")
     s.add_argument("--lang", default="fra", help="Tesseract language (default fra)")
     s.add_argument("--json", action="store_true")
+    s = sub.add_parser("holes", help="the holes a folder has: the numbers it skips and the dates a log jumps",
+                       description="Look for the holes a sweep left without a declared count: the view numbers a "
+                                   "folder skips between the first and the last it holds, and the jumps between the "
+                                   "act dates of a log. Nothing is claimed outside the range the folder or the log "
+                                   "covers. Exit 0 no hole, 1 some hole, 2 error.")
+    s.add_argument("--dir", help="the folder the sweep wrote, for the numbers it skips")
+    s.add_argument("--dates", help="a log with the act date in its last column, for the jumps it makes")
+    s.add_argument("--months", type=int, default=3, metavar="N",
+                   help="a jump between two acts wider than this many months is a hole (default 3)")
+    s.add_argument("--json", action="store_true")
     leads.add_parser(sub)
     catalogo_fuentes.add_parser(sub)
     return p
@@ -475,6 +485,9 @@ def main(argv=None, bucket=None) -> int:
     if args.cmd == "reconcile":
         from . import gaps
         return gaps.run(args)
+    if args.cmd == "holes":
+        from . import gaps
+        return gaps.run_holes(args)
     if args.cmd == "iiif" and (args.count or args.probe) and not args.image_base:
         p.error("--count and --probe need --image-base")
     if args.cmd == "iiif" and args.count and args.probe:
