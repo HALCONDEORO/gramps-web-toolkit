@@ -27,3 +27,6 @@ gwt_fetch/enhance.py | clean(page, args.mode, preset).save(target) | clean(measu
 # stroke: la tinta tenue se separa y lo que ya se lee no se quema
 gwt_fetch/enhance.py | mask = ImageChops.multiply(inked, faint) | mask = inked | la tinta que ya se lee oscura se quema
 gwt_fetch/enhance.py | keep = before < _percentile(measured, 0.95) and after <= before - 4 | keep = True | se guarda un realce que no oscurece nada
+
+# stroke: alcanzable desde el CLI y util tambien en color
+gwt_fetch/enhance.py | if im.mode != "L": | if False: | una imagen en color no se convierte a gris y las capas no cuadran

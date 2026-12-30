@@ -235,6 +235,8 @@ def stroke(im):
     compared with its two neighbours along four directions, and only where one of those pairs is ink as well is the
     pixel's own distance to the paper doubled. Everything else, paper and grain included, is left exactly as it is."""
     from PIL import Image, ImageChops
+    if im.mode != "L":
+        im = im.convert("L")  # una imagen en color no tiene un nivel de papel: se mide y se realza en gris
     paper = _percentile(im, 0.95)
     pairs = ((_shift(im, -1, 0), _shift(im, 1, 0)), (_shift(im, 0, -1), _shift(im, 0, 1)),
              (_shift(im, -1, -1), _shift(im, 1, 1)), (_shift(im, -1, 1), _shift(im, 1, -1)))
