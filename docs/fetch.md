@@ -16,6 +16,7 @@ gwt-fetch iiif URL [--pages 1-5,9] [--labels REGEX] [--native] [--region X,Y,W,H
 gwt-fetch iiif --image-base URL/info.json [--pages 1-20] [--out DIR] [--list]
 gwt-fetch folio --views 12-18 --corner top-right [--first-view N] [--first-folio N] [--leaves 1|2]   # view to folio
 gwt-fetch crop IMG [...] (--box x,y,w,h [--from-size WxH] | --grid 2x3 [--overlap 10%] | --half left|right | --frac X,Y,W,H [--of-half left|right]) [--max 1600] [--out DIR]
+gwt-fetch spread LEFT RIGHT [--fold N] [--out FILE.png]   # the two halves of one opening, joined at the fold
 gwt-fetch digibib URL [--pages ...] [--out DIR] [--list]
 gwt-fetch touraine search QUERY [--start N] [--limit N]
 gwt-fetch touraine catalogue "<place>" [--per-page 20|40|80] [--max-pages N]
@@ -290,6 +291,24 @@ gwt-fetch locate page.jpg --word Testname --box 0,0,1500,2000
 ```
 
 It runs Tesseract (install it with its language data, e.g. `tesseract-ocr-fra`; `--lang`, default `fra`) and prints `word`, `read`, `x`, `y`, `w`, `h`, `conf`, `match` in pixels of the original image, ready for `crop --box`. Matching ignores case and accents; a word of four letters or more may be `near` (a misread letter or two), a year is only `exact`. `--box` needs Pillow. Exit 0 found, 1 not found, 2 error. **Tesseract is made for print.** On a manuscript register it misses most words: no hit is never proof of absence.
+
+## `reconcile`: the views a source declares against the files a folder holds
+
+A register that declares seventeen views and a folder of fifteen files looks complete in a listing: nothing says the two in the middle were never downloaded, and the reader finds out when the act they need is one of them.
+
+```
+gwt-fetch reconcile 17 --dir /tmp/reg              # a count as it stands
+gwt-fetch reconcile /tmp/unit.json --dir /tmp/reg  # a saved answer that carries counts.media
+```
+
+| Column | What it is |
+|---|---|
+| `declared` | The count the source gives. |
+| `downloaded` | How many views the folder holds. |
+| `missing` | The numbers the count declares and no file carries, or `-`. |
+| `extra` | Files numbered past the count, or `-`: another unit, or a wrong count. |
+
+A file counts as a view when its name starts with four or more digits and an underscore, which is what the toolkit's downloaders write; the downloader's `.part` files and empty files are not views yet. The declared count is read from a number or from a saved JSON that carries `counts.media` (an AD37 unit) or `media`; anything else is refused rather than guessed, because a wrong total hides the gaps. Exit 0 complete, 1 views missing, 2 error.
 
 ## `touraine`: civil registers of Indre-et-Loire (AD37)
 
