@@ -87,3 +87,28 @@ def test_without_tesseract_it_refuses(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(shutil, "which", lambda name: None)
     assert cli.main(["folio-number", str(image), "--box", "0,0,100,40"]) == 2
     assert "tesseract is not installed" in capsys.readouterr().err
+
+
+def test_the_citation_of_a_verso_is_fol_12v(capsys):
+    assert cli.main(["folio-cite", "--folio", "12", "--side", "v"]) == 0
+    out = capsys.readouterr().out
+    assert "fol. 12v\tv" in out
+
+
+def test_the_corner_and_the_shelfmark_are_carried_by_the_citation(capsys):
+    assert cli.main(["folio-cite", "--folio", "12", "--corner", "top-right", "--book", "E-dépôt 209/3",
+                     "--json"]) == 0
+    got = json.loads(capsys.readouterr().out)
+    assert got["cite"] == "E-dépôt 209/3, fol. 12"
+    assert "top-right corner" in got["note"]
+
+
+def test_a_side_counted_from_the_other_one_says_so(capsys):
+    assert cli.main(["folio-cite", "--folio", "12", "--side", "v", "--read-on", "r", "--json"]) == 0
+    got = json.loads(capsys.readouterr().out)
+    assert "read on the r side" in got["note"]
+
+
+def test_a_leaf_of_zero_or_a_side_that_is_neither_is_refused(capsys):
+    assert cli.main(["folio-cite", "--folio", "0"]) == 2
+    assert "1 to 9999" in capsys.readouterr().err

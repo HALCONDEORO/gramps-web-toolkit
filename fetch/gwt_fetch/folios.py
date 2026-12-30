@@ -12,6 +12,10 @@ which is two models of one line, and the two readings vote:
 
 A model that read nothing is not a vote in favour of the other one, so that number comes back as a single
 reading and says so.
+
+A number is not a citation. `folio-cite` writes the one a reader can paste into a note: the leaf, the side, the
+corner the number stands in, and whether the side was read on the leaf or counted from the other one, because
+`12v` written on a leaf that only numbers its rectos is a deduction and a citation has to say so.
 """
 from __future__ import annotations
 
@@ -32,6 +36,10 @@ WHITELIST = "0123456789rv"  # a folio number and, sometimes, the side letter
 NUMBER = re.compile(r"(?<!\d)(\d{1,3})\s*([rv])?(?!\d)", re.IGNORECASE)
 TOP = 999
 COLUMNS = ("value", "how", "first", "second")
+SIDES = ("r", "v")
+CORNERS = ("top-left", "top-right", "bottom-left", "bottom-right")
+LEAF_TOP = 9999
+CITE_COLUMNS = ("cite", "side", "corner", "read_on", "note")
 
 
 def readings(tsv: str) -> list[str]:
@@ -71,6 +79,48 @@ def vote(a, b, previous=None):
     if first or second:
         return (first or second), "single", first, second
     return None, "none", None, None
+
+
+def citation(leaf: int, side: str = "r", corner=None, read_on=None, book=None):
+    """(cite, side, corner, read_on, note) for one leaf of a book.
+
+    The citation is `fol. 12`, `fol. 12v` or the same after the shelfmark; the note says where the number stands
+    when a corner was declared, and says that the side was counted rather than read when the number was seen on
+    the other side of the leaf. Nothing is added to the citation itself that the leaf does not say."""
+    if not 1 <= leaf <= LEAF_TOP:
+        raise ValueError(f"a leaf is 1 to {LEAF_TOP}, not {leaf}")
+    side = (side or "r").lower()
+    if side not in SIDES:
+        raise ValueError("a side is r (recto) or v (verso)")
+    if corner is not None and corner not in CORNERS:
+        raise ValueError(f"a corner is one of {', '.join(CORNERS)}")
+    if read_on is not None and read_on.lower() not in SIDES:
+        raise ValueError("--read-on is r (recto) or v (verso)")
+    cite = f"fol. {leaf}{'' if side == 'r' else side}"
+    if book:
+        cite = f"{book.strip().rstrip(',')}, {cite}"
+    notes = []
+    if corner:
+        notes.append(f"the number stands at the {corner} corner of the leaf")
+    if read_on and read_on.lower() != side:
+        notes.append(f"the number was read on the {read_on.lower()} side: the {side} is counted from it")
+    return cite, side, corner or "", (read_on or "").lower(), "; ".join(notes)
+
+
+def run_cite(args) -> int:
+    """Print the citation of one leaf, with what the leaf says about the side and where the number stands."""
+    try:
+        cite, side, corner, read_on, note = citation(args.folio, args.side, args.corner, args.read_on, args.book)
+    except ValueError as e:
+        print(f"gwt-fetch folio-cite: {e}", file=sys.stderr)
+        return 2
+    if args.json:
+        print(json.dumps({"cite": cite, "side": side, "corner": corner, "read_on": read_on, "note": note},
+                         ensure_ascii=False, indent=1))
+    else:
+        print("\t".join(CITE_COLUMNS))
+        print("\t".join((cite, side, corner, read_on, note)))
+    return 0
 
 
 def ocr_line(image: Path, lang: str, box, psm: int) -> str:

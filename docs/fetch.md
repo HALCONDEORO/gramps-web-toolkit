@@ -308,6 +308,24 @@ gwt-fetch folio-number page.jpg --tsv-a one.tsv --tsv-b other.tsv     # two read
 
 The rules: only one to three digits, with a side letter when the engine read one, so a year in the same box is not a folio; two readings that differ are settled only when one of them is `--previous` plus one, which is the only tie-break a page offers; and a model that read nothing is not a vote in favour of the other, so that number comes back as `single`. When nothing settles it the row is `undecided` with both readings and the command exits 1: a folio number is not guessed. `--lang` is Tesseract's language (default `fra`), `--box` is `x,y,w,h` in pixels and is required for a view, and `--tsv-a`/`--tsv-b` read two TSVs saved earlier and run nothing. Exit 0 a number, 1 undecided or nothing, 2 error. Needs Tesseract and Pillow.
 
+## `folio-cite`: the citation of one leaf
+
+```
+gwt-fetch folio-cite --folio 12 --side v
+gwt-fetch folio-cite --folio 12 --corner top-right --book "E-dépôt 209/3"
+gwt-fetch folio-cite --folio 12 --side v --read-on r
+```
+
+| Column | What it is |
+|---|---|
+| `cite` | `fol. 12`, `fol. 12v`, or the same after the shelfmark given with `--book`. |
+| `side` | `r` or `v`, the side the citation names. |
+| `corner` | Where on the leaf the number stands, when it was declared. |
+| `read_on` | The side the number was actually seen on, when it was. |
+| `note` | What the citation adds about the corner, and that the side was counted from the other one when `--read-on` and `--side` differ. |
+
+`fol. 12v` written on a leaf that only numbers its rectos is a deduction, and a citation has to say so: that is what the note carries. Nothing is added to the citation itself that the leaf does not say. `--folio` is 1 to 9999, `--side` is `r` or `v`, `--corner` is one of the four corners, and anything else exits 2.
+
 ## `touraine`: civil registers of Indre-et-Loire (AD37)
 
 `archives.touraine.fr` serves its digitised civil registers (cotes `6NUM...`) without a browser. `search` lists registers and `pages` lists or downloads their images. It is read only and keeps to one request a second whatever `--delay` says.
