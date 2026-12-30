@@ -331,6 +331,21 @@ The rules are narrow on purpose. A year is a four-digit number inside 1400-2099,
 
 `--band` is `x,y,w,h` as fractions of the view and has to sit inside it; `--lang` is Tesseract's language (default `fra`). `--tsv` reads a Tesseract TSV saved earlier and runs nothing, which is how the tests read a strip without the engine. **Tesseract is made for print:** on a printed header or a clear hand the strip is the cheapest way to place a view, on a running hand it returns little, and an empty field is not a page without a year. Exit 0 something read, 1 nothing read, 2 error. Needs Tesseract and Pillow.
 
+## `duplicates`: the views of a folder that repeat one already in it
+
+A roll of film photographs one leaf on two frames, and a reader who takes the folder at face value reads the same page twice and counts two acts.
+
+```
+gwt-fetch duplicates --dir /tmp/reg
+```
+
+| Column | What it is |
+|---|---|
+| `view` | The file that repeats. |
+| `same_as` | The first file of the folder that carries the same bytes. |
+
+A repeat is the same bytes, sha256, and nothing else. Comparing layout was tried and dropped: a page reduced to a grid of grey values does not separate two leaves of one register from one leaf photographed twice, because the leaves share their ruling, their margins and their hand, and the drift of a second scan is as large as the difference between two pages. A near-duplicate class was measured on a real register and called distinct acts the same page (0.013 to 0.024 apart), so this command only names what is provably one file. Two views that look alike are for the reader to judge. Exit 0 no repeat, 1 some repeat, 2 error. No Pillow needed.
+
 ## `touraine`: civil registers of Indre-et-Loire (AD37)
 
 `archives.touraine.fr` serves its digitised civil registers (cotes `6NUM...`) without a browser. `search` lists registers and `pages` lists or downloads their images. It is read only and keeps to one request a second whatever `--delay` says.

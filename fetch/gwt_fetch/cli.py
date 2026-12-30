@@ -407,6 +407,13 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--tsv", metavar="FILE", help="read a saved Tesseract TSV instead of running it")
     s.add_argument("--lang", default="fra", help="Tesseract language (default fra)")
     s.add_argument("--json", action="store_true")
+    s = sub.add_parser("duplicates", help="the views of a folder that repeat one already in it",
+                       description="Find the views that are the same page twice, which is what a roll of film "
+                                   "leaves when it photographs one leaf on two frames. A repeat is the same bytes "
+                                   "(sha256): two files that only look alike are for the reader to judge. Offline, "
+                                   "over a folder. Exit 0 no repeat, 1 some repeat, 2 error.")
+    s.add_argument("--dir", required=True, help="the folder the sweep wrote")
+    s.add_argument("--json", action="store_true")
     leads.add_parser(sub)
     catalogo_fuentes.add_parser(sub)
     return p
@@ -475,6 +482,9 @@ def main(argv=None, bucket=None) -> int:
     if args.cmd == "reconcile":
         from . import gaps
         return gaps.run(args)
+    if args.cmd == "duplicates":
+        from . import audit
+        return audit.run(args)
     if args.cmd == "iiif" and (args.count or args.probe) and not args.image_base:
         p.error("--count and --probe need --image-base")
     if args.cmd == "iiif" and args.count and args.probe:
