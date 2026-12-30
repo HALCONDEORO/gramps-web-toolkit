@@ -214,6 +214,18 @@ def _page_with_bleed(tmp_path, name="0001.png"):
     return path
 
 
+def _page_with_a_spent_hand(tmp_path, name="0001.png"):
+    """Una mano agotada: un trazo tenue de un pixel, grano suelto y una firma que si se lee."""
+    im = Image.new("L", (200, 120), 230)
+    d = ImageDraw.Draw(im)
+    d.line([(20, 60), (180, 60)], fill=205)       # trazo tenue, de un pixel
+    d.point((100, 20), fill=205)                   # grano suelto, sin vecinos
+    d.rectangle([20, 90, 180, 96], fill=60)        # tinta que ya se lee oscura
+    path = tmp_path / name
+    im.save(path)
+    return path
+
+
 def _darkest(im, box):
     return min(im.crop(box).tobytes())
 
@@ -288,3 +300,22 @@ def test_the_measure_is_taken_at_the_saved_size_not_on_the_small_copy(tmp_path, 
                           "json": True})()
     assert enhance.run(args, None) == 0
     assert json.loads(capsys.readouterr().out)[0]["kept"] == "yes"
+def test_stroke_darkens_the_faint_stroke_and_leaves_dark_ink_and_grain(tmp_path):
+    with Image.open(_page_with_a_spent_hand(tmp_path)) as im:
+        page = im.convert("L")
+    out = enhance.stroke(page)
+    assert out.getpixel((100, 60)) < 195          # el trazo tenue se separa del papel
+    assert out.getpixel((100, 93)) == 60          # la tinta que ya se leia no se quema
+    assert out.getpixel((100, 20)) == 205         # el grano, sin vecinos, se queda como estaba
+    assert enhance.faint_level(out) < enhance.faint_level(page) - 10
+
+
+def test_stroke_is_kept_only_when_it_darkens_faint_ink(tmp_path, capsys):
+    _page_with_a_spent_hand(tmp_path, "0001.png")
+    _page(tmp_path, "0002.png", ink=40, paper=230)  # sin tinta tenue: no hay nada que realzar
+    args = type("A", (), {"folder": str(tmp_path), "mode": "stroke", "out": None, "apply": True, "json": True})()
+    assert enhance.run(args, None) == 0
+    rows = {row["file"]: row for row in json.loads(capsys.readouterr().out)}
+    assert rows["0001.png"]["kept"] == "yes" and rows["0001.png"]["out"] == "0001_stroke.png"
+    assert rows["0002.png"]["kept"] == "no"
+    assert sorted(p.name for p in (tmp_path / "enhanced").iterdir()) == ["0001_stroke.png"]
