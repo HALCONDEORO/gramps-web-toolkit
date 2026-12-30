@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 from urllib.parse import quote, quote_plus
 
-from . import boe, catalogo_fuentes, crop, coverage, digibib, enhance, europeana, gazeta, geo, geo_fr, iiif, index_locator, leads, mosaic, murcia, names, notarial, quality, refetch, straighten, touraine, variants, viewmap
+from . import boe, catalogo_fuentes, crop, coverage, digibib, enhance, europeana, gazeta, geo, geo_fr, iiif, index_locator, leads, mosaic, murcia, names, notarial, pxline, quality, refetch, straighten, touraine, variants, viewmap
 
 
 def _max_images(text: str) -> int:
@@ -165,6 +165,13 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--no-deskew", action="store_true", help="leave the page as it is, only frame and fold")
     s.add_argument("--no-frame", action="store_true", help="do not cut a scanner frame")
     s.add_argument("--no-split", action="store_true", help="do not look for a fold")
+    s.add_argument("--json", action="store_true", help="one JSON array on stdout")
+
+    s = sub.add_parser("pxline", help="how many pixels a line of writing gets, before anyone reads it")
+    s.add_argument("--folder", default=".", help="folder with manifest.tsv and downloaded views")
+    s.add_argument("--min-x", type=float, default=pxline.MIN_X,
+                   help=f"height in pixels below which a line is too small to read with confidence "
+                        f"(default {pxline.MIN_X:g})")
     s.add_argument("--json", action="store_true", help="one JSON array on stdout")
 
     s = sub.add_parser("digibib", help="download pages from a DIGIBIB viewer (BVPH, Defensa, ...)")
@@ -477,7 +484,7 @@ def main(argv=None, bucket=None) -> int:
         return variants.run(args)
     if args.cmd == "names" and not args.source:
         args.source = ["gazeta", "boe"]
-    mod = {"iiif": iiif, "crop": crop, "digibib": digibib, "gazeta": gazeta, "boe": boe, "names": names, "europeana": europeana, "geo": geo, "geo-fr": geo_fr, "touraine": touraine, "murcia": murcia, "coverage": coverage, "notarial-plan": notarial, "index-locate": index_locator, "viewmap": viewmap, "quality": quality, "refetch": refetch, "enhance": enhance, "straighten": straighten, "mosaic": mosaic, "spread": mosaic, "stitch": mosaic}[args.cmd]
+    mod = {"iiif": iiif, "crop": crop, "digibib": digibib, "gazeta": gazeta, "boe": boe, "names": names, "europeana": europeana, "geo": geo, "geo-fr": geo_fr, "touraine": touraine, "murcia": murcia, "coverage": coverage, "notarial-plan": notarial, "index-locate": index_locator, "viewmap": viewmap, "quality": quality, "refetch": refetch, "enhance": enhance, "straighten": straighten, "pxline": pxline, "mosaic": mosaic, "spread": mosaic, "stitch": mosaic}[args.cmd]
     if args.cmd == "touraine" and args.action == "catalogue":
         from . import touraine_catalogue
         mod = touraine_catalogue
@@ -489,7 +496,7 @@ def main(argv=None, bucket=None) -> int:
     else:
         prefix = ""
     try:
-        if args.cmd in ("viewmap", "quality", "enhance", "straighten"):
+        if args.cmd in ("viewmap", "quality", "enhance", "straighten", "pxline"):
             return mod.run(args, None)
         if args.cmd == "refetch":
             from .net import Client
