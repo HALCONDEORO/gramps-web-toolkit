@@ -36,6 +36,7 @@ gwt-fetch ocr-screen --tsv PAGE.tsv [--bands N] [--min-conf 60] [--band-conf 70]
 gwt-fetch ocr-vote --first A.tsv --second B.tsv [--json]
 gwt-fetch ocr-expect (--tsv PAGE.tsv | --text PAGE.txt) [--name NAME]... [--year Y]... [--formula 'hija de']... [--json]
 gwt-fetch ocr-nouns (--tsv PAGE.tsv | --text PAGE.txt) [--variants TABLE.json] [--json]
+gwt-fetch ocr-formulas (--tsv PAGE.tsv | --text PAGE.txt) [--json]
 gwt-fetch --delay 2 ...   # seconds between requests to one host, default 1
 gwt-fetch iiif URL --out DIR --rawstore   # also digibib and gazeta fetch: images go to the bucket
 ```
@@ -570,6 +571,13 @@ Before anyone reads the ink, a screened pass can say which names are on the page
 ```
 gwt-fetch ocr-nouns --tsv page.tsv --variants variants.json
 gwt-fetch ocr-nouns --text page.txt --variants variants.json --json
+## `ocr-formulas`: what the act says it is
+
+An act says what it is in formulas, and a name means nothing until the formula around it is known: the same surname is a father after "hijo de" and a godfather after "fue su padrino". Reading the names first reads the act backwards. `ocr-formulas` reads the pass for its formulas over a text with accents, case and punctuation folded.
+
+```
+gwt-fetch ocr-formulas --tsv page.tsv
+gwt-fetch ocr-formulas --text page.txt --json
 ```
 
 | Column | What it is |
@@ -599,6 +607,14 @@ Damage is measured per word: one edit per six letters, so a four letter name may
 | `surname` | The surname a `known` or `variant` noun belongs to. |
 
 The table is the one `variants` reads: a JSON object of surname to the spellings of that surname, compared with accents and case folded. A proper noun is taken as a word that starts with a capital letter and is not a word an act capitalises for its own reasons: a sentence's first word, the headings of a register (`Item`, `Testigo`, `Bautismo`, `Ano`), the months. That rule is a screen and it is wrong in both directions, which the caution on stderr says every run: a name written in lower case is not seen, and a word that only looks like a heading is dropped. Offline, standard library only.
+| `kind` | What the formula says: `filiation`, `marital`, `legitimacy`, `origin`, `witness`, `godparent` or `consent`. |
+| `formula` | The formula as the table writes it, e.g. `hija de`. |
+| `read` | The words of the page it was found on, so a damaged one can be seen. |
+| `after` | Up to four words that follow it: enough to say which father, which witness. |
+| `verdict` | `found` when the words are the formula's own, `broken` when they are the formula with the damage OCR does (one edit per six letters). |
+| `count` | How many times the page reads it. |
+
+Two formulas can fit the same words: `hijo de` and `hija de` are one letter apart, and that letter says whether the act names a son or a daughter. So at each place on the page the formula with the least damage wins, and an exact reading always wins over a damaged one. A formula held only with damage is `broken`, never `found`: a formula is the one part of an act whose shape is known in advance, and a shape that does not fit is a page to read again. Offline, standard library only.
 
 ## `coverage`: which views of a register a sweep read
 
