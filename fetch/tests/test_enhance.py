@@ -20,6 +20,18 @@ def _page(tmp_path, name="0001.png", *, ink=90, paper=150, size=(300, 420)):
     return path
 
 
+def _grainy_page(tmp_path, name="0001.png", *, ink=40, paper=200, size=(300, 420), specks=8):
+    """Una pagina con un trazo de un pixel y ocho motas sueltas: el grano de un microfilm."""
+    im = Image.new("L", size, paper)
+    d = ImageDraw.Draw(im)
+    d.line([(20, 200), (size[0] - 20, 200)], fill=ink)
+    for i in range(specks):
+        d.point((40 + i * 30, 100), fill=ink)
+    path = tmp_path / name
+    im.save(path)
+    return path
+
+
 def test_a_faded_page_measures_better_and_a_clean_one_is_left_alone(tmp_path):
     faded = _page(tmp_path, "faded.png", ink=120, paper=150)
     clean = _page(tmp_path, "clean.png", ink=10, paper=250)
@@ -70,6 +82,40 @@ def test_the_json_rows_carry_before_and_after(tmp_path, capsys):
     assert enhance.run(args, None) == 0
     rows = json.loads(capsys.readouterr().out)
     assert rows[0]["before"] and rows[0]["after"] and rows[0]["kept"] in ("yes", "no")
+
+
+def test_despeckle_takes_the_grain_and_leaves_a_one_pixel_stroke(tmp_path):
+    """Una mota suelta es un pixel de tinta sin vecinos de tinta; un trazo de un pixel tiene dos, y sus extremos
+    tocan el resto del trazo, asi que ninguno de los dos se toma por grano."""
+    path = _grainy_page(tmp_path)
+    with Image.open(path) as im:
+        page = im.convert("L")
+    out = enhance.despeckle(page)
+    for i in range(8):
+        assert out.getpixel((40 + i * 30, 100)) == 200  # el grano se fue y deja el papel de la pagina, no blanco
+    for x in range(20, 281):  # el trazo entero sigue, extremos incluidos
+        assert out.getpixel((x, 200)) <= 45
+
+
+def test_despeckle_is_kept_only_when_the_page_has_grain(tmp_path, capsys):
+    _grainy_page(tmp_path, "0001.png")
+    _page(tmp_path, "0002.png", ink=10, paper=250)  # sin grano: no hay nada que rascar
+    args = type("A", (), {"folder": str(tmp_path), "mode": "despeckle", "out": None, "apply": True,
+                          "json": True})()
+    assert enhance.run(args, None) == 0
+    rows = {row["file"]: row for row in json.loads(capsys.readouterr().out)}
+    assert rows["0001.png"]["kept"] == "yes" and rows["0001.png"]["measure"] == "grain"
+    assert rows["0002.png"]["kept"] == "no" and rows["0002.png"]["out"] == ""
+    assert sorted(p.name for p in (tmp_path / "enhanced").iterdir()) == ["0001_despeckle.png"]
+
+
+def test_a_page_with_no_ink_has_no_grain(tmp_path):
+    blank = tmp_path / "blank.png"
+    Image.new("L", (120, 160), 200).save(blank)
+    with Image.open(blank) as im:
+        page = im.convert("L")
+    assert enhance.grain(page) == 0.0
+    assert enhance.despeckle(page).size == page.size
 
 
 def test_enhance_reads_no_network(tmp_path, monkeypatch):
