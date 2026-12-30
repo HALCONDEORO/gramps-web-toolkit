@@ -233,3 +233,38 @@ def test_of_half_without_frac_is_refused(page):
 
 def test_cli_wires_frac(page):
     assert cli.main(["crop", str(page), "--frac", "0,0,0.5,0.5", "--of-half", "left"]) == 0
+
+
+def _record_page(size=(120, 160)):
+    """Una pagina inventada con lineas, para cortar y registrar."""
+    from PIL import Image, ImageDraw
+    im = Image.new("RGB", size, "white")
+    d = ImageDraw.Draw(im)
+    for y in range(10, size[1] - 10, 12):
+        d.line([(8, y), (size[0] - 8, y)], fill=(20, 20, 20), width=2)
+    return im
+
+
+def test_every_piece_leaves_the_record_of_what_was_done_to_it(tmp_path):
+    """El registro de la transformacion: caja, rotacion y receta, al lado de los recortes."""
+    import hashlib
+    import json
+    _record_page().save(tmp_path / "0001.jpg")
+    assert cli.main(["crop", str(tmp_path / "0001.jpg"), "--box", "8,8,60,80", "--rotate", "180",
+                     "--contrast", "1.5"]) == 0
+    record = json.loads((tmp_path / "transforms.json").read_text())
+    stem = "0001_box-8-8-60-80_c1.5_r180"
+    assert record[stem]["box"] == [8, 8, 60, 80]
+    assert record[stem]["rotate"] == 180
+    assert record[stem]["recipe"] == {"contrast": 1.5, "rotate": 180}
+    assert record[stem]["source_sha256"] == hashlib.sha256((tmp_path / "0001.jpg").read_bytes()).hexdigest()
+    assert record[stem]["file"] == f"{stem}.jpg"
+
+
+def test_a_second_cut_adds_to_the_record_instead_of_replacing_it(tmp_path):
+    import json
+    _record_page().save(tmp_path / "0001.jpg")
+    assert cli.main(["crop", str(tmp_path / "0001.jpg"), "--box", "8,8,60,80"]) == 0
+    assert cli.main(["crop", str(tmp_path / "0001.jpg"), "--box", "8,80,60,60"]) == 0
+    record = json.loads((tmp_path / "transforms.json").read_text())
+    assert sorted(record) == ["0001_box-8-8-60-80", "0001_box-8-80-60-60"]
