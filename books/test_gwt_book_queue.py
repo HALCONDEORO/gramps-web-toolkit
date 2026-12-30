@@ -1084,3 +1084,22 @@ class PortalViewOffset(unittest.TestCase):
             code = Q.main(['--missing', miss, '--books', sheet, '--log', log, '--ready', '--revisado', reviewed])
         self.assertEqual(code, 0)
         self.assertIn('is not a number', err.getvalue())
+
+
+def test_a_couple_column_names_the_person(tmp_path):
+    # el carril escribe la persona como pareja, o como uno de sus dos lados: las tres valen como nombre
+    for header in ('persona_o_pareja', 'esposo', 'esposa'):
+        path = tmp_path / f'{header}.tsv'
+        path.write_text(f'{header}\tsosa\tacta\tparroquia\nAna x Luis\t1\tmatrimonio\tZorvalo\n', encoding='utf-8')
+        rows, sin_ark = Q.read_filas(str(path))
+        assert rows[0]['persona'] == 'Ana x Luis' and rows[0]['acta'] == 'matrimonio', header
+        assert sin_ark == 1, header
+
+
+def test_the_sheet_reads_the_names_a_lane_writes(tmp_path):
+    # volumen, parroquia, desde y hasta son la misma hoja que book, place, first_year y last_year
+    path = tmp_path / 'books.tsv'
+    path.write_text('volumen\tparroquia\tdesde\thasta\ttotal\nDEMO-209/3\tZorvalo\t1700\t1720\t120\n', encoding='utf-8')
+    books = Q.read_books(str(path))
+    assert books[0]['book'] == 'DEMO-209/3' and books[0]['place'] == 'Zorvalo'
+    assert books[0]['first_year'] == 1700 and books[0]['last_year'] == 1720 and books[0]['total'] == 120

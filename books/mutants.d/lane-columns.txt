@@ -1,0 +1,4 @@
+gwt_books.py |     if ACTS_COLUMNS & set(folded): |     if False: | a table of acts read as a log of views says its column count instead of what the file is
+gwt_books.py |     head = [LOG_ALIASES.get(c, c) for c in folded] |     head = folded | a log a lane kept with libro, vista, anio and notas is refused as another tool's file
+gwt_book_queue.py |     header = [BOOK_ALIASES.get(c, c) for c in header]  # a lane's own names for the same columns |     header = header  # a lane's own names for the same columns | the books sheet a lane writes with volumen, desde and hasta matches no year
+gwt_book_queue.py |                 'persona_o_pareja': 'persona', 'pareja': 'persona', 'esposo': 'persona', 'esposa': 'persona', |                 'persona_o_pareja': 'sosa', 'pareja': 'persona', 'esposo': 'persona', 'esposa': 'persona', | a list of acts that names the person as a couple is refused for having no name column
