@@ -633,13 +633,6 @@ def parser() -> argparse.ArgumentParser:
                    help="a jump between two acts wider than this many months is a hole (default 3)")
     s.add_argument("--json", action="store_true")
 
-    s = sub.add_parser("view-order", help="the views a log gives out of order by their acts' dates",
-                       description="Put the views of a log in the order of their acts and name the ones whose number "
-                                   "disagrees: a register bound out of order runs one way in its numbers and the "
-                                   "other in its dates, so a reader who follows the numbering reads it backwards. "
-                                   "Exit 0 the numbering follows the acts, 1 it does not, 2 error.")
-    s.add_argument("log", help="the log: one row per view, the act date in its last column")
-    s.add_argument("--json", action="store_true")
     s = sub.add_parser("series", help="the years a series declares against the years its acts cover",
                        description="Put the years the acts of a log cover against the years the book declares, so the "
                                    "search that follows knows which years it still has to find. A year with no act is "
