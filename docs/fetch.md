@@ -31,6 +31,7 @@ gwt-fetch europeana QUERY [--provider any|NAME] [--data-provider NAME] [--countr
 gwt-fetch archive-map fuentes.json --sha256 HASH [--territory CODE] [--municipality INE] [--year YEAR] [--level LEVEL]
 gwt-fetch notarial-plan CATALOGUE.json --locality PLACE --from YEAR --to YEAR
 gwt-fetch geo PLACE [...] [--types Municipio,poblacion] [--province NAME] [--limit N]
+gwt-fetch ocr-expect (--tsv PAGE.tsv | --text PAGE.txt) [--name NAME]... [--year Y]... [--formula 'hija de']... [--json]
 gwt-fetch --delay 2 ...   # seconds between requests to one host, default 1
 gwt-fetch iiif URL --out DIR --rawstore   # also digibib and gazeta fetch: images go to the bucket
 ```
@@ -418,6 +419,24 @@ gwt-fetch quality --folder /tmp/reg --out quality.tsv
 Softness is asked twice, against `--blur-threshold` (default 120) and against half the folder's own median, because a register scanned at a lower resolution is soft as a whole and that is not a fault of one view. The stderr line carries the counts and the median the comparison used.
 
 The command reads local files only: it never opens the network, and an `unreadable` view is reported, never measured as if it were blank. Treat file names as private, as with `viewmap`. Needs Pillow. Exit 2 on a missing folder or a write error.
+
+## `ocr-expect`: whether the OCR fits the act it claims to be
+
+A screened pass is worth reading only if it looks like the act it came from. An entry that should name one person, carry one year and hold the formula of the act ("hija de", "viudo de") either holds them or it does not, and an OCR that fits none of them is not a poor reading of that act: it is a reading of something else, or of a page half in shadow.
+
+```
+gwt-fetch ocr-expect --tsv page.tsv --name "Juan Corbela" --year 1732 --formula "hija de"
+gwt-fetch ocr-expect --text page.txt --name "Juan Corbela" --year 1732 --json
+```
+
+| Column | What it is |
+|---|---|
+| `what` | `name`, `year` or `formula`. |
+| `expected` | What the act should hold. |
+| `verdict` | `found` word for word, `broken` when every word is there with the damage OCR does, `missing` when the phrase is not on the page. |
+| `read` | The words of the page the expectation was matched against. |
+
+Damage is measured per word: one edit per six letters, so a four letter name may lose one letter and a nine letter one only one. A word further off is not that word, and a name or a formula held only with damage is `broken`, never `found`. A year is only ever `found` when its four digits are there, and a year one digit away is `broken` with both years printed. The last line says what the page is worth as a whole: `matches` when everything was found (exit 0), `partial` when something is broken or missing (exit 1), `nothing` when nothing expected is on the page at all (exit 1). A pass that fits the act deserves the ink read; it does not replace it. Offline, standard library only.
 
 ## `coverage`: which views of a register a sweep read
 

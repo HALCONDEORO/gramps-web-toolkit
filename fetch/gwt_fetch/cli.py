@@ -164,6 +164,15 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--no-split", action="store_true", help="do not look for a fold")
     s.add_argument("--json", action="store_true", help="one JSON array on stdout")
 
+    s = sub.add_parser("ocr-expect", help="check the OCR against the act it claims to be: names, years, formulas")
+    s.add_argument("--tsv", help="the word table tesseract writes")
+    s.add_argument("--text", help="the text the pass produced instead of a word table")
+    s.add_argument("--name", action="append", default=[], help="a name the act should hold; repeatable")
+    s.add_argument("--year", action="append", type=int, default=[], help="a year the act should hold; repeatable")
+    s.add_argument("--formula", action="append", default=[],
+                   help="a formula the act should hold, e.g. 'hija de'; repeatable")
+    s.add_argument("--json", action="store_true", help="one JSON object on stdout")
+
     s = sub.add_parser("digibib", help="download pages from a DIGIBIB viewer (BVPH, Defensa, ...)")
     s.add_argument("url", help=".../catalogo_imagenes/grupo.do?path=N")
     pick(s, labels=False)
@@ -453,6 +462,9 @@ def main(argv=None, bucket=None) -> int:
             return 2
     if args.cmd == "variants":
         return variants.run(args)
+    if args.cmd == "ocr-expect":
+        from . import ocr_expect
+        return ocr_expect.run(args, None)
     if args.cmd == "names" and not args.source:
         args.source = ["gazeta", "boe"]
     mod = {"iiif": iiif, "crop": crop, "digibib": digibib, "gazeta": gazeta, "boe": boe, "names": names, "europeana": europeana, "geo": geo, "geo-fr": geo_fr, "touraine": touraine, "murcia": murcia, "coverage": coverage, "notarial-plan": notarial, "index-locate": index_locator, "viewmap": viewmap, "quality": quality, "refetch": refetch, "enhance": enhance, "straighten": straighten, "mosaic": mosaic, "stitch": mosaic}[args.cmd]
