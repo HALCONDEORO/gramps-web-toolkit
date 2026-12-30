@@ -29,6 +29,8 @@ from pathlib import Path
 COLUMNS = ["file", "measure", "before", "after", "kept", "out"]
 CONTRAST_MODES = ("normalise", "stretch", "threshold", "showthrough", "stroke", "debleed")
 MODES = CONTRAST_MODES + ("despeckle",)
+UPSCALE = 2  # the factor a page is enlarged by when the catalogue has nothing bigger to give
+UPSCALE_COLUMNS = ["file", "from", "to", "factor", "out", "why"]
 BLUR = 9  # the radius of the copy a page is divided by: wider than a stroke, narrower than a shadow
 K = 0.2  # how far below the local mean a pixel has to be to count as ink
 MARGIN = 0.05  # how much the contrast has to gain before a clean-up is kept: less than this is noise, not reading
@@ -330,6 +332,65 @@ def worth_writing(before: float, after: float, mode: str, margin: float = MARGIN
     return before < readable and after >= before + margin
 
 
+def upscaled(im, factor: int = UPSCALE):
+    """The page enlarged, and nothing else: the pixels between the ones that were there are made up by the filter.
+
+    This is worth doing only when the catalogue has no larger copy of the view, because an enlargement cannot add a
+    stroke the download did not carry: it makes the existing strokes easier to look at and the page easier to read on
+    a screen, and that is all. A page that exists larger is fetched larger instead."""
+    from PIL import Image
+    return im.resize((im.width * factor, im.height * factor), Image.LANCZOS)
+
+
+def _out_of(args, folder: Path):
+    """Where the copies go, or None when that would be the folder itself: a copy must never land on its original."""
+    out_dir = Path(args.out) if args.out else folder / "enhanced"
+    if out_dir.resolve() == folder.resolve():
+        print("gwt-fetch enhance: --out is the folder itself: the copies would land on the originals",
+              file=sys.stderr)
+        return None
+    return out_dir
+
+
+def _run_upscale(args, folder: Path) -> int:
+    """Enlarge the views of a folder, refusing to do it unless the caller says there is nothing bigger to fetch."""
+    if not getattr(args, "nothing_bigger", False):
+        print("gwt-fetch enhance: --upscale is for a view with nothing bigger to fetch: pass --nothing-bigger "
+              "when the catalogue has no larger copy. Enlarging a page that exists larger invents detail a real "
+              "download would have given.", file=sys.stderr)
+        return 2
+    from .viewmap import _files
+    out_dir = _out_of(args, folder)
+    if out_dir is None:
+        return 1
+    factor = int(getattr(args, "factor", UPSCALE))
+    rows = []
+    for p in _files(folder):
+        page = _load(p)
+        name = f"{p.stem}_upscaled{factor}x.png"
+        rows.append({"file": p.name, "from": f"{page.width}x{page.height}",
+                     "to": f"{page.width * factor}x{page.height * factor}", "factor": str(factor),
+                     "out": name if args.apply else "",
+                     "why": f"interpolated {factor}x: the catalogue has no larger copy, so the pixels between the "
+                            f"ones saved here are the enlargement and not detail"})
+        if args.apply:
+            target = out_dir / name
+            if target.exists():
+                print(f"gwt-fetch enhance: {target} exists; nothing was written over it", file=sys.stderr)
+                return 1
+            out_dir.mkdir(parents=True, exist_ok=True)
+            upscaled(page, factor).save(target)
+    if args.json:
+        print(json.dumps(rows, ensure_ascii=False))
+    else:
+        print("\t".join(UPSCALE_COLUMNS))
+        for row in rows:
+            print("\t".join(row[c] for c in UPSCALE_COLUMNS))
+    print(f"gwt-fetch enhance: {len(rows)} views enlarged {factor}x by interpolation, nothing bigger exists; "
+          f"{str(out_dir) if args.apply else 'dry run, nothing written'}", file=sys.stderr)
+    return 0
+
+
 def run(args, _client) -> int:
     folder = Path(args.folder)
     if not folder.is_dir():
@@ -344,11 +405,11 @@ def run(args, _client) -> int:
             return 2
     margin = float(preset.get("margin", MARGIN))
     readable = float(preset.get("readable", READABLE))
-    out_dir = Path(args.out) if args.out else folder / "enhanced"
-    if out_dir.resolve() == folder.resolve():
-        print("gwt-fetch enhance: --out is the folder itself: the copies would land on the originals",
-              file=sys.stderr)
+    out_dir = _out_of(args, folder)
+    if out_dir is None:
         return 1
+    if getattr(args, "upscale", False):
+        return _run_upscale(args, folder)
     from .viewmap import _files
     rows = []
     for p in _files(folder):

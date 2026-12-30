@@ -382,3 +382,31 @@ def test_the_cli_offers_every_mode_the_module_has(tmp_path, capsys):
     for mode in enhance.MODES:
         assert cli.main(["enhance", "--folder", str(tmp_path), "--mode", mode]) == 0
     capsys.readouterr()
+
+def test_an_enlargement_needs_the_catalogue_to_have_nothing_bigger(tmp_path, capsys):
+    """Ampliar una pagina que existe mas grande inventa detalle: se niega y dice por que."""
+    folder = _page(tmp_path, ink=30, paper=240).parent
+    assert cli.main(["enhance", "--folder", str(folder), "--upscale"]) == 2
+    err = capsys.readouterr().err
+    assert "--nothing-bigger" in err and "no larger copy" in err
+    assert not (folder / "enhanced").exists()
+
+
+def test_the_enlargement_says_it_is_interpolation_and_doubles_the_page(tmp_path, capsys):
+    folder = _page(tmp_path, ink=30, paper=240).parent
+    assert cli.main(["enhance", "--folder", str(folder), "--upscale", "--nothing-bigger", "--json"]) == 0
+    row = json.loads(capsys.readouterr().out)[0]
+    assert row["factor"] == "2" and "interpolated 2x" in row["why"] and row["out"] == ""
+    assert cli.main(["enhance", "--folder", str(folder), "--upscale", "--nothing-bigger", "--apply"]) == 0
+    out = folder / "enhanced" / row["file"].replace(".png", "_upscaled2x.png")
+    assert out.is_file()
+    with Image.open(folder / row["file"]) as before, Image.open(out) as after:
+        assert (after.width, after.height) == (before.width * 2, before.height * 2)
+
+
+def test_the_enlargement_keeps_the_strokes_where_they_were():
+    page = Image.new("L", (60, 80), 240)
+    ImageDraw.Draw(page).rectangle([10, 10, 50, 20], fill=30)
+    big = enhance.upscaled(page)
+    assert big.size == (120, 160)
+    assert big.getpixel((60, 40)) < 120 and big.getpixel((5, 5)) > 200

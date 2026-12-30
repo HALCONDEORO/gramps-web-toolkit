@@ -35,3 +35,6 @@ gwt_fetch/enhance.py | return im.point(lambda v: paper if v > cut else v) | retu
 
 # debleed: alcanzable desde el CLI y util tambien en color
 gwt_fetch/enhance.py | if im.mode != "L":  # el corte de papel se hace en gris | if False: | una imagen en color no se convierte a gris y el corte no hace nada
+# ampliar: se niega salvo que no haya nada mayor, y el factor se aplica
+gwt_fetch/enhance.py | if not getattr(args, "nothing_bigger", False): | if False: | se amplia sin que nadie diga que no hay nada mayor
+gwt_fetch/enhance.py | return im.resize((im.width * factor, im.height * factor), Image.LANCZOS) | return im | la ampliacion devuelve la pagina como estaba

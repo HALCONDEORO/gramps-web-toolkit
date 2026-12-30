@@ -154,6 +154,13 @@ def parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("enhance", help="bring faded ink back or take the grain out, keeping a clean-up only when it measures better")
     s.add_argument("--folder", default=".", help="folder with manifest.tsv and downloaded views")
+    s.add_argument("--upscale", action="store_true",
+                   help="enlarge the views instead of cleaning them, and only with --nothing-bigger")
+    s.add_argument("--nothing-bigger", action="store_true",
+                   help="say that the catalogue has no larger copy of these views, which is the only case an "
+                        "enlargement is for")
+    s.add_argument("--factor", type=int, default=2, choices=(2, 3, 4),
+                   help="how much to enlarge with --upscale (default 2)")
     s.add_argument("--mode", choices=enhance.MODES, default="normalise",
                    help="which clean-up to try; showthrough mirrors the view and brings out the ink of the other "
                         "face as a hint, stroke pushes a faint stroke away from the paper, and debleed takes the "
