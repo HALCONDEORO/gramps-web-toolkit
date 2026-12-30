@@ -4,3 +4,6 @@ gwt_fetch/enhance.py | keep = before < READABLE and after >= before + MARGIN | k
 gwt_fetch/enhance.py | if out_dir.resolve() == folder.resolve(): | if False: | se escribe encima de los originales
 gwt_fetch/enhance.py | if args.apply and keep: | if True: | el modo seco escribe
 gwt_fetch/enhance.py | clean(page, args.mode).save(target) | clean(measured, args.mode).save(target) | la copia sale reducida
+
+# debleed: el sangrado se va y la mano se queda
+gwt_fetch/enhance.py | return im.point(lambda v: paper if v > cut else v) | return im.point(lambda v: paper if v >= 0 else v) | toda la pagina se aplana a papel

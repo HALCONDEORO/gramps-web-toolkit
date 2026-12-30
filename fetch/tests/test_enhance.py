@@ -91,3 +91,32 @@ def test_the_copy_written_keeps_every_pixel_of_the_page(tmp_path, capsys):
         assert copy.size == original.size == (2000, 1400)
         assert enhance._measure_copy(original.convert("L")).size == (900, 630)  # solo la medida se reduce
     capsys.readouterr()
+
+def _page_with_bleed_and_faint_act(tmp_path, name="0001.png"):
+    """Una pagina con su mano oscura, el sangrado del reverso y un acta floja: las tres capas, separadas."""
+    im = Image.new("L", (300, 200), 230)
+    d = ImageDraw.Draw(im)
+    d.rectangle([20, 30, 120, 45], fill=40)     # la mano que escribio la pagina
+    d.rectangle([150, 100, 200, 110], fill=215)  # lo que se ve a traves del papel
+    d.rectangle([20, 150, 120, 165], fill=195)   # un acta floja, pero de una mano
+    path = tmp_path / name
+    im.save(path)
+    return path
+
+
+def test_debleed_takes_the_other_face_and_leaves_the_hand(tmp_path):
+    with Image.open(_page_with_bleed_and_faint_act(tmp_path)) as im:
+        page = im.convert("L")
+    out = enhance.debleed(page)
+    assert out.getpixel((160, 105)) == 230  # el sangrado es papel otra vez
+    assert out.getpixel((30, 35)) == 40     # la mano oscura sigue
+    assert out.getpixel((30, 155)) == 195   # y el acta floja no se borra
+
+
+def test_debleed_is_written_as_one_copy_and_named(tmp_path, capsys):
+    _page_with_bleed_and_faint_act(tmp_path)
+    args = type("A", (), {"folder": str(tmp_path), "mode": "debleed", "out": None, "apply": True, "json": True})()
+    assert enhance.run(args, None) == 0
+    rows = json.loads(capsys.readouterr().out)
+    assert rows[0]["out"] == "0001_debleed.png"
+    assert (tmp_path / "enhanced" / "0001_debleed.png").exists()

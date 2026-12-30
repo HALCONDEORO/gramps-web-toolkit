@@ -372,12 +372,15 @@ gwt-fetch enhance --folder /tmp/reg --mode stretch --apply    # writes enhanced/
 | `normalise` | Divides the page by a blurred copy of itself: the paper's tone goes, the strokes stay. |
 | `stretch` | Spreads the grey levels between the page's own ink and paper. |
 | `threshold` | Keeps only the ink, cut against a local mean, so a shadow across the page does not swallow half of it. |
+| `debleed` | Flattens to paper everything within 25 grey levels of the page's own paper: that is the ink of the other face showing through, not a hand. A faint act, which is darker than the bleed, survives the cut. |
 
 The measure is the same one `quality` uses: paper minus ink over the full grey range, taken on a copy no larger than the 900 px `quality` reads, so a page's numbers compare with a `quality` run and do not depend on how big the scan is. A clean-up is kept only when the page was **not readable to begin with** (below `0.55`) and the clean-up gains at least `0.05`; otherwise the page is left as it was and the run says `nothing to bring back`. That is what stops `threshold` from turning a faint page into a black rectangle: it measures worse, so it is not kept.
 
 The copy that is written is the page at the size it was saved in: only the measure is taken on the smaller copy, and the clean-up is applied to every pixel there is. A 2000x1400 scan gives a 2000x1400 copy; a "cleaner" copy at 900 px would have lost 77% of the page and could read worse than the page it replaced.
 
 Nothing is overwritten: `--out` pointing at the folder itself is refused, and so is a name that already exists. Copies go to `enhanced/` (or `--out`), named `<stem>_<mode>.png`; without `--apply` nothing is written. Needs Pillow.
+
+`debleed` is the counterpart of `showthrough`: it takes the other face away instead of reading it. Ink on the back shows through as a layer only a few grey levels below the paper, far lighter than any hand that wrote on the front, so everything within 25 grey levels of the page's own paper becomes that paper and the rest is left exactly as it is. The cut is absolute in grey levels and the paper is the page's own, not white; a genuinely faint act, which is darker than the bleed, survives it. Because the page may already be readable, `debleed` is judged on what it takes away rather than on contrast: it is kept when at least `0.005` of the page was bleed and at most half of that is left.
 
 ## `straighten`: level a page, cut a scanner frame, split a double page
 
