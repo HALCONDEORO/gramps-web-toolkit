@@ -38,6 +38,7 @@ gwt-fetch ocr-expect (--tsv PAGE.tsv | --text PAGE.txt) [--name NAME]... [--year
 gwt-fetch ocr-nouns (--tsv PAGE.tsv | --text PAGE.txt) [--variants TABLE.json] [--json]
 gwt-fetch ocr-formulas (--tsv PAGE.tsv | --text PAGE.txt) [--json]
 gwt-fetch ocr-mark --folder DIR --view N --tsv PAGE.tsv [--json]
+gwt-fetch ocr-years --image VIEW [--where top|bottom] [--share 0.15] [--lang spa] [--json]
 gwt-fetch --delay 2 ...   # seconds between requests to one host, default 1
 gwt-fetch iiif URL --out DIR --rawstore   # also digibib and gazeta fetch: images go to the bucket
 ```
@@ -586,6 +587,13 @@ A folder of downloads keeps its own manifest, one row per file with the address 
 ```
 gwt-fetch ocr-mark --folder /tmp/reg --view 12 --tsv page.tsv
 gwt-fetch ocr-mark --folder /tmp/reg --view 12 --tsv page.tsv --json
+## `ocr-years`: the year in the band of a view, to put a series in order
+
+A register is a series of views in an order nobody wrote down, and on most of them the only thing that says where a view belongs is the year in the band at the top or the bottom of the page. Reading that band is cheap and reading the act is not.
+
+```
+gwt-fetch ocr-years --image 0012.jpg
+gwt-fetch ocr-years --image 0012.jpg --where bottom --share 0.1 --lang spa --json
 ```
 
 | Column | What it is |
@@ -631,6 +639,12 @@ Two formulas can fit the same words: `hijo de` and `hija de` are one letter apar
 | `screened_at` | When the record was made, in UTC. |
 
 The record is `screen.tsv`, beside `manifest.tsv`, and the download manifest is never touched: it says where a file came from, and a screen is not a fact about the file. A view screened twice keeps one row, the last screen, and the other views keep theirs. Every row says `screen` and none says `read`, so a folder found later shows which pages a machine guessed at and which nobody has read yet. A folder with no `manifest.tsv` is refused. Offline, standard library only.
+| `year` | A four-digit word between 1500 and 2100, the years a parish or notary series carries. |
+| `count` | How many times the band reads it: a band that repeats its year is one way a series says it is a title page. |
+| `read` | The word as the OCR read it. |
+
+The band is the top or the bottom `--share` of the page height (default 0.15, never less than a pixel), and the JSON carries the box in pixels. A view with no year in its band is not a view of another year: it is a band that was not read, it exits 1 and says so, and it is left out of the order instead of being dropped into it. Needs Pillow and Tesseract; the result is marked a screen and never a reading.
+
 ## `coverage`: which views of a register a sweep read
 
 Some portals show every view as a double page, and the views are consecutive. A sweep that opens only the odd views, or the first of each pair, reads half of the register and raises no error. `coverage` is offline: it reads numbers, never a page.
