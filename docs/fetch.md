@@ -15,6 +15,7 @@ Python 3.11 or newer with `requests` for downloads. The offline `coverage`, `vie
 gwt-fetch iiif URL [--pages 1-5,9] [--labels REGEX] [--native] [--region X,Y,W,H] [--out DIR] [--list]
 gwt-fetch iiif --image-base URL/info.json [--pages 1-20] [--out DIR] [--list]
 gwt-fetch square PHOTO --corners x,y,x,y,x,y,x,y [--width N] [--out FILE.png]   # a photo of a page, squared
+gwt-fetch folio --views 12-18 --corner top-right [--first-view N] [--first-folio N] [--leaves 1|2]   # view to folio
 gwt-fetch crop IMG [...] (--box x,y,w,h [--from-size WxH] | --grid 2x3 [--overlap 10%] | --half left|right | --frac X,Y,W,H [--of-half left|right]) [--max 1600] [--out DIR]
 gwt-fetch spread LEFT RIGHT [--fold N] [--out FILE.png]   # the two halves of one opening, joined at the fold
 gwt-fetch digibib URL [--pages ...] [--out DIR] [--list]
@@ -957,6 +958,24 @@ $ gwt-fetch square /tmp/reg/foto.jpg --corners 40,30,300,60,280,400,20,380 --out
 The corners are named in the order a reader names them: top-left, top-right, bottom-right, bottom-left. They are checked before anything is written: eight whole numbers, every corner inside the photo, and the four going round the page in one direction (a cross order is refused, naming the order it wants). The rectangle is the mean of the two top and bottom edges by the mean of the two sides, because in a perspective view neither of the two is the page's own edge and the error of one compensates the other; `--width` sets it by hand and keeps the proportion. The photo is resampled bicubically, and a name that already exists is never written over.
 
 The corners are measured, not found: this squares what a reader has already identified as the page. Needs Pillow.
+## `folio`: which folio a view holds
+
+A register is cited by folio, not by view number: the reader has the image, the citation needs the leaf. The series says where its number is written and how the leaves run, and the folio of any view follows from those two:
+
+```sh
+$ gwt-fetch folio --views 12-18 --corner top-right --first-view 1
+12	6
+13	6
+14	7
+...
+```
+
+- `--corner` is the corner the series writes the number in: a right corner (`top-right`, `bottom-right`) numbers a recto, a left corner (`top-left`, `bottom-left`) a verso.
+- With `--leaves 1` (each side of a leaf scanned as its own view) the folio advances one leaf every two views, and the first view is the recto or the verso of its leaf according to the corner. With `--leaves 2` (both sides in one view) every view is a whole leaf.
+- `--first-view` and `--first-folio` say where the series starts: the first view of the series and the folio it holds. A view before the series starts is refused.
+- The output is `view<TAB>folio`, one line per view, and `--views` takes ranges and lists (`12-18`, `3-5,9`).
+
+It is arithmetic from what the series declares, offline and without opening an image. It says which leaf a view is; it does not read the number written on the page.
 
 ## `crop`: cut a saved page into pieces
 
