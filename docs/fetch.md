@@ -322,13 +322,6 @@ gwt-fetch columns padron.jpg --band 0.1,0.9 --gap 12
 gwt-fetch columns padron.jpg --json
 ```
 
-| Column | What it is |
-|---|---|
-| `declared` | The count the source gives. |
-| `downloaded` | How many views the folder holds. |
-| `missing` | The numbers the count declares and no file carries, or `-`. |
-| `extra` | Files numbered past the count, or `-`: another unit, or a wrong count. |
-
 A file counts as a view when its name starts with four or more digits and an underscore, which is what the toolkit's downloaders write; the downloader's `.part` files and empty files are not views yet. The declared count is read from a number or from a saved JSON that carries `counts.media` (an AD37 unit) or `media`; anything else is refused rather than guessed, because a wrong total hides the gaps. Exit 0 complete, 1 views missing, 2 error.
 
 ## `band`: the year, the parish and the folio of the header strip
