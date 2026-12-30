@@ -444,6 +444,15 @@ def parser() -> argparse.ArgumentParser:
                                    "It decides nothing, it points. Offline. Exit 0 all alike, 1 some apart, 2 error.")
     s.add_argument("--dir", required=True, help="the folder the sweep wrote")
     s.add_argument("--json", action="store_true")
+    s = sub.add_parser("reading-log", help="which views were opened, which were not and why",
+                       description="Read a log of one row per view (name, state, reason) against the folder and say, "
+                                   "view by view, whether it was opened, whether it was not and why, and whether the "
+                                   "log names it at all. A view that was not opened needs its reason and a view the "
+                                   "log never names is a hole in the audit. Offline. Exit 0 every view settled, "
+                                   "1 some view unsettled, 2 error.")
+    s.add_argument("--dir", required=True, help="the folder the sweep wrote")
+    s.add_argument("--log", required=True, help="the log: one row per view, the state and then the reason")
+    s.add_argument("--json", action="store_true")
     leads.add_parser(sub)
     catalogo_fuentes.add_parser(sub)
     return p
@@ -512,6 +521,9 @@ def main(argv=None, bucket=None) -> int:
     if args.cmd == "reconcile":
         from . import gaps
         return gaps.run(args)
+    if args.cmd == "reading-log":
+        from . import audit
+        return audit.run_reading_log(args)
     if args.cmd == "intruders":
         from . import audit
         return audit.run_intruders(args)

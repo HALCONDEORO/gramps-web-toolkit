@@ -235,3 +235,56 @@ def test_a_page_of_the_same_size_and_lines_with_more_ink_is_named(tmp_path, caps
     assert cli.main(["intruders", "--dir", str(folder)]) == 1
     got = capsys.readouterr()
     assert "0005_view.png" in got.out and "ink against a book of" in got.out
+
+
+def _logged(tmp_path, rows, name="log.tsv"):
+    path = tmp_path / name
+    path.write_text("".join(row + "\n" for row in rows), encoding="utf-8")
+    return path
+
+
+def _three(tmp_path):
+    folder = tmp_path / "reg"
+    folder.mkdir()
+    for number, lines in ((1, 4), (2, 9), (3, 15)):
+        _page(folder / f"{number:04d}_view.png", lines=lines, dot=40 + number)
+    return folder
+
+
+def test_every_view_is_settled_by_the_log(tmp_path, capsys):
+    folder = _three(tmp_path)
+    log = _logged(tmp_path, ["0001_view.png\tsi", "0002_view.png\tno\tsalio borrosa", "0003_view.png\tsi"])
+    assert cli.main(["reading-log", "--dir", str(folder), "--log", str(log)]) == 0
+    out = capsys.readouterr().out
+    assert "0002_view.png\tnot opened\tsalio borrosa" in out
+
+
+def test_a_view_the_log_never_names_is_a_hole(tmp_path, capsys):
+    folder = _three(tmp_path)
+    log = _logged(tmp_path, ["0001_view.png\tsi", "0002_view.png\tsi"])
+    assert cli.main(["reading-log", "--dir", str(folder), "--log", str(log), "--json"]) == 1
+    got = json.loads(capsys.readouterr().out)["views"]
+    assert {"view": "0003_view.png", "state": "unrecorded", "detail": "the log does not name it"} in got
+
+
+def test_a_view_not_opened_without_a_reason_is_not_settled(tmp_path, capsys):
+    folder = _three(tmp_path)
+    log = _logged(tmp_path, ["0001_view.png\tsi", "0002_view.png\tno", "0003_view.png\tsi"])
+    assert cli.main(["reading-log", "--dir", str(folder), "--log", str(log)]) == 1
+    assert "no reason given" in capsys.readouterr().out
+
+
+def test_a_view_the_folder_does_not_have_is_named(tmp_path, capsys):
+    folder = _three(tmp_path)
+    log = _logged(tmp_path, ["0001_view.png\tsi", "0002_view.png\tsi", "0003_view.png\tsi", "0009_view.png\tsi"])
+    assert cli.main(["reading-log", "--dir", str(folder), "--log", str(log)]) == 1
+    assert "not in the folder" in capsys.readouterr().out
+
+
+def test_a_header_line_is_not_a_view(tmp_path, capsys):
+    folder = _three(tmp_path)
+    log = tmp_path / "log.tsv"
+    log.write_text("vista\testado\tmotivo\n0001_view.png\tsi\t\n0002_view.png\tsi\t\n0003_view.png\tsi\t\n")
+    assert cli.main(["reading-log", "--dir", str(folder), "--log", str(log)]) == 0
+    out = capsys.readouterr().out
+    assert "vista" not in out and "not in the folder" not in out

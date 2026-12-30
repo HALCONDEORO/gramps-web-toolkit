@@ -29,6 +29,9 @@ REPORT_COLUMNS = ("what", "count", "detail")
 DIFF_COLUMNS = ("what", "view", "detail")
 CATALOGUE_COLUMNS = ("shelfmark", "declared", "found", "missing", "outside")
 SIGNATURE_SIDE = 128  # the square a view is measured on: its shape, its share of ink and its lines
+LOG_COLUMNS = ("view", "state", "detail")
+OPENED = ("si", "sí", "s", "yes", "y", "1", "abierta", "abierto", "opened")
+CLOSED = ("no", "n", "0", "cerrada", "cerrado", "closed", "saltada", "skipped")
 SIZE_SHARE = 0.2  # a view whose sides differ from the book's median by more than this is not of the book
 INK_RATIO = 2.5  # the same, for the share of ink: a cover carries far less than a page of acts
 LINE_RATIO = 2.0  # and for the number of lines of writing
@@ -330,6 +333,67 @@ def run_intruders(args) -> int:
     if apart:
         print(f"gwt-fetch intruders: {len(apart)} view(s) do not look like the rest of the book; open them before "
               "reading them, and a foreign leaf is a fact to write down, not to read", file=sys.stderr)
+        return 1
+    return 0
+
+
+def reading_log(folder: Path, rows):
+    """(view, state, detail) for every view of a folder: `opened`, `not opened` or `unrecorded`.
+
+    The log is one row per view, the state in the second column and the reason in the third. A view the log does
+    not name is `unrecorded`, which is a hole in the audit and not a view that was read; a view the log marks as
+    not opened without a reason is a decision nobody can check afterwards."""
+    recorded, seen = {}, False
+    for line in rows:
+        cells = [cell.strip() for cell in line.split("\t")]
+        if not cells or not cells[0] or cells[0].startswith("#"):
+            continue
+        state = (cells[1] if len(cells) > 1 else "").lower()
+        reason = cells[2] if len(cells) > 2 else ""
+        if not seen and state not in OPENED and state not in CLOSED:
+            seen = True
+            continue  # a header line: the column names of the log, not a view of the folder
+        seen = True
+        if state in OPENED:
+            recorded[cells[0]] = ("opened", "")
+        elif state in CLOSED:
+            recorded[cells[0]] = ("not opened", reason if reason else "no reason given")
+        else:
+            recorded[cells[0]] = ("unrecorded", f"state {cells[1]!r} is neither opened nor not opened")
+    out = []
+    for path in views(folder):
+        state, detail = recorded.pop(path.name, ("unrecorded", "the log does not name it"))
+        out.append((path.name, state, detail))
+    for name in sorted(recorded):
+        out.append((name, "not in the folder", "the log names a view the folder does not have"))
+    return out
+
+
+def run_reading_log(args) -> int:
+    """Say which views of a folder were opened, which were not and why, and which the log never mentions."""
+    try:
+        folder = Path(args.dir)
+        if not folder.is_dir():
+            raise Unreadable(f"no such folder {folder}")
+        path = Path(args.log)
+        if not path.is_file():
+            raise Unreadable(f"no such log {path}")
+        rows = reading_log(folder, path.read_text(encoding="utf-8", errors="replace").splitlines())
+    except (Unreadable, OSError) as e:
+        print(f"gwt-fetch reading-log: {e}", file=sys.stderr)
+        return 2
+    if args.json:
+        print(json.dumps({"views": [{"view": v, "state": s, "detail": d} for v, s, d in rows]},
+                         ensure_ascii=False, indent=1))
+    else:
+        print("\t".join(LOG_COLUMNS))
+        for row in rows:
+            print("\t".join(row))
+    unsettled = [(v, s, d) for v, s, d in rows
+                 if s != "opened" and (s != "not opened" or not d or d == "no reason given")]
+    if unsettled:
+        print(f"gwt-fetch reading-log: {len(unsettled)} view(s) the log does not settle: a view that was not opened "
+              "needs its reason, and a view the log never names is a hole in the audit", file=sys.stderr)
         return 1
     return 0
 
