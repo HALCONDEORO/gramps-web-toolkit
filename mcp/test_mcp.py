@@ -109,3 +109,66 @@ def test_list_prints_the_catalogue(capsys):
     assert gwt_mcp.main(["--list"]) == 0
     printed = json.loads(capsys.readouterr().out)
     assert {tool["name"] for tool in printed} == set(gwt_mcp.TOOLS)
+
+
+def test_a_call_that_runs_too_long_is_stopped(tmp_path, monkeypatch):
+    """Una herramienta atascada no puede colgar el servidor entero."""
+    import time
+
+    from gwt_fetch import cli as fetch_cli
+
+    def _slow(argv):
+        time.sleep(3)
+        return 0
+
+    monkeypatch.setattr(fetch_cli, "main", _slow)
+    out = io.StringIO()
+    request = {"jsonrpc": "2.0", "id": 8, "method": "tools/call",
+               "params": {"name": "quality", "arguments": {"folder": str(tmp_path)}}}
+    started = time.monotonic()
+    gwt_mcp.serve(io.StringIO(json.dumps(request) + "\n"), out, roots=[tmp_path.resolve()], allow_write=False,
+                  timeout=0.5)
+    assert time.monotonic() - started < 2.5
+    answer = json.loads(out.getvalue())
+    assert answer["result"]["isError"] is True
+    assert "took longer" in answer["result"]["content"][0]["text"]
+
+
+def test_viewmap_is_offered_and_never_writes(tmp_path):
+    assert "viewmap" in gwt_mcp.TOOLS
+    assert gwt_mcp.TOOLS["viewmap"]["side_effect"] == "read"
+    assert "--write" not in gwt_mcp.TOOLS["viewmap"]["argv"]({"folder": str(tmp_path)})
+
+
+def test_every_call_leaves_one_line_on_stderr(tmp_path, capsys):
+    """El registro del carril tiene que enseñar qué se pidió y cómo acabó."""
+    pytest.importorskip("PIL")
+    from PIL import Image
+
+    Image.new("L", (300, 300), 240).save(tmp_path / "0001.png")
+    _call(_roots(tmp_path), {"jsonrpc": "2.0", "id": 9, "method": "tools/call",
+                             "params": {"name": "quality", "arguments": {"folder": str(tmp_path)}}})
+    lines = [ln for ln in capsys.readouterr().err.splitlines() if ln.startswith("gwt-mcp: ")]
+    assert len(lines) == 1
+    entry = json.loads(lines[0][len("gwt-mcp: "):])
+    assert entry["tool"] == "quality"
+    assert entry["argv"][0] == "quality"
+    assert entry["exit"] == 0
+
+
+def test_folder_report_answers_both_questions_at_once(tmp_path):
+    pytest.importorskip("PIL")
+    from PIL import Image, ImageDraw
+
+    im = Image.new("L", (400, 360), 240)
+    d = ImageDraw.Draw(im)
+    for i in range(6):
+        d.rectangle([20, i * 60 + 20, 380, i * 60 + 40], fill=20)
+    im.save(tmp_path / "0001.png")
+    answer = _call(_roots(tmp_path), {"jsonrpc": "2.0", "id": 10, "method": "tools/call",
+                                      "params": {"name": "folder_report", "arguments": {"folder": str(tmp_path)}}})
+    assert answer["result"]["isError"] is False
+    report = json.loads(answer["result"]["content"][0]["text"])
+    assert set(report) == {"quality", "viewmap"}
+    assert report["quality"][0]["file"] == "0001.png"
+    assert "0001.png" in report["viewmap"]  # viewmap habla en TSV, no en JSON

@@ -29,6 +29,8 @@ The tools in this first version are the ones that read local files:
 | `quality` | Sharpness, ink contrast and skew per view, with `soft` and `faint` flags. | No |
 | `enhance` | One clean-up (`normalise`, `stretch`, `threshold`), kept only when it measures better. | Only image copies, and only with `--allow-write` |
 | `straighten` | Levels a page, cuts a scanner frame, splits a double page at the fold. | Only image copies, and only with `--allow-write` |
+| `viewmap` | Marks the views a source refused or that look blank, from the folder's own manifest. | No |
+| `folder_report` | One answer with both: `quality`'s rows and `viewmap`'s marks for the same folder. | No |
 
 ## What it keeps from the toolkit
 
@@ -56,3 +58,17 @@ Any MCP client that can start a command will do:
 ```
 
 The server writes nothing outside the roots it was given and reads no network: the commands it wraps are the offline ones.
+
+## Every call leaves a line
+
+Each call writes one line to stderr: the tool, the words the command was given, and how it ended.
+
+```
+gwt-mcp: {"tool": "quality", "argv": ["quality", "--folder", "/data/reg/act-435", "--json"], "exit": 0}
+```
+
+The protocol's own answers travel on stdout, so this line never gets in the way of a client, and a lane's log shows exactly what an agent asked for.
+
+## A stuck tool does not hang the server
+
+Every call has a deadline: `--timeout` seconds (120 by default). A command that runs past it is stopped and the client gets an error saying so, instead of a server that never answers again.

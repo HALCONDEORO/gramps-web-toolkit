@@ -31,10 +31,11 @@ import sys
 from pathlib import Path
 
 SERVER_NAME = "gwt-mcp"
-SERVER_VERSION = "0.1.0"
+SERVER_VERSION = "0.2.0"
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 DEFAULT_PROTOCOL = "2025-06-18"
 MAX_OUTPUT = 40000  # characters of a command's own output carried back in one answer
+DEFAULT_TIMEOUT = 120  # seconds a single tool call may take before the server gives up on it
 
 # Every tool: the command it runs, what it is for, its arguments, and whether it can write.
 # `argv` turns the validated arguments into the command's own words; nothing else reaches the command.
@@ -43,6 +44,29 @@ TOOLS: dict[str, dict] = {
         "command": ["gwt-fetch", "quality"],
         "description": "Measure a folder of downloaded views before reading them: sharpness, ink contrast and skew "
                        "per view, with soft and faint flags. Reads local files only.",
+        "side_effect": "read",
+        "schema": {
+            "folder": {"type": "string", "description": "Folder with the downloaded views (inside a server root)."},
+            "json": {"type": "boolean", "description": "One JSON array on stdout (default true here)."},
+        },
+        "required": ["folder"],
+        "argv": lambda a: ["--folder", a["folder"], "--json"] if a.get("json", True) else ["--folder", a["folder"]],
+    },
+    "folder_report": {
+        "command": ["gwt-fetch", "quality"],  # the first of the two it runs; see run_folder_report
+        "description": "Everything a lane needs before reading a folder, in one answer: quality's sharpness, "
+                       "contrast and skew per view, and viewmap's refused and blank marks. Reads local files only.",
+        "side_effect": "read",
+        "schema": {
+            "folder": {"type": "string", "description": "Folder with the downloaded views (inside a server root)."},
+        },
+        "required": ["folder"],
+        "argv": lambda a: ["--folder", a["folder"], "--json"],
+    },
+    "viewmap": {
+        "command": ["gwt-fetch", "viewmap"],
+        "description": "Mark the views a source refused or that look blank, from the folder's own manifest, so a "
+                       "lane knows which files are not pages. Reads local files only and never writes.",
         "side_effect": "read",
         "schema": {
             "folder": {"type": "string", "description": "Folder with the downloaded views (inside a server root)."},
@@ -148,22 +172,74 @@ def check_paths(name: str, arguments: dict, roots: list[Path]) -> None:
             raise Refused(f"{name}: {arg} is outside the roots this server serves: {resolved}")
 
 
-def run_command(name: str, arguments: dict, allow_write: bool) -> dict:
+def run_folder_report(arguments: dict, timeout: float) -> dict:
+    """The two reads a lane needs about a folder, in one answer: what quality measures and what viewmap marks."""
+    from gwt_fetch import cli as fetch_cli
+    folder = arguments["folder"]
+    out, err = io.StringIO(), io.StringIO()
+    answers = {}
+    codes = []
+    with _deadline(timeout):
+        for command, extra in (("quality", ["--json"]), ("viewmap", [])):
+            buffer = io.StringIO()
+            with contextlib.redirect_stdout(buffer), contextlib.redirect_stderr(err):
+                try:
+                    rc = fetch_cli.main([command, "--folder", folder] + extra)
+                except SystemExit as exc:
+                    rc = int(exc.code or 0)
+            codes.append(rc)
+            text = buffer.getvalue()
+            try:
+                answers[command] = json.loads(text)
+            except json.JSONDecodeError:
+                answers[command] = text.strip() or {"error": err.getvalue().strip()}
+    code = max(codes) if codes else 0
+    body = json.dumps(answers, ensure_ascii=False)
+    if len(body) > MAX_OUTPUT:
+        body = body[:MAX_OUTPUT] + "… (output cut)"
+    return {"code": code, "body": body, "stderr": err.getvalue(),
+            "argv": ["folder_report", "--folder", folder]}
+
+
+@contextlib.contextmanager
+def _deadline(seconds: float):
+    """Give up on a command that runs too long, so one stuck tool cannot hang the whole server."""
+    if not seconds or seconds <= 0:
+        yield
+        return
+    import signal
+
+    def _stop(signum, frame):
+        raise Refused(f"the command took longer than {seconds:g} seconds and was stopped")
+
+    previous = signal.signal(signal.SIGALRM, _stop)
+    signal.setitimer(signal.ITIMER_REAL, seconds)
+    try:
+        yield
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous)
+
+
+def run_command(name: str, arguments: dict, allow_write: bool, timeout: float = DEFAULT_TIMEOUT) -> dict:
     """Run the tool's own command and carry back what it printed."""
     tool = TOOLS[name]
     if tool["side_effect"] == "write" and arguments.get("apply"):
         if not allow_write:
             raise Refused(f"{name}: this server was started without --allow-write, so it will not write; "
                           f"run it again with apply false to see what it would do")
+    if name == "folder_report":
+        return run_folder_report(arguments, timeout)
     argv = tool["command"][1:] + tool["argv"](arguments)  # the command's own name first, then its words
     out, err = io.StringIO(), io.StringIO()
     from gwt_fetch import cli as fetch_cli
     code = 0
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-        try:
-            code = fetch_cli.main(argv)
-        except SystemExit as exc:  # a command that ends by exiting still has something to say
-            code = int(exc.code or 0)
+    with _deadline(timeout):
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                code = fetch_cli.main(argv)
+            except SystemExit as exc:  # a command that ends by exiting still has something to say
+                code = int(exc.code or 0)
     text = out.getvalue()
     errors = err.getvalue()
     if len(text) > MAX_OUTPUT:
@@ -172,7 +248,14 @@ def run_command(name: str, arguments: dict, allow_write: bool) -> dict:
     return {"code": code, "body": body, "stderr": errors, "argv": argv}
 
 
-def handle(request: dict, *, roots: list[Path], allow_write: bool) -> dict | None:
+def _audit(name: str, ran: dict) -> None:
+    """One line on stderr per call: what was asked and how it ended, so a lane's own log shows it."""
+    line = {"tool": name, "argv": ran["argv"], "exit": ran["code"]}
+    print("gwt-mcp: " + json.dumps(line, ensure_ascii=False), file=sys.stderr, flush=True)
+
+
+def handle(request: dict, *, roots: list[Path], allow_write: bool,
+           timeout: float = DEFAULT_TIMEOUT) -> dict | None:
     """One JSON-RPC request in, one response out, or None for a notification."""
     method = request.get("method")
     request_id = request.get("id")
@@ -196,10 +279,11 @@ def handle(request: dict, *, roots: list[Path], allow_write: bool) -> dict | Non
         try:
             arguments = check_arguments(name, params.get("arguments") or {})
             check_paths(name, arguments, roots)
-            ran = run_command(name, arguments, allow_write)
+            ran = run_command(name, arguments, allow_write, timeout)
         except Refused as exc:
             return _result(request_id, {"content": [{"type": "text", "text": str(exc)}], "isError": True})
         payload = {"content": [{"type": "text", "text": ran["body"]}], "isError": ran["code"] != 0}
+        _audit(name, ran)
         return _result(request_id, payload)
     return _error(request_id, -32601, f"no such method: {method}")
 
@@ -212,7 +296,8 @@ def _error(request_id, code: int, message: str) -> dict:
     return {"jsonrpc": "2.0", "id": request_id, "error": {"code": code, "message": message}}
 
 
-def serve(stream_in, stream_out, *, roots: list[Path], allow_write: bool) -> int:
+def serve(stream_in, stream_out, *, roots: list[Path], allow_write: bool,
+          timeout: float = DEFAULT_TIMEOUT) -> int:
     """Read one request per line and answer it, until the stream ends."""
     for line in stream_in:
         line = line.strip()
@@ -224,7 +309,7 @@ def serve(stream_in, stream_out, *, roots: list[Path], allow_write: bool) -> int
             answer = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "not JSON"}}
         else:
             try:
-                answer = handle(request, roots=roots, allow_write=allow_write)
+                answer = handle(request, roots=roots, allow_write=allow_write, timeout=timeout)
             except Exception as exc:  # a broken tool must not take the server down
                 answer = _error(request.get("id"), -32603, f"{exc.__class__.__name__}: {exc}")
         if answer is None:
@@ -242,6 +327,8 @@ def main(argv=None) -> int:
                         help="folder the tools may read and write in (repeatable; default: the current folder)")
     parser.add_argument("--allow-write", action="store_true",
                         help="let the image commands write their copies; without it every run is a dry run")
+    parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT,
+                        help=f"seconds one tool call may take before it is stopped (default {DEFAULT_TIMEOUT})")
     parser.add_argument("--list", action="store_true", help="print the tools as JSON and exit")
     args = parser.parse_args(argv)
     roots = [Path(r).expanduser().resolve() for r in (args.root or ["."])]
@@ -252,7 +339,7 @@ def main(argv=None) -> int:
     if args.list:
         print(json.dumps(tool_list(), ensure_ascii=False, indent=2))
         return 0
-    return serve(sys.stdin, sys.stdout, roots=roots, allow_write=args.allow_write)
+    return serve(sys.stdin, sys.stdout, roots=roots, allow_write=args.allow_write, timeout=args.timeout)
 
 
 if __name__ == "__main__":
