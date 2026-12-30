@@ -465,8 +465,6 @@ gwt-fetch refetch --folder /tmp/reg --apply --max 10 --wait 5
 
 A run ends with the counts on stderr: refused views found, fetched (or would fetch), still refused, and left for the next run. Exit 2 when the folder is missing or has no `manifest.tsv` with an `image_url` column.
 
-`--regions` measures each quarter of the page as well and names the one to fetch again: a page is rarely soft all over, it is soft where the lens was or where a fold stood up, and the number for the whole page hides that. The `regions` column carries the four sharpness numbers in the order `top-left/top-right/bottom-left/bottom-right`, and `worst` names the quarter that stands below `0.6` of the page's own median, empty when none does. The summary counts the views with a weak quarter.
-
 ## `enhance`: bring faded ink back, but only when it measures better
 
 A page can be hard to read for reasons that are not the hand: paper that has yellowed, a photograph taken through a guard, ink gone grey, or the grain of a microfilm over the strokes. Four clean-ups answer that, and each is measured before it is kept.
@@ -584,6 +582,8 @@ gwt-fetch quality --report --folder /tmp/reg-a --folder /tmp/reg-b --out folders
 The stderr line sums the report and names the tightest folder (`the tightest folder is 12.0 px per line, in reg-1844`), which is the one whose acts will be hardest to read. `--report` with no `--folder` measures the current directory, one row. Several `--folder` without `--report` is refused: one folder at a time, or `--report` for the comparison.
 
 The command reads local files only: it never opens the network, and an `unreadable` view is reported, never measured as if it were blank. Treat file names as private, as with `viewmap`. Needs Pillow. Exit 2 on a missing folder or a write error.
+
+`--regions` measures each quarter of the page as well and names the one to fetch again: a page is rarely soft all over, it is soft where the lens was or where a fold stood up, and the number for the whole page hides that. The `regions` column carries the four sharpness numbers in the order `top-left/top-right/bottom-left/bottom-right`, and `worst` names the quarter that stands below `0.6` of the page's own median, empty when none does. The summary counts the views with a weak quarter.
 
 ## `ocr-screen`: what an OCR pass over a page is worth
 
