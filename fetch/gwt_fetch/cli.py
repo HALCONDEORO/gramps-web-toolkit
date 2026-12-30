@@ -130,8 +130,11 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--threshold", type=float, default=0.55, help="ratio to folder median below which a view is flagged suspect_blank (default 0.55)")
     s.add_argument("--write", action="store_true", help="also write viewmap.tsv into the folder")
 
-    s = sub.add_parser("quality", help="measure a downloaded folder: sharpness, ink contrast and skew per view (reads no network)")
-    s.add_argument("--folder", default=".", help="folder with manifest.tsv and downloaded views")
+    s = sub.add_parser("quality", help="measure a downloaded folder: sharpness, ink contrast, skew and pixels per line (reads no network)")
+    s.add_argument("--folder", action="append",
+                   help="folder with manifest.tsv and downloaded views; repeat it with --report, one row per folder")
+    s.add_argument("--report", action="store_true",
+                   help="one row per folder instead of one row per view, to compare folders before opening them")
     s.add_argument("--blur-threshold", type=float, default=quality.BLUR_THRESHOLD,
                    help=f"sharpness below which a view is called soft (default {quality.BLUR_THRESHOLD:g})")
     s.add_argument("--contrast-threshold", type=float, default=quality.CONTRAST_THRESHOLD,
@@ -233,6 +236,13 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--ark", required=True, help="the image's ARK, put in the file name")
     s.add_argument("--offset", type=int, help="row of the first where the second begins (default: found)")
     s.add_argument("--out", help="folder (default: beside the first)")
+
+    s = sub.add_parser("spread", help="join the two halves of an open book into one double page at the fold "
+                                      "(needs Pillow)")
+    s.add_argument("left", help="the left half, cut at the fold")
+    s.add_argument("right", help="the right half, cut at the fold")
+    s.add_argument("--fold", type=int, help="columns the two halves share at the fold (default: found)")
+    s.add_argument("--out", help="the PNG to write (default: beside the left half)")
 
     s = sub.add_parser("crop", help="cut a saved image into a box, a grid or a half (needs Pillow)")
     s.add_argument("images", nargs="+", metavar="IMG")
@@ -455,7 +465,7 @@ def main(argv=None, bucket=None) -> int:
         return variants.run(args)
     if args.cmd == "names" and not args.source:
         args.source = ["gazeta", "boe"]
-    mod = {"iiif": iiif, "crop": crop, "digibib": digibib, "gazeta": gazeta, "boe": boe, "names": names, "europeana": europeana, "geo": geo, "geo-fr": geo_fr, "touraine": touraine, "murcia": murcia, "coverage": coverage, "notarial-plan": notarial, "index-locate": index_locator, "viewmap": viewmap, "quality": quality, "refetch": refetch, "enhance": enhance, "straighten": straighten, "mosaic": mosaic, "stitch": mosaic}[args.cmd]
+    mod = {"iiif": iiif, "crop": crop, "digibib": digibib, "gazeta": gazeta, "boe": boe, "names": names, "europeana": europeana, "geo": geo, "geo-fr": geo_fr, "touraine": touraine, "murcia": murcia, "coverage": coverage, "notarial-plan": notarial, "index-locate": index_locator, "viewmap": viewmap, "quality": quality, "refetch": refetch, "enhance": enhance, "straighten": straighten, "mosaic": mosaic, "spread": mosaic, "stitch": mosaic}[args.cmd]
     if args.cmd == "touraine" and args.action == "catalogue":
         from . import touraine_catalogue
         mod = touraine_catalogue
