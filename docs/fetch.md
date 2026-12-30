@@ -37,6 +37,7 @@ gwt-fetch ocr-vote --first A.tsv --second B.tsv [--json]
 gwt-fetch ocr-expect (--tsv PAGE.tsv | --text PAGE.txt) [--name NAME]... [--year Y]... [--formula 'hija de']... [--json]
 gwt-fetch ocr-nouns (--tsv PAGE.tsv | --text PAGE.txt) [--variants TABLE.json] [--json]
 gwt-fetch ocr-formulas (--tsv PAGE.tsv | --text PAGE.txt) [--json]
+gwt-fetch ocr-mark --folder DIR --view N --tsv PAGE.tsv [--json]
 gwt-fetch --delay 2 ...   # seconds between requests to one host, default 1
 gwt-fetch iiif URL --out DIR --rawstore   # also digibib and gazeta fetch: images go to the bucket
 ```
@@ -578,6 +579,13 @@ An act says what it is in formulas, and a name means nothing until the formula a
 ```
 gwt-fetch ocr-formulas --tsv page.tsv
 gwt-fetch ocr-formulas --text page.txt --json
+## `ocr-mark`: the record of a screen, beside the views
+
+A folder of downloads keeps its own manifest, one row per file with the address it came from and its checksum. What an OCR pass made of a view had nowhere to go, so it travelled in a note or in someone's memory, and a word the OCR read could end up quoted as if the ink had been read. `ocr-mark` keeps that record where the views are.
+
+```
+gwt-fetch ocr-mark --folder /tmp/reg --view 12 --tsv page.tsv
+gwt-fetch ocr-mark --folder /tmp/reg --view 12 --tsv page.tsv --json
 ```
 
 | Column | What it is |
@@ -615,7 +623,14 @@ The table is the one `variants` reads: a JSON object of surname to the spellings
 | `count` | How many times the page reads it. |
 
 Two formulas can fit the same words: `hijo de` and `hija de` are one letter apart, and that letter says whether the act names a son or a daughter. So at each place on the page the formula with the least damage wins, and an exact reading always wins over a damaged one. A formula held only with damage is `broken`, never `found`: a formula is the one part of an act whose shape is known in advance, and a shape that does not fit is a page to read again. Offline, standard library only.
+| `view` | The view the screen is of, as the manifest names it. |
+| `source` | The word table the screen was read from. |
+| `words`, `kept` | The words the engine read and the ones kept: a word under 60 of confidence is not part of what the screen keeps. |
+| `mean` | The mean confidence of the kept words. |
+| `verdict` | `read` when the kept words average at least 60, `doubt` otherwise or when nothing was kept. |
+| `screened_at` | When the record was made, in UTC. |
 
+The record is `screen.tsv`, beside `manifest.tsv`, and the download manifest is never touched: it says where a file came from, and a screen is not a fact about the file. A view screened twice keeps one row, the last screen, and the other views keep theirs. Every row says `screen` and none says `read`, so a folder found later shows which pages a machine guessed at and which nobody has read yet. A folder with no `manifest.tsv` is refused. Offline, standard library only.
 ## `coverage`: which views of a register a sweep read
 
 Some portals show every view as a double page, and the views are consecutive. A sweep that opens only the odd views, or the first of each pair, reads half of the register and raises no error. `coverage` is offline: it reads numbers, never a page.

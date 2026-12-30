@@ -192,6 +192,10 @@ def parser() -> argparse.ArgumentParser:
     s = sub.add_parser("ocr-formulas", help="the notarial formulas an OCR pass holds, and what follows each one")
     s.add_argument("--tsv", help="the word table tesseract writes")
     s.add_argument("--text", help="the text the pass produced instead of a word table")
+    s = sub.add_parser("ocr-mark", help="record what an OCR screen made of a view, beside the views")
+    s.add_argument("--folder", default=".", help="the download folder: it needs its manifest.tsv")
+    s.add_argument("--view", required=True, help="the view the screen is of, as the manifest names it")
+    s.add_argument("--tsv", required=True, help="the word table tesseract writes for that view")
     s.add_argument("--json", action="store_true", help="one JSON object on stdout")
 
     s = sub.add_parser("digibib", help="download pages from a DIGIBIB viewer (BVPH, Defensa, ...)")
@@ -582,6 +586,9 @@ def main(argv=None, bucket=None) -> int:
     if args.cmd == "ocr-formulas":
         from . import ocr_formulas
         return ocr_formulas.run(args, None)
+    if args.cmd == "ocr-mark":
+        from . import ocr_mark
+        return ocr_mark.run(args, None)
     if args.cmd == "names" and not args.source:
         args.source = ["gazeta", "boe"]
     mod = {"iiif": iiif, "crop": crop, "digibib": digibib, "gazeta": gazeta, "boe": boe, "names": names, "europeana": europeana, "geo": geo, "geo-fr": geo_fr, "touraine": touraine, "murcia": murcia, "coverage": coverage, "notarial-plan": notarial, "index-locate": index_locator, "viewmap": viewmap, "quality": quality, "refetch": refetch, "enhance": enhance, "straighten": straighten, "mosaic": mosaic, "spread": mosaic, "stitch": mosaic}[args.cmd]
