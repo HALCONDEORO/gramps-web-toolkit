@@ -415,9 +415,11 @@ gwt-fetch quality --report --folder /tmp/reg-1835 --folder /tmp/reg-1840 --folde
 | `ink_contrast` | Paper minus ink over the full grey range, taken from the page's own 95th and 5th percentiles, so one speck does not decide it. `1.000` is black on white; `0.200` is a faded entry on grey paper. |
 | `skew` | The rotation, in degrees, that makes the rows of ink line up best. Measured in half-degree steps within three degrees. |
 | `px_per_line` | The distance between two lines of text, in the pixels the file was saved in: the rows of ink are grouped into bands, one per line, and the column is the median distance between two band centres. Empty when the page has fewer than two lines to measure. 9 px type is a page a reader can only guess at, 30 px is comfortable. |
-| `flag` | `soft`, `faint`, both, or empty. A file that is not an image at all (a refusal body saved as `.jpg`) is `unreadable` and is left out of the folder median. |
+| `flag` | `blank`, `soft`, `faint`, `pitch?`, in any combination, or empty. A file that is not an image at all (a refusal body saved as `.jpg`) is `unreadable` and is left out of the folder median. |
 
 Softness is asked twice, against `--blur-threshold` (default 120) and against half the folder's own median, because a register scanned at a lower resolution is soft as a whole and that is not a fault of one view. The stderr line carries the counts and the median the comparison used.
+
+Three things the numbers cannot say for themselves are named instead of being left to the reader. A view with almost no ink is `blank`: the plate a viewer serves between two registers is not a page, it is not called soft for having no edges, and it stays out of the folder's medians. A page whose ink is a title or a stamp is measured on that ink and not on the white around it, so a crisp cover is not soft for being almost empty. And `pitch?` marks a line pitch that is not a measurement to use: a page a degree or more off level smears its rows of ink and reads a pitch larger than it has, and a page whose rows did not group into two lines has none, so both are said rather than published as a number. `--report` counts them: `blank` and `pitch_unreliable`, and its `px_per_line` is the median of the pages that can support one. On a printed form the pitch measures the form's layout, not the size of the type.
 
 ### `--report`: one row per folder
 
