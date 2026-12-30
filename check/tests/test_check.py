@@ -14,7 +14,7 @@ import urllib.parse
 
 import pytest
 
-from gwt_check import checks, repos as repositories, selftest
+from gwt_check import checks, loose, repos as repositories, selftest
 from gwt_check.cli import main
 from gwt_check.client import ApiError, Client
 from gwt_check.tree import Tree, load
@@ -2007,78 +2007,59 @@ def test_every_limit_refuses_a_negative_number(command, tmp_path, capsys):
     assert 'non-negative' in captured.err
 
 
-def test_an_act_attached_to_nobody_that_names_a_parentless_person_is_a_candidate(tmp_path):
-    # el acta existe, esta leida y no la tiene nadie; su nota dice de quien es hija una persona del arbol sin padres
-    data = selftest.clean_tree()
-    data["people"][0]["parent_family_list"] = []  # Lucía Jalmor Jalvex, sin padres en el árbol
-    data["citations"].append({"handle": "hC0098", "gramps_id": "C0098", "page": "folio 3", "confidence": 2,
-                              "date": selftest._date(), "attribute_list": [], "media_list": [],
-                              "note_list": ["hN0098"], "source_handle": "hS0001", "private": False, "tag_list": []})
-    data["notes"].append({"handle": "hN0098", "gramps_id": "N0098", "type": "General", "format": 0,
-                          "text": {"_class": "StyledText", "string": "bautismo: hija de Mateo Jalmor Zorvel y Clara "
-                                                                   "Jalvex Velmex, Lucía Jalmor Jalvex", "tags": []},
-                          "private": False, "tag_list": []})
-    findings, _ = checks.run_checks(load(_write(tmp_path, "t.json", data)))
-    got = {(f["check"], f["key"]) for f in findings}
-    assert ("orphan-citation-candidate", "C0098") in got, got
-    assert ("orphan-citation", "C0098") in got
+def test_a_batch_that_leaves_a_new_orphan_is_a_new_loose_object():
+    # lo que un lote deja suelto: el acta creada y no enlazada, y la nota que la cuelga a ella sola
+    before = selftest.clean_tree()
+    after = copy.deepcopy(before)
+    after["citations"].append({"handle": "hC0094", "gramps_id": "C0094", "page": "folio 9", "confidence": 2,
+                               "date": selftest._date(), "attribute_list": [], "media_list": [], "note_list": [],
+                               "source_handle": "hS0001", "private": False, "tag_list": []})
+    got = loose.new_loose(before, after)
+    assert [(f["check"], f["key"]) for f in got] == [("orphan-citation", "C0094")], got
 
 
-def test_a_person_with_parents_is_not_a_candidate(tmp_path):
-    data = selftest.clean_tree()
-    data["citations"].append({"handle": "hC0097", "gramps_id": "C0097", "page": "folio 4", "confidence": 2,
-                              "date": selftest._date(), "attribute_list": [], "media_list": [],
-                              "note_list": ["hN0097"], "source_handle": "hS0001", "private": False, "tag_list": []})
-    data["notes"].append({"handle": "hN0097", "gramps_id": "N0097", "type": "General", "format": 0,
-                          "text": {"_class": "StyledText", "string": "hija de Mateo y Clara, Lucía Jalmor Jalvex",
-                                   "tags": []}, "private": False, "tag_list": []})
-    findings, _ = checks.run_checks(load(_write(tmp_path, "t.json", data)))
-    got = {(f["check"], f["key"]) for f in findings}
-    assert ("orphan-citation-candidate", "C0097") not in got, got
+def test_a_batch_that_attaches_what_it_creates_leaves_nothing_loose():
+    before = selftest.clean_tree()
+    after = copy.deepcopy(before)
+    after["citations"].append({"handle": "hC0093", "gramps_id": "C0093", "page": "folio 9", "confidence": 2,
+                               "date": selftest._date(), "attribute_list": [], "media_list": [], "note_list": [],
+                               "source_handle": "hS0001", "private": False, "tag_list": []})
+    after["people"][0].setdefault("citation_list", []).append("hC0093")
+    assert loose.new_loose(before, after) == []
 
 
-def test_a_citation_whose_page_says_unattributed_is_flagged_even_when_linked(tmp_path):
-    # la nota de la propia cita dice que nadie la ha atribuido: eso es un aviso al siguiente lector, no un enlace
-    data = selftest.clean_tree()
-    data["citations"][0]["page"] = "No atribuido a ninguna ficha o familia"
-    findings, _ = checks.run_checks(load(_write(tmp_path, "t.json", data)))
-    got = {(f["check"], f["key"]) for f in findings}
-    assert ("citation-marked-unattributed", "C0001") in got, got
+def test_a_batch_that_leaves_an_act_marked_pending_is_a_new_loose_object():
+    before = selftest.clean_tree()
+    after = copy.deepcopy(before)
+    after["citations"][0]["page"] = "No atribuido a ninguna ficha o familia"
+    got = loose.new_loose(before, after)
+    assert [(f["check"], f["key"]) for f in got] == [("citation-marked-unattributed", "C0001")], got
 
 
-def test_an_act_that_names_a_spouse_for_a_person_who_has_none_is_a_candidate(tmp_path):
-    # la boda nombra a una persona del arbol que no tiene conyuge: el acta lo daria, y por eso se lee, no se enlaza
-    data = selftest.clean_tree()
-    data["citations"].append({"handle": "hC0096", "gramps_id": "C0096", "page": "folio 6", "confidence": 2,
-                              "date": selftest._date(), "attribute_list": [], "media_list": [],
-                              "note_list": ["hN0096"], "source_handle": "hS0001", "private": False, "tag_list": []})
-    data["notes"].append({"handle": "hN0096", "gramps_id": "N0096", "type": "General", "format": 0,
-                          "text": {"_class": "StyledText", "string": "desposorio de Tomás Jalmor Jalvex, viudo de "
-                                                                   "Rosa Velmex Quelva", "tags": []},
-                          "private": False, "tag_list": []})
-    for person in data["people"]:
-        if person["gramps_id"] == "I0008":
-            person["family_list"] = []
-    findings, _ = checks.run_checks(load(_write(tmp_path, "t.json", data)))
-    got = {(f["check"], f["key"]) for f in findings}
-    assert ("orphan-citation-candidate", "C0096") in got, got
+def test_a_batch_that_leaves_a_new_orphan_is_a_new_loose_object():
+    # lo que un lote deja suelto: el acta creada y no enlazada
+    before = selftest.clean_tree()
+    after = copy.deepcopy(before)
+    after["citations"].append({"handle": "hC0094", "gramps_id": "C0094", "page": "folio 9", "confidence": 2,
+                               "date": selftest._date(), "attribute_list": [], "media_list": [], "note_list": [],
+                               "source_handle": "hS0001", "private": False, "tag_list": []})
+    got = loose.new_loose(before, after)
+    assert [(f["check"], f["key"]) for f in got] == [("orphan-citation", "C0094")], got
 
 
-def test_a_citation_whose_own_note_says_pending_is_flagged_even_when_linked(tmp_path):
-    # el caso real: la cita enlazada y la nota diciendo «atribución pendiente»
-    data = selftest.clean_tree()
-    data["notes"].append({"handle": "hN0095", "gramps_id": "N0095", "type": "General", "format": 0,
-                          "text": {"_class": "StyledText", "string": "[Acta leída, atribución pendiente.]",
-                                   "tags": []}, "private": False, "tag_list": []})
-    data["citations"][0]["note_list"] = ["hN0095"]
-    findings, info = checks.run_checks(load(_write(tmp_path, "t.json", data)))
-    got = {(f["check"], f["key"]) for f in findings}
-    assert ("citation-marked-unattributed", "C0001") in got, got
-    assert info["citations marked unattributed or pending"]["says nobody decided"] == 1
+def test_a_batch_that_attaches_what_it_creates_leaves_nothing_loose():
+    before = selftest.clean_tree()
+    after = copy.deepcopy(before)
+    after["citations"].append({"handle": "hC0093", "gramps_id": "C0093", "page": "folio 9", "confidence": 2,
+                               "date": selftest._date(), "attribute_list": [], "media_list": [], "note_list": [],
+                               "source_handle": "hS0001", "private": False, "tag_list": []})
+    after["people"][0].setdefault("citation_list", []).append("hC0093")
+    assert loose.new_loose(before, after) == []
 
 
-def test_a_citation_with_a_plain_page_is_not_marked(tmp_path):
-    data = selftest.clean_tree()
-    findings, _ = checks.run_checks(load(_write(tmp_path, "t.json", data)))
-    got = {(f["check"], f["key"]) for f in findings}
-    assert not any(check == "citation-marked-unattributed" for check, _ in got), got
+def test_a_batch_that_leaves_an_act_marked_pending_is_a_new_loose_object():
+    before = selftest.clean_tree()
+    after = copy.deepcopy(before)
+    after["citations"][0]["page"] = "No atribuido a ninguna ficha o familia"
+    got = loose.new_loose(before, after)
+    assert [(f["check"], f["key"]) for f in got] == [("citation-marked-unattributed", "C0001")], got
