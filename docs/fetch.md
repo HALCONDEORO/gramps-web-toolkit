@@ -488,6 +488,19 @@ The rows are the log's own (one per view, the act date in the last column) and a
 
 Nothing is claimed outside the range the folder or the log covers: a folder that starts at 12 is not missing 1 to 11, it is a sweep that began at 12, and the declared count (`reconcile`) is what says otherwise. A jump between two acts wider than `--months` (default 3) is a hole, because the dates are the acts' own and a register whose acts run to 1750 and pick up in 1752 has a hole whatever the file names do. A hole is a fact to write down, not to fill. Exit 0 no hole, 1 some hole, 2 error.
 
+## `series`: the years a series declares against the years its acts cover
+
+```
+gwt-fetch series --years 1835-1844 --dates /tmp/acts.tsv
+```
+
+| Column | What it is |
+|---|---|
+| `year` | Every year the series declares, in order. |
+| `acts` | How many acts of that year the log carries; zero is a year not read yet. |
+
+A year with no act is a year the sweep has not read, which is not the same as a year the book does not cover: the second is a lacuna the catalogue declares, and only the catalogue can say it. So a zero here sends the search back to that year, and never closes a negative on its own. `--years` is `1835-1844` or one year, `--dates` is a log with the act date in its last column. Exit 0 every year covered, 1 some year empty, 2 error.
+
 ## `touraine`: civil registers of Indre-et-Loire (AD37)
 
 `archives.touraine.fr` serves its digitised civil registers (cotes `6NUM...`) without a browser. `search` lists registers and `pages` lists or downloads their images. It is read only and keeps to one request a second whatever `--delay` says.

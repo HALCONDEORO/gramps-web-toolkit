@@ -133,3 +133,30 @@ def test_a_row_without_a_date_is_an_error(tmp_path, capsys):
     log.write_text("v1\t1750-01-05\nv2\tfolded\n", encoding="utf-8")
     assert cli.main(["view-order", str(log)]) == 2
     assert "not a date" in capsys.readouterr().err
+
+
+def test_a_series_is_two_years_or_one():
+    assert gaps.parse_years("1835-1844") == (1835, 1844)
+    assert gaps.parse_years("1835") == (1835, 1835)
+    for bad in ("1844-1835", "1835-", "a-b", "1835-1844-1850"):
+        with pytest.raises(ValueError):
+            gaps.parse_years(bad)
+
+
+def test_every_year_of_the_series_is_listed_with_its_acts(tmp_path, capsys):
+    log = tmp_path / "acts.tsv"
+    log.write_text("".join(f"v{n}\t{year}-06-01\n" for n, year in enumerate([1835, 1835, 1836, 1839, 1844], 1)),
+                   encoding="utf-8")
+    assert cli.main(["series", "--years", "1835-1844", "--dates", str(log)]) == 1
+    got = capsys.readouterr()
+    assert "1835\t2" in got.out and "1836\t1" in got.out and "1837\t0" in got.out
+    assert "1837, 1838, 1840, 1841, 1842, 1843" in got.err
+
+
+def test_a_series_with_every_year_read_exits_0(tmp_path, capsys):
+    log = tmp_path / "acts.tsv"
+    log.write_text("".join(f"v{n}\t{year}-01-02\n" for n, year in enumerate(range(1835, 1845), 1)),
+                   encoding="utf-8")
+    assert cli.main(["series", "--years", "1835-1844", "--dates", str(log), "--json"]) == 0
+    got = json.loads(capsys.readouterr().out)
+    assert got["missing"] == [] and len(got["years"]) == 10 and got["years"][-1]["year"] == 1844

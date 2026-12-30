@@ -17,6 +17,9 @@ book backwards. `view-order` puts the views in the order of their acts and names
 A declared count is not always there, and a numbering that skips is not always a gap in the reading: a folder
 can be complete against its own numbers and still have a hole in the middle, and the dates of the acts say
 which. `holes` looks for both, the numbers a folder skips and the years a log of dates jumps over.
+book backwards. `view-order` puts the views in the order of their acts and names the ones whose number disagrees. And a series has
+years of its own: `series` puts the years the acts cover against the years the book declares, so the search that
+follows knows which years it still has to find instead of reading the whole run again.
 """
 from __future__ import annotations
 
@@ -36,6 +39,7 @@ DATE = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
 
 HOLE_COLUMNS = ("kind", "from", "to", "detail")
 ORDER_COLUMNS = ("view", "date", "problem")
+SERIES_COLUMNS = ("year", "acts")
 DATE = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
 
 
@@ -173,6 +177,74 @@ def run_order(args) -> int:
               "dates of its acts, or the book is read backwards", file=sys.stderr)
         return 1
     return 0
+
+
+
+def parse_years(text: str):
+    """(first, last) for a series as the catalogue writes it: `1835-1844`, or one year as both ends."""
+    parts = [part.strip() for part in str(text).split("-")]
+    if len(parts) not in (1, 2) or not all(part.isdigit() for part in parts):
+        raise ValueError(f"a series of years is 1835-1844 or 1835, not {text!r}")
+    first = int(parts[0])
+    last = int(parts[-1])
+    if not 1 <= first <= last <= 9999:
+        raise ValueError(f"a series of years runs forwards inside 1-9999, not {text!r}")
+    return first, last
+
+
+def years_of(rows):
+    """{year: how many acts of it the log carries}, from the dates in the last column of each row."""
+    seen = {}
+    for view, text in rows:
+        found = DATE.search(text or "")
+        if not found:
+            raise ValueError(f"{view}: not a date: {text!r}")
+        year = int(found.group(1))
+        seen[year] = seen.get(year, 0) + 1
+    return seen
+
+
+def series_coverage(first: int, last: int, seen):
+    """(year, acts) for every year the series declares, with the acts of that year the log carries.
+
+    A year with no act is a year the sweep has not read, which is not the same as a year the book does not
+    cover: the second is a lacuna the catalogue declares, and only the catalogue can say it."""
+    return [(year, seen.get(year, 0)) for year in range(first, last + 1)]
+
+
+def run_series(args) -> int:
+    """Put the years the acts cover against the years the book declares."""
+    try:
+        first, last = parse_years(args.years)
+        path = Path(args.dates)
+        if not path.is_file():
+            raise Unreadable(f"no such file {path}")
+        rows = []
+        for number, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            if not line.strip():
+                continue
+            cells = [cell.strip() for cell in line.split("\t")]
+            rows.append((cells[0] if len(cells) > 1 else str(number), cells[-1]))
+        found = series_coverage(first, last, years_of(rows))
+    except (Unreadable, ValueError, OSError) as e:
+        print(f"gwt-fetch series: {e}", file=sys.stderr)
+        return 2
+    empty = [year for year, acts in found if not acts]
+    if args.json:
+        print(json.dumps({"years": [{"year": year, "acts": acts} for year, acts in found],
+                          "missing": empty}, ensure_ascii=False, indent=1))
+    else:
+        print("\t".join(SERIES_COLUMNS))
+        for year, acts in found:
+            print("\t".join((str(year), str(acts))))
+    if empty:
+        print(f"gwt-fetch series: {len(empty)} year(s) of {first}-{last} carry no act in the log: "
+              f"{', '.join(map(str, empty))}. A year with no act is a year not read yet, not a lacuna",
+              file=sys.stderr)
+        return 1
+    return 0
+
+
 def run_holes(args) -> int:
     """Look for the holes a folder has: the numbers it skips, and the dates a log jumps over."""
     try:
