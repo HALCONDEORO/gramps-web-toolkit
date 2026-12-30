@@ -15,6 +15,7 @@ Python 3.11 or newer with `requests` for downloads. The offline `coverage`, `vie
 gwt-fetch iiif URL [--pages 1-5,9] [--labels REGEX] [--native] [--region X,Y,W,H] [--out DIR] [--list]
 gwt-fetch iiif --image-base URL/info.json [--pages 1-20] [--out DIR] [--list]
 gwt-fetch crop IMG [...] (--box x,y,w,h [--from-size WxH] | --grid 2x3 [--overlap 10%] | --half left|right | --frac X,Y,W,H [--of-half left|right]) [--max 1600] [--out DIR]
+gwt-fetch sheet IMG [...] --out SHEET.png [--cols 5] [--width 320]   # many saved views on one page
 gwt-fetch digibib URL [--pages ...] [--out DIR] [--list]
 gwt-fetch touraine search QUERY [--start N] [--limit N]
 gwt-fetch touraine catalogue "<place>" [--per-page 20|40|80] [--max-pages N]
@@ -482,6 +483,20 @@ For 1800–1806, `chain` orders CAT-A (1800–1802), CAT-B (1802–1803), CAT-C 
 `catalogue_coverage` is `1800-1803,1805-1806`; `catalogue_gaps` is `1804`. Both reuse the existing inclusive-range helpers. `overlaps` identifies 1802 with CAT-A and CAT-B; adjacent overlap segments combine only when their catalogue IDs agree. `unknown_coverage` lists CAT-U, whose tentative dates never fill 1804. Gaps are years without exact coverage in the supplied metadata, not evidence that records were lost or never existed. With no matching entries, the entire period is a catalogue gap.
 
 Every chain entry has `status: "candidate"`, its clipped `search_period` (or `null`), the original `metadata`, supplied references and a `next_step`. Ordering is chronological, then office and ID, with unknown dates last; it is a search itinerary, not a claim that one office succeeded another. Consult the supplied references and record literal evidence yourself. Catalogue coverage never establishes that a contract was found, or supports marriage or parentage. There is no person matching, inferred relationship or queue/tree write. Exit 0 means a valid plan, including gaps or no candidates; input errors exit 2.
+
+## `sheet`: many saved views on one page
+
+Reading a register one view at a time is slow when most of what comes is a title page, a blank leaf or a table. `sheet` puts saved views on one page to triage them first:
+
+```sh
+$ gwt-fetch sheet /tmp/reg/*.jpg --out /tmp/hoja.png
+/tmp/hoja.png
+20 views, 4 rows, 5 columns
+```
+
+Each view is a thumbnail `--width` pixels wide (default 320) in a grid `--cols` across (default 5, at most 12), with its file name under it; a name too long for its cell is cut and ends in an ellipsis, so a short name is never mistaken for a whole one. The sheet holds at most 200 views: beyond that it is an archive, not a triage. It never overwrites the PNG it is given and names the file it cannot open. It reads only files already saved, fetches nothing, and needs Pillow.
+
+A contact sheet is for choosing what to read, not for reading: the thumbnail shows the kind of page, never the letters.
 
 ## `crop`: cut a saved page into pieces
 

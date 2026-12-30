@@ -1,0 +1,6 @@
+# sheet: la rejilla cuenta filas, el nombre se recorta y nada se sobrescribe
+gwt_fetch/sheet.py | return -(-count // cols), cols | return count // cols, cols | la ultima fila corta no cuenta
+gwt_fetch/sheet.py | return stem if len(stem) <= keep else stem[: keep - 1] + "…" | return stem | un nombre largo se sale de su celda sin decirlo
+gwt_fetch/sheet.py | if not 1 <= cols <= MAX_COLS: | if False: | una rejilla de cero columnas se acepta
+gwt_fetch/sheet.py | if out.exists(): | if False: | una hoja existente se sobrescribe
+gwt_fetch/sheet.py | if len(names) > MAX_VIEWS: | if False: | una hoja de mil vistas se intenta

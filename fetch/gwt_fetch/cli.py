@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 from urllib.parse import quote, quote_plus
 
-from . import boe, catalogo_fuentes, crop, coverage, digibib, enhance, europeana, gazeta, geo, geo_fr, iiif, index_locator, leads, mosaic, murcia, names, notarial, quality, refetch, straighten, touraine, variants, viewmap
+from . import boe, catalogo_fuentes, crop, coverage, digibib, enhance, europeana, gazeta, geo, geo_fr, iiif, index_locator, leads, mosaic, murcia, names, notarial, quality, refetch, sheet, straighten, touraine, variants, viewmap
 
 
 def _max_images(text: str) -> int:
@@ -234,6 +234,14 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--offset", type=int, help="row of the first where the second begins (default: found)")
     s.add_argument("--out", help="folder (default: beside the first)")
 
+    s = sub.add_parser("sheet", help="a contact sheet of saved views, to triage before reading them (needs Pillow)")
+    s.add_argument("images", nargs="+", metavar="IMG", help="the saved views, in the order they are laid out")
+    s.add_argument("--out", required=True, help="the PNG to write")
+    s.add_argument("--cols", type=int, default=sheet.DEFAULT_COLS,
+                   help=f"views per row (default {sheet.DEFAULT_COLS})")
+    s.add_argument("--width", type=int, default=sheet.THUMB_WIDTH,
+                   help=f"width of each view in pixels (default {sheet.THUMB_WIDTH})")
+
     s = sub.add_parser("crop", help="cut a saved image into a box, a grid or a half (needs Pillow)")
     s.add_argument("images", nargs="+", metavar="IMG")
     how = s.add_mutually_exclusive_group(required=True)
@@ -455,7 +463,7 @@ def main(argv=None, bucket=None) -> int:
         return variants.run(args)
     if args.cmd == "names" and not args.source:
         args.source = ["gazeta", "boe"]
-    mod = {"iiif": iiif, "crop": crop, "digibib": digibib, "gazeta": gazeta, "boe": boe, "names": names, "europeana": europeana, "geo": geo, "geo-fr": geo_fr, "touraine": touraine, "murcia": murcia, "coverage": coverage, "notarial-plan": notarial, "index-locate": index_locator, "viewmap": viewmap, "quality": quality, "refetch": refetch, "enhance": enhance, "straighten": straighten, "mosaic": mosaic, "stitch": mosaic}[args.cmd]
+    mod = {"iiif": iiif, "crop": crop, "digibib": digibib, "gazeta": gazeta, "boe": boe, "names": names, "europeana": europeana, "geo": geo, "geo-fr": geo_fr, "touraine": touraine, "murcia": murcia, "coverage": coverage, "notarial-plan": notarial, "index-locate": index_locator, "viewmap": viewmap, "quality": quality, "refetch": refetch, "enhance": enhance, "straighten": straighten, "mosaic": mosaic, "stitch": mosaic, "sheet": sheet}[args.cmd]
     if args.cmd == "touraine" and args.action == "catalogue":
         from . import touraine_catalogue
         mod = touraine_catalogue
