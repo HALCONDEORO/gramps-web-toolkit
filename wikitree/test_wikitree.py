@@ -8,10 +8,10 @@ pytestmark = [pytest.mark.integration,
 
 
 def test_get_person_known_profile():
-    p = w.get_person("Lechat-1")
-    assert p["LastNameAtBirth"] == "Lechat" and str(p["IsLiving"]) == "0"
+    p = w.get_person("Muestra-1")
+    assert p["LastNameAtBirth"] == "Muestra" and str(p["IsLiving"]) == "0"
 
 
 def test_search_excludes_living():
-    for m in w.search_person(last="Lechat"):
+    for m in w.search_person(last="Muestra"):
         assert not m.get("IsLiving")
