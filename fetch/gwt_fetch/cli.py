@@ -239,6 +239,13 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--offset", type=int, help="row of the first where the second begins (default: found)")
     s.add_argument("--out", help="folder (default: beside the first)")
 
+    s = sub.add_parser("spread", help="join the two halves of an open book into one double page at the fold "
+                                      "(needs Pillow)")
+    s.add_argument("left", help="the left half, cut at the fold")
+    s.add_argument("right", help="the right half, cut at the fold")
+    s.add_argument("--fold", type=int, help="columns the two halves share at the fold (default: found)")
+    s.add_argument("--out", help="the PNG to write (default: beside the left half)")
+
     s = sub.add_parser("crop", help="cut a saved image into a box, a grid or a half (needs Pillow)")
     s.add_argument("images", nargs="+", metavar="IMG")
     how = s.add_mutually_exclusive_group(required=True)
@@ -382,6 +389,26 @@ def parser() -> argparse.ArgumentParser:
     s = sub.add_parser("index-locate", help="exact local index-to-image crosswalk; offline")
     s.add_argument("reference", help="local JSON: book, folio/face or page, source and checked date")
     s.add_argument("--mapping", help="optional exact local JSON mapping with explicit zero/one image base")
+    s = sub.add_parser("reconcile", help="the views a source declares against the files a folder holds; offline",
+                       description="Put the count a source declares (a number, or a saved answer that carries "
+                                   "counts.media) beside the views a folder holds, and name the views in between. A "
+                                   "file counts as a view when its name starts with four or more digits and an "
+                                   "underscore; the downloader's .part files and empty files are not views. Exit 0 "
+                                   "complete, 1 missing views, 2 error.")
+    s.add_argument("count", help="the declared number of views, or a saved JSON that carries counts.media")
+    s.add_argument("--dir", required=True, help="the folder the sweep wrote")
+    s.add_argument("--json", action="store_true")
+    s = sub.add_parser("band", help="the year, the parish and the folio of a view's header strip (needs tesseract)",
+                       description="Run Tesseract on one strip of a saved view and pick the year, the parish and "
+                                   "the folio out of the words it returned. A field the strip does not carry comes "
+                                   "out empty with the reason in its note: this is a screen, never a certified "
+                                   "reading. Exit 0 something read, 1 nothing read, 2 error.")
+    s.add_argument("image", metavar="IMG")
+    s.add_argument("--band", default="0,0,1,0.16",
+                   help="x,y,w,h as fractions of the view (default 0,0,1,0.16: the top sixth)")
+    s.add_argument("--tsv", metavar="FILE", help="read a saved Tesseract TSV instead of running it")
+    s.add_argument("--lang", default="fra", help="Tesseract language (default fra)")
+    s.add_argument("--json", action="store_true")
     leads.add_parser(sub)
     catalogo_fuentes.add_parser(sub)
     return p
@@ -444,6 +471,12 @@ def main(argv=None, bucket=None) -> int:
     if args.cmd == "locate":
         from . import locate
         return locate.run(args)
+    if args.cmd == "band":
+        from . import bands
+        return bands.run(args)
+    if args.cmd == "reconcile":
+        from . import gaps
+        return gaps.run(args)
     if args.cmd == "iiif" and (args.count or args.probe) and not args.image_base:
         p.error("--count and --probe need --image-base")
     if args.cmd == "iiif" and args.count and args.probe:
@@ -460,7 +493,7 @@ def main(argv=None, bucket=None) -> int:
         return variants.run(args)
     if args.cmd == "names" and not args.source:
         args.source = ["gazeta", "boe"]
-    mod = {"iiif": iiif, "crop": crop, "digibib": digibib, "gazeta": gazeta, "boe": boe, "names": names, "europeana": europeana, "geo": geo, "geo-fr": geo_fr, "touraine": touraine, "murcia": murcia, "coverage": coverage, "notarial-plan": notarial, "index-locate": index_locator, "viewmap": viewmap, "quality": quality, "refetch": refetch, "enhance": enhance, "straighten": straighten, "mosaic": mosaic, "stitch": mosaic}[args.cmd]
+    mod = {"iiif": iiif, "crop": crop, "digibib": digibib, "gazeta": gazeta, "boe": boe, "names": names, "europeana": europeana, "geo": geo, "geo-fr": geo_fr, "touraine": touraine, "murcia": murcia, "coverage": coverage, "notarial-plan": notarial, "index-locate": index_locator, "viewmap": viewmap, "quality": quality, "refetch": refetch, "enhance": enhance, "straighten": straighten, "mosaic": mosaic, "spread": mosaic, "stitch": mosaic}[args.cmd]
     if args.cmd == "touraine" and args.action == "catalogue":
         from . import touraine_catalogue
         mod = touraine_catalogue
