@@ -776,6 +776,9 @@ def test_what_a_note_decides_reads_the_words_of_both_languages():
     assert gb.deciding_facts('viuda de Juan Perez') == ['estado civil (viuda)']
     assert 'a day and month' in gb.deciding_facts('11 de enero de 1711')
     assert 'a day and month' in gb.deciding_facts('11/01/1711')
+    assert 'a day and month' in gb.deciding_facts('6 avril 1676'), 'el acta frances da el dia y el mes sin "de"'
+    assert 'a day and month' in gb.deciding_facts('le 12 janvier 1674')
+    assert 'a day and month' in gb.deciding_facts('sepulture le 4 mars 1674')
     assert gb.deciding_facts('hijo de Juan y Maria') == [], 'dos nombres de pila no son un apellido'
     assert gb.deciding_facts('bautismo') == []
 

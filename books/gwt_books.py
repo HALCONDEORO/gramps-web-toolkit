@@ -306,7 +306,7 @@ def positive(text):
     return n
 
 
-# What a reading decides, and what a crop has to back: a civil status, a surname pair or a dated day are what a
+# What a reading decides, and what a crop has to back: a civil status or a dated day are what a
 # reader gets wrong when the note is written without looking at the crop again. The words are the ones the acts use,
 # in the two languages the lanes read in.
 DECIDING_WORDS = {
@@ -317,7 +317,9 @@ DECIDING_WORDS = {
 }
 MONTHS = ('enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre'
           '|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre')
-DAY_WORD = re.compile(rf'\b\d{{1,2}}\s+de\s+(?:{MONTHS})\b', re.IGNORECASE)
+# `11 de enero` and `6 avril 1676` are the same fact in two languages: the French act says the day and the month
+# without a preposition, so the `de` is optional or half the acts of a French book go unflagged
+DAY_WORD = re.compile(rf'\b\d{{1,2}}\s+(?:de\s+)?(?:{MONTHS})\b', re.IGNORECASE)
 DAY_FULL = re.compile(r'\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b')
 DAY_SHORT = re.compile(r'\b\d{1,2}[/-]\d{1,2}\b')
 # what a number pair is when it is not a day: a range of views, which a log is full of
@@ -341,9 +343,9 @@ def day_assertion(text):
 def deciding_facts(text):
     """What a note or an `--acts` value decides on its own: a civil status and a day and month. A reading that says
     one of these without the crop behind it is the reading that goes wrong (`fille` for `femme veufve`, 11 for 5), so
-    the list comes back for the caller to ask for the crop or for a deliberate `--sin-recorte`. A surname pair is not
-    one of them on purpose: a note's words do not tell a surname pair from two given names ("hijo de Juan y Maria"),
-    and a gate that fires on every note is a gate the reader learns to skip."""
+    the list comes back for the caller to ask for the crop or for a deliberate `--sin-recorte`. A surname is not one
+    of them on purpose: a note's words do not tell a surname from two given names ("hijo de Juan y Maria"), and a gate
+    that fires on every note is a gate the reader learns to skip."""
     folded = ' '.join(unicodedata.normalize('NFD', (text or '').casefold())
                       .encode('ascii', 'ignore').decode('ascii').split())
     found = []
