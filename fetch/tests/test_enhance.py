@@ -214,6 +214,18 @@ def _page_with_bleed(tmp_path, name="0001.png"):
     return path
 
 
+def _page_with_bleed_and_faint_act(tmp_path, name="0001.png"):
+    """Una pagina con su mano oscura, el sangrado del reverso y un acta floja: las tres capas, separadas."""
+    im = Image.new("L", (300, 200), 230)
+    d = ImageDraw.Draw(im)
+    d.rectangle([20, 30, 120, 45], fill=40)     # la mano que escribio la pagina
+    d.rectangle([150, 100, 200, 110], fill=215)  # lo que se ve a traves del papel
+    d.rectangle([20, 150, 120, 165], fill=195)   # un acta floja, pero de una mano
+    path = tmp_path / name
+    im.save(path)
+    return path
+
+
 def _page_with_a_spent_hand(tmp_path, name="0001.png"):
     """Una mano agotada: un trazo tenue de un pixel, grano suelto y una firma que si se lee."""
     im = Image.new("L", (200, 120), 230)
@@ -337,3 +349,19 @@ def test_the_cli_offers_every_mode_the_module_has(tmp_path, capsys):
     for mode in enhance.MODES:
         assert cli.main(["enhance", "--folder", str(tmp_path), "--mode", mode]) == 0
     capsys.readouterr()
+def test_debleed_takes_the_other_face_and_leaves_the_hand(tmp_path):
+    with Image.open(_page_with_bleed_and_faint_act(tmp_path)) as im:
+        page = im.convert("L")
+    out = enhance.debleed(page)
+    assert out.getpixel((160, 105)) == 230  # el sangrado es papel otra vez
+    assert out.getpixel((30, 35)) == 40     # la mano oscura sigue
+    assert out.getpixel((30, 155)) == 195   # y el acta floja no se borra
+
+
+def test_debleed_is_written_as_one_copy_and_named(tmp_path, capsys):
+    _page_with_bleed_and_faint_act(tmp_path)
+    args = type("A", (), {"folder": str(tmp_path), "mode": "debleed", "out": None, "apply": True, "json": True})()
+    assert enhance.run(args, None) == 0
+    rows = json.loads(capsys.readouterr().out)
+    assert rows[0]["out"] == "0001_debleed.png"
+    assert (tmp_path / "enhanced" / "0001_debleed.png").exists()

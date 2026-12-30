@@ -22,7 +22,6 @@ gwt_fetch/enhance.py | return normalise(im.transpose(Image.FLIP_LEFT_RIGHT)) | r
 # showthrough: se mide al tamano guardado y por su banda floja
 gwt_fetch/enhance.py | before = faint_depth(page) | before = faint_depth(measured) | la medida se toma en la copia reducida, donde la tinta floja desaparece
 gwt_fetch/enhance.py | keep = before > 0 and after >= before + FAINT_GAIN | keep = True | se guarda una copia que no abre la banda floja
-gwt_fetch/enhance.py | clean(page, args.mode, preset).save(target) | clean(measured, args.mode, preset).save(target) | la copia sale reducida
 
 # stroke: la tinta tenue se separa y lo que ya se lee no se quema
 gwt_fetch/enhance.py | mask = ImageChops.multiply(inked, faint) | mask = inked | la tinta que ya se lee oscura se quema
@@ -30,3 +29,6 @@ gwt_fetch/enhance.py | keep = before < _percentile(measured, 0.95) and after <= 
 
 # stroke: alcanzable desde el CLI y util tambien en color
 gwt_fetch/enhance.py | if im.mode != "L": | if False: | una imagen en color no se convierte a gris y las capas no cuadran
+
+# debleed: el sangrado se va y la mano se queda
+gwt_fetch/enhance.py | return im.point(lambda v: paper if v > cut else v) | return im.point(lambda v: paper if v >= 0 else v) | toda la pagina se aplana a papel

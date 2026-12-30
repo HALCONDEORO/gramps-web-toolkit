@@ -27,7 +27,7 @@ import sys
 from pathlib import Path
 
 COLUMNS = ["file", "measure", "before", "after", "kept", "out"]
-CONTRAST_MODES = ("normalise", "stretch", "threshold", "showthrough", "stroke")
+CONTRAST_MODES = ("normalise", "stretch", "threshold", "showthrough", "stroke", "debleed")
 MODES = CONTRAST_MODES + ("despeckle",)
 BLUR = 9  # the radius of the copy a page is divided by: wider than a stroke, narrower than a shadow
 K = 0.2  # how far below the local mean a pixel has to be to count as ink
@@ -87,6 +87,8 @@ FAINT_GAIN = 8  # grey levels the faint band has to deepen before a show-through
 STROKE_GAIN = 2.0  # how far a faint stroke is pushed away from the paper when its neighbours run with it
 STROKE_MIN = 4  # grey levels below the paper a mark needs to count as ink at all
 STROKE_LIMIT = 60  # only ink this faint is pushed: a stroke that already reads dark is left alone
+BLEED = 25  # grey levels below the paper that a mark has to pass to be a hand and not the other face
+BLEED_SHARE = 0.005  # share of the page that has to be bleed before there is anything to take away
 
 
 def _load(p: Path):
@@ -219,6 +221,27 @@ def threshold(im, blur: int = BLUR, k: float = K):
     return ImageChops.invert(ink)
 
 
+def debleed(im):
+    """The marks that came through the sheet are paper again, and the hand that wrote the page stays.
+
+    Ink on the back shows through as a layer only a few grey levels below the paper, far lighter than any hand
+    that wrote on the front. So everything within `BLEED` grey levels of the page's own paper is flattened to that
+    paper and the rest is left exactly as it is: the paper is the page's, not white, and a faint act, which is
+    darker than the bleed, survives the cut."""
+    paper = _percentile(im, 0.95)
+    cut = paper - BLEED
+    return im.point(lambda v: paper if v > cut else v)
+
+
+def bleed_share(im) -> float:
+    """The share of the page that sits between the paper and the cut: what came through the sheet, 0..1."""
+    paper = _percentile(im, 0.95)
+    cut = paper - BLEED
+    marks = im.point(lambda v: 255 if cut < v < paper else 0)
+    total = im.width * im.height
+    return round(marks.histogram()[255] / total, 4) if total else 0.0
+
+
 def _shift(im, dx: int, dy: int):
     """The page moved by a pixel or two, with the paper filling what comes in: no wrap-around from the far edge."""
     from PIL import Image
@@ -286,6 +309,8 @@ def clean(im, mode: str, preset: dict | None = None):
         return showthrough(im)
     if mode == "stroke":
         return stroke(im)
+    if mode == "debleed":
+        return debleed(im)
     return despeckle(im)
 
 
@@ -336,14 +361,19 @@ def run(args, _client) -> int:
             before = faint_level(measured)
             after = faint_level(stroke(measured))
             keep = before < _percentile(measured, 0.95) and after <= before - 4
+        elif args.mode == "debleed":  # se juzga por lo que quita, no por el contraste: la pagina ya se leia
+            before = bleed_share(measured)
+            after = bleed_share(debleed(measured))
+            keep = before >= BLEED_SHARE and after <= before / 2
         else:
             before = measure(measured, args.mode)
             after = measure(clean(measured, args.mode, preset), args.mode)
             keep = worth_writing(before, after, args.mode, margin, readable)
         name = f"{p.stem}_{args.mode}.png"
-        digits = 1 if args.mode in ("showthrough", "stroke") else 4 if args.mode == "despeckle" else 3
+        digits = 4 if args.mode in ("despeckle", "debleed") else 1 if args.mode in ("showthrough", "stroke") else 3
         rows.append({"file": p.name,
-                     "measure": {"despeckle": "grain", "showthrough": "faint", "stroke": "faint"}.get(
+                     "measure": {"despeckle": "grain", "showthrough": "faint", "stroke": "faint",
+                                 "debleed": "bleed"}.get(
                          args.mode, "contrast"),
                      "before": f"{before:.{digits}f}", "after": f"{after:.{digits}f}",
                      "kept": "yes" if keep else "no", "out": name if keep else ""})
