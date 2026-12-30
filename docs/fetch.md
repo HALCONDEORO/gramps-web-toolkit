@@ -31,6 +31,7 @@ gwt-fetch europeana QUERY [--provider any|NAME] [--data-provider NAME] [--countr
 gwt-fetch archive-map fuentes.json --sha256 HASH [--territory CODE] [--municipality INE] [--year YEAR] [--level LEVEL]
 gwt-fetch notarial-plan CATALOGUE.json --locality PLACE --from YEAR --to YEAR
 gwt-fetch geo PLACE [...] [--types Municipio,poblacion] [--province NAME] [--limit N]
+gwt-fetch ocr-vote --first A.tsv --second B.tsv [--json]
 gwt-fetch --delay 2 ...   # seconds between requests to one host, default 1
 gwt-fetch iiif URL --out DIR --rawstore   # also digibib and gazeta fetch: images go to the bucket
 ```
@@ -418,6 +419,25 @@ gwt-fetch quality --folder /tmp/reg --out quality.tsv
 Softness is asked twice, against `--blur-threshold` (default 120) and against half the folder's own median, because a register scanned at a lower resolution is soft as a whole and that is not a fault of one view. The stderr line carries the counts and the median the comparison used.
 
 The command reads local files only: it never opens the network, and an `unreadable` view is reported, never measured as if it were blank. Treat file names as private, as with `viewmap`. Needs Pillow. Exit 2 on a missing folder or a write error.
+
+## `ocr-vote`: two engines, one page, a vote per word
+
+Two engines make different mistakes, and on one page they rarely fail on the same word: what they agree on is worth more than either alone, and what they disagree on is where a reader should look. `ocr-vote` reads the same page twice, as two word tables in the shape Tesseract writes (another engine's output is converted to that shape first), and lines them up by position.
+
+```
+gwt-fetch ocr-vote --first tesseract.tsv --second other.tsv
+gwt-fetch ocr-vote --first a.tsv --second b.tsv --json
+```
+
+| Column | What it is |
+|---|---|
+| `kind` | `agreed` when the two readings fold to the same word, `disagreed` when they do not, `first-only` or `second-only` for a word just one engine saw. |
+| `text` | The reading kept: for a pair, the one with the higher confidence. On a tie the first table's reading stands and the pair is still `disagreed`. |
+| `first`, `second` | Both readings, so a disagreement can be read without going back to the tables. |
+| `conf_first`, `conf_second` | Their confidences. |
+| `x`, `y` | The box the word stands in, in pixels, ready for `crop --box`. |
+
+A word of one engine pairs with the word of the other whose box covers at least half of the smaller of the two, so the engines may draw their boxes differently. One box of the second table is claimed by one word only: where one engine read two words inside a box of the other, the first pairs and the second is listed as its own engine's alone. A word only one engine saw never enters the voted text, because one engine is not a majority. The voted text is printed under the table and is a screen like any other: agreement makes a word likelier, it does not make it the ink. Offline, standard library only.
 
 ## `coverage`: which views of a register a sweep read
 
