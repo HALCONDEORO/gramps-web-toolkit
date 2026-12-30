@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 from urllib.parse import quote, quote_plus
 
-from . import boe, catalogo_fuentes, crop, coverage, digibib, enhance, europeana, gazeta, geo, geo_fr, iiif, index_locator, leads, mosaic, murcia, names, notarial, quality, refetch, straighten, touraine, variants, viewmap
+from . import boe, catalogo_fuentes, crop, coverage, digibib, enhance, europeana, folio, gazeta, geo, geo_fr, iiif, index_locator, leads, mosaic, murcia, names, notarial, quality, refetch, straighten, touraine, variants, viewmap
 
 
 def _max_images(text: str) -> int:
@@ -215,6 +215,15 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--year-to")
     s.add_argument("--iiif-only", action="store_true", help="only records whose provider serves IIIF")
     s.add_argument("--rows", type=int, default=20)
+
+    s = sub.add_parser("folio", help="which folio a view holds, from the corner the series writes it in")
+    s.add_argument("--views", required=True, help="the views, e.g. 12-18 or 3-5,9")
+    s.add_argument("--corner", required=True, choices=sorted(folio.CORNERS),
+                   help="the corner the series writes the folio in: a right corner numbers a recto, a left one a verso")
+    s.add_argument("--first-view", type=int, default=1, help="the view the series starts at (default 1)")
+    s.add_argument("--first-folio", type=int, default=1, help="the folio of that first view (default 1)")
+    s.add_argument("--leaves", type=int, default=1, choices=[1, 2],
+                   help="views per leaf: 1 when each side was scanned, 2 when both sides share one view")
 
     s = sub.add_parser("mosaic", help="a region of a deep-zoom image from its image.xml and saved tiles, offline")
     s.add_argument("descriptor", help="the saved image.xml")
@@ -458,7 +467,7 @@ def main(argv=None, bucket=None) -> int:
         return variants.run(args)
     if args.cmd == "names" and not args.source:
         args.source = ["gazeta", "boe"]
-    mod = {"iiif": iiif, "crop": crop, "digibib": digibib, "gazeta": gazeta, "boe": boe, "names": names, "europeana": europeana, "geo": geo, "geo-fr": geo_fr, "touraine": touraine, "murcia": murcia, "coverage": coverage, "notarial-plan": notarial, "index-locate": index_locator, "viewmap": viewmap, "quality": quality, "refetch": refetch, "enhance": enhance, "straighten": straighten, "mosaic": mosaic, "stitch": mosaic}[args.cmd]
+    mod = {"iiif": iiif, "crop": crop, "digibib": digibib, "gazeta": gazeta, "boe": boe, "names": names, "europeana": europeana, "geo": geo, "geo-fr": geo_fr, "touraine": touraine, "murcia": murcia, "coverage": coverage, "notarial-plan": notarial, "index-locate": index_locator, "viewmap": viewmap, "quality": quality, "refetch": refetch, "enhance": enhance, "straighten": straighten, "mosaic": mosaic, "stitch": mosaic, "folio": folio}[args.cmd]
     if args.cmd == "touraine" and args.action == "catalogue":
         from . import touraine_catalogue
         mod = touraine_catalogue

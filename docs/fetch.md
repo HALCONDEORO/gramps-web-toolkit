@@ -14,6 +14,7 @@ Python 3.11 or newer with `requests` for downloads. The offline `coverage`, `vie
 ```
 gwt-fetch iiif URL [--pages 1-5,9] [--labels REGEX] [--native] [--region X,Y,W,H] [--out DIR] [--list]
 gwt-fetch iiif --image-base URL/info.json [--pages 1-20] [--out DIR] [--list]
+gwt-fetch folio --views 12-18 --corner top-right [--first-view N] [--first-folio N] [--leaves 1|2]   # view to folio
 gwt-fetch crop IMG [...] (--box x,y,w,h [--from-size WxH] | --grid 2x3 [--overlap 10%] | --half left|right | --frac X,Y,W,H [--of-half left|right]) [--max 1600] [--out DIR]
 gwt-fetch digibib URL [--pages ...] [--out DIR] [--list]
 gwt-fetch touraine search QUERY [--start N] [--limit N]
@@ -506,6 +507,25 @@ For 1800–1806, `chain` orders CAT-A (1800–1802), CAT-B (1802–1803), CAT-C 
 `catalogue_coverage` is `1800-1803,1805-1806`; `catalogue_gaps` is `1804`. Both reuse the existing inclusive-range helpers. `overlaps` identifies 1802 with CAT-A and CAT-B; adjacent overlap segments combine only when their catalogue IDs agree. `unknown_coverage` lists CAT-U, whose tentative dates never fill 1804. Gaps are years without exact coverage in the supplied metadata, not evidence that records were lost or never existed. With no matching entries, the entire period is a catalogue gap.
 
 Every chain entry has `status: "candidate"`, its clipped `search_period` (or `null`), the original `metadata`, supplied references and a `next_step`. Ordering is chronological, then office and ID, with unknown dates last; it is a search itinerary, not a claim that one office succeeded another. Consult the supplied references and record literal evidence yourself. Catalogue coverage never establishes that a contract was found, or supports marriage or parentage. There is no person matching, inferred relationship or queue/tree write. Exit 0 means a valid plan, including gaps or no candidates; input errors exit 2.
+
+## `folio`: which folio a view holds
+
+A register is cited by folio, not by view number: the reader has the image, the citation needs the leaf. The series says where its number is written and how the leaves run, and the folio of any view follows from those two:
+
+```sh
+$ gwt-fetch folio --views 12-18 --corner top-right --first-view 1
+12	6
+13	6
+14	7
+...
+```
+
+- `--corner` is the corner the series writes the number in: a right corner (`top-right`, `bottom-right`) numbers a recto, a left corner (`top-left`, `bottom-left`) a verso.
+- With `--leaves 1` (each side of a leaf scanned as its own view) the folio advances one leaf every two views, and the first view is the recto or the verso of its leaf according to the corner. With `--leaves 2` (both sides in one view) every view is a whole leaf.
+- `--first-view` and `--first-folio` say where the series starts: the first view of the series and the folio it holds. A view before the series starts is refused.
+- The output is `view<TAB>folio`, one line per view, and `--views` takes ranges and lists (`12-18`, `3-5,9`).
+
+It is arithmetic from what the series declares, offline and without opening an image. It says which leaf a view is; it does not read the number written on the page.
 
 ## `crop`: cut a saved page into pieces
 
