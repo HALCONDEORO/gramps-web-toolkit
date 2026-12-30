@@ -36,6 +36,51 @@ READABLE = 0.55  # a page above this paper-to-ink distance is read as it is: cle
 TWO_INK = 60  # the 3x3 mean (255/9 per pixel of ink) below which a pixel has fewer than two ink neighbours
 GRAIN = 0.02  # share of the ink that has to be grain before a despeckle has anything to take
 GRAIN_LEFT = 0.5  # a despeckle is kept when at most this share of that grain is left
+PARAMETERS = {  # what a preset may set: the numbers a series learns from the pages that read well there
+    "blur": (1, 51), "k": (0.01, 1.0), "margin": (0.0, 1.0), "readable": (0.0, 1.0)}
+
+
+def read_presets(path: Path) -> dict:
+    """The named presets a data file holds, checked before a single page is measured.
+
+    A preset is data, not code: a series that reads well with a wider blur or a gentler cut repeats it by naming
+    the file and the preset instead of editing the tool. Everything a preset cannot set is refused by name, so a
+    typo is a refusal and not a silent default."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise ValueError(f"no such preset file: {path}")
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"{path} is not JSON: {exc}")
+    if not isinstance(data, dict) or not data:
+        raise ValueError(f"{path} holds no presets: want an object of name to parameters")
+    out = {}
+    for name, params in data.items():
+        if not isinstance(params, dict):
+            raise ValueError(f"{path}: preset {name!r} is not an object of parameters")
+        unknown = sorted(set(params) - set(PARAMETERS))
+        if unknown:
+            raise ValueError(f"{path}: preset {name!r} sets {', '.join(unknown)}; "
+                             f"a preset may set {', '.join(sorted(PARAMETERS))}")
+        for key, value in params.items():
+            low, high = PARAMETERS[key]
+            if not isinstance(value, (int, float)) or isinstance(value, bool) or not low <= value <= high:
+                raise ValueError(f"{path}: preset {name!r} sets {key} to {value!r}; want a number between "
+                                 f"{low:g} and {high:g}")
+        out[name] = dict(params)
+    return out
+
+
+def choose_preset(presets: dict, name: str | None) -> dict:
+    """The preset asked for by name, or the only one there is: an ambiguous file is refused, not guessed."""
+    if name is None:
+        if len(presets) == 1:
+            return next(iter(presets.values()))
+        raise ValueError(f"the preset file holds {len(presets)} presets ({', '.join(sorted(presets))}): "
+                         f"name one with --preset-name")
+    if name not in presets:
+        raise ValueError(f"no preset named {name!r}: the file holds {', '.join(sorted(presets))}")
+    return presets[name]
 
 
 def _load(p: Path):
@@ -55,10 +100,10 @@ def _measure_copy(im):
     return out
 
 
-def normalise(im):
+def normalise(im, blur: int = BLUR):
     """The page divided by a blurred copy of itself: the paper's tone goes, the strokes stay."""
     from PIL import ImageChops, ImageFilter
-    background = im.filter(ImageFilter.BoxBlur(BLUR))
+    background = im.filter(ImageFilter.BoxBlur(blur))
     # 255 where the page is as bright as its background, less where the ink is darker
     return ImageChops.difference(im, background).point(lambda v: 255 - min(255, v * 3))
 
@@ -128,10 +173,10 @@ def stretch(im):
     return im.point(lambda v: max(0, min(255, int((v - low) * scale))))
 
 
-def threshold(im):
+def threshold(im, blur: int = BLUR, k: float = K):
     """Only the ink, cut against a local mean so a shadow does not swallow half the page."""
     from PIL import ImageChops, ImageFilter
-    cut = im.filter(ImageFilter.BoxBlur(BLUR)).point(lambda v: int(v * (1 - K)))
+    cut = im.filter(ImageFilter.BoxBlur(blur)).point(lambda v: int(v * (1 - k)))
     ink = ImageChops.subtract(cut, im).point(lambda v: 255 if v else 0)
     return ImageChops.invert(ink)
 
@@ -142,8 +187,17 @@ def contrast(im) -> float:
     return contrast_of(im)
 
 
-def clean(im, mode: str):
-    return {"normalise": normalise, "stretch": stretch, "threshold": threshold, "despeckle": despeckle}[mode](im)
+def clean(im, mode: str, preset: dict | None = None):
+    """The clean-up of that name, with the numbers the run's preset gives it where it has them."""
+    preset = preset or {}
+    blur = int(preset.get("blur", BLUR))
+    if mode == "normalise":
+        return normalise(im, blur)
+    if mode == "threshold":
+        return threshold(im, blur, float(preset.get("k", K)))
+    if mode == "stretch":
+        return stretch(im)
+    return despeckle(im)
 
 
 def measure(im, mode: str) -> float:
@@ -151,11 +205,12 @@ def measure(im, mode: str) -> float:
     return grain(im) if mode == "despeckle" else contrast(im)
 
 
-def worth_writing(before: float, after: float, mode: str) -> bool:
+def worth_writing(before: float, after: float, mode: str, margin: float = MARGIN,
+                  readable: float = READABLE) -> bool:
     """Whether the clean-up is written: it has to measure better, by the mode's own measure."""
     if mode == "despeckle":
         return before >= GRAIN and after <= before * GRAIN_LEFT
-    return before < READABLE and after >= before + MARGIN
+    return before < readable and after >= before + margin
 
 
 def run(args, _client) -> int:
@@ -163,6 +218,15 @@ def run(args, _client) -> int:
     if not folder.is_dir():
         print(f"gwt-fetch enhance: not a folder: {folder}", file=sys.stderr)
         return 2
+    preset = {}
+    if getattr(args, "preset", None):
+        try:
+            preset = choose_preset(read_presets(Path(args.preset)), getattr(args, "preset_name", None))
+        except ValueError as exc:
+            print(f"gwt-fetch enhance: {exc}", file=sys.stderr)
+            return 2
+    margin = float(preset.get("margin", MARGIN))
+    readable = float(preset.get("readable", READABLE))
     out_dir = Path(args.out) if args.out else folder / "enhanced"
     if out_dir.resolve() == folder.resolve():
         print("gwt-fetch enhance: --out is the folder itself: the copies would land on the originals",
@@ -174,8 +238,8 @@ def run(args, _client) -> int:
         page = _load(p)
         measured = _measure_copy(page)
         before = measure(measured, args.mode)
-        after = measure(clean(measured, args.mode), args.mode)
-        keep = worth_writing(before, after, args.mode)
+        after = measure(clean(measured, args.mode, preset), args.mode)
+        keep = worth_writing(before, after, args.mode, margin, readable)
         name = f"{p.stem}_{args.mode}.png"
         digits = 4 if args.mode == "despeckle" else 3
         rows.append({"file": p.name, "measure": "grain" if args.mode == "despeckle" else "contrast",
@@ -187,7 +251,7 @@ def run(args, _client) -> int:
                 print(f"gwt-fetch enhance: {target} exists; nothing was written over it", file=sys.stderr)
                 return 1
             out_dir.mkdir(parents=True, exist_ok=True)
-            clean(page, args.mode).save(target)  # every pixel of the page, not the smaller copy it was measured on
+            clean(page, args.mode, preset).save(target)  # every pixel of the page, not the smaller copy it was measured on
     if args.json:
         print(json.dumps(rows, ensure_ascii=False))
     else:
