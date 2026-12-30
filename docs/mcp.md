@@ -1,3 +1,8 @@
+---
+title: "The toolkit as a Model Context Protocol server: gwt-mcp"
+description: "Serve the toolkit's offline commands as MCP tools, with every path confined to a root and the image commands refusing to write unless the server was started with --allow-write."
+---
+
 # `gwt-mcp`: the toolkit as a Model Context Protocol server
 
 An agent that wants to know whether a downloaded folder can be read should not have to build a command line, and a toolkit that lets one build any command line has handed over everything it can do. `gwt-mcp` exposes a fixed list of tools, each one a named command with typed arguments, and nothing else.
