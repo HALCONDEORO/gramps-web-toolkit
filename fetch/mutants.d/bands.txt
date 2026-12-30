@@ -12,3 +12,8 @@ gwt_fetch/bands.py | band = parse_band(args.band or (FOOTER if args.footer else 
 gwt_fetch/bands.py | kept = [word for word in got if word[1] >= min_conf] | kept = got | a word the engine was unsure of is read as part of the note
 gwt_fetch/bands.py | out.append((line, "", 0, 0.0, len(got))) | out.append((line, "", 0, 0.0, 0)) | a line of words the engine was unsure of is not counted as left out
 gwt_fetch/bands.py | if not read_rows: | if False: | a footer that read nothing exits as if it had read something
+gwt_fetch/bands.py | SAME = 0.06  # mean grey difference, over 255, under which two strips are the same header | SAME = 255.0  # mean grey difference, over 255, under which two strips are the same header | two headers that differ are called the same strip
+gwt_fetch/bands.py | if best is None or got < best[1]: | if best is None or got > best[1]: | the shift that fits worst is taken for the alignment
+gwt_fetch/bands.py | total += abs(one[x, y] - two[x, y + shift]) | total += abs(one[x, y] - two[x, y]) | the drift between two views is ignored and both are compared row to row
+gwt_fetch/bands.py | if verdict == "different": | if False: | two different headers exit as if they were the same
+gwt_fetch/bands.py | if args.shift < 0: | if False: | a negative drift is accepted
