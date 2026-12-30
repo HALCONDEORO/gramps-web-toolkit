@@ -39,6 +39,7 @@ gwt-fetch ocr-nouns (--tsv PAGE.tsv | --text PAGE.txt) [--variants TABLE.json] [
 gwt-fetch ocr-formulas (--tsv PAGE.tsv | --text PAGE.txt) [--json]
 gwt-fetch ocr-mark --folder DIR --view N --tsv PAGE.tsv [--json]
 gwt-fetch ocr-years --image VIEW [--where top|bottom] [--share 0.15] [--lang spa] [--json]
+gwt-fetch ocr-twice --first A.txt --second B.txt [--json]
 gwt-fetch --delay 2 ...   # seconds between requests to one host, default 1
 gwt-fetch iiif URL --out DIR --rawstore   # also digibib and gazeta fetch: images go to the bucket
 ```
@@ -594,6 +595,13 @@ A register is a series of views in an order nobody wrote down, and on most of th
 ```
 gwt-fetch ocr-years --image 0012.jpg
 gwt-fetch ocr-years --image 0012.jpg --where bottom --share 0.1 --lang spa --json
+## `ocr-twice`: two passes over one page, and where they differ
+
+Where a series has a view twice, or a page was read once by hand and once by a machine, the two passes over the same page are the cheapest check an OCR has: a word both passes read is a word to trust a little more, and a word they read differently is a word to look at on the ink.
+
+```
+gwt-fetch ocr-twice --first pass-a.txt --second pass-b.txt
+gwt-fetch ocr-twice --first a.txt --second b.txt --json
 ```
 
 | Column | What it is |
@@ -644,6 +652,10 @@ The record is `screen.tsv`, beside `manifest.tsv`, and the download manifest is 
 | `read` | The word as the OCR read it. |
 
 The band is the top or the bottom `--share` of the page height (default 0.15, never less than a pixel), and the JSON carries the box in pixels. A view with no year in its band is not a view of another year: it is a band that was not read, it exits 1 and says so, and it is left out of the order instead of being dropped into it. Needs Pillow and Tesseract; the result is marked a screen and never a reading.
+| `kind` | `replace` when one word was read for another, `delete` when the first pass read a word the second did not, `insert` when the second read one the first did not. |
+| `first`, `second` | What each pass made of that place on the page. |
+
+The comparison is on folded words, so an accent or a capital letter is not a difference: two passes of one page disagree on letters, not on spelling. The stderr line carries both word counts, how many places differ and the share of words the two passes read the same, and the exit code is 0 when they agree and 1 when they do not, so a lane can branch on it. Offline, standard library only; the result is marked a screen and never a reading.
 
 ## `coverage`: which views of a register a sweep read
 
