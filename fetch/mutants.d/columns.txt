@@ -1,0 +1,4 @@
+# columns: el canalon se mide por la tinta que no hay, y las columnas salen de izquierda a derecha
+gwt_fetch/columns.py | if merged and run[0] - merged[-1][1] < width * gutter: | if False: | el hueco entre dos palabras parte la columna
+gwt_fetch/columns.py | if x1 - x0 < width * narrowest: | if False: | un margen se toma por una columna
+gwt_fetch/columns.py | floor = busiest * INK | floor = 0 | cualquier columna en blanco cuenta como tinta

@@ -14,6 +14,7 @@ Python 3.11 or newer with `requests` for downloads. The offline `coverage`, `vie
 ```
 gwt-fetch iiif URL [--pages 1-5,9] [--labels REGEX] [--native] [--region X,Y,W,H] [--out DIR] [--list]
 gwt-fetch iiif --image-base URL/info.json [--pages 1-20] [--out DIR] [--list]
+gwt-fetch columns IMG [...] [--gutter 0.02] [--narrowest 0.05] [--json]   # reading order on a two-column page
 gwt-fetch crop IMG [...] (--box x,y,w,h [--from-size WxH] | --grid 2x3 [--overlap 10%] | --half left|right | --frac X,Y,W,H [--of-half left|right]) [--max 1600] [--out DIR]
 gwt-fetch digibib URL [--pages ...] [--out DIR] [--list]
 gwt-fetch touraine search QUERY [--start N] [--limit N]
@@ -506,6 +507,24 @@ For 1800–1806, `chain` orders CAT-A (1800–1802), CAT-B (1802–1803), CAT-C 
 `catalogue_coverage` is `1800-1803,1805-1806`; `catalogue_gaps` is `1804`. Both reuse the existing inclusive-range helpers. `overlaps` identifies 1802 with CAT-A and CAT-B; adjacent overlap segments combine only when their catalogue IDs agree. `unknown_coverage` lists CAT-U, whose tentative dates never fill 1804. Gaps are years without exact coverage in the supplied metadata, not evidence that records were lost or never existed. With no matching entries, the entire period is a catalogue gap.
 
 Every chain entry has `status: "candidate"`, its clipped `search_period` (or `null`), the original `metadata`, supplied references and a `next_step`. Ordering is chronological, then office and ID, with unknown dates last; it is a search itinerary, not a claim that one office succeeded another. Consult the supplied references and record literal evidence yourself. Catalogue coverage never establishes that a contract was found, or supports marriage or parentage. There is no person matching, inferred relationship or queue/tree write. Exit 0 means a valid plan, including gaps or no candidates; input errors exit 2.
+
+## `columns`: the reading order of a page with columns
+
+An index printed in two columns is read down the left column and then down the right. A reader who takes the page in one look reads straight across the gutter and loses a line, and a crop taken across the gutter mixes two entries.
+
+`columns` finds the gutters by the ink that is not there and gives each column's box in reading order:
+
+```sh
+$ gwt-fetch columns /tmp/reg/indice.png
+indice.png	2	20,28,160,244 220,28,160,244
+```
+
+- a run of empty columns at least `--gutter` wide (default 0.02 of the page) is a gutter; a gap narrower than that is the space between two words and does not split a column;
+- a column narrower than `--narrowest` (default 0.05) is a margin or a speck and is dropped, so a mark in the margin does not become a column;
+- a column counts as empty below 2% of the page's busiest column, so a gutter with a few grey levels of scanner noise is still a gutter;
+- each box is `x,y,w,h`: the column's own columns and the rows where its ink starts and ends. `--json` prints the same as objects.
+
+It reads files already saved, offline, and needs Pillow. It says where the columns are; it does not read them.
 
 ## `crop`: cut a saved page into pieces
 
