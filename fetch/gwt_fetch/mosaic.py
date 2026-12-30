@@ -194,10 +194,8 @@ def find_offset(first, second, tolerance: float = MAX_DIFF) -> int:
                          f"second begins)")
     best, offset = min(scores)
     rivals = [score for score, row in scores if abs(row - offset) > 2]
-    if best <= MAX_DIFF and (not rivals or min(rivals) > best * 1.5 + 1):
-        return offset
-    # una captura remuestreada difiere mas de la otra sin dejar de ser la misma pagina: se le da mas margen,
-    # pero el emparejamiento tiene que seguir siendo unico
+    # el margen que se aplica: 4.0 para dos capturas a un solo zoom, 10.0 cuando una se ha remuestreado, porque el
+    # remuestreo la difumina; el emparejamiento tiene que seguir siendo unico en los dos casos
     if best <= tolerance and (not rivals or min(rivals) > best * 1.5 + 1):
         return offset
     if best > tolerance:
