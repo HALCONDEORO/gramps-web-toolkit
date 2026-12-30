@@ -382,3 +382,49 @@ def test_the_cli_offers_every_mode_the_module_has(tmp_path, capsys):
     for mode in enhance.MODES:
         assert cli.main(["enhance", "--folder", str(tmp_path), "--mode", mode]) == 0
     capsys.readouterr()
+
+def _page_in_shadow(tmp_path, name="0001.png", shadow=0.75):
+    """Una pagina con la luz cayendo de arriba abajo: la mitad de abajo, papel y tinta los dos oscurecidos."""
+    im = Image.new("L", (400, 560), 240)
+    d = ImageDraw.Draw(im)
+    for i in range(14):
+        d.rectangle([40, 30 + i * 36, 360, 38 + i * 36], fill=80)
+    px = im.load()
+    for y in range(im.height):
+        factor = 1.0 - shadow * (y / im.height)
+        for x in range(im.width):
+            px[x, y] = int(px[x, y] * factor)
+    path = tmp_path / name
+    im.save(path)
+    return path
+
+
+def test_the_local_cut_keeps_the_strokes_a_global_cut_loses(tmp_path, capsys):
+    """El corte local conserva los trazos de la mitad en sombra, donde un unico corte global la deja en negro."""
+    folder = _page_in_shadow(tmp_path).parent
+    with Image.open(folder / "0001.png") as page:
+        measured = page.convert("L")
+    assert enhance.stroke_quarters(enhance.otsu(measured)) < 1.0
+    assert enhance.stroke_quarters(enhance.sauvola(measured)) == 1.0
+    assert cli.main(["enhance", "--folder", str(folder), "--mode", "sauvola", "--json"]) == 0
+    row = json.loads(capsys.readouterr().out)[0]
+    assert row["measure"] == "strokes" and row["kept"] == "yes"
+    assert float(row["after"]) > float(row["before"])
+    assert cli.main(["enhance", "--folder", str(folder), "--mode", "sauvola", "--apply"]) == 0
+    assert (folder / "enhanced" / "0001_sauvola.png").is_file()
+
+
+def test_an_even_page_is_left_alone_by_the_local_cut(tmp_path, capsys):
+    folder = _page(tmp_path, ink=80, paper=240).parent
+    assert cli.main(["enhance", "--folder", str(folder), "--mode", "sauvola", "--json"]) == 0
+    row = json.loads(capsys.readouterr().out)[0]
+    assert row["kept"] == "no" and float(row["before"]) == float(row["after"]) == 1.0
+
+
+def test_the_global_cut_sits_between_the_ink_and_the_paper():
+    page = Image.new("L", (60, 60), 240)
+    ImageDraw.Draw(page).rectangle([0, 0, 29, 59], fill=40)
+    cut = enhance.otsu_cut(page)
+    assert 40 <= cut < 240
+    assert page.point(lambda v: 0 if v <= cut else 255).getpixel((5, 5)) == 0
+    assert page.point(lambda v: 0 if v <= cut else 255).getpixel((50, 5)) == 255

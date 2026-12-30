@@ -35,3 +35,6 @@ gwt_fetch/enhance.py | return im.point(lambda v: paper if v > cut else v) | retu
 
 # debleed: alcanzable desde el CLI y util tambien en color
 gwt_fetch/enhance.py | if im.mode != "L":  # el corte de papel se hace en gris | if False: | una imagen en color no se convierte a gris y el corte no hace nada
+# corte local: se guarda solo si conserva mas trazos que un corte global, y el corte mira la dispersion
+gwt_fetch/enhance.py | keep = after > before | keep = True | se guarda el corte local aunque pierda trazos frente al global
+gwt_fetch/enhance.py | product = ImageChops.multiply(mean, spread)  # mean * spread, kept divided by 255 | product = mean | el corte local ignora la dispersion de la pagina

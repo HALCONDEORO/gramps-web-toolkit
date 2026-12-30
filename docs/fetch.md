@@ -824,6 +824,8 @@ The comparison is on folded words, so an accent or a capital letter is not a dif
 The least sure comes first, so a reader who has ten minutes reads the ten worst. A word that is not listed is not a word that was read well: it is a word this screen has no reason to doubt. Offline, standard library only; the result is marked a screen and never a reading.
 `faint` is refined by the page's own quarters: a page whose ink is low in the whole view but still stands out in one quarter is `faint`, and a page where no quarter reaches the threshold is `illegible`. The difference is the decision a reader has to make: `faint` is read, carefully, and `illegible` is fetched again, because there is nothing anywhere to read harder.
 
+`--mode sauvola` keeps the ink with a cut that follows the page instead of one cut for the whole of it. One cut fails on a page lit from one side: in the bright half it sits above the strokes, in the shadowed half below the paper, and that half comes out solid. Sauvola's cut is local, `mean * (1 + k * (spread / R - 1))`, so paper with little spread gets a cut just under its mean and a shadowed band gets one that follows the tone down. The run measures it against a single Otsu cut of the same page: the share of the page's four quarters that still carry strokes, `strokes` in the row, and the clean-up is kept only when it keeps more of them than the global cut does. An evenly lit page is left alone.
+
 ## `coverage`: which views of a register a sweep read
 
 Some portals show every view as a double page, and the views are consecutive. A sweep that opens only the odd views, or the first of each pair, reads half of the register and raises no error. `coverage` is offline: it reads numbers, never a page.

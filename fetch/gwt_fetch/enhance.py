@@ -28,7 +28,7 @@ from pathlib import Path
 
 COLUMNS = ["file", "measure", "before", "after", "kept", "out"]
 CONTRAST_MODES = ("normalise", "stretch", "threshold", "showthrough", "stroke", "debleed")
-MODES = CONTRAST_MODES + ("despeckle",)
+MODES = CONTRAST_MODES + ("despeckle", "sauvola")
 BLUR = 9  # the radius of the copy a page is divided by: wider than a stroke, narrower than a shadow
 K = 0.2  # how far below the local mean a pixel has to be to count as ink
 MARGIN = 0.05  # how much the contrast has to gain before a clean-up is kept: less than this is noise, not reading
@@ -213,6 +213,96 @@ def showthrough(im):
     return normalise(im.transpose(Image.FLIP_LEFT_RIGHT))
 
 
+SAUVOLA_WINDOW = 15  # the side of the square a pixel's mean and spread are taken over: wider than a stroke
+SAUVOLA_K = 0.2  # how far below its own local mean a pixel has to sit, in units of the local spread
+SAUVOLA_R = 128.0  # the spread of a grey page, which makes the spread term a share of the whole range
+STROKE_QUARTER = (0.002, 0.45)  # ink share a quarter of a page carries when its strokes are still strokes
+
+
+def _local_spread(im):
+    """The local mean of the page and the local spread around it, both as 8-bit images.
+
+    The spread is `sqrt(E[v^2] - E[v]^2)` taken over the same square as the mean. Squaring in 8 bits loses the top of
+    the range, so the squares are kept divided by 255 and the root is taken back at the end: the arithmetic stays
+    inside the range a grey image can hold and no pixel saturates."""
+    from PIL import ImageChops, ImageFilter
+    from math import sqrt
+    radius = max(1, SAUVOLA_WINDOW // 2)
+    mean = im.filter(ImageFilter.BoxBlur(radius))
+    squared = im.point(lambda v: (v * v) // 255).filter(ImageFilter.BoxBlur(radius))
+    variance = ImageChops.subtract(squared, mean.point(lambda v: (v * v) // 255))
+    spread = variance.point(lambda v: min(255, int(16 * sqrt(v))))
+    return mean, spread
+
+
+def sauvola(im, k: float = SAUVOLA_K):
+    """Keep the ink with a threshold that follows the page, so a shadow does not swallow half of it.
+
+    One cut for the whole page fails on a page lit from one side: in the bright half the cut sits above the strokes,
+    in the shadowed half below the paper, and that half comes out solid. Sauvola's cut is local, `mean * (1 + k *
+    (spread / R - 1))`: on paper the spread is small and the cut sits just under the mean, and on a shadowed page the
+    spread is large and the cut follows the tone down with it. So a quarter that a global cut turned into a black
+    rectangle keeps its strokes."""
+    from PIL import ImageChops
+    im = im.convert("L")
+    mean, spread = _local_spread(im)
+    product = ImageChops.multiply(mean, spread)  # mean * spread, kept divided by 255
+    cut = ImageChops.add(mean.point(lambda v: int(v * (1.0 - k))),
+                         product.point(lambda v: min(255, int(v * 255.0 * k / SAUVOLA_R))))
+    darker = ImageChops.subtract(cut, im)  # positive where the pixel sits below its own cut
+    return darker.point(lambda v: 0 if v > 0 else 255)
+
+
+def otsu_cut(im) -> int:
+    """The one grey level that splits the page into ink and paper, chosen the way Otsu chooses it.
+
+    Between every pair of neighbouring levels the cut is scored by how much of the page's spread it separates, and the
+    level with the best score wins. It is the cut a reader makes by eye on a page lit evenly, and it is the cut that
+    fails on a page lit from one side, which is what the local cut is for."""
+    histogram = im.convert("L").histogram()
+    total = sum(histogram)
+    if not total:
+        return 128
+    sum_all = sum(level * count for level, count in enumerate(histogram))
+    weight_back = 0
+    sum_back = 0.0
+    best, best_level = -1.0, 128
+    for level, count in enumerate(histogram):
+        weight_back += count
+        if not weight_back:
+            continue
+        weight_front = total - weight_back
+        if not weight_front:
+            break
+        sum_back += level * count
+        mean_back = sum_back / weight_back
+        mean_front = (sum_all - sum_back) / weight_front
+        between = weight_back * weight_front * (mean_back - mean_front) ** 2
+        if between > best:
+            best, best_level = between, level
+    return best_level
+
+
+def otsu(im):
+    """The page cut at one level for the whole of it: paper stays white, everything below the cut goes to ink."""
+    cut = otsu_cut(im)
+    return im.convert("L").point(lambda v: 0 if v <= cut else 255)
+
+
+def stroke_quarters(im) -> float:
+    """The share of a page's four quarters that still carry strokes, rather than paper or a solid block.
+
+    A cut that loses a shadowed half does not lose contrast: the lost half goes black, which measures as the darkest
+    ink there is. What it loses is the strokes, so a quarter counts only while its ink sits in the range a page of
+    writing occupies."""
+    width, height = im.size
+    boxes = ((0, 0, width // 2, height // 2), (width // 2, 0, width, height // 2),
+             (0, height // 2, width // 2, height), (width // 2, height // 2, width, height))
+    from .quality import ink_share_of  # the same reading of "ink" a quality run uses, so the two agree
+    shares = [ink_share_of(im.crop(box)) for box in boxes]
+    return sum(1 for share in shares if STROKE_QUARTER[0] <= share <= STROKE_QUARTER[1]) / len(shares)
+
+
 def threshold(im, blur: int = BLUR, k: float = K):
     """Only the ink, cut against a local mean so a shadow does not swallow half the page."""
     from PIL import ImageChops, ImageFilter
@@ -314,6 +404,8 @@ def clean(im, mode: str, preset: dict | None = None):
         return stroke(im)
     if mode == "debleed":
         return debleed(im)
+    if mode == "sauvola":
+        return sauvola(im, float(preset.get("k", SAUVOLA_K)))
     return despeckle(im)
 
 
@@ -364,6 +456,10 @@ def run(args, _client) -> int:
             before = faint_level(measured)
             after = faint_level(stroke(measured))
             keep = before < _percentile(measured, 0.95) and after <= before - 4
+        elif args.mode == "sauvola":  # se juzga por los cuartos que conservan trazos frente a un unico corte global
+            before = stroke_quarters(otsu(measured))
+            after = stroke_quarters(sauvola(measured))
+            keep = after > before
         elif args.mode == "debleed":  # se juzga por lo que quita, no por el contraste: la pagina ya se leia
             before = bleed_share(measured)
             after = bleed_share(debleed(measured))
@@ -373,10 +469,12 @@ def run(args, _client) -> int:
             after = measure(clean(measured, args.mode, preset), args.mode)
             keep = worth_writing(before, after, args.mode, margin, readable)
         name = f"{p.stem}_{args.mode}.png"
-        digits = 4 if args.mode in ("despeckle", "debleed") else 1 if args.mode in ("showthrough", "stroke") else 3
+        digits = (4 if args.mode in ("despeckle", "debleed")
+                  else 2 if args.mode == "sauvola"
+                  else 1 if args.mode in ("showthrough", "stroke") else 3)
         rows.append({"file": p.name,
                      "measure": {"despeckle": "grain", "showthrough": "faint", "stroke": "faint",
-                                 "debleed": "bleed"}.get(
+                                 "debleed": "bleed", "sauvola": "strokes"}.get(
                          args.mode, "contrast"),
                      "before": f"{before:.{digits}f}", "after": f"{after:.{digits}f}",
                      "kept": "yes" if keep else "no", "out": name if keep else ""})
