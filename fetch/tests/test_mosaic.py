@@ -209,6 +209,46 @@ def test_blank_paper_says_it_is_blank_paper():
         mosaic.find_offset(blank, blank)
 
 
+def test_a_mosaic_leaves_the_record_of_what_it_joined(tmp_path):
+    """El registro de la union: nivel, caja, y las teselas en su orden con su sha; el sha del PNG es el del fichero."""
+    import hashlib, json
+    from PIL import Image
+    base = _tiles(tmp_path)
+    made = _run_mosaic(base, "page.png")
+    meta = json.loads((base / "page.json").read_text())
+    assert meta["tool"] == "gwt-fetch mosaic"
+    assert meta["level"] == 7 and meta["box"] == [0, 0, 100, 60] and meta["tile_size"] == 40 and meta["overlap"] == 8
+    assert [(t["col"], t["row"]) for t in meta["tiles"]] == [(0, 0), (1, 0), (2, 0), (0, 1), (1, 1), (2, 1)]
+    assert meta["tiles"][0]["file"] == "7/0_0.jpg"
+    assert meta["tiles"][0]["sha256"] == hashlib.sha256((base / "tiles" / "7" / "0_0.jpg").read_bytes()).hexdigest()
+    assert meta["output"]["sha256"] == hashlib.sha256((base / "page.png").read_bytes()).hexdigest()
+    assert (meta["output"]["width"], meta["output"]["height"]) == made.size
+
+
+def test_a_stitch_leaves_its_offset_and_both_shas(tmp_path):
+    import hashlib, json
+    from PIL import Image
+    page = Image.effect_noise((200, 500), 60).convert("RGB")
+    page.crop((0, 0, 200, 300)).save(tmp_path / "a.png")
+    page.crop((0, 180, 200, 480)).save(tmp_path / "b.png")
+    assert run("stitch", tmp_path / "a.png", tmp_path / "b.png", "--ark", "DEMO") == 0
+    meta = json.loads((tmp_path / "stitch_DEMO.json").read_text())
+    assert meta["offset"] == 180
+    assert [i["file"] for i in meta["inputs"]] == ["a.png", "b.png"]
+    assert meta["inputs"][0]["sha256"] == hashlib.sha256((tmp_path / "a.png").read_bytes()).hexdigest()
+    assert meta["output"]["sha256"] == hashlib.sha256((tmp_path / "stitch_DEMO.png").read_bytes()).hexdigest()
+
+
+def test_no_meta_writes_no_record(tmp_path):
+    from PIL import Image
+    page = Image.effect_noise((200, 500), 60).convert("RGB")
+    page.crop((0, 0, 200, 300)).save(tmp_path / "a.png")
+    page.crop((0, 180, 200, 480)).save(tmp_path / "b.png")
+    assert run("stitch", tmp_path / "a.png", tmp_path / "b.png", "--ark", "DEMO", "--no-meta") == 0
+    assert not (tmp_path / "stitch_DEMO.json").exists()
+
+
+
 def _halves(tmp_path, page, left_box, right_box):
     from PIL import Image
     page.crop(left_box).save(tmp_path / "left.png")

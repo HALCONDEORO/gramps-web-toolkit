@@ -238,6 +238,8 @@ def parser() -> argparse.ArgumentParser:
                    help="compare a pair of neighbouring tiles and use the overlap they really share")
     s.add_argument("--blend", action="store_true",
                    help="cross-fade the overlap strip instead of pasting it, when the seam shows (changes pixels)")
+    s.add_argument("--no-meta", action="store_true",
+                   help="do not write the record of the join (tiles, order, shas) beside the PNG")
 
     s = sub.add_parser("stitch", help="join two screenshots of one act, naming the file by its ARK (needs Pillow)")
     s.add_argument("first", help="the upper screenshot")
@@ -245,6 +247,8 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--ark", required=True, help="the image's ARK, put in the file name")
     s.add_argument("--offset", type=int, help="row of the first where the second begins (default: found)")
     s.add_argument("--out", help="folder (default: beside the first)")
+    s.add_argument("--no-meta", action="store_true",
+                   help="do not write the record of the join (inputs, offset, shas) beside the PNG")
 
     s = sub.add_parser("spread", help="join the two halves of an open book into one double page at the fold "
                                       "(needs Pillow)")
