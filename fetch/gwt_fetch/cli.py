@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 from urllib.parse import quote, quote_plus
 
-from . import boe, catalogo_fuentes, crop, coverage, digibib, enhance, europeana, gazeta, geo, geo_fr, iiif, index_locator, leads, mosaic, murcia, names, notarial, quality, refetch, replay, straighten, touraine, variants, viewmap
+from . import boe, catalogo_fuentes, coverage, crop, digibib, enhance, europeana, gazeta, geo, geo_fr, iiif, index_locator, leads, mosaic, murcia, names, notarial, ocr_screen, quality, refetch, replay, straighten, touraine, variants, viewmap
 
 
 def _max_images(text: str) -> int:
@@ -166,6 +166,16 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--no-frame", action="store_true", help="do not cut a scanner frame")
     s.add_argument("--no-split", action="store_true", help="do not look for a fold")
     s.add_argument("--json", action="store_true", help="one JSON array on stdout")
+
+    s = sub.add_parser("ocr-screen", help="screen a page's OCR words: confidence per band, and what to discard")
+    s.add_argument("--tsv", required=True, help="the word table tesseract writes (--psm 11 tsv), or - for stdin")
+    s.add_argument("--bands", type=int, default=ocr_screen.BANDS,
+                   help=f"horizontal bands to judge the page by (default {ocr_screen.BANDS})")
+    s.add_argument("--min-conf", type=float, default=ocr_screen.MIN_CONF,
+                   help=f"a word read below this is dropped (default {ocr_screen.MIN_CONF:g})")
+    s.add_argument("--band-conf", type=float, default=ocr_screen.BAND_CONF,
+                   help=f"a band whose kept words average below this is not trusted (default {ocr_screen.BAND_CONF:g})")
+    s.add_argument("--json", action="store_true", help="one JSON object on stdout")
 
     s = sub.add_parser("digibib", help="download pages from a DIGIBIB viewer (BVPH, Defensa, ...)")
     s.add_argument("url", help=".../catalogo_imagenes/grupo.do?path=N")
@@ -541,6 +551,8 @@ def main(argv=None, bucket=None) -> int:
             return 2
     if args.cmd == "variants":
         return variants.run(args)
+    if args.cmd == "ocr-screen":
+        return ocr_screen.run(args, None)
     if args.cmd == "names" and not args.source:
         args.source = ["gazeta", "boe"]
     mod = {"iiif": iiif, "crop": crop, "digibib": digibib, "gazeta": gazeta, "boe": boe, "names": names, "europeana": europeana, "geo": geo, "geo-fr": geo_fr, "touraine": touraine, "murcia": murcia, "coverage": coverage, "notarial-plan": notarial, "index-locate": index_locator, "viewmap": viewmap, "quality": quality, "refetch": refetch, "enhance": enhance, "straighten": straighten, "mosaic": mosaic, "spread": mosaic, "stitch": mosaic}[args.cmd]
