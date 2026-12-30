@@ -120,3 +120,20 @@ def test_debleed_is_written_as_one_copy_and_named(tmp_path, capsys):
     rows = json.loads(capsys.readouterr().out)
     assert rows[0]["out"] == "0001_debleed.png"
     assert (tmp_path / "enhanced" / "0001_debleed.png").exists()
+
+def test_debleed_reads_a_colour_page_as_grey(tmp_path):
+    """Una imagen en color no tiene un nivel de papel: se pasa a gris y se corta ahi, o no haria nada."""
+    rgb = Image.new("RGB", (200, 120), (230, 230, 230))
+    ImageDraw.Draw(rgb).rectangle([150, 60, 180, 70], fill=(215, 215, 215))
+    out = enhance.debleed(rgb)
+    assert out.mode == "L"
+    assert list(out.tobytes()) == list(enhance.debleed(rgb.convert("L")).tobytes())
+    assert out.getpixel((160, 65)) == 230  # el sangrado es papel
+
+
+def test_the_cli_offers_every_mode_the_module_has(tmp_path, capsys):
+    """El CLI listaba los modos a mano: un modo nuevo era "invalid choice" desde la linea de ordenes."""
+    _page_with_bleed_and_faint_act(tmp_path)
+    for mode in enhance.MODES:
+        assert cli.main(["enhance", "--folder", str(tmp_path), "--mode", mode]) == 0
+    capsys.readouterr()

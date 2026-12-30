@@ -7,3 +7,6 @@ gwt_fetch/enhance.py | clean(page, args.mode).save(target) | clean(measured, arg
 
 # debleed: el sangrado se va y la mano se queda
 gwt_fetch/enhance.py | return im.point(lambda v: paper if v > cut else v) | return im.point(lambda v: paper if v >= 0 else v) | toda la pagina se aplana a papel
+
+# debleed: alcanzable desde el CLI y util tambien en color
+gwt_fetch/enhance.py | if im.mode != "L": | if False: | una imagen en color no se convierte a gris y el corte no hace nada
