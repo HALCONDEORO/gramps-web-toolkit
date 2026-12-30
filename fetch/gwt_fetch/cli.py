@@ -553,6 +553,13 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--catalogue", required=True, help="the JSON catalogue: units of shelfmark and views range")
     s.add_argument("--dir", required=True, help="the folder the sweep wrote")
     s.add_argument("--json", action="store_true")
+    s = sub.add_parser("intruders", help="the views of a folder that do not look like the rest of the book",
+                       description="Compare every view with the folder's own median: sides, share of ink and number "
+                                   "of lines of writing. A view far from all three is one to open before reading: a "
+                                   "cover of another register, a leaf of another hand, a page bound in by mistake. "
+                                   "It decides nothing, it points. Offline. Exit 0 all alike, 1 some apart, 2 error.")
+    s.add_argument("--dir", required=True, help="the folder the sweep wrote")
+    s.add_argument("--json", action="store_true")
     leads.add_parser(sub)
     catalogo_fuentes.add_parser(sub)
     return p
@@ -633,6 +640,9 @@ def main(argv=None, bucket=None) -> int:
     if args.cmd == "replay":
         from . import replay
         return replay.run(args, None)
+    if args.cmd == "intruders":
+        from . import audit
+        return audit.run_intruders(args)
     if args.cmd == "catalogue-check":
         from . import audit
         return audit.run_catalogue(args)

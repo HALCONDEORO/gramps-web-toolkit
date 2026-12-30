@@ -461,6 +461,19 @@ The catalogue is the shape a roll needs: each unit's shelfmark and the views it 
 
 A unit with no views, a range that runs backwards and two units that overlap are refused: a catalogue that cannot say where a unit starts cannot be compared with a folder. Exit 0 complete, 1 something missing or outside, 2 error. Offline.
 
+## `intruders`: the views that do not look like the rest of the book
+
+```
+gwt-fetch intruders --dir /tmp/reg
+```
+
+| Column | What it is |
+|---|---|
+| `view` | The file that does not look like the book. |
+| `why` | Which of the three measures is far from the folder's median, and by how much. |
+
+A book is consistent: its pages come back at the same size, with a like share of ink and a like number of lines of writing. Every view is compared with the folder's own median on those three, and a view far from them is one to open before reading: a cover of another register, a leaf of another hand, a page bound in by mistake. A line of writing is counted as a run of inked rows, not as an inked row, so a thick hand and a thin one are on the same footing and the share of ink is left to say how much the page carries. It decides nothing, it points. Fewer than three views have no median to be far from and are refused. Exit 0 all alike, 1 some apart, 2 error. Needs Pillow.
+
 ## `touraine`: civil registers of Indre-et-Loire (AD37)
 
 `archives.touraine.fr` serves its digitised civil registers (cotes `6NUM...`) without a browser. `search` lists registers and `pages` lists or downloads their images. It is read only and keeps to one request a second whatever `--delay` says.

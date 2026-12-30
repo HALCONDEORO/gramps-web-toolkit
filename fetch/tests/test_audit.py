@@ -3,6 +3,10 @@ import json
 
 import pytest
 
+from PIL import Image, ImageDraw  # noqa: E402
+
+PIL = pytest.importorskip("PIL")
+
 from gwt_fetch import audit, cli
 
 
@@ -167,3 +171,66 @@ def test_a_complete_roll_exits_0(tmp_path, capsys):
     assert cli.main(["catalogue-check", "--catalogue", str(path), "--dir", str(folder), "--json"]) == 0
     got = json.loads(capsys.readouterr().out)["units"]
     assert got[0]["missing"] == "" and got[0]["outside"] == 0
+
+
+def _book(tmp_path, extra=None, name="book"):
+    folder = tmp_path / name
+    folder.mkdir()
+    for number in range(1, 5):
+        _page(folder / f"{number:04d}_view.png", lines=12, dot=60 + number)
+    if extra is not None:
+        extra(folder)
+    return folder
+
+
+def test_a_view_that_is_not_of_the_book_is_named(tmp_path, capsys):
+    def cover(folder):  # another size and another share of ink: the cover of another register
+        im = Image.new("L", (600, 200), 255)
+        ImageDraw.Draw(im).rectangle([40, 60, 560, 90], fill=0)
+        im.save(folder / "0005_view.png")
+
+    folder = _book(tmp_path, cover)
+    assert cli.main(["intruders", "--dir", str(folder)]) == 1
+    got = capsys.readouterr()
+    assert "0005_view.png" in got.out and "600x200" in got.out
+    assert "0001_view.png" not in got.out
+
+
+def test_a_book_of_like_pages_has_no_intruder(tmp_path, capsys):
+    folder = _book(tmp_path)
+    assert cli.main(["intruders", "--dir", str(folder), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["intruders"] == []
+
+
+def test_fewer_than_three_views_have_no_median(tmp_path, capsys):
+    folder = tmp_path / "small"
+    folder.mkdir()
+    _page(folder / "0001_view.png", lines=12)
+    _page(folder / "0002_view.png", lines=12)
+    assert cli.main(["intruders", "--dir", str(folder)]) == 2
+    assert "three views or more" in capsys.readouterr().err
+
+
+def test_a_page_of_the_same_size_with_another_hand_is_named(tmp_path, capsys):
+    def thin(folder):  # the same canvas, but two lines where the book has twelve
+        _page(folder / "0005_view.png", lines=2)
+
+    folder = _book(tmp_path, thin, "thin")
+    assert cli.main(["intruders", "--dir", str(folder)]) == 1
+    got = capsys.readouterr()
+    assert "0005_view.png" in got.out and "lines against a book of" in got.out
+
+
+def test_a_page_of_the_same_size_and_lines_with_more_ink_is_named(tmp_path, capsys):
+    def heavy(folder):  # twelve lines again, but each one three times as thick
+        im = Image.new("L", (300, 400), 255)
+        draw = ImageDraw.Draw(im)
+        for i in range(12):
+            y = 30 + i * 28
+            draw.rectangle([30, y, 270, y + 24], fill=0)
+        im.save(folder / "0005_view.png")
+
+    folder = _book(tmp_path, heavy, "heavy")
+    assert cli.main(["intruders", "--dir", str(folder)]) == 1
+    got = capsys.readouterr()
+    assert "0005_view.png" in got.out and "ink against a book of" in got.out
