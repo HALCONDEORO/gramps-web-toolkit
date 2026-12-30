@@ -14,6 +14,8 @@ original.
 from __future__ import annotations
 
 import json
+import math
+import re
 import sys
 from pathlib import Path
 
@@ -188,6 +190,67 @@ def straighten(im, angle: float):
     if not angle:
         return im
     return im.rotate(angle, resample=2, fillcolor=(255, 255, 255), expand=True)
+
+
+def parse_corners(text: str, size) -> list[tuple[int, int]]:
+    """The four corners of the page in the photo, in the order a reader names them: top-left, top-right,
+    bottom-right, bottom-left."""
+    parts = [part.strip() for part in (text or "").split(",")]
+    if len(parts) != 8 or not all(re.fullmatch(r"\d+", part) for part in parts):
+        raise SystemExit("gwt-fetch square: --corners wants x,y four times, in the order top-left, top-right, "
+                         "bottom-right, bottom-left (e.g. 12,40,860,20,900,1180,20,1200)")
+    points = [(int(parts[index]), int(parts[index + 1])) for index in range(0, 8, 2)]
+    width, height = size
+    outside = [p for p in points if not (0 <= p[0] < width and 0 <= p[1] < height)]
+    if outside:
+        raise SystemExit(f"gwt-fetch square: the corner {outside[0][0]},{outside[0][1]} is outside the "
+                         f"{width}x{height} photo")
+    turns = []
+    for index in range(4):
+        (ax, ay), (bx, by), (cx, cy) = points[index], points[(index + 1) % 4], points[(index + 2) % 4]
+        turns.append((bx - ax) * (cy - by) - (by - ay) * (cx - bx))
+    if not (all(turn > 0 for turn in turns) or all(turn < 0 for turn in turns)):
+        raise SystemExit("gwt-fetch square: the four corners do not go round the page in one direction; "
+                         "check the order (top-left, top-right, bottom-right, bottom-left)")
+    return points
+
+
+def quad_size(points) -> tuple[int, int]:
+    """The size of the rectangle the page becomes: the longer of its two top and bottom edges, and of its sides."""
+    (x0, y0), (x1, y1), (x2, y2), (x3, y3) = points
+    # la media de los dos lados opuestos: en una foto en perspectiva ninguno de los dos es el lado de la pagina,
+    # pero el error de uno se compensa con el del otro
+    width = round((math.hypot(x1 - x0, y1 - y0) + math.hypot(x2 - x3, y2 - y3)) / 2)
+    height = round((math.hypot(x3 - x0, y3 - y0) + math.hypot(x2 - x1, y2 - y1)) / 2)
+    return width, height
+
+
+def square(args) -> int:
+    """A photo of a page, squared to the rectangle the page is: the four corners go to the four corners."""
+    from PIL import Image
+    path = Path(args.image)
+    try:
+        with Image.open(path) as opened:
+            im = opened.convert("RGB")
+    except OSError as exc:
+        raise SystemExit(f"gwt-fetch square: {path}: {exc}") from None
+    points = parse_corners(args.corners, im.size)
+    width, height = quad_size(points)
+    if min(width, height) < 8:
+        raise SystemExit(f"gwt-fetch square: the corners are {width}x{height} px apart; that is not a page")
+    if args.width:
+        height, width = round(height * args.width / width), args.width
+    (x0, y0), (x1, y1), (x2, y2), (x3, y3) = points
+    # Pillow's QUAD takes the source quad as upper-left, lower-left, lower-right, upper-right
+    out = im.transform((width, height), Image.QUAD, data=(x0, y0, x3, y3, x2, y2, x1, y1), resample=Image.BICUBIC)
+    target = Path(args.out) if args.out else path.parent / f"{path.stem}_square.png"
+    if target.exists():
+        raise SystemExit(f"gwt-fetch square: {target} exists; not overwritten")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    out.save(target, "PNG")
+    print(target)
+    print(f"{width}x{height}")
+    return 0
 
 
 def run(args, _client) -> int:

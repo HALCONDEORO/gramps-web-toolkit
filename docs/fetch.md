@@ -14,6 +14,7 @@ Python 3.11 or newer with `requests` for downloads. The offline `coverage`, `vie
 ```
 gwt-fetch iiif URL [--pages 1-5,9] [--labels REGEX] [--native] [--region X,Y,W,H] [--out DIR] [--list]
 gwt-fetch iiif --image-base URL/info.json [--pages 1-20] [--out DIR] [--list]
+gwt-fetch square PHOTO --corners x,y,x,y,x,y,x,y [--width N] [--out FILE.png]   # a photo of a page, squared
 gwt-fetch crop IMG [...] (--box x,y,w,h [--from-size WxH] | --grid 2x3 [--overlap 10%] | --half left|right | --frac X,Y,W,H [--of-half left|right]) [--max 1600] [--out DIR]
 gwt-fetch spread LEFT RIGHT [--fold N] [--out FILE.png]   # the two halves of one opening, joined at the fold
 gwt-fetch digibib URL [--pages ...] [--out DIR] [--list]
@@ -624,6 +625,20 @@ For 1800–1806, `chain` orders CAT-A (1800–1802), CAT-B (1802–1803), CAT-C 
 `catalogue_coverage` is `1800-1803,1805-1806`; `catalogue_gaps` is `1804`. Both reuse the existing inclusive-range helpers. `overlaps` identifies 1802 with CAT-A and CAT-B; adjacent overlap segments combine only when their catalogue IDs agree. `unknown_coverage` lists CAT-U, whose tentative dates never fill 1804. Gaps are years without exact coverage in the supplied metadata, not evidence that records were lost or never existed. With no matching entries, the entire period is a catalogue gap.
 
 Every chain entry has `status: "candidate"`, its clipped `search_period` (or `null`), the original `metadata`, supplied references and a `next_step`. Ordering is chronological, then office and ID, with unknown dates last; it is a search itinerary, not a claim that one office succeeded another. Consult the supplied references and record literal evidence yourself. Catalogue coverage never establishes that a contract was found, or supports marriage or parentage. There is no person matching, inferred relationship or queue/tree write. Exit 0 means a valid plan, including gaps or no candidates; input errors exit 2.
+
+## `square`: a photo of a page, squared to the page
+
+A page photographed by hand is a quadrilateral: the phone is not level with the book, so the text runs uphill and the crop a reader takes by eye is crooked. `square` takes the four corners of the page in the photo and maps them to the corners of the rectangle the page is:
+
+```sh
+$ gwt-fetch square /tmp/reg/foto.jpg --corners 40,30,300,60,280,400,20,380 --out /tmp/reg/0007.png
+/tmp/reg/0007.png
+261x346
+```
+
+The corners are named in the order a reader names them: top-left, top-right, bottom-right, bottom-left. They are checked before anything is written: eight whole numbers, every corner inside the photo, and the four going round the page in one direction (a cross order is refused, naming the order it wants). The rectangle is the mean of the two top and bottom edges by the mean of the two sides, because in a perspective view neither of the two is the page's own edge and the error of one compensates the other; `--width` sets it by hand and keeps the proportion. The photo is resampled bicubically, and a name that already exists is never written over.
+
+The corners are measured, not found: this squares what a reader has already identified as the page. Needs Pillow.
 
 ## `crop`: cut a saved page into pieces
 
