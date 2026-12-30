@@ -16,11 +16,14 @@ not carry comes back as none rather than as a box over nothing.
 """
 from __future__ import annotations
 
+import csv
+import io
 import json
+import re
 import sys
 from pathlib import Path
 
-from .locate import Unreadable
+from .locate import Unreadable, ocr
 
 INK = 128  # grey level under which a pixel counts as ink
 EMPTY = 0.01  # a column with less ink than this share of its pixels is a corridor between columns
@@ -35,6 +38,13 @@ STAMP_DENSE = 0.35  # ink share of a cell that puts it in a stamp
 STAMP_SHARE = 0.2  # a stamp is smaller than this share of the page, both ways
 CELLS = 16  # the grid a stamp is looked for in
 BOXES = ("box", "left", "top", "right", "bottom")
+LEADER = re.compile(r"^[.\u00b7\u2026_\-]{3,}$")  # the dots that carry the eye from a name to its number
+NUMBERED = re.compile(r"\d{1,4}[.,]?$")
+TITLE_LINES = 8  # a title page is a few lines, and an act is many
+TITLE_WORDS = 30
+ACT_LINES = 10
+LEADERS_INDEX = 3  # dotted leaders that make a page a list of entries
+NUMBERED_INDEX = 2
 
 
 def parse_rows(text: str) -> tuple[float, float]:
@@ -203,6 +213,68 @@ def page_map(im):
         boxes["body"] = (left, body[0], right, body[1])
     boxes["stamp"] = _stamp(grey, width, height)
     return boxes["header"], boxes["body"], boxes["margin"], boxes["stamp"]
+
+
+def lines(tsv: str):
+    """(line, [(text, conf), ...]) for each line of a reading, in the order it was given."""
+    rows = csv.DictReader(io.StringIO(tsv), delimiter="\t", quoting=csv.QUOTE_NONE)
+    key = lambda r: (r.get("block_num"), r.get("par_num"), r.get("line_num"))  # noqa: E731
+    grouped = {}
+    for row in rows:
+        text = (row.get("text") or "").strip()
+        if text:
+            grouped.setdefault(key(row), []).append(text)
+    return [(n, got) for n, got in enumerate(grouped.values(), 1)]
+
+
+def page_kind(tsv: str):
+    """(verdict, why) for a page: `index`, `title`, `act` or `undecided`.
+
+    Ink density does not tell an index from a table: two density detectors were tried on a register whose tables
+    are dotted lists, and they gave the same numbers for known tables and for known acts. So this reads the
+    words instead. Dotted leaders with numbers at the end of the rows are an index; a few lines are a title page
+    or a cover; many lines of running text are an act. Anything else is `undecided`, which is an answer, and a
+    page that is not decided goes to a contact sheet and a reader's eye."""
+    got = lines(tsv)
+    words = [text for _n, line in got for text in line]
+    leaders = sum(1 for text in words if LEADER.match(text))
+    numbered = sum(1 for _n, line in got if line and NUMBERED.search(line[-1]))
+    if leaders >= LEADERS_INDEX and numbered >= NUMBERED_INDEX:
+        return "index", f"{leaders} dotted leaders and {numbered} numbered rows"
+    if leaders >= LEADERS_INDEX:
+        return "undecided", (f"{leaders} dotted leaders but {numbered} numbered rows: a list, not necessarily an "
+                             "index of the book")
+    if got and len(got) <= TITLE_LINES and len(words) <= TITLE_WORDS:
+        return "title", f"{len(got)} lines and {len(words)} words"
+    if len(got) >= ACT_LINES:
+        return "act", f"{len(got)} lines of running text"
+    return "undecided", f"{len(got)} lines and {len(words)} words: too little to say"
+
+
+def run_kind(args) -> int:
+    """Say which kind of page this is, and why, and exit 1 when the reading does not decide it."""
+    try:
+        if args.tsv:
+            tsv = Path(args.tsv).read_text(encoding="utf-8", errors="replace")
+        else:
+            image = Path(args.image)
+            if not image.is_file():
+                raise Unreadable(f"no such file {image}")
+            tsv = ocr(image, args.lang)
+    except (Unreadable, OSError) as e:
+        print(f"gwt-fetch page-kind: {e}", file=sys.stderr)
+        return 2
+    verdict, why = page_kind(tsv)
+    if args.json:
+        print(json.dumps({"verdict": verdict, "why": why}, ensure_ascii=False, indent=1))
+    else:
+        print("\t".join(("verdict", "why")))
+        print("\t".join((verdict, why)))
+    if verdict == "undecided":
+        print(f"gwt-fetch page-kind: {why}; a page the reading does not decide goes to a contact sheet and an "
+              "eye, not to a guess", file=sys.stderr)
+        return 1
+    return 0
 
 
 def run_map(args) -> int:

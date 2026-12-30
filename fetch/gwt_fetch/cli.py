@@ -563,6 +563,15 @@ def parser() -> argparse.ArgumentParser:
                                    "and no letter is read. Exit 0 a body found, 1 no body, 2 error.")
     s.add_argument("image", metavar="IMG")
     s.add_argument("--json", action="store_true")
+    s = sub.add_parser("page-kind", help="whether a page is an index, a title page or an act (needs tesseract)",
+                       description="Say which kind of page this is, so an index or a title page is skipped instead "
+                                   "of read: an index is dotted leaders with numbers at the end of the rows, a title "
+                                   "page is a few lines, an act is many lines of running text. Anything else is "
+                                   "undecided, which is an answer. Exit 0 decided, 1 undecided, 2 error.")
+    s.add_argument("image", metavar="IMG")
+    s.add_argument("--tsv", metavar="FILE", help="read a saved Tesseract TSV instead of running it")
+    s.add_argument("--lang", default="fra", help="Tesseract language (default fra)")
+    s.add_argument("--json", action="store_true")
     leads.add_parser(sub)
     catalogo_fuentes.add_parser(sub)
     return p
@@ -649,6 +658,9 @@ def main(argv=None, bucket=None) -> int:
     if args.cmd == "page-map":
         from . import page_map
         return page_map.run_map(args)
+    if args.cmd == "page-kind":
+        from . import page_map
+        return page_map.run_kind(args)
     if args.cmd == "iiif" and (args.count or args.probe) and not args.image_base:
         p.error("--count and --probe need --image-base")
     if args.cmd == "iiif" and args.count and args.probe:
