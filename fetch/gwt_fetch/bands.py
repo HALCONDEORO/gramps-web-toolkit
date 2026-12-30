@@ -364,7 +364,7 @@ def run_align(args) -> int:
 def run_shelfmark(args) -> int:
     """Read a cover or a spine and print the shelfmark it carries, with the line it came from."""
     try:
-        tsv = saved_or_read(args)
+        tsv = saved_or_read(args, psm=args.psm)
     except (Unreadable, ValueError, OSError) as e:
         print(f"gwt-fetch shelfmark: {e}", file=sys.stderr)
         return 2
@@ -384,14 +384,15 @@ def run_shelfmark(args) -> int:
     return 0
 
 
-def saved_or_read(args, band=None) -> str:
+def saved_or_read(args, band=None, psm: int = 11) -> str:
     """The words of a strip: a TSV saved earlier, or Tesseract on the band of the image."""
     if args.tsv:
         return Path(args.tsv).read_text(encoding="utf-8", errors="replace")
     image = Path(args.image)
     if not image.is_file():
         raise Unreadable(f"no such file {image}")
-    return ocr(image, args.lang, box(band, size_of(image))) if band else ocr(image, args.lang)
+    return (ocr(image, args.lang, box(band, size_of(image)), psm) if band
+            else ocr(image, args.lang, psm=psm))
 
 
 def run(args) -> int:

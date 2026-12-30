@@ -596,6 +596,9 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("image", metavar="IMG")
     s.add_argument("--tsv", metavar="FILE", help="read a saved Tesseract TSV instead of running it")
     s.add_argument("--lang", default="fra", help="Tesseract language (default fra)")
+    s.add_argument("--psm", type=int, default=4, metavar="N",
+                   help="Tesseract page-segmentation mode (default 4: a printed cover is one column of a few "
+                        "lines, and mode 6 reads nothing on one)")
     s.add_argument("--json", action="store_true")
     leads.add_parser(sub)
     catalogo_fuentes.add_parser(sub)

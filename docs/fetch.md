@@ -457,7 +457,7 @@ An index is dotted leaders with numbers at the end of the rows; a title page is 
 | `number`, `piece`, `roll` | The numbers of the shelfmark, empty when the shape has none. |
 | `raw` | The text the reading gave, so the line can be checked against the cover. |
 
-Two shapes are read: the spaced one (`E-dépôt 209/3`, `GG 12`, `4 E 018/2`, `5 Mi 225 R3`) and the compact one (`6NUM8/281/002`). A cover that carries neither comes back empty with the reason and exit 1: a hand or a label in a corner is mostly unreadable to OCR, and a shelfmark is not guessed. `--tsv` reads a Tesseract TSV saved earlier and runs nothing; `--lang` is Tesseract's language (default `fra`). Exit 0 a shelfmark, 1 none, 2 error. Needs Tesseract.
+Two shapes are read: the spaced one (`E-dépôt 209/3`, `GG 12`, `4 E 018/2`, `5 Mi 225 R3`) and the compact one (`6NUM8/281/002`). A cover that carries neither comes back empty with the reason and exit 1: a hand or a label in a corner is mostly unreadable to OCR, and a shelfmark is not guessed. `--tsv` reads a Tesseract TSV saved earlier and runs nothing; `--lang` is Tesseract's language (default `fra`); `--psm` is Tesseract's page-segmentation mode, and its default is 4, because a printed cover is one column of a few lines: on a real register cover mode 6 returns nothing where mode 4 reads the title and the year. Exit 0 a shelfmark, 1 none, 2 error. Needs Tesseract.
 
 ## `touraine`: civil registers of Indre-et-Loire (AD37)
 
