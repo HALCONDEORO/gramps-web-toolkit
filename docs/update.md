@@ -41,7 +41,7 @@ $ gwt-update --check
 gwt-update: 0+checkout+g9f8e7d6 is ahead of the stamped main 746f8ccd: this checkout has commits that main does not, so there is nothing to fetch for it
 ```
 
-Without network, `--stamp` still writes the file with the commit the checkout is on, as long as it is on the followed branch, so a coordinator that cannot reach GitHub can hand the other lanes a stamp.
+Without network, `--stamp` writes the file only when the checkout is exactly what the last fetch brought as `origin/main`: the stamp never names a commit nobody knows was main, so no lane skips an update it needs. A checkout carrying its own commits, or one that never fetched, says `nothing stamped` and why.
 
 That is the whole mechanism: a file in the state dir, no server, no new service. A lane that starts with `gwt-update --check` finds out from the others instead of from a person.
 
@@ -52,7 +52,7 @@ That is the whole mechanism: a file in the state dir, no server, no new service.
 | `--repo PATH` | The checkout to update (default: the one `gwt-update` runs from) |
 | `--branch NAME` | The branch to follow (default `main`) |
 | `--check` | Only compare with the stamped main: no fetch, no write |
-| `--stamp` | After updating, write the commit to the shared file (offline: the commit the checkout is on) |
+| `--stamp` | After updating, write the commit to the shared file (offline: only when the checkout is what the last fetch brought as `origin/main`) |
 | `--offline` | Skip the fetch and report where the checkout is |
 | `--json` | One JSON object on stdout, for a lane that parses it |
 

@@ -190,11 +190,12 @@ def main(argv: list[str] | None = None) -> int:
     if not fetched:
         report.update(action="offline", reason=why)
         note = ""
-        if args.stamp:  # sin red, la marca dice donde esta esta lane: sirve mientras el main no se mueva
-            on_branch = _git(repo, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip() == args.branch
-            report["stamp"] = str(write_stamp(report["before"], repo)) if on_branch else None
-            note = (f"; stamped {report['before'][:8]}" if on_branch
-                    else f"; nothing stamped: HEAD is not on {args.branch}")
+        if args.stamp:  # sin red solo se marca lo que ya se sabia main: lo que trajo el ultimo fetch
+            upstream = _git(repo, "rev-parse", f"origin/{args.branch}").stdout.strip()
+            known_main = bool(upstream) and upstream == report["before"]
+            report["stamp"] = str(write_stamp(report["before"], repo)) if known_main else None
+            note = (f"; stamped {report['before'][:8]}" if known_main
+                    else f"; nothing stamped: HEAD is not origin/{args.branch} as last fetched")
         if args.json:
             print(json.dumps(report, ensure_ascii=False))
         else:

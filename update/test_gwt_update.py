@@ -127,8 +127,17 @@ def test_check_says_ahead_when_the_checkout_has_its_own_commit(origin_and_clone,
     assert json.loads(capsys.readouterr().out)["relation"] == "ahead"
 
 
-def test_offline_stamp_records_the_commit_this_lane_is_on(origin_and_clone, capsys):
+def test_offline_stamp_records_the_main_the_last_fetch_brought(origin_and_clone, capsys):
     _, clone = origin_and_clone
     assert U.main(["--repo", str(clone), "--offline", "--stamp"]) == 0
     assert "stamped" in capsys.readouterr().out
-    assert U.read_stamp()[0] == U.head(clone)
+    assert U.read_stamp()[0] == U.head(clone)  # HEAD es lo que trajo el ultimo fetch: se puede marcar
+
+
+def test_offline_stamp_refuses_a_checkout_that_is_not_the_fetched_main(origin_and_clone, capsys):
+    # una marca solo puede nombrar un commit que la lane sabe que era main, o otra lane se salta una actualizacion
+    _, clone = origin_and_clone
+    commit(clone, "mine.txt")
+    assert U.main(["--repo", str(clone), "--offline", "--stamp"]) == 0
+    assert "nothing stamped" in capsys.readouterr().out
+    assert U.read_stamp() is None
