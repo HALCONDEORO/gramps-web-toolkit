@@ -311,6 +311,14 @@ A register that declares seventeen views and a folder of fifteen files looks com
 ```
 gwt-fetch reconcile 17 --dir /tmp/reg              # a count as it stands
 gwt-fetch reconcile /tmp/unit.json --dir /tmp/reg  # a saved answer that carries counts.media
+## `columns`: the columns of a tabulated page
+
+A padrón, an index or a census is ruled into columns, and a crop taken by eye lands on the wrong one. `columns` finds them offline, as the stretches of ink between the vertical corridors where the page carries none.
+
+```
+gwt-fetch columns padron.jpg
+gwt-fetch columns padron.jpg --band 0.1,0.9 --gap 12
+gwt-fetch columns padron.jpg --json
 ```
 
 | Column | What it is |
@@ -396,6 +404,11 @@ gwt-fetch folio-run log.tsv --allow 13 --allow 14   # leaves known to be missing
 | `problem` | `repeated`, `backwards`, `out of order` or `jump: 14 missing`. |
 
 A log that names leaves (`12`, `13`) is read by leaves; a log that names a side (`12v`, `13r`) is read by pages, because a leaf is two pages and a reader who writes only leaves is not claiming the verso. A jump names the leaves it skips, and a leaf declared with `--allow` is not a jump, because a missing leaf can be known. A row whose last column is not a folio is an error, not a warning. Exit 0 every folio follows, 1 some do not, 2 error.
+| `left`, `right` | The box of the column in pixels of the original page. |
+| `width` | Its width, so a crop can be cut from it. |
+| `ink` | The share of the column's pixels that are ink: a column of names holds more than a column of years. |
+
+A column is a stretch of ink, and two stretches separated by a corridor narrower than `--gap` (default 8 pixels) are one column, because the space between two words is not a column boundary. `--band` is `top,bottom` as fractions of the page height, for a table that only fills part of the sheet. It reads no letter: which datum sits in a column is the reader's to say, and a page of prose comes back as one column with the reason on stderr. Exit 0 two or more columns, 1 one column, 2 error. Needs Pillow.
 
 ## `touraine`: civil registers of Indre-et-Loire (AD37)
 
