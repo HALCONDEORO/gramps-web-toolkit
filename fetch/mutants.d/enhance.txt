@@ -7,3 +7,7 @@ gwt_fetch/enhance.py | clean(page, args.mode).save(target) | clean(measured, arg
 
 # showthrough: la pista sale volteada, o no sirve
 gwt_fetch/enhance.py | return normalise(im.transpose(Image.FLIP_LEFT_RIGHT)) | return normalise(im) | la pista sale sin voltear y el reverso se lee al reves
+
+# showthrough: se mide al tamano guardado y por su banda floja
+gwt_fetch/enhance.py | before = faint_depth(page) | before = faint_depth(measured) | la medida se toma en la copia reducida, donde la tinta floja desaparece
+gwt_fetch/enhance.py | keep = before > 0 and after >= before + FAINT_GAIN | keep = True | se guarda una copia que no abre la banda floja
