@@ -421,6 +421,14 @@ def parser() -> argparse.ArgumentParser:
                                    "Exit 0 a clean folder, 1 something a reader would trip over, 2 error.")
     s.add_argument("--dir", required=True, help="the folder the sweep wrote")
     s.add_argument("--json", action="store_true")
+    s = sub.add_parser("folder-diff", help="what changed between two sweeps of one register",
+                       description="Compare two folders of views by the number their names start with: a view only "
+                                   "one pass holds is added or removed, and a view both hold with different bytes is "
+                                   "changed, which a comparison of names alone never shows. Offline. Exit 0 no "
+                                   "change, 1 some change, 2 error.")
+    s.add_argument("first", metavar="FOLDER")
+    s.add_argument("second", metavar="FOLDER")
+    s.add_argument("--json", action="store_true")
     leads.add_parser(sub)
     catalogo_fuentes.add_parser(sub)
     return p
@@ -489,6 +497,9 @@ def main(argv=None, bucket=None) -> int:
     if args.cmd == "reconcile":
         from . import gaps
         return gaps.run(args)
+    if args.cmd == "folder-diff":
+        from . import audit
+        return audit.run_diff(args)
     if args.cmd == "folder-report":
         from . import audit
         return audit.run_report(args)

@@ -26,6 +26,7 @@ from .locate import Unreadable
 VIEW = (".png", ".jpg", ".jpeg", ".tif", ".tiff", ".webp")
 NUMBERED = re.compile(r"^(\d{4,})_")
 REPORT_COLUMNS = ("what", "count", "detail")
+DIFF_COLUMNS = ("what", "view", "detail")
 
 
 def sha(path: Path) -> str:
@@ -117,6 +118,55 @@ def run_report(args) -> int:
     if wrong:
         print("gwt-fetch folder-report: " + "; ".join(f"{count} {what}" for what, count in wrong)
               + ". Each one is a fact about the folder and not about the book", file=sys.stderr)
+        return 1
+    return 0
+
+
+def numbered(folder: Path) -> dict:
+    """{number: path} for the views of a folder, by the number their name starts with."""
+    found = {}
+    for path in views(folder):
+        got = NUMBERED.match(path.name)
+        if got:
+            found[int(got.group(1))] = path
+    return found
+
+
+def compare(first: Path, second: Path):
+    """(what, view, detail) for what changed between two sweeps of one register.
+
+    `removed` is a view the first pass had and the second does not, `added` the other way round, and `changed`
+    a view both hold with different bytes: a second download that came back different is the one thing a
+    comparison of names alone never shows."""
+    one, two = numbered(first), numbered(second)
+    found = []
+    for number in sorted(set(one) - set(two)):
+        found.append(("removed", one[number].name, "the second pass does not have it"))
+    for number in sorted(set(two) - set(one)):
+        found.append(("added", two[number].name, "the first pass did not have it"))
+    for number in sorted(set(one) & set(two)):
+        if sha(one[number]) != sha(two[number]):
+            found.append(("changed", two[number].name, f"the bytes differ from the first pass's {one[number].name}"))
+    return found
+
+
+def run_diff(args) -> int:
+    """Compare two sweeps of one register and say what changed between them."""
+    try:
+        changes = compare(Path(args.first), Path(args.second))
+    except (Unreadable, OSError) as e:
+        print(f"gwt-fetch folder-diff: {e}", file=sys.stderr)
+        return 2
+    if args.json:
+        print(json.dumps({"changes": [{"what": w, "view": v, "detail": d} for w, v, d in changes]},
+                         ensure_ascii=False, indent=1))
+    else:
+        print("\t".join(DIFF_COLUMNS))
+        for row in changes:
+            print("\t".join(row))
+    if changes:
+        print(f"gwt-fetch folder-diff: {len(changes)} change(s) between the two passes; a view that came back "
+              "different is worth opening, a view that only one pass has is worth fetching", file=sys.stderr)
         return 1
     return 0
 

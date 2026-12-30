@@ -93,3 +93,34 @@ def test_a_clean_folder_report_exits_0(tmp_path, capsys):
         _page(folder / f"{number:04d}_view.png", lines=lines, dot=40 + number)
     assert cli.main(["folder-report", "--dir", str(folder)]) == 0
     assert "views\t3" in capsys.readouterr().out
+
+
+def _sweep(tmp_path, name, pages):
+    folder = tmp_path / name
+    folder.mkdir()
+    for number, lines in pages.items():
+        _page(folder / f"{number:04d}_view.png", lines=lines, dot=40 + number)
+    return folder
+
+
+def test_two_sweeps_are_compared_by_number_and_by_bytes(tmp_path, capsys):
+    first = _sweep(tmp_path, "first", {1: 4, 2: 9, 3: 15})
+    second = _sweep(tmp_path, "second", {2: 4, 3: 15, 4: 7})  # 1 dropped, 4 added, 2 downloaded again differently
+    assert cli.main(["folder-diff", str(first), str(second)]) == 1
+    out = capsys.readouterr().out
+    assert "removed\t0001_view.png" in out
+    assert "added\t0004_view.png" in out
+    assert "changed\t0002_view.png" in out and "0003_view.png" not in out
+
+
+def test_two_identical_sweeps_exit_0(tmp_path, capsys):
+    first = _sweep(tmp_path, "first", {1: 4, 2: 9})
+    second = _sweep(tmp_path, "second", {1: 4, 2: 9})
+    assert cli.main(["folder-diff", str(first), str(second), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["changes"] == []
+
+
+def test_a_folder_that_is_not_there_is_an_error(tmp_path, capsys):
+    first = _sweep(tmp_path, "first", {1: 4})
+    assert cli.main(["folder-diff", str(first), str(tmp_path / "gone")]) == 2
+    assert "no such folder" in capsys.readouterr().err

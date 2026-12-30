@@ -363,6 +363,20 @@ gwt-fetch folder-report --dir /tmp/reg --json
 
 Each row carries the names it counted, so the next step is a command and not a search. A refusal is not counted again among the flagged views: a file that cannot be opened is a refusal, not a page to fetch again. Exit 0 a clean folder, 1 something a reader would trip over, 2 error. Offline; needs Pillow.
 
+## `folder-diff`: what changed between two sweeps of one register
+
+```
+gwt-fetch folder-diff /tmp/reg-pass1 /tmp/reg-pass2
+```
+
+| Column | What it is |
+|---|---|
+| `what` | `removed` (only the first pass has it), `added` (only the second) or `changed` (both have it with different bytes). |
+| `view` | The file of the pass being read: the second one for `added` and `changed`, the first for `removed`. |
+| `detail` | Why it is there, and which file the changed one differs from. |
+
+The two folders are matched by the number their names start with, and the bytes are compared with sha256: a second download that came back different is the one thing a comparison of names alone never shows, and it is worth opening. Exit 0 no change, 1 some change, 2 error. Offline.
+
 ## `touraine`: civil registers of Indre-et-Loire (AD37)
 
 `archives.touraine.fr` serves its digitised civil registers (cotes `6NUM...`) without a browser. `search` lists registers and `pages` lists or downloads their images. It is read only and keeps to one request a second whatever `--delay` says.
