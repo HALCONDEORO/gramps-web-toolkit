@@ -25,11 +25,14 @@ import sys
 from pathlib import Path
 
 COLUMNS = ["file", "before", "after", "kept", "out"]
-MODES = ("normalise", "stretch", "threshold")
+MODES = ("normalise", "stretch", "threshold", "stroke")
 BLUR = 9  # the radius of the copy a page is divided by: wider than a stroke, narrower than a shadow
 K = 0.2  # how far below the local mean a pixel has to be to count as ink
 MARGIN = 0.05  # how much the contrast has to gain before a clean-up is kept: less than this is noise, not reading
 READABLE = 0.55  # a page above this paper-to-ink distance is read as it is: cleaning it changes pixels for nothing
+STROKE_GAIN = 2.0  # how far a faint stroke is pushed away from the paper when its neighbours run with it
+STROKE_MIN = 4  # grey levels below the paper a mark needs to count as ink at all
+STROKE_LIMIT = 60  # only ink this faint is pushed: a stroke that already reads dark is left alone
 
 
 def _load(p: Path):
@@ -47,6 +50,18 @@ def _measure_copy(im):
     out = im.copy()
     out.thumbnail((MAX_SIDE, MAX_SIDE))
     return out
+
+
+def _percentile(im, share: float) -> int:
+    """The grey level below which this share of the page sits, from the page's own histogram."""
+    hist = im.histogram()
+    total = sum(hist) or 1
+    target, seen = share * total, 0
+    for level, count in enumerate(hist):
+        seen += count
+        if seen >= target:
+            return level
+    return 255
 
 
 def normalise(im):
@@ -77,6 +92,51 @@ def stretch(im):
     return im.point(lambda v: max(0, min(255, int((v - low) * scale))))
 
 
+def _shift(im, dx: int, dy: int):
+    """The page moved by a pixel or two, with the paper filling what comes in: no wrap-around from the far edge."""
+    from PIL import Image
+    out = Image.new("L", im.size, 255)
+    out.paste(im, (dx, dy))
+    return out
+
+
+def stroke(im):
+    """A faint stroke is pushed away from the paper, and a speck that has no stroke around it is left as it was.
+
+    A hand that is running out leaves strokes a few grey levels above the paper, and they are hard to tell from
+    grain. What separates them is direction: a stroke has neighbours in a line, grain has none. So each pixel is
+    compared with its two neighbours along four directions, and only where one of those pairs is ink as well is the
+    pixel's own distance to the paper doubled. Everything else, paper and grain included, is left exactly as it is."""
+    from PIL import Image, ImageChops
+    paper = _percentile(im, 0.95)
+    pairs = ((_shift(im, -1, 0), _shift(im, 1, 0)), (_shift(im, 0, -1), _shift(im, 0, 1)),
+             (_shift(im, -1, -1), _shift(im, 1, 1)), (_shift(im, -1, 1), _shift(im, 1, -1)))
+    run = ImageChops.darker(pairs[0][0], pairs[0][1])
+    for first, second in pairs[1:]:
+        run = ImageChops.darker(run, ImageChops.darker(first, second))
+    inked = run.point(lambda v: 255 if v < paper - STROKE_MIN else 0)
+    # solo la tinta tenue: lo que ya se lee oscuro no se toca, para no quemar los medios tonos
+    faint = im.point(lambda v: 255 if paper - STROKE_LIMIT < v < paper - STROKE_MIN else 0)
+    mask = ImageChops.multiply(inked, faint)
+    strengthened = im.point(lambda v: max(0, int(paper - (paper - v) * STROKE_GAIN)))
+    return Image.composite(strengthened, im, mask)
+
+
+def faint_level(im) -> float:
+    """The middle grey of the page's faint ink, 0..255: what a stroke enhancement is judged on.
+
+    A page with no faint ink at all answers the paper level, so there is nothing to strengthen and the measure
+    cannot claim a gain out of nothing."""
+    paper = _percentile(im, 0.95)
+    hist = im.histogram()
+    low, high = paper - STROKE_LIMIT, paper - STROKE_MIN
+    seen = total = 0
+    for level in range(max(0, low), min(255, high) + 1):
+        seen += hist[level] * level
+        total += hist[level]
+    return round(seen / total, 1) if total else float(paper)
+
+
 def threshold(im):
     """Only the ink, cut against a local mean so a shadow does not swallow half the page."""
     from PIL import ImageChops, ImageFilter
@@ -92,7 +152,7 @@ def contrast(im) -> float:
 
 
 def clean(im, mode: str):
-    return {"normalise": normalise, "stretch": stretch, "threshold": threshold}[mode](im)
+    return {"normalise": normalise, "stretch": stretch, "threshold": threshold, "stroke": stroke}[mode](im)
 
 
 def run(args, _client) -> int:
@@ -110,11 +170,17 @@ def run(args, _client) -> int:
     for p in _files(folder):
         page = _load(p)
         measured = _measure_copy(page)
-        before = contrast(measured)
-        after = contrast(clean(measured, args.mode))
-        keep = before < READABLE and after >= before + MARGIN
+        if args.mode == "stroke":  # se juzga por lo que oscurece la tinta tenue, que el contraste no ve
+            before = faint_level(measured)
+            after = faint_level(stroke(measured))
+            keep = before < _percentile(measured, 0.95) and after <= before - 4
+        else:
+            before = contrast(measured)
+            after = contrast(clean(measured, args.mode))
+            keep = before < READABLE and after >= before + MARGIN
         name = f"{p.stem}_{args.mode}.png"
-        rows.append({"file": p.name, "before": f"{before:.3f}", "after": f"{after:.3f}",
+        digits = 1 if args.mode == "stroke" else 3
+        rows.append({"file": p.name, "before": f"{before:.{digits}f}", "after": f"{after:.{digits}f}",
                      "kept": "yes" if keep else "no", "out": name if keep else ""})
         if args.apply and keep:
             target = out_dir / name

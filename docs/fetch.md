@@ -391,12 +391,15 @@ gwt-fetch enhance --folder /tmp/reg --mode stretch --apply    # writes enhanced/
 | `normalise` | Divides the page by a blurred copy of itself: the paper's tone goes, the strokes stay. |
 | `stretch` | Spreads the grey levels between the page's own ink and paper. |
 | `threshold` | Keeps only the ink, cut against a local mean, so a shadow across the page does not swallow half of it. |
+| `stroke` | Pushes a faint stroke away from the paper: a pixel whose neighbours run with it in a line is doubled, and a speck, which has no neighbours, and ink that already reads dark are left exactly as they are. |
 
 The measure is the same one `quality` uses: paper minus ink over the full grey range, taken on a copy no larger than the 900 px `quality` reads, so a page's numbers compare with a `quality` run and do not depend on how big the scan is. A clean-up is kept only when the page was **not readable to begin with** (below `0.55`) and the clean-up gains at least `0.05`; otherwise the page is left as it was and the run says `nothing to bring back`. That is what stops `threshold` from turning a faint page into a black rectangle: it measures worse, so it is not kept.
 
 The copy that is written is the page at the size it was saved in: only the measure is taken on the smaller copy, and the clean-up is applied to every pixel there is. A 2000x1400 scan gives a 2000x1400 copy; a "cleaner" copy at 900 px would have lost 77% of the page and could read worse than the page it replaced.
 
 Nothing is overwritten: `--out` pointing at the folder itself is refused, and so is a name that already exists. Copies go to `enhanced/` (or `--out`), named `<stem>_<mode>.png`; without `--apply` nothing is written. Needs Pillow.
+
+`stroke` is for a hand that is running out: strokes a few grey levels above the paper, hard to tell from grain. What separates them is direction, so each pixel is compared with its two neighbours along four directions and, where one of those pairs is ink as well, its distance to the paper is doubled. Only ink between 4 and 60 grey levels below the paper is touched, so a stroke that already reads dark is not burned, and grain, which has no neighbours, is left as it is. Because contrast does not see this, the mode is judged on the middle grey of the page's faint ink: it is kept when that drops by at least 4 levels.
 
 ## `straighten`: level a page, cut a scanner frame, split a double page
 
