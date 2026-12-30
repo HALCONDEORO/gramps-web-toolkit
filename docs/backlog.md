@@ -5,7 +5,7 @@ description: "Las cosas que hoy fallan o faltan en gramps-web-toolkit, cada una 
 
 # Backlog
 
-Ciento cuarenta y cinco fallos, huecos y mejoras del toolkit, compilados el 27, el 28 y el 29 de diciembre de 2026 a partir de lo que
+Ciento cincuenta fallos, huecos y mejoras del toolkit, compilados el 27, el 28 y el 29 de diciembre de 2026 a partir de lo que
 reportaron el coordinador, el escritor de Gramps y los lectores esa tarde. Incluye la tanda de Villazul. Cada uno lleva el caso que lo motiva, como comprobarlo y
 un coste estimado (S, M, L). No es una promesa de fechas: es la lista de la que sale el trabajo, en el orden
 que decida quien lo lleva.
@@ -24,7 +24,9 @@ contra lo anterior: lo que repetia una entrada vieja se dice en la entrada nueva
 La ultima tanda, entradas 141 a 145, son las fricciones de lectura de la noche del 29 al 30 de diciembre, tambien
 deduplicadas: el indice de matrimonios que da asiento y no folio, el indice encuadernado fuera de orden, el OCR por
 imagen como criba y no prueba, la lectura que no vuelve al recorte, y el tramo real de un libro que no es el del
-catalogo.
+catalogo. Las entradas 146 a 150 son las del visor de FamilySearch de esa misma noche: el
+parametro `&i=` que no salta, el Image Index que acumula filas, el full-text que no sirve de barrido, la rejilla que
+no da arks y el corte de 115 s.
 
 Tres entradas que estaban en la lista ya estan cerradas o en curso y no figuran: `missing-acts` ya dice cuantos
 enlaces excluye y por que, un enlace oculto por privacidad ya no se llama "padres ambiguos" (#838), y el abanico
@@ -1589,3 +1591,63 @@ y para que nadie las busque en el codigo del toolkit.
 **Coste.** S
 
 **Abierta**. Pariente de la 6 y de la 133.
+
+## 146. El parametro `&i=` del ark no salta de imagen; solo el campo "Enter Image number"
+
+**Que pasa.** Cambiar `&i=` en la direccion del visor de FamilySearch no mueve la imagen: la vista se queda donde estaba o vuelve a la primera. Una tanda que se cree encaminada lee otra vez la misma hoja, y como la captura sale bien nadie lo nota. El unico salto que funciona es escribir el numero en el campo "Enter Image number" y confirmar.
+
+**Que haria falta.** Que la orden de tanda navegue por el campo del visor y no por el parametro, y que compruebe la imagen que el visor muestra antes de capturar: si el numero que da el visor no es el pedido, para esa via y lo dice, en vez de capturar lo que haya.
+
+**Como comprobarlo.** Un visor inventado con tres vues: pedir la 3 por parametro y comprobar que sigue en la 1 (lo de hoy); pedirla por el campo y comprobar que la 3 es la que se captura; con un visor que no cambia, la orden para y lo dice.
+
+**Coste.** S
+
+**Abierta**. Pariente de la 73 (saber en que imagen empieza un libro dentro de un film).
+
+## 147. El panel Image Index acumula las filas de las imagenes anteriores
+
+**Que pasa.** El panel Image Index no se vacia al cambiar de imagen: sigue mostrando las filas de las vistas anteriores, y una criba por apellido ahi da un falso positivo que pertenece a otra hoja. La 49 ya avisa de que el indice automatico se cuela como dato; lo que faltaba por anotar es que se cuela con filas de otra imagen.
+
+**Que haria falta.** Que cada fila del panel se apunte con el numero de imagen al que pertenece y que una pista sacada del panel no valga sin ese numero: si el panel no lo da, se descarta la fila en vez de guardarla.
+
+**Como comprobarlo.** Un panel inventado que muestra tres filas de la imagen anterior y una de la actual: la criba solo devuelve la de la actual y cuenta las demas como descartadas. Sin numero de imagen, no devuelve ninguna.
+
+**Coste.** S
+
+**Abierta**. Pariente de la 49.
+
+## 148. La busqueda full-text no sirve como barrido: 12 aciertos en 2.216 imagenes, sin la familia
+
+**Que pasa.** Se probo el full-text como barrido de un film entero: 12 aciertos en 2.216 imagenes y ninguno de la familia buscada. El OCR solo cubre parte de las vistas y su calidad varia, asi que el barrido no dice "no esta": dice "el OCR no lo vio". Leido como barrido, cierra una via que sigue abierta.
+
+**Que haria falta.** Que un barrido por full-text informe su cobertura antes que sus aciertos (imagenes con texto, imagenes sin el, que la 12 ya cuenta) y que un resultado vacio se lea como "sin cobertura", nunca como "no consta". La criba por vista suelta que pide la 143 es otra cosa: ahi el OCR se lee como pista de una hoja que se va a mirar.
+
+**Como comprobarlo.** Un barrido inventado de 100 imagenes con OCR en 30: el informe dice 30 con texto y 70 sin el, y no concluye nada sobre la familia. El mismo barrido con cobertura completa y cero aciertos: sigue diciendo "sin aciertos", no "no consta".
+
+**Coste.** S
+
+**Abierta**. Pariente de la 12, de la 31 (un 429 leido como "no hay resultados") y de la 143.
+
+## 149. View Grid no expone el ark de cada vista
+
+**Que pasa.** La rejilla de miniaturas (View Grid) no da el ark de cada imagen: para guardar una hay que abrirla y copiar la direccion. Una criba hecha por rejilla acaba en capturas sin ark, y sin ark la pista no se puede citar ni volver a abrir.
+
+**Que haria falta.** Que una pista sacada de la rejilla pueda llevar film, imagen y numero de vista en vez del ark, y que `gwt-clues` la acepte en esa forma y sepa reconstruir la direccion despues; una pista sin ark ni film+imagen no entra.
+
+**Como comprobarlo.** Una rejilla inventada de seis miniaturas sin ark: la pista se guarda con film e imagen, y una orden la vuelve a abrir. La misma pista sin film ni imagen: se rechaza con el motivo.
+
+**Coste.** S
+
+**Abierta**. Pariente de la 73.
+
+## 150. El corte de 115 s obliga a tandas de unas 22 imagenes y no queda donde retomar
+
+**Que pasa.** El visor corta la sesion a los 115 segundos, asi que una tanda util son unas 22 imagenes. El corte no se distingue de un fallo, y la tanda se rehace desde el principio porque nadie apunto en que imagen se quedo.
+
+**Que haria falta.** Que la orden de tanda lleve su presupuesto de tiempo, pare antes del corte, escriba la ultima imagen leida y retome ahi. La friccion de la noche ya anota el limite de 120 s por llamada con unas diez vistas por tanda: el presupuesto tiene que ser uno, no dos numeros que se contradicen.
+
+**Como comprobarlo.** Una tanda inventada de 40 imagenes con corte a los 115 s: para a las 22, deja escrita la ultima leida y la siguiente empieza por la 23. Sin corte, la tanda termina las 40 y el relevo queda igual.
+
+**Coste.** S
+
+**Abierta**. Pariente de la 117 (lectura por lotes) y de la 138 (el relevo).
