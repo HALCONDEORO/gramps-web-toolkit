@@ -28,6 +28,10 @@ NUMBERED = re.compile(r"^(\d{4,})_")
 REPORT_COLUMNS = ("what", "count", "detail")
 DIFF_COLUMNS = ("what", "view", "detail")
 CATALOGUE_COLUMNS = ("shelfmark", "declared", "found", "missing", "outside")
+SIGNATURE_SIDE = 128  # the square a view is measured on: its shape, its share of ink and its lines
+SIZE_SHARE = 0.2  # a view whose sides differ from the book's median by more than this is not of the book
+INK_RATIO = 2.5  # the same, for the share of ink: a cover carries far less than a page of acts
+LINE_RATIO = 2.0  # and for the number of lines of writing
 
 
 def sha(path: Path) -> str:
@@ -247,6 +251,85 @@ def run_catalogue(args) -> int:
         if outside:
             print(f"gwt-fetch catalogue-check: {outside} file(s) fall in no unit of the catalogue: another roll, "
                   "or a catalogue that is wrong", file=sys.stderr)
+        return 1
+    return 0
+
+
+def signature(im):
+    """(width, height, ink share, lines) for a view: what the pages of one book have in common."""
+    grey = im.convert("L").resize((SIGNATURE_SIDE, SIGNATURE_SIDE))
+    width, height = im.size
+    data = grey.load()
+    side = SIGNATURE_SIDE
+    dark = sum(1 for y in range(side) for x in range(side) if data[x, y] < 128)
+    ink = dark / (side * side)
+    rows = [sum(1 for x in range(side) if data[x, y] < 128) / side for y in range(side)]
+    # a line of writing is a run of inked rows: counting runs and not rows keeps a thick hand and a thin one on
+    # the same footing, and leaves the share of ink to say how much the page carries
+    lines = sum(1 for before, now in zip([0.0] + rows, rows) if before <= 0.05 < now)
+    return width, height, ink, lines
+
+
+def _median(values):
+    ordered = sorted(values)
+    middle = len(ordered) // 2
+    return ordered[middle] if len(ordered) % 2 else (ordered[middle - 1] + ordered[middle]) / 2
+
+
+def intruders(folder: Path):
+    """(view, why) for each view that is not of the book the rest of the folder belongs to.
+
+    A book is consistent: its pages come back at the same size, with a like share of ink and a like number of
+    lines of writing. A view whose sides, ink or lines sit far from the folder's median is one to look at before
+    reading it: a cover of another register, a leaf of another hand, a page bound in by mistake. Nothing here
+    decides that a view is foreign, only that it does not look like the rest."""
+    try:
+        from PIL import Image
+    except ImportError:
+        raise Unreadable("looking for intruders needs Pillow: pip install 'gramps-web-toolkit[crop]'") from None
+    got = []
+    for path in views(folder):
+        try:
+            with Image.open(path) as im:
+                got.append((path, signature(im)))
+        except Exception:  # a refusal is the report's business, not a page to compare
+            continue
+    if len(got) < 3:
+        raise ValueError("a book is three views or more: with fewer there is no median to be far from")
+    width = _median([signature[0] for _path, signature in got])
+    height = _median([signature[1] for _path, signature in got])
+    ink = _median([signature[2] for _path, signature in got])
+    lines = _median([signature[3] for _path, signature in got])
+    found = []
+    for path, (w, h, got_ink, got_lines) in got:
+        why = []
+        if abs(w - width) > width * SIZE_SHARE or abs(h - height) > height * SIZE_SHARE:
+            why.append(f"{w}x{h} against a book of {width:.0f}x{height:.0f}")
+        if ink and (got_ink > ink * INK_RATIO or got_ink < ink / INK_RATIO):
+            why.append(f"{got_ink:.3f} ink against a book of {ink:.3f}")
+        if lines and (got_lines > lines * LINE_RATIO or got_lines < lines / LINE_RATIO):
+            why.append(f"{got_lines} lines against a book of {lines:.0f}")
+        if why:
+            found.append((path.name, "; ".join(why)))
+    return found
+
+
+def run_intruders(args) -> int:
+    """Name the views that do not look like the rest of the book."""
+    try:
+        apart = intruders(Path(args.dir))
+    except (Unreadable, ValueError, OSError) as e:
+        print(f"gwt-fetch intruders: {e}", file=sys.stderr)
+        return 2
+    if args.json:
+        print(json.dumps({"intruders": [{"view": v, "why": w} for v, w in apart]}, ensure_ascii=False, indent=1))
+    else:
+        print("\t".join(("view", "why")))
+        for row in apart:
+            print("\t".join(row))
+    if apart:
+        print(f"gwt-fetch intruders: {len(apart)} view(s) do not look like the rest of the book; open them before "
+              "reading them, and a foreign leaf is a fact to write down, not to read", file=sys.stderr)
         return 1
     return 0
 
