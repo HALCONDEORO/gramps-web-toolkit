@@ -233,3 +233,41 @@ def test_of_half_without_frac_is_refused(page):
 
 def test_cli_wires_frac(page):
     assert cli.main(["crop", str(page), "--frac", "0,0,0.5,0.5", "--of-half", "left"]) == 0
+
+
+def _inked(size=(120, 160), edge=None):
+    """Una pagina con tinta hasta el borde pedido: el caso de un recorte que se come el encuadernado."""
+    from PIL import Image, ImageDraw
+    im = Image.new("RGB", size, "white")
+    d = ImageDraw.Draw(im)
+    for y in range(10, size[1] - 10, 12):
+        left = 0 if edge == "left" else 8
+        d.line([(left, y), (size[0] - 8, y)], fill=(20, 20, 20), width=2)
+    return im
+
+
+def test_a_crop_that_ends_on_ink_at_the_edge_says_the_text_may_be_cut(tmp_path, capsys):
+    from PIL import Image
+    _inked(edge="left").save(tmp_path / "0001.jpg")
+    assert cli.main(["crop", str(tmp_path / "0001.jpg"), "--box", "0,0,100,150"]) == 0
+    err = capsys.readouterr().err
+    assert "left edge of 0001.jpg is the edge of the image and ink runs into it" in err
+    assert "not widened" in err
+
+
+def test_a_crop_with_a_margin_says_nothing(tmp_path, capsys):
+    _inked().save(tmp_path / "0001.jpg")
+    assert cli.main(["crop", str(tmp_path / "0001.jpg"), "--box", "8,8,80,120"]) == 0
+    assert "edge of the image" not in capsys.readouterr().err
+
+
+def test_the_warning_names_every_edge_that_loses_text():
+    from gwt_fetch import crop
+    im = _inked(edge="left")
+    assert crop.edge_warning(im, (0, 0, 100, 150)) == ["left"]
+    assert crop.edge_warning(im, (0, 0, 120, 160)) == ["left"]
+    assert crop.edge_warning(im, (8, 8, 80, 100)) == []
+    from PIL import Image, ImageDraw
+    bottom = Image.new("RGB", (120, 160), "white")
+    ImageDraw.Draw(bottom).line([(0, 159), (119, 159)], fill=(20, 20, 20), width=1)
+    assert crop.edge_warning(bottom, (0, 0, 120, 160)) == ["bottom"]
