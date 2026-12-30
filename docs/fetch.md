@@ -40,6 +40,7 @@ gwt-fetch ocr-formulas (--tsv PAGE.tsv | --text PAGE.txt) [--json]
 gwt-fetch ocr-mark --folder DIR --view N --tsv PAGE.tsv [--json]
 gwt-fetch ocr-years --image VIEW [--where top|bottom] [--share 0.15] [--lang spa] [--json]
 gwt-fetch ocr-twice --first A.txt --second B.txt [--json]
+gwt-fetch ocr-cost --folder DIR [--max N] [--budget-seconds S] [--lang spa] [--json]
 gwt-fetch --delay 2 ...   # seconds between requests to one host, default 1
 gwt-fetch iiif URL --out DIR --rawstore   # also digibib and gazeta fetch: images go to the bucket
 ```
@@ -602,6 +603,13 @@ Where a series has a view twice, or a page was read once by hand and once by a m
 ```
 gwt-fetch ocr-twice --first pass-a.txt --second pass-b.txt
 gwt-fetch ocr-twice --first a.txt --second b.txt --json
+## `ocr-cost`: what a pass costs a page, and a run that stops on a budget
+
+An OCR pass over a folder is work nobody can see: a register of 300 views is a few minutes on one machine and most of an afternoon on another, and the run that starts at nine says nothing until it ends. `ocr-cost` reads the views one at a time and prints what each one cost.
+
+```
+gwt-fetch ocr-cost --folder /tmp/reg
+gwt-fetch ocr-cost --folder /tmp/reg --budget-seconds 600 --max 40 --json
 ```
 
 | Column | What it is |
@@ -656,6 +664,12 @@ The band is the top or the bottom `--share` of the page height (default 0.15, ne
 | `first`, `second` | What each pass made of that place on the page. |
 
 The comparison is on folded words, so an accent or a capital letter is not a difference: two passes of one page disagree on letters, not on spelling. The stderr line carries both word counts, how many places differ and the share of words the two passes read the same, and the exit code is 0 when they agree and 1 when they do not, so a lane can branch on it. Offline, standard library only; the result is marked a screen and never a reading.
+| `file` | The view read. |
+| `seconds` | What that page took, measured around the OCR call. |
+| `peak_mb` | How much the process's peak memory grew while reading it. |
+| `note` | `error: ...` when the page could not be read at all; the run goes on and the summary counts it. |
+
+`--budget-seconds` stops the run before starting a page that would begin past the budget, and the stderr line says how many views were left: a run cut short on purpose knows what it did not do. `--max` reads at most that many views. Needs Tesseract, and the result is marked a screen and never a reading.
 
 ## `coverage`: which views of a register a sweep read
 
