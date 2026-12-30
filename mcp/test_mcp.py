@@ -140,6 +140,20 @@ def test_viewmap_is_offered_and_never_writes(tmp_path):
     assert "--write" not in gwt_mcp.TOOLS["viewmap"]["argv"]({"folder": str(tmp_path)})
 
 
+def test_viewmap_runs_for_real_and_takes_no_json_flag(tmp_path):
+    """gwt-fetch viewmap no tiene --json: mandarlo hacia que toda llamada normal saliera con codigo 2."""
+    pytest.importorskip("PIL")
+    from PIL import Image
+
+    Image.new("L", (300, 300), 240).save(tmp_path / "0001.png")
+    assert "--json" not in gwt_mcp.TOOLS["viewmap"]["argv"]({"folder": str(tmp_path)})
+    assert "json" not in gwt_mcp.TOOLS["viewmap"]["schema"]
+    answer = _call(_roots(tmp_path), {"jsonrpc": "2.0", "id": 20, "method": "tools/call",
+                                      "params": {"name": "viewmap", "arguments": {"folder": str(tmp_path)}}})
+    assert answer["result"]["isError"] is False
+    assert "0001.png" in answer["result"]["content"][0]["text"]
+
+
 def test_every_call_leaves_one_line_on_stderr(tmp_path, capsys):
     """El registro del carril tiene que enseñar qué se pidió y cómo acabó."""
     pytest.importorskip("PIL")
@@ -154,6 +168,42 @@ def test_every_call_leaves_one_line_on_stderr(tmp_path, capsys):
     assert entry["tool"] == "quality"
     assert entry["argv"][0] == "quality"
     assert entry["exit"] == 0
+
+
+def test_a_refused_call_also_leaves_one_line_on_stderr(tmp_path, capsys):
+    """El registro tiene que enseñar también lo que el servidor no quiso hacer."""
+    cases = [
+        {"name": "quality", "arguments": {"folder": str(tmp_path.parent)}},          # fuera de las raíces
+        {"name": "quality", "arguments": {"folder": str(tmp_path), "shell": "rm"}},  # argumento no declarado
+        {"name": "enhance", "arguments": {"folder": str(tmp_path), "apply": True}},  # escribir sin permiso
+    ]
+    for index, params in enumerate(cases):
+        _call(_roots(tmp_path), {"jsonrpc": "2.0", "id": 30 + index, "method": "tools/call", "params": params})
+    lines = [ln for ln in capsys.readouterr().err.splitlines() if ln.startswith("gwt-mcp: ")]
+    assert len(lines) == len(cases)
+    for line in lines:
+        entry = json.loads(line[len("gwt-mcp: "):])
+        assert entry["exit"] == 2
+        assert entry["refused"]
+        assert entry["tool"] in {"quality", "enhance"}
+
+
+def test_a_call_that_writes_is_not_cut_in_half_by_the_deadline(tmp_path, monkeypatch):
+    """Cortar una copia a media escritura dejaria una imagen truncada: la escritura no tiene plazo."""
+    import time
+
+    from gwt_fetch import cli as fetch_cli
+
+    def _slow(argv):
+        time.sleep(1.0)
+        return 0
+
+    monkeypatch.setattr(fetch_cli, "main", _slow)
+    ran = gwt_mcp.run_command("enhance", {"folder": str(tmp_path), "apply": True}, True, timeout=0.2)
+    assert ran["code"] == 0
+    assert ran["writes"] is True
+    with pytest.raises(gwt_mcp.Refused):
+        gwt_mcp.run_command("enhance", {"folder": str(tmp_path), "apply": False}, True, timeout=0.2)
 
 
 def test_folder_report_answers_both_questions_at_once(tmp_path):
@@ -171,4 +221,4 @@ def test_folder_report_answers_both_questions_at_once(tmp_path):
     report = json.loads(answer["result"]["content"][0]["text"])
     assert set(report) == {"quality", "viewmap"}
     assert report["quality"][0]["file"] == "0001.png"
-    assert "0001.png" in report["viewmap"]  # viewmap habla en TSV, no en JSON
+    assert report["viewmap"][0]["file"] == "0001.png"  # viewmap habla en TSV y se devuelve en filas

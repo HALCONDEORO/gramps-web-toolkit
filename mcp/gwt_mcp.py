@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import csv
 import io
 import json
 import sys
@@ -70,10 +71,10 @@ TOOLS: dict[str, dict] = {
         "side_effect": "read",
         "schema": {
             "folder": {"type": "string", "description": "Folder with the downloaded views (inside a server root)."},
-            "json": {"type": "boolean", "description": "One JSON array on stdout (default true here)."},
         },
         "required": ["folder"],
-        "argv": lambda a: ["--folder", a["folder"], "--json"] if a.get("json", True) else ["--folder", a["folder"]],
+        # gwt-fetch viewmap prints a TSV table and takes no --json: sending one made every call exit 2.
+        "argv": lambda a: ["--folder", a["folder"]],
     },
     "enhance": {
         "command": ["gwt-fetch", "enhance"],
@@ -172,6 +173,20 @@ def check_paths(name: str, arguments: dict, roots: list[Path]) -> None:
             raise Refused(f"{name}: {arg} is outside the roots this server serves: {resolved}")
 
 
+def _rows_of(command: str, text: str, errors: str):
+    """What one command printed, as rows: quality answers in JSON, viewmap in TSV."""
+    if not text.strip():
+        return {"error": errors.strip()}
+    if command == "viewmap":
+        parsed = list(csv.DictReader(io.StringIO(text), delimiter="\t"))
+        if parsed:
+            return parsed
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        return text.strip()
+
+
 def run_folder_report(arguments: dict, timeout: float) -> dict:
     """The two reads a lane needs about a folder, in one answer: what quality measures and what viewmap marks."""
     from gwt_fetch import cli as fetch_cli
@@ -189,10 +204,7 @@ def run_folder_report(arguments: dict, timeout: float) -> dict:
                     rc = int(exc.code or 0)
             codes.append(rc)
             text = buffer.getvalue()
-            try:
-                answers[command] = json.loads(text)
-            except json.JSONDecodeError:
-                answers[command] = text.strip() or {"error": err.getvalue().strip()}
+            answers[command] = _rows_of(command, text, err.getvalue())
     code = max(codes) if codes else 0
     body = json.dumps(answers, ensure_ascii=False)
     if len(body) > MAX_OUTPUT:
@@ -224,7 +236,8 @@ def _deadline(seconds: float):
 def run_command(name: str, arguments: dict, allow_write: bool, timeout: float = DEFAULT_TIMEOUT) -> dict:
     """Run the tool's own command and carry back what it printed."""
     tool = TOOLS[name]
-    if tool["side_effect"] == "write" and arguments.get("apply"):
+    writes = tool["side_effect"] == "write" and bool(arguments.get("apply"))
+    if writes:
         if not allow_write:
             raise Refused(f"{name}: this server was started without --allow-write, so it will not write; "
                           f"run it again with apply false to see what it would do")
@@ -234,7 +247,9 @@ def run_command(name: str, arguments: dict, allow_write: bool, timeout: float = 
     out, err = io.StringIO(), io.StringIO()
     from gwt_fetch import cli as fetch_cli
     code = 0
-    with _deadline(timeout):
+    # A call that writes is not stopped by the deadline: stopping a copy half-written would leave a
+    # truncated image behind. Reads and dry runs keep it, so one stuck tool cannot hang the server.
+    with _deadline(0 if writes else timeout):
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             try:
                 code = fetch_cli.main(argv)
@@ -245,12 +260,27 @@ def run_command(name: str, arguments: dict, allow_write: bool, timeout: float = 
     if len(text) > MAX_OUTPUT:
         text = text[:MAX_OUTPUT] + "\n… (output cut)"
     body = text if text.strip() else errors
-    return {"code": code, "body": body, "stderr": errors, "argv": argv}
+    return {"code": code, "body": body, "stderr": errors, "argv": argv, "writes": writes}
 
 
 def _audit(name: str, ran: dict) -> None:
     """One line on stderr per call: what was asked and how it ended, so a lane's own log shows it."""
     line = {"tool": name, "argv": ran["argv"], "exit": ran["code"]}
+    if ran.get("writes"):
+        line["deadline"] = "not applied: this call writes"
+    _emit(line)
+
+
+def _audit_refusal(name: str, arguments: dict, refusal: str) -> None:
+    """A refused call leaves a line too: docs say every call does, and a refusal is the one worth reading."""
+    try:
+        argv = TOOLS[name]["command"][1:] + TOOLS[name]["argv"](arguments)
+    except (KeyError, TypeError):
+        argv = []
+    _emit({"tool": name, "argv": argv, "exit": 2, "refused": refusal})
+
+
+def _emit(line: dict) -> None:
     print("gwt-mcp: " + json.dumps(line, ensure_ascii=False), file=sys.stderr, flush=True)
 
 
@@ -281,6 +311,7 @@ def handle(request: dict, *, roots: list[Path], allow_write: bool,
             check_paths(name, arguments, roots)
             ran = run_command(name, arguments, allow_write, timeout)
         except Refused as exc:
+            _audit_refusal(name, params.get("arguments") or {}, str(exc))
             return _result(request_id, {"content": [{"type": "text", "text": str(exc)}], "isError": True})
         payload = {"content": [{"type": "text", "text": ran["body"]}], "isError": ran["code"] != 0}
         _audit(name, ran)

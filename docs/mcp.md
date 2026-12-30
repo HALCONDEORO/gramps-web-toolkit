@@ -61,7 +61,7 @@ The server writes nothing outside the roots it was given and reads no network: t
 
 ## Every call leaves a line
 
-Each call writes one line to stderr: the tool, the words the command was given, and how it ended.
+Each call writes one line to stderr: the tool, the words the command was given, and how it ended. A call the server refused leaves one too, with `refused` saying why, because a refusal is the line worth reading.
 
 ```
 gwt-mcp: {"tool": "quality", "argv": ["quality", "--folder", "/data/reg/act-435", "--json"], "exit": 0}
@@ -72,3 +72,5 @@ The protocol's own answers travel on stdout, so this line never gets in the way 
 ## A stuck tool does not hang the server
 
 Every call has a deadline: `--timeout` seconds (120 by default). A command that runs past it is stopped and the client gets an error saying so, instead of a server that never answers again.
+
+A call that writes is the exception: it runs to the end, because stopping a copy half-written would leave a truncated image behind. The log line says `deadline: not applied: this call writes` so a slow copy is visible rather than silent.
