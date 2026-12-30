@@ -529,6 +529,9 @@ Pieces are named `<original>_box-x-y-w-h.jpg`, `<original>_grid2x3-r1c2.jpg` or 
 
 `crop` needs Pillow: `pipx install 'gramps-web-toolkit[crop]'`, or `pip install Pillow` beside a clone. Without it, `crop` prints how to install it and exits 2.
 
+A cut that ends at the edge of the image with ink running into it is named: `the left edge of 0001.jpg is the edge of the image and ink runs into it: the text there may be cut by the binding, and the box is not widened to guess the rest`. A page photographed inside its binding loses the first letters of a line, and no crop can put back what the photo never caught; the run says which edge, and the box stays the size it was asked for.
+
+
 ### Both halves, a unit's recipe and the magnification
 
 - `--halves` cuts the left and right half of every image given, so a whole unit is one call: `gwt-fetch crop unit/*.jpg --halves --max 1900 --contrast 1.5`.
