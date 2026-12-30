@@ -658,6 +658,8 @@ $ gwt-fetch crop /tmp/reg/0012_f12.jpg --grid 2x3 --overlap 10%
 ...
 ```
 
+Every piece is also recorded in `transforms.json` in the same folder: its `box` in the original's pixels, the `rotate` applied, the `recipe` used (contrast, levels, flatten, scale) and the sha256 of the source, keyed by the piece's name. The manifest row says where the pixels came from; the record says what was done to them, so a cited crop can be made again. A second cut adds to the record instead of replacing it, and a broken record is started again rather than stopping the cut.
+
 Pieces are named `<original>_box-x-y-w-h.jpg`, `<original>_grid2x3-r1c2.jpg` or `<original>_left.jpg`. Each gets a row in the same folder's `manifest.tsv`, with the same columns as a download: `label` is `crop x,y,w,h of <original> sha256:<original's sha256>`, `image_url` is the original's URL from its own row (or its file name) with `#xywh=x,y,w,h` in the original's pixels, and `manifest_url` is the original's. Cropping a piece again keeps one `#xywh=` on the original: the new box is moved and scaled (after `--max`) into the original's pixels. Like a download, a piece is never overwritten, and re-running skips finished ones. If that folder's `manifest.tsv` was written by another tool (other columns), `crop` refuses to add to it; `--out DIR` writes the pieces and their rows to another folder, and `image_url` then names the original by its path from there.
 
 `crop` needs Pillow: `pipx install 'gramps-web-toolkit[crop]'`, or `pip install Pillow` beside a clone. Without it, `crop` prints how to install it and exits 2.

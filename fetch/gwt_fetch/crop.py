@@ -166,6 +166,25 @@ def in_root(parent_url: str, box, size) -> str:
     return f"{parent_url[:m.start()]}#xywh={X + x0},{Y + y0},{w},{h}"
 
 
+def record_transform(folder: Path, stem: str, entry: dict) -> Path:
+    """What was done to make this piece, beside the pieces: the box, the rotation and the recipe.
+
+    A crop that was read and cited has to be reproducible from the file it came from; the manifest row says where
+    the pixels came from, and this says what was done to them."""
+    path = folder / TRANSFORMS
+    data = {}
+    if path.is_file():
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:  # un registro roto no impide cortar: se empieza otro, y el fichero lo dice
+            data = {}
+    data[stem] = entry
+    tmp = folder / f"{TRANSFORMS}.part"
+    tmp.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    tmp.replace(path)
+    return path
+
+
 def _ours(folder: Path) -> bool:
     """True when folder has no manifest.tsv, or one with gwt-fetch's columns."""
     m = folder / "manifest.tsv"
@@ -176,6 +195,7 @@ def _ours(folder: Path) -> bool:
 
 
 RECIPE_KEYS = ("contrast", "flatten", "levels", "scale", "max", "rotate")
+TRANSFORMS = "transforms.json"  # the record of every piece cut in a folder
 VIEW_WIDTH = 1300  # the width a reader's viewer shows an image at, at most
 
 
@@ -316,5 +336,8 @@ def run(args, client=None) -> int:
                     continue
                 p = store.write(stem, [piece_bytes(im, (x, y, w, h), how)], "image/jpeg", label, url,
                                 row.get("manifest_url", ""))
+                record_transform(out, stem, {"file": p.name, "source": src.name, "source_sha256": src_sha,
+                                             "box": [x, y, w, h], "rotate": how.get("rotate", 0),
+                                             "recipe": {k: how[k] for k in RECIPE_KEYS if k in how}})
                 print(p)
     return 0
