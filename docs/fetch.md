@@ -31,6 +31,7 @@ gwt-fetch europeana QUERY [--provider any|NAME] [--data-provider NAME] [--countr
 gwt-fetch archive-map fuentes.json --sha256 HASH [--territory CODE] [--municipality INE] [--year YEAR] [--level LEVEL]
 gwt-fetch notarial-plan CATALOGUE.json --locality PLACE --from YEAR --to YEAR
 gwt-fetch geo PLACE [...] [--types Municipio,poblacion] [--province NAME] [--limit N]
+gwt-fetch ocr-unsure --tsv PAGE.tsv [--min-conf 70] [--json]
 gwt-fetch --delay 2 ...   # seconds between requests to one host, default 1
 gwt-fetch iiif URL --out DIR --rawstore   # also digibib and gazeta fetch: images go to the bucket
 ```
@@ -442,6 +443,24 @@ gwt-fetch quality --report --folder /tmp/reg-a --folder /tmp/reg-b --out folders
 The stderr line sums the report and names the tightest folder (`the tightest folder is 12.0 px per line, in reg-1844`), which is the one whose acts will be hardest to read. `--report` with no `--folder` measures the current directory, one row. Several `--folder` without `--report` is refused: one folder at a time, or `--report` for the comparison.
 
 The command reads local files only: it never opens the network, and an `unreadable` view is reported, never measured as if it were blank. Treat file names as private, as with `viewmap`. Needs Pillow. Exit 2 on a missing folder or a write error.
+
+## `ocr-unsure`: the few words worth a reader's turn
+
+A pass over a page of a register is 400 words, and a reader who goes through them one by one spends the afternoon on the words the machine read well. `ocr-unsure` names the few worth the turn, and where they are.
+
+```
+gwt-fetch ocr-unsure --tsv page.tsv
+gwt-fetch ocr-unsure --tsv page.tsv --min-conf 60 --json
+```
+
+| Column | What it is |
+|---|---|
+| `word` | The word as the engine read it. |
+| `conf` | Its confidence. |
+| `reason` | `faint` when the confidence is under `--min-conf` (default 70), `mixed` when the word holds a letter and a digit at once (an `l` read for a `1`, an `o` for a `0`), `odd` when no word of an act looks like it (a run of three of the same letter, or four letters with no vowel). A word can be unsure for more than one reason, and the reasons are not ranked. |
+| `x`, `y`, `width`, `height` | Its box in pixels, ready for `crop --box`. |
+
+The least sure comes first, so a reader who has ten minutes reads the ten worst. A word that is not listed is not a word that was read well: it is a word this screen has no reason to doubt. Offline, standard library only; the result is marked a screen and never a reading.
 
 ## `coverage`: which views of a register a sweep read
 
