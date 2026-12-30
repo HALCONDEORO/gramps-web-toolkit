@@ -38,3 +38,16 @@ def test_a_person_nothing_can_name_is_left_out():
     data = tree_without_grandfather_birth()
     ops = estimates.ops(data, CLASSES, "I0001", ref_of=lambda gid: None)
     assert ops == []
+
+
+def test_the_hook_says_so_when_the_report_modules_are_not_on_the_path(monkeypatch, capsys):
+    # gwt-apply se puede usar solo: sin los modulos de informe la estimacion no corre, y lo dice
+    import sys as _sys
+    monkeypatch.setitem(_sys.modules, "gwt_estimated_years", None)
+    from gwt_apply import cli
+    import types
+    planner = types.SimpleNamespace(pending={("Person", "hP1"): {"handle": "hP1", "gramps_id": "I9000001"}},
+                                    deleted=set())
+    snap = {"objects": {"Person": [{"handle": "hP1", "gramps_id": "I9000001"}]}}
+    assert cli._estimate_ops(snap, planner, [{"op": "add_person", "key": "p1", "ruling": "r"}], "I0001") == []
+    assert "not on this Python path" in capsys.readouterr().err
