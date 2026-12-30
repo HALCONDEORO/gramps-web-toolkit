@@ -11,6 +11,8 @@ MAX_TILES = 400  # a region, never a whole film, unless --tiles-budget says othe
 TILES_BUDGET = 1200  # what --tiles-budget may raise the cap to
 MIN_OVERLAP = 20  # rows two screenshots must share for the offset to be found
 MAX_DIFF = 4.0  # mean grey difference above which two screenshots do not overlap
+MAX_ZOOM = 2.0  # how far two screenshots of one act may be from the same zoom
+RESCALED_DIFF = 10.0  # mean grey difference allowed when one screenshot had to be rescaled: resampling blurs it
 
 
 def descriptor(text: str) -> dict:
@@ -165,7 +167,7 @@ def mosaic(args) -> int:
     return 0
 
 
-def find_offset(first, second) -> int:
+def find_offset(first, second, tolerance: float = MAX_DIFF) -> int:
     """The row of `first` where `second` begins: the one place where the shared rows match, or an error."""
     from PIL import Image, ImageChops, ImageStat
     width = min(first.width, 300)
@@ -183,6 +185,10 @@ def find_offset(first, second) -> int:
         rivals = [s for s, o in scores if abs(o - offset) > 2]
         if best <= MAX_DIFF and (not rivals or min(rivals) > best * 1.5 + 1):
             return offset
+        # una captura remuestreada difiere mas de la otra sin dejar de ser la misma pagina: se le da mas margen,
+        # pero el emparejamiento tiene que seguir siendo unico
+        if best <= tolerance and (not rivals or min(rivals) > best * 1.5 + 1):
+            return offset
     raise SystemExit("gwt-fetch stitch: no single overlap found; give --offset N (the row of the first "
                      "screenshot where the second begins)")
 
@@ -198,9 +204,18 @@ def stitch(args) -> int:
             first, second = one.convert("RGB"), two.convert("RGB")
     except OSError as exc:
         raise SystemExit(f"gwt-fetch stitch: {exc}") from None
+    rescaled = False
     if first.width != second.width:
-        raise SystemExit("gwt-fetch stitch: the two screenshots must have the same width")
-    offset = find_offset(first, second) if args.offset is None else args.offset
+        rescaled = True
+        ratio = first.width / second.width
+        if not 1 / MAX_ZOOM <= ratio <= MAX_ZOOM:
+            raise SystemExit(f"gwt-fetch stitch: the screenshots are {first.width} and {second.width} px wide, "
+                             f"more than {MAX_ZOOM:g} times apart: these are not two views of one act at one zoom")
+        height = max(1, round(second.height * ratio))
+        print(f"gwt-fetch stitch: the second screenshot is {second.width} px wide, not {first.width}: "
+              f"rescaled to {first.width}x{height}", file=sys.stderr)
+        second = second.resize((first.width, height), Image.LANCZOS)
+    offset = find_offset(first, second, RESCALED_DIFF if rescaled else MAX_DIFF) if args.offset is None else args.offset
     if not 0 < offset <= first.height:
         raise SystemExit(f"gwt-fetch stitch: --offset is between 1 and {first.height}")
     out = Image.new("RGB", (first.width, max(first.height, offset + second.height)), "white")
