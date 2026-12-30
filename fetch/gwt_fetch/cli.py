@@ -522,6 +522,7 @@ def parser() -> argparse.ArgumentParser:
                                    "follows, 1 some do not, 2 error.")
     s.add_argument("file", help="the log: one row per view, the folio in the last column")
     s.add_argument("--allow", action="append", metavar="N", help="a leaf known to be missing; repeatable")
+    s.add_argument("--json", action="store_true")
     s = sub.add_parser("duplicates", help="the views of a folder that repeat one already in it",
                        description="Find the views that are the same page twice, which is what a roll of film "
                                    "leaves when it photographs one leaf on two frames. A repeat is the same bytes "
