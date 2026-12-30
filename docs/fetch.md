@@ -772,6 +772,23 @@ gwt-fetch replay --dir /tmp/reg
 - Exit 0 when every replayable piece came back byte for byte, 1 when one did not, 2 for a missing folder, a folder with no crop row or no Pillow.
 
 
+## `unread`: what a sweep left unread and why
+
+A sweep's report names the acts it found, which reads as if it had seen the whole register. `unread` closes that gap: it counts the views left unread apart by reason and names them, so the last line of a report says what it did not read. It is offline: it reads the folder's files, the flags `viewmap` gives them, and a reading log, and it never opens the network.
+
+```
+gwt-fetch unread --dir /tmp/reg --log acts.tsv --total 240
+gwt-fetch unread --dir /tmp/reg --read 1-100,150
+```
+
+- Four reasons, one per view, in the order they ask to be acted on: `refused` (the server did not serve the view), `absent` (declared by the source and not in the folder, counted only with `--total`), `blank` (below the folder median, so confirm it before calling it read) and `not opened` (a usable view the reading log never names).
+- A refused view is never counted as blank: nothing was served, so its size says nothing about the page.
+- A view the log names is read whatever the folder holds, because the log is the record of the reading.
+- `--log` reads a TSV whose view column is `vista`, `view`, `imagen`, `image`, `file` or `fichero`, in any case; a value may be the number or a file name that starts with it. A log with no view column is an error, never an empty reading.
+- `--read` takes views and ranges as `coverage` does; a range open at its end needs `--total`.
+- `--threshold` is the ratio to the folder median below which a view counts as blank (default 0.55, as `viewmap`).
+- Exit 0 when nothing was left unread, 1 when something was, 2 for a missing folder, a bad total, a log without a view column or a folder and log that hold nothing. Treat file names as private, as with `viewmap`.
+
 ## `notarial-plan`: local catalogue research chain
 
 Plan which supplied catalogue entries to consult for a locality and an inclusive year period. This command reads one local JSON file and prints one JSON object to stdout. It never constructs a network client, follows an archive reference, fetches an image, writes a file, or touches a tree. It works for any country; the input must be user-supplied public catalogue metadata, without family, customer or secret data.
