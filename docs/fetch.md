@@ -459,6 +459,22 @@ An index is dotted leaders with numbers at the end of the rows; a title page is 
 
 Two shapes are read: the spaced one (`E-dépôt 209/3`, `GG 12`, `4 E 018/2`, `5 Mi 225 R3`) and the compact one (`6NUM8/281/002`). A cover that carries neither comes back empty with the reason and exit 1: a hand or a label in a corner is mostly unreadable to OCR, and a shelfmark is not guessed. `--tsv` reads a Tesseract TSV saved earlier and runs nothing; `--lang` is Tesseract's language (default `fra`); `--psm` is Tesseract's page-segmentation mode, and its default is 4, because a printed cover is one column of a few lines: on a real register cover mode 6 returns nothing where mode 4 reads the title and the year. Exit 0 a shelfmark, 1 none, 2 error. Needs Tesseract.
 
+## `view-order`: the views a log gives out of order by their acts
+
+A register can be bound out of order: the numbers run one way and the acts another, so a reader who follows the numbering reads the book backwards.
+
+```
+gwt-fetch view-order /tmp/acts.tsv
+```
+
+| Column | What it is |
+|---|---|
+| `view` | The view whose number disagrees with the calendar. |
+| `date` | The date of its act. |
+| `problem` | Which number it comes after in the calendar and before in the book. |
+
+The rows are the log's own (one per view, the act date in the last column) and are put in the order of their dates; a view whose number comes before the one before it in the calendar is what a book bound out of order looks like. Exit 0 the numbering follows the acts, 1 it does not, 2 error.
+
 ## `touraine`: civil registers of Indre-et-Loire (AD37)
 
 `archives.touraine.fr` serves its digitised civil registers (cotes `6NUM...`) without a browser. `search` lists registers and `pages` lists or downloads their images. It is read only and keeps to one request a second whatever `--delay` says.
