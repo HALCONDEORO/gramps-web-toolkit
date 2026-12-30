@@ -551,6 +551,7 @@ def parser() -> argparse.ArgumentParser:
                                    "follows, 1 some do not, 2 error.")
     s.add_argument("file", help="the log: one row per view, the folio in the last column")
     s.add_argument("--allow", action="append", metavar="N", help="a leaf known to be missing; repeatable")
+    s.add_argument("--json", action="store_true")
     s = sub.add_parser("columns", help="the columns of a tabulated page, as boxes on the page (needs Pillow)",
                        description="Find the columns of a padrón, an index or a census as the stretches of ink "
                                    "between the vertical corridors where the page carries none, and print each "
@@ -575,6 +576,7 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("image", metavar="IMG")
     s.add_argument("--tsv", metavar="FILE", help="read a saved Tesseract TSV instead of running it")
     s.add_argument("--lang", default="fra", help="Tesseract language (default fra)")
+    s.add_argument("--json", action="store_true")
     s = sub.add_parser("band-align", help="whether two consecutive views carry the same header (needs Pillow)",
                        description="Compare the header strip of two views, allowing for the few pixels a scanner "
                                    "drifts between them, and say whether it is the same header, so the year, the "
