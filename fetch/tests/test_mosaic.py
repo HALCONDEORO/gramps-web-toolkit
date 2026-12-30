@@ -287,3 +287,31 @@ def test_halves_of_two_heights_and_a_fold_wider_than_them_are_refused(tmp_path):
     with pytest.raises(SystemExit, match="--fold is from 0 to 159"):
         run("spread", tmp_path / "left.png", tmp_path / "right.png", "--fold", "400", "--out", tmp_path / "s.png")
 
+
+def test_two_screenshots_at_different_zooms_are_joined(tmp_path, capsys):
+    """Dos capturas hechas a distinto zoom: la segunda se lleva al ancho de la primera y la union sale igual."""
+    from PIL import Image, ImageDraw
+    page = Image.new("RGB", (200, 500), "white")
+    d = ImageDraw.Draw(page)
+    import random
+    random.seed(11)
+    y = 6
+    while y < 494:  # lineas de largo y de hueco irregular: una pagina de verdad aguanta el remuestreo
+        d.line([(8, y), (8 + random.randint(40, 180), y)], fill=(20, 20, 20), width=2)
+        y += random.randint(7, 15)
+    page.crop((0, 0, 200, 300)).save(tmp_path / "a.png")
+    page.crop((0, 180, 200, 480)).resize((150, 225), Image.LANCZOS).save(tmp_path / "b.png")
+    assert run("stitch", tmp_path / "a.png", tmp_path / "b.png", "--ark", "DEMO") == 0
+    assert "rescaled to 200x300" in capsys.readouterr().err
+    with Image.open(tmp_path / "stitch_DEMO.png") as got:
+        assert got.size == (200, 480)
+
+
+def test_two_screenshots_far_from_one_zoom_are_refused(tmp_path):
+    from PIL import Image
+    page = Image.effect_noise((200, 500), 60).convert("RGB")
+    page.crop((0, 0, 200, 300)).save(tmp_path / "a.png")
+    page.crop((0, 180, 200, 480)).resize((60, 90), Image.LANCZOS).save(tmp_path / "b.png")
+    with pytest.raises(SystemExit, match="more than 2 times apart"):
+        run("stitch", tmp_path / "a.png", tmp_path / "b.png", "--ark", "DEMO")
+
