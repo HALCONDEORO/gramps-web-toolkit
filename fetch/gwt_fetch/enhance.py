@@ -81,6 +81,9 @@ def choose_preset(presets: dict, name: str | None) -> dict:
     if name not in presets:
         raise ValueError(f"no preset named {name!r}: the file holds {', '.join(sorted(presets))}")
     return presets[name]
+FAINT_MIN = 4  # grey levels below the paper a mark needs to count as ink at all
+FAINT_LIMIT = 60  # the faint band: ink lighter than this is what a show-through copy is about
+FAINT_GAIN = 8  # grey levels the faint band has to deepen before a show-through copy is kept
 
 
 def _load(p: Path):
@@ -173,6 +176,39 @@ def stretch(im):
     return im.point(lambda v: max(0, min(255, int((v - low) * scale))))
 
 
+def _percentile(im, share: float) -> int:
+    """The grey level below which this share of the page sits, from the page's own histogram."""
+    hist = im.histogram()
+    total = sum(hist) or 1
+    target, seen = share * total, 0
+    for level, count in enumerate(hist):
+        seen += count
+        if seen >= target:
+            return level
+    return 255
+
+
+def faint_depth(im) -> float:
+    """How far the page's faint ink sits below its paper, in grey levels.
+
+    Only the faint band is looked at, between FAINT_MIN and FAINT_LIMIT grey levels below the paper, and the answer
+    is the depth of the deepest tenth of it: a page whose own hand is dark has almost nothing in that band, so its
+    copy is not kept for widening something it does not have, and a page that is nothing but show-through widens
+    exactly there. A page with no faint ink at all answers 0.0."""
+    paper = _percentile(im, 0.95)
+    low, high = max(0, paper - FAINT_LIMIT), min(255, paper - FAINT_MIN)
+    hist = im.histogram()
+    total = sum(hist[low:high + 1])
+    if not total:
+        return 0.0
+    target, seen = max(1, total // 10), 0
+    for level in range(low, high + 1):
+        seen += hist[level]
+        if seen >= target:
+            return round(paper - level, 1)
+    return 0.0
+
+
 def showthrough(im):
     """The page seen from the other side: mirrored, then the paper's tone divided out.
 
@@ -250,11 +286,18 @@ def run(args, _client) -> int:
     for p in _files(folder):
         page = _load(p)
         measured = _measure_copy(page)
-        before = measure(measured, args.mode)
-        after = measure(clean(measured, args.mode, preset), args.mode)
-        keep = worth_writing(before, after, args.mode, margin, readable)
+        if args.mode == "showthrough":
+            # la medida se toma al tamano guardado: en una copia reducida la tinta tenue desaparece y el modo
+            # no se guardaria justo en el caso para el que existe
+            before = faint_depth(page)
+            after = faint_depth(showthrough(page))
+            keep = before > 0 and after >= before + FAINT_GAIN
+        else:
+            before = measure(measured, args.mode)
+            after = measure(clean(measured, args.mode, preset), args.mode)
+            keep = worth_writing(before, after, args.mode, margin, readable)
         name = f"{p.stem}_{args.mode}.png"
-        digits = 4 if args.mode == "despeckle" else 3
+        digits = 1 if args.mode == "showthrough" else 4 if args.mode == "despeckle" else 3
         rows.append({"file": p.name, "measure": "grain" if args.mode == "despeckle" else "contrast",
                      "before": f"{before:.{digits}f}", "after": f"{after:.{digits}f}",
                      "kept": "yes" if keep else "no", "out": name if keep else ""})

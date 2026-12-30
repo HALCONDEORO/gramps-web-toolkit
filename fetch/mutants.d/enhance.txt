@@ -3,7 +3,6 @@ gwt_fetch/enhance.py | return before < readable and after >= before + margin | r
 gwt_fetch/enhance.py | return before < readable and after >= before + margin | return after > before | se guarda aunque la pagina ya se leyera
 gwt_fetch/enhance.py | if out_dir.resolve() == folder.resolve(): | if False: | se escribe encima de los originales
 gwt_fetch/enhance.py | if args.apply and keep: | if True: | el modo seco escribe
-<<<<<<< HEAD
 gwt_fetch/enhance.py | clean(page, args.mode, preset).save(target) | clean(measured, args.mode, preset).save(target) | la copia sale reducida
 # despeckle: el grano se va y el trazo de un pixel se queda entero, con su papel y sus extremos
 gwt_fetch/enhance.py | near_solid = solid.filter(ImageFilter.BoxBlur(1)).point(lambda v: 255 if v else 0) | near_solid = Image.new("L", im.size, 0) | el extremo de un trazo de un pixel se toma por grano
@@ -19,3 +18,7 @@ gwt_fetch/enhance.py | readable = float(preset.get("readable", READABLE)) | read
 
 # showthrough: la pista sale volteada, o no sirve
 gwt_fetch/enhance.py | return normalise(im.transpose(Image.FLIP_LEFT_RIGHT)) | return normalise(im) | la pista sale sin voltear y el reverso se lee al reves
+
+# showthrough: se mide al tamano guardado y por su banda floja
+gwt_fetch/enhance.py | before = faint_depth(page) | before = faint_depth(measured) | la medida se toma en la copia reducida, donde la tinta floja desaparece
+gwt_fetch/enhance.py | keep = before > 0 and after >= before + FAINT_GAIN | keep = True | se guarda una copia que no abre la banda floja

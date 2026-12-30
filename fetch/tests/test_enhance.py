@@ -238,3 +238,53 @@ def test_showthrough_is_written_as_one_copy_and_named(tmp_path, capsys):
     rows = json.loads(capsys.readouterr().out)
     assert rows[0]["out"] == "0001_showthrough.png"
     assert (tmp_path / "enhanced" / "0001_showthrough.png").exists()
+
+def _page_that_is_only_showthrough(tmp_path, name="0001.png"):
+    """Una pagina sin mano propia: lo unico que hay es la tinta del reverso, floja."""
+    im = Image.new("L", (300, 200), 230)
+    ImageDraw.Draw(im).rectangle([250, 100, 280, 110], fill=215)
+    path = tmp_path / name
+    im.save(path)
+    return path
+
+
+def test_a_page_that_is_only_showthrough_is_written(tmp_path, capsys):
+    """El caso para el que existe el modo: sin mano propia, la copia se guarda porque la banda floja se abre."""
+    _page_that_is_only_showthrough(tmp_path)
+    with Image.open(tmp_path / "0001.png") as im:
+        page = im.convert("L")
+    assert enhance.faint_depth(page) > 0
+    assert enhance.faint_depth(enhance.showthrough(page)) >= enhance.faint_depth(page) + enhance.FAINT_GAIN
+    args = type("A", (), {"folder": str(tmp_path), "mode": "showthrough", "out": None, "apply": True, "json": True})()
+    assert enhance.run(args, None) == 0
+    rows = json.loads(capsys.readouterr().out)
+    assert rows[0]["kept"] == "yes" and rows[0]["out"] == "0001_showthrough.png"
+    assert (tmp_path / "enhanced" / "0001_showthrough.png").exists()
+
+
+def test_a_page_with_nothing_showing_through_is_left_alone(tmp_path, capsys):
+    """Sin tinta floja no hay nada que abrir: la medida no puede inventarse una ganancia."""
+    _page(tmp_path, "0001.png", ink=40, paper=230)  # solo una mano oscura, sin sangrado
+    with Image.open(tmp_path / "0001.png") as im:
+        assert enhance.faint_depth(im.convert("L")) == 0.0
+    args = type("A", (), {"folder": str(tmp_path), "mode": "showthrough", "out": None, "apply": True, "json": True})()
+    assert enhance.run(args, None) == 0
+    rows = json.loads(capsys.readouterr().out)
+    assert rows[0]["kept"] == "no" and rows[0]["out"] == ""
+    assert not (tmp_path / "enhanced").exists()
+
+def test_the_measure_is_taken_at_the_saved_size_not_on_the_small_copy(tmp_path, capsys):
+    """Una linea de un pixel, muy floja, en una pagina grande: en la copia de 900 px desaparece, y es justo el
+    caso para el que existe el modo, asi que la medida se toma en la pagina tal como se guardo."""
+    im = Image.new("L", (3000, 2000), 230)
+    ImageDraw.Draw(im).line([(100, 1000), (2900, 1000)], fill=224)
+    im.save(tmp_path / "0001.png")
+    with Image.open(tmp_path / "0001.png") as opened:
+        page = opened.convert("L")
+    measured = enhance._measure_copy(page)
+    assert enhance.faint_depth(measured) == 0.0  # en la copia reducida la tinta floja se ha ido
+    assert enhance.faint_depth(page) > 0
+    args = type("A", (), {"folder": str(tmp_path), "mode": "showthrough", "out": None, "apply": False,
+                          "json": True})()
+    assert enhance.run(args, None) == 0
+    assert json.loads(capsys.readouterr().out)[0]["kept"] == "yes"
