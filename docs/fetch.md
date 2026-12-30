@@ -34,6 +34,7 @@ gwt-fetch notarial-plan CATALOGUE.json --locality PLACE --from YEAR --to YEAR
 gwt-fetch geo PLACE [...] [--types Municipio,poblacion] [--province NAME] [--limit N]
 gwt-fetch ocr-screen --tsv PAGE.tsv [--bands N] [--min-conf 60] [--band-conf 70] [--json]
 gwt-fetch ocr-vote --first A.tsv --second B.tsv [--json]
+gwt-fetch ocr-expect (--tsv PAGE.tsv | --text PAGE.txt) [--name NAME]... [--year Y]... [--formula 'hija de']... [--json]
 gwt-fetch --delay 2 ...   # seconds between requests to one host, default 1
 gwt-fetch iiif URL --out DIR --rawstore   # also digibib and gazeta fetch: images go to the bucket
 ```
@@ -554,6 +555,13 @@ Two engines make different mistakes, and on one page they rarely fail on the sam
 ```
 gwt-fetch ocr-vote --first tesseract.tsv --second other.tsv
 gwt-fetch ocr-vote --first a.tsv --second b.tsv --json
+## `ocr-expect`: whether the OCR fits the act it claims to be
+
+A screened pass is worth reading only if it looks like the act it came from. An entry that should name one person, carry one year and hold the formula of the act ("hija de", "viudo de") either holds them or it does not, and an OCR that fits none of them is not a poor reading of that act: it is a reading of something else, or of a page half in shadow.
+
+```
+gwt-fetch ocr-expect --tsv page.tsv --name "Juan Corbela" --year 1732 --formula "hija de"
+gwt-fetch ocr-expect --text page.txt --name "Juan Corbela" --year 1732 --json
 ```
 
 | Column | What it is |
@@ -571,6 +579,12 @@ The words it keeps are printed under the table, band by band, so a reader sees w
 | `x`, `y` | The box the word stands in, in pixels, ready for `crop --box`. |
 
 A word of one engine pairs with the word of the other whose box covers at least half of the smaller of the two, so the engines may draw their boxes differently. One box of the second table is claimed by one word only: where one engine read two words inside a box of the other, the first pairs and the second is listed as its own engine's alone. A word only one engine saw never enters the voted text, because one engine is not a majority. The voted text is printed under the table and is a screen like any other: agreement makes a word likelier, it does not make it the ink. Offline, standard library only.
+| `what` | `name`, `year` or `formula`. |
+| `expected` | What the act should hold. |
+| `verdict` | `found` word for word, `broken` when every word is there with the damage OCR does, `missing` when the phrase is not on the page. |
+| `read` | The words of the page the expectation was matched against. |
+
+Damage is measured per word: one edit per six letters, so a four letter name may lose one letter and a nine letter one only one. A word further off is not that word, and a name or a formula held only with damage is `broken`, never `found`. A year is only ever `found` when its four digits are there, and a year one digit away is `broken` with both years printed. The last line says what the page is worth as a whole: `matches` when everything was found (exit 0), `partial` when something is broken or missing (exit 1), `nothing` when nothing expected is on the page at all (exit 1). A pass that fits the act deserves the ink read; it does not replace it. Offline, standard library only.
 
 ## `coverage`: which views of a register a sweep read
 
