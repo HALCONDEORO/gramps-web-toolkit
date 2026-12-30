@@ -396,6 +396,18 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("count", help="the declared number of views, or a saved JSON that carries counts.media")
     s.add_argument("--dir", required=True, help="the folder the sweep wrote")
     s.add_argument("--json", action="store_true")
+    s = sub.add_parser("folio-number", help="a handwritten folio number read by two models and voted (needs tesseract)",
+                       description="Read one box of a view twice, with two page-segmentation modes, and vote: the "
+                                   "two readings carry the number when they agree, or when one of them continues "
+                                   "the previous folio; when nothing settles it, nothing is decided, because a "
+                                   "folio number is not guessed. Exit 0 a number, 1 undecided or nothing, 2 error.")
+    s.add_argument("image", metavar="IMG")
+    s.add_argument("--box", help="x,y,w,h in pixels: where the number stands on the view (needs Pillow)")
+    s.add_argument("--previous", type=int, help="the folio number of the leaf before, the one tie-break there is")
+    s.add_argument("--tsv-a", metavar="FILE", help="read a saved Tesseract TSV as the first model")
+    s.add_argument("--tsv-b", metavar="FILE", help="read a saved Tesseract TSV as the second model")
+    s.add_argument("--lang", default="fra", help="Tesseract language (default fra)")
+    s.add_argument("--json", action="store_true")
     leads.add_parser(sub)
     catalogo_fuentes.add_parser(sub)
     return p
@@ -461,6 +473,9 @@ def main(argv=None, bucket=None) -> int:
     if args.cmd == "reconcile":
         from . import gaps
         return gaps.run(args)
+    if args.cmd == "folio-number":
+        from . import folios
+        return folios.run(args)
     if args.cmd == "iiif" and (args.count or args.probe) and not args.image_base:
         p.error("--count and --probe need --image-base")
     if args.cmd == "iiif" and args.count and args.probe:
