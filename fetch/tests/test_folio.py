@@ -7,20 +7,20 @@ from gwt_fetch import cli, folio
 def test_a_recto_corner_counts_the_leaves_from_the_first_view(capsys):
     """Esquina derecha: la primera vista es el recto del folio 1, la segunda su verso (misma hoja), la tercera el 2."""
     assert cli.main(["folio", "--views", "10-13", "--corner", "top-right", "--first-view", "10"]) == 0
-    assert capsys.readouterr().out.split() == ["10", "1", "11", "1", "12", "2", "13", "2"]
+    assert capsys.readouterr().out.split() == ["10", "1r", "11", "1v", "12", "2r", "13", "2v"]
 
 
 def test_a_verso_corner_shifts_the_first_leaf_by_half(capsys):
     """Esquina izquierda: la primera vista es el verso de una hoja que empezo antes, asi que el folio va medio paso por detras."""
     assert cli.main(["folio", "--views", "1-4", "--corner", "top-left"]) == 0
-    assert capsys.readouterr().out.split() == ["1", "1", "2", "2", "3", "2", "4", "3"]
+    assert capsys.readouterr().out.split() == ["1", "1v", "2", "2r", "3", "2v", "4", "3r"]
 
 
 def test_two_sides_in_one_view_advance_one_folio_per_view(capsys):
     """Dos caras por vista: cada vista es una hoja entera."""
     assert cli.main(["folio", "--views", "5-8", "--corner", "top-right", "--first-view", "5",
                      "--first-folio", "12", "--leaves", "2"]) == 0
-    assert capsys.readouterr().out.split() == ["5", "12", "6", "13", "7", "14", "8", "15"]
+    assert capsys.readouterr().out.split() == ["5", "12r", "6", "13r", "7", "14r", "8", "15r"]
 
 
 def test_a_series_that_starts_at_folio_three_and_a_view_before_it():
@@ -36,3 +36,12 @@ def test_the_views_and_the_corner_are_checked():
         cli.main(["folio", "--views", "doce", "--corner", "top-right"])
     with pytest.raises(SystemExit, match="runs backwards"):
         cli.main(["folio", "--views", "9-3", "--corner", "top-right"])
+
+
+def test_the_side_alternates_and_a_verso_corner_starts_on_v():
+    assert folio.side_of(1, "top-right") == "r"
+    assert folio.side_of(2, "top-right") == "v"
+    assert folio.side_of(1, "top-left") == "v"
+    assert folio.side_of(2, "top-left") == "r"
+    assert folio.side_of(5, "top-right", leaves=2) == "r"
+    assert folio.side_of(5, "bottom-left", leaves=2) == "v"

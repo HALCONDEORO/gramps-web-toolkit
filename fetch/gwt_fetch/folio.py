@@ -49,9 +49,26 @@ def folio_of(view: int, corner: str, first_view: int = 1, first_folio: int = 1, 
     return first_folio + step // 2
 
 
+def side_of(view: int, corner: str, first_view: int = 1, leaves: int = 1) -> str:
+    """`r` or `v`: the side of the leaf this view shows.
+
+    A register is cited `12r` or `12v`, not `12`: the number names the leaf, the letter the side. With one side per
+    view the sides alternate from the first view on; with both sides in one view the number is written on the side
+    the corner names."""
+    if corner not in CORNERS:
+        raise SystemExit(f"gwt-fetch folio: --corner is one of {', '.join(sorted(CORNERS))}, got {corner!r}")
+    if view < first_view:
+        raise SystemExit(f"gwt-fetch folio: view {view} is before the series starts at {first_view}")
+    if leaves == 2:
+        return "r" if CORNERS[corner] == "recto" else "v"
+    first_is_recto = CORNERS[corner] == "recto"
+    even = (view - first_view) % 2 == 0
+    return "r" if even == first_is_recto else "v"
+
+
 def run(args, _client) -> int:
     views = parse_views(args.views)
     for view in views:
         folio = folio_of(view, args.corner, args.first_view, args.first_folio, args.leaves)
-        print(f"{view}\t{folio}")
+        print(f"{view}\t{folio}{side_of(view, args.corner, args.first_view, args.leaves)}")
     return 0

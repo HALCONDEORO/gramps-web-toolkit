@@ -514,16 +514,17 @@ A register is cited by folio, not by view number: the reader has the image, the 
 
 ```sh
 $ gwt-fetch folio --views 12-18 --corner top-right --first-view 1
-12	6
-13	6
-14	7
+12	6r
+13	6v
+14	7r
 ...
 ```
 
 - `--corner` is the corner the series writes the number in: a right corner (`top-right`, `bottom-right`) numbers a recto, a left corner (`top-left`, `bottom-left`) a verso.
 - With `--leaves 1` (each side of a leaf scanned as its own view) the folio advances one leaf every two views, and the first view is the recto or the verso of its leaf according to the corner. With `--leaves 2` (both sides in one view) every view is a whole leaf.
 - `--first-view` and `--first-folio` say where the series starts: the first view of the series and the folio it holds. A view before the series starts is refused.
-- The output is `view<TAB>folio`, one line per view, and `--views` takes ranges and lists (`12-18`, `3-5,9`).
+- The output is `view<TAB>folio` with the side: `6r` is the recto of leaf 6 and `6v` its verso, because a register is cited `12r`, not `12`. With one side per view the sides alternate from the first view on; with both sides in one view the folio is the leaf and the letter is the side the corner names.
+- The output is one line per view, and `--views` takes ranges and lists (`12-18`, `3-5,9`).
 
 It is arithmetic from what the series declares, offline and without opening an image. It says which leaf a view is; it does not read the number written on the page.
 
