@@ -373,6 +373,17 @@ gwt-fetch enhance --folder /tmp/reg --mode stretch --apply    # writes enhanced/
 | `stretch` | Spreads the grey levels between the page's own ink and paper. |
 | `threshold` | Keeps only the ink, cut against a local mean, so a shadow across the page does not swallow half of it. |
 
+A series that reads well with other numbers repeats them from a data file instead of editing the tool. `--preset` takes a JSON file of named presets and `--preset-name` says which one; a file holding a single preset needs no name, and a file holding several refuses to guess and lists them.
+
+```json
+{
+  "microfilm": {"blur": 9, "k": 0.2, "margin": 0.05, "readable": 0.55},
+  "flatbed":   {"blur": 5, "k": 0.3, "margin": 0.08, "readable": 0.65}
+}
+```
+
+`blur` is the radius of the copy the page is divided by or cut against (`normalise`, `threshold`), `k` how far below the local mean a pixel counts as ink (`threshold`), and `margin` and `readable` are the two numbers of the keep rule below. A preset that sets anything else, or a number outside its range, is refused by name before a single page is measured: a typo must not become a silent default.
+
 The measure is the same one `quality` uses: paper minus ink over the full grey range, taken on a copy no larger than the 900 px `quality` reads, so a page's numbers compare with a `quality` run and do not depend on how big the scan is. A clean-up is kept only when the page was **not readable to begin with** (below `0.55`) and the clean-up gains at least `0.05`; otherwise the page is left as it was and the run says `nothing to bring back`. That is what stops `threshold` from turning a faint page into a black rectangle: it measures worse, so it is not kept.
 
 The copy that is written is the page at the size it was saved in: only the measure is taken on the smaller copy, and the clean-up is applied to every pixel there is. A 2000x1400 scan gives a 2000x1400 copy; a "cleaner" copy at 900 px would have lost 77% of the page and could read worse than the page it replaced.

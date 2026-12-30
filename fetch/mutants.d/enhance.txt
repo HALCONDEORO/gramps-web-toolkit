@@ -1,6 +1,13 @@
 # enhance: solo se queda la limpieza que gana contraste en una pagina que no se leia, y nunca encima de un fichero
-gwt_fetch/enhance.py | keep = before < READABLE and after >= before + MARGIN | keep = True | se guarda cualquier limpieza
-gwt_fetch/enhance.py | keep = before < READABLE and after >= before + MARGIN | keep = after > before | se guarda aunque la pagina ya se leyera
+gwt_fetch/enhance.py | keep = before < readable and after >= before + margin | keep = True | se guarda cualquier limpieza
+gwt_fetch/enhance.py | keep = before < readable and after >= before + margin | keep = after > before | se guarda aunque la pagina ya se leyera
 gwt_fetch/enhance.py | if out_dir.resolve() == folder.resolve(): | if False: | se escribe encima de los originales
 gwt_fetch/enhance.py | if args.apply and keep: | if True: | el modo seco escribe
-gwt_fetch/enhance.py | clean(page, args.mode).save(target) | clean(measured, args.mode).save(target) | la copia sale reducida
+gwt_fetch/enhance.py | clean(page, args.mode, preset).save(target) | clean(measured, args.mode, preset).save(target) | la copia sale reducida
+
+# presets: el fichero manda donde dice, y lo que no puede fijar se rechaza por su nombre
+gwt_fetch/enhance.py | if unknown: | if False: | un parametro que un preset no puede fijar se acepta en silencio
+gwt_fetch/enhance.py | if not isinstance(value, (int, float)) or isinstance(value, bool) or not low <= value <= high: | if False: | un preset fuera de rango se acepta
+gwt_fetch/enhance.py | if len(presets) == 1: | if True: | un fichero con varios presets elige uno sin decir cual
+gwt_fetch/enhance.py | blur = int(preset.get("blur", BLUR)) | blur = BLUR | el preset no cambia el radio de la copia
+gwt_fetch/enhance.py | readable = float(preset.get("readable", READABLE)) | readable = READABLE | el preset no cambia el umbral de ya se lee

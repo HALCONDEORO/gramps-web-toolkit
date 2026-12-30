@@ -91,3 +91,69 @@ def test_the_copy_written_keeps_every_pixel_of_the_page(tmp_path, capsys):
         assert copy.size == original.size == (2000, 1400)
         assert enhance._measure_copy(original.convert("L")).size == (900, 630)  # solo la medida se reduce
     capsys.readouterr()
+
+def _preset_file(tmp_path, data, name="presets.json"):
+    path = tmp_path / name
+    path.write_text(json.dumps(data) if not isinstance(data, str) else data, encoding="utf-8")
+    return path
+
+
+def test_a_preset_changes_the_clean_up_it_names(tmp_path):
+    """Un preset es dato, no código: el mismo comando con otro número da otra página."""
+    with Image.open(_page(tmp_path, ink=120, paper=150)) as im:
+        page = im.convert("L")
+    plain = enhance.clean(page, "normalise")
+    wide = enhance.clean(page, "normalise", {"blur": 31})
+    assert enhance.contrast(wide) != enhance.contrast(plain)
+
+
+def test_a_preset_that_names_a_number_it_cannot_set_is_refused(tmp_path, capsys):
+    _page(tmp_path)
+    preset = _preset_file(tmp_path, {"microfilm": {"blurr": 9}})
+    args = type("A", (), {"folder": str(tmp_path), "mode": "normalise", "out": None, "apply": False,
+                          "json": False, "preset": str(preset), "preset_name": None})()
+    assert enhance.run(args, None) == 2
+    err = capsys.readouterr().err
+    assert "blurr" in err and "blur" in err
+
+
+def test_a_preset_out_of_range_is_refused(tmp_path, capsys):
+    _page(tmp_path)
+    preset = _preset_file(tmp_path, {"microfilm": {"k": 2.0}})
+    args = type("A", (), {"folder": str(tmp_path), "mode": "threshold", "out": None, "apply": False,
+                          "json": False, "preset": str(preset), "preset_name": None})()
+    assert enhance.run(args, None) == 2
+    assert "between" in capsys.readouterr().err
+
+
+def test_two_presets_need_a_name_and_a_name_that_is_not_there_is_refused(tmp_path, capsys):
+    _page(tmp_path)
+    preset = _preset_file(tmp_path, {"microfilm": {"blur": 9}, "flatbed": {"blur": 5}})
+    base = {"folder": str(tmp_path), "mode": "normalise", "out": None, "apply": False, "json": False,
+            "preset": str(preset)}
+    assert enhance.run(type("A", (), {**base, "preset_name": None})(), None) == 2
+    assert "microfilm" in capsys.readouterr().err
+    assert enhance.run(type("A", (), {**base, "preset_name": "sin-ese-nombre"})(), None) == 2
+    assert "sin-ese-nombre" in capsys.readouterr().err
+    assert enhance.run(type("A", (), {**base, "preset_name": "flatbed"})(), None) == 0
+    capsys.readouterr()
+
+
+def test_a_preset_file_that_is_not_json_is_refused(tmp_path, capsys):
+    _page(tmp_path)
+    preset = _preset_file(tmp_path, "{no es json")
+    args = type("A", (), {"folder": str(tmp_path), "mode": "normalise", "out": None, "apply": False,
+                          "json": False, "preset": str(preset), "preset_name": None})()
+    assert enhance.run(args, None) == 2
+    assert "not JSON" in capsys.readouterr().err
+
+
+def test_a_preset_can_clean_a_page_the_defaults_would_leave_alone(tmp_path, capsys):
+    """El umbral de 'ya se lee' es del preset: una serie que quiere su copia limpia siempre lo pide ahí."""
+    _page(tmp_path, ink=5, paper=250)
+    preset = _preset_file(tmp_path, {"always": {"readable": 1.0, "margin": 0.0}})
+    args = type("A", (), {"folder": str(tmp_path), "mode": "stretch", "out": None, "apply": True, "json": True,
+                          "preset": str(preset), "preset_name": None})()
+    assert enhance.run(args, None) == 0
+    assert json.loads(capsys.readouterr().out)[0]["kept"] == "yes"
+    assert (tmp_path / "enhanced" / "0001_stretch.png").exists()
