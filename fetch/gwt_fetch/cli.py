@@ -140,6 +140,8 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--contrast-threshold", type=float, default=quality.CONTRAST_THRESHOLD,
                    help=f"paper-to-ink distance, 0..1, below which a view is called faint "
                         f"(default {quality.CONTRAST_THRESHOLD:g})")
+    s.add_argument("--regions", action="store_true",
+                   help="measure each quarter of the page too and name the one a reader should fetch again")
     s.add_argument("--out", help="write the TSV here instead of stdout")
     s.add_argument("--json", action="store_true", help="one JSON array on stdout")
 

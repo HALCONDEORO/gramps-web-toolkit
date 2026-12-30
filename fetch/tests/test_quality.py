@@ -79,6 +79,55 @@ def test_json_and_out_write_the_same_numbers(tmp_path, capsys):
     assert data[0]["file"] == "0001_view.png" and "sharpness" in data[0]
 
 
+def _page_soft_in_one_quarter(tmp_path, box, name="0001_view.png"):
+    """Una pagina nitida salvo un cuarto: el caso de la lente o del pliegue, que el numero entero esconde."""
+    im = Image.new("L", (400, 560), 255)
+    d = ImageDraw.Draw(im)
+    for i in range(14):
+        y = 40 + i * 34
+        d.rectangle([40, y, 360, y + 10], fill=0)
+    im.paste(im.crop(box).filter(ImageFilter.GaussianBlur(4.0)), box)
+    path = tmp_path / name
+    im.save(path)
+    return path
+
+
+def test_the_soft_quarter_is_named_and_a_page_sharp_all_over_names_none(tmp_path):
+    corner = _page_soft_in_one_quarter(tmp_path, (200, 280, 400, 560), "corner.png")
+    whole = _page(tmp_path, "whole.png")
+    with Image.open(corner) as im:
+        quarters = quality.region_sharpness(im.convert("L"))
+    assert len(quarters) == 4 and quality.worst_quarter(quarters) == "bottom-right"
+    with Image.open(whole) as im:
+        assert quality.worst_quarter(quality.region_sharpness(im.convert("L"))) == ""
+
+
+def test_the_default_table_has_no_region_columns_and_regions_adds_them(tmp_path, capsys):
+    _page_soft_in_one_quarter(tmp_path, (0, 0, 200, 280))
+    args = type("A", (), {"folder": str(tmp_path), "blur_threshold": quality.BLUR_THRESHOLD,
+                          "contrast_threshold": quality.CONTRAST_THRESHOLD, "out": None, "json": False,
+                          "regions": False})()
+    assert quality.run(args, None) == 0
+    plain = capsys.readouterr()
+    assert "regions" not in plain.out.splitlines()[0]
+    args.regions = True
+    assert quality.run(args, None) == 0
+    out = capsys.readouterr()
+    assert out.out.splitlines()[0].endswith("regions\tworst")
+    assert out.out.splitlines()[1].endswith("top-left")
+    assert "1 with a weak quarter" in out.err
+
+
+def test_a_file_that_is_not_an_image_still_has_empty_region_cells(tmp_path, capsys):
+    (tmp_path / "0001_view.png").write_text("<html>not a view</html>")
+    args = type("A", (), {"folder": str(tmp_path), "blur_threshold": quality.BLUR_THRESHOLD,
+                          "contrast_threshold": quality.CONTRAST_THRESHOLD, "out": None, "json": True,
+                          "regions": True})()
+    assert quality.run(args, None) == 0
+    rows = json.loads(capsys.readouterr().out)
+    assert rows[0]["flag"] == "unreadable" and rows[0]["regions"] == "" and rows[0]["worst"] == ""
+
+
 def test_quality_reads_no_network(tmp_path, monkeypatch):
     from gwt_fetch import net
 

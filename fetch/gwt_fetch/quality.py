@@ -42,6 +42,10 @@ COVER_SHARE = 0.05  # below this share of ink the page holds a title or a stamp,
 COLUMNS = ["file", "sharpness", "ink_contrast", "skew", "px_per_line", "flag"]
 REPORT_COLUMNS = ["folder", "views", "unreadable", "blank", "px_per_line", "pitch_unreliable", "sharpness",
                   "ink_contrast", "skew", "soft", "faint"]
+COLUMNS = ["file", "sharpness", "ink_contrast", "skew", "flag"]
+REGION_COLUMNS = ["regions", "worst"]
+REGIONS = ("top-left", "top-right", "bottom-left", "bottom-right")
+WEAK_QUARTER = 0.6  # a quarter this far below the median of the page's four quarters is the one to fetch again
 
 
 def _load_measured(p: Path):
@@ -212,6 +216,29 @@ def median(values: list[float]) -> float:
     return (ordered[middle - 1] + ordered[middle]) / 2
 
 
+def region_sharpness(im) -> list[float]:
+    """Sharpness of each quarter of the page, in the order of `REGIONS`.
+
+    A page is rarely soft all over: it is soft where the lens was, or where a fold stood up, and the number for the
+    whole page hides that. The quarters are measured the way the page is, so the four numbers compare with each other
+    and not with another view's."""
+    width, height = im.size
+    boxes = ((0, 0, width // 2, height // 2), (width // 2, 0, width, height // 2),
+             (0, height // 2, width // 2, height), (width // 2, height // 2, width, height))
+    return [_sharpness_of(im.crop(box)) for box in boxes]
+
+
+def worst_quarter(quarters: list[float]) -> str:
+    """The quarter a reader should look at again, or empty when none of them stands below the page's own median."""
+    middle = median(quarters)
+    if not middle:
+        return ""
+    lowest = min(range(len(quarters)), key=lambda i: quarters[i])
+    if quarters[lowest] < middle * WEAK_QUARTER:
+        return REGIONS[lowest]
+    return ""
+
+
 def flag(sharp: float, contrast: float, blur_threshold: float, contrast_threshold: float,
          median_sharp: float = 0.0, ink_share: float = 1.0, turned: float = 0.0, pitch: float = 1.0) -> str:
     """The one word a reader needs: `blank`, `soft`, `faint`, `pitch?`, in any combination, or nothing.
@@ -235,14 +262,14 @@ def flag(sharp: float, contrast: float, blur_threshold: float, contrast_threshol
 
 
 def rows(folder: Path, blur_threshold: float = BLUR_THRESHOLD,
-         contrast_threshold: float = CONTRAST_THRESHOLD) -> list[dict]:
+         contrast_threshold: float = CONTRAST_THRESHOLD, regions: bool = False) -> list[dict]:
     from .viewmap import _files  # the same list viewmap reads: manifest.tsv first, then the folder
-    measured = []  # (path, sharpness, contrast, skew, px per line, ink share); Nones when it is not an image
+    measured = []  # (path, sharpness, contrast, skew, px per line, ink share, quarters); Nones when it is not an image
     for p in _files(folder):
         try:
             im, scale = _load_measured(p)
         except Exception:  # a refusal body or a file that is not an image at all: not a view to measure
-            measured.append((p, None, None, None, None, None))
+            measured.append((p, None, None, None, None, None, None))
             continue
         share = ink_share_of(im)
         sharp = _sharpness_of(im)
@@ -250,16 +277,20 @@ def rows(folder: Path, blur_threshold: float = BLUR_THRESHOLD,
             box = ink_box(im)
             if box and box[2] - box[0] > 2 and box[3] - box[1] > 2:
                 sharp = _sharpness_of(im.crop(box))
+        quarters = region_sharpness(im) if regions else None
         measured.append((p, sharp, contrast_of(im), _skew_of(im),  # decoded once per file
-                         round(line_pitch(im) * scale, 1), share))
+                         round(line_pitch(im) * scale, 1), share, quarters))
     folder_median = median([item[1] for item in measured if item[1] is not None])
     out = []
-    for p, sharp, contrast, turned, pitch, share in measured:
+    for p, sharp, contrast, turned, pitch, share, quarters in measured:
         if sharp is None:
-            out.append({"file": p.name, "sharpness": "", "ink_contrast": "", "skew": "", "px_per_line": "",
-                        "flag": "unreadable"})
+            row = {"file": p.name, "sharpness": "", "ink_contrast": "", "skew": "", "px_per_line": "",
+                   "flag": "unreadable"}
+            if regions:
+                row["regions"], row["worst"] = "", ""
+            out.append(row)
             continue
-        out.append({
+        row = {
             "file": p.name,
             "sharpness": f"{sharp:.2f}",
             "ink_contrast": f"{contrast:.3f}",
@@ -267,7 +298,11 @@ def rows(folder: Path, blur_threshold: float = BLUR_THRESHOLD,
             "px_per_line": f"{pitch:.1f}" if pitch else "",
             "flag": flag(sharp, contrast, blur_threshold, contrast_threshold, folder_median, share, turned,
                          pitch),
-        })
+        }
+        if regions:
+            row["regions"] = " ".join(f"{q:.0f}" for q in quarters) if quarters else ""
+            row["worst"] = worst_quarter(quarters) if quarters else ""
+        out.append(row)
     return out
 
 
@@ -316,7 +351,8 @@ def _report_summary(data: list[dict]) -> str:
     return head + f"; the tightest folder is {pitch:.1f} px per line, in {where}"
 
 
-def _summary(data: list[dict], blur_threshold: float, contrast_threshold: float) -> str:
+def _summary(data: list[dict], blur_threshold: float, contrast_threshold: float,
+             regions: bool = False) -> str:
     if not data:
         return "gwt-fetch quality: no views in the folder"
     soft = sum(1 for row in data if "soft" in row["flag"])
@@ -328,10 +364,11 @@ def _summary(data: list[dict], blur_threshold: float, contrast_threshold: float)
     if not readable:
         return (f"gwt-fetch quality: {len(data)} files, none of them readable as an image "
                 f"({unreadable} refused or unreadable): nothing to measure")
+    quarters = f", {sum(1 for row in readable if row.get('worst'))} with a weak quarter" if regions else ""
     return (f"gwt-fetch quality: {len(data)} views ({unreadable} unreadable), {soft} soft (sharpness below "
             f"{blur_threshold:g} or below {SOFT_AGAINST_THE_FOLDER:g}x the folder median, which is "
             f"{folder_median:.0f}), {faint} faint (ink contrast below {contrast_threshold:g}), "
-            f"worst skew {worst:.1f} degrees")
+            f"worst skew {worst:.1f} degrees{quarters}")
 
 
 def run(args, _client) -> int:
@@ -347,8 +384,10 @@ def run(args, _client) -> int:
         print("gwt-fetch quality: one folder at a time, or --report for one row per folder", file=sys.stderr)
         return 2
     folder = Path(folders[0])
-    data = rows(folder, args.blur_threshold, args.contrast_threshold)
-    text = "\t".join(COLUMNS) + "\n" + "".join("\t".join(row[c] for c in COLUMNS) + "\n" for row in data)
+    regions = bool(getattr(args, "regions", False))
+    data = rows(folder, args.blur_threshold, args.contrast_threshold, regions)
+    columns = COLUMNS + (REGION_COLUMNS if regions else [])
+    text = "\t".join(columns) + "\n" + "".join("\t".join(row[c] for c in columns) + "\n" for row in data)
     if args.json:
         print(json.dumps(data, ensure_ascii=False))
     elif args.out:
@@ -356,7 +395,7 @@ def run(args, _client) -> int:
             return 2
     else:
         sys.stdout.write(text)
-    print(_summary(data, args.blur_threshold, args.contrast_threshold), file=sys.stderr)
+    print(_summary(data, args.blur_threshold, args.contrast_threshold, regions), file=sys.stderr)
     return 0
 
 
