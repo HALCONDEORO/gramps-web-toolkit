@@ -2,6 +2,8 @@
 
 Both are offline: they read files the reader saved and write one PNG. Nothing is requested from any site.
 """
+import hashlib
+import json
 import math
 import re
 import sys
@@ -104,6 +106,33 @@ def detect_overlap(left_tile, right_tile, declared: int, search: int = 4) -> int
     return best_overlap
 
 
+def wants_meta(args) -> bool:
+    """Whether this run leaves the record of its join beside the PNG; `--no-meta` says no."""
+    return not getattr(args, "no_meta", False)
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def join_meta(out: Path, size: tuple[int, int], meta: dict) -> Path:
+    """The record of a join, beside the file it made: what went in, in what order, and the sha of what came out.
+
+    A page assembled from tiles or from two halves is evidence only if it can be produced again from the same
+    pieces: this says which pieces, in which order, with which overlap, and the checksum of the result."""
+    path = out.with_suffix(".json")
+    body = {"output": {"file": out.name, "width": size[0], "height": size[1], "sha256": _sha256(out)}, **meta}
+    with open(path, "x", encoding="utf-8") as fh:
+        json.dump(body, fh, indent=2, sort_keys=True)
+        fh.write("\n")
+    print(f"meta {path}")
+    return path
+
+
 def _save(image, path: Path):
     if path.exists():
         raise SystemExit(f"gwt-fetch: {path} exists; not overwritten")
@@ -161,7 +190,13 @@ def mosaic(args) -> int:
             left, top = overlap if c else 0, overlap if r else 0
             body = im.crop((left, top, min(im.width, left + ts), min(im.height, top + ts)))
             canvas.paste(body, (c * ts - x0, r * ts - y0))
-    _save(canvas, Path(args.out))
+    out = Path(args.out)
+    _save(canvas, out)
+    if wants_meta(args):
+        join_meta(out, canvas.size, {"tool": "gwt-fetch mosaic", "level": level, "box": [x0, y0, x1, y1], "tile_size": ts,
+                        "overlap": overlap,
+                        "tiles": [{"col": c, "row": r, "file": f"{level}/{names[(c, r)]}",
+                                   "sha256": _sha256(paths[(c, r)])} for c, r in tiles]})
     return 0
 
 
@@ -206,7 +241,12 @@ def stitch(args) -> int:
     out = Image.new("RGB", (first.width, max(first.height, offset + second.height)), "white")
     out.paste(first, (0, 0))
     out.paste(second, (0, offset))
-    _save(out, Path(args.out or Path(args.first).parent) / f"stitch_{ark}.png")
+    target = Path(args.out or Path(args.first).parent) / f"stitch_{ark}.png"
+    _save(out, target)
+    if wants_meta(args):
+        join_meta(target, out.size, {"tool": "gwt-fetch stitch", "offset": offset,
+                           "inputs": [{"file": Path(name).name, "sha256": _sha256(Path(name))}
+                                      for name in (args.first, args.second)]})
     print(f"offset {offset}")
     return 0
 
