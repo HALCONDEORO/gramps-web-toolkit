@@ -413,6 +413,14 @@ def parser() -> argparse.ArgumentParser:
                                    "Exit 0 the numbering follows the acts, 1 it does not, 2 error.")
     s.add_argument("log", help="the log: one row per view, the act date in its last column")
     s.add_argument("--json", action="store_true")
+    s = sub.add_parser("series", help="the years a series declares against the years its acts cover",
+                       description="Put the years the acts of a log cover against the years the book declares, so the "
+                                   "search that follows knows which years it still has to find. A year with no act is "
+                                   "a year not read yet, not a lacuna: only the catalogue can declare a lacuna. "
+                                   "Exit 0 every year covered, 1 some year empty, 2 error.")
+    s.add_argument("--years", required=True, help="the series as the catalogue writes it, e.g. 1835-1844")
+    s.add_argument("--dates", required=True, help="a log with the act date in its last column")
+    s.add_argument("--json", action="store_true")
     leads.add_parser(sub)
     catalogo_fuentes.add_parser(sub)
     return p
@@ -484,6 +492,9 @@ def main(argv=None, bucket=None) -> int:
     if args.cmd == "view-order":
         from . import gaps
         return gaps.run_order(args)
+    if args.cmd == "series":
+        from . import gaps
+        return gaps.run_series(args)
     if args.cmd == "iiif" and (args.count or args.probe) and not args.image_base:
         p.error("--count and --probe need --image-base")
     if args.cmd == "iiif" and args.count and args.probe:

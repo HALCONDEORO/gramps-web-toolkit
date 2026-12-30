@@ -343,6 +343,19 @@ gwt-fetch view-order /tmp/acts.tsv
 
 The rows are the log's own (one per view, the act date in the last column) and are put in the order of their dates; a view whose number comes before the one before it in the calendar is what a book bound out of order looks like. Exit 0 the numbering follows the acts, 1 it does not, 2 error.
 
+## `series`: the years a series declares against the years its acts cover
+
+```
+gwt-fetch series --years 1835-1844 --dates /tmp/acts.tsv
+```
+
+| Column | What it is |
+|---|---|
+| `year` | Every year the series declares, in order. |
+| `acts` | How many acts of that year the log carries; zero is a year not read yet. |
+
+A year with no act is a year the sweep has not read, which is not the same as a year the book does not cover: the second is a lacuna the catalogue declares, and only the catalogue can say it. So a zero here sends the search back to that year, and never closes a negative on its own. `--years` is `1835-1844` or one year, `--dates` is a log with the act date in its last column. Exit 0 every year covered, 1 some year empty, 2 error.
+
 ## `touraine`: civil registers of Indre-et-Loire (AD37)
 
 `archives.touraine.fr` serves its digitised civil registers (cotes `6NUM...`) without a browser. `search` lists registers and `pages` lists or downloads their images. It is read only and keeps to one request a second whatever `--delay` says.
