@@ -31,6 +31,7 @@ gwt-fetch europeana QUERY [--provider any|NAME] [--data-provider NAME] [--countr
 gwt-fetch archive-map fuentes.json --sha256 HASH [--territory CODE] [--municipality INE] [--year YEAR] [--level LEVEL]
 gwt-fetch notarial-plan CATALOGUE.json --locality PLACE --from YEAR --to YEAR
 gwt-fetch geo PLACE [...] [--types Municipio,poblacion] [--province NAME] [--limit N]
+gwt-fetch ocr-cost --folder DIR [--max N] [--budget-seconds S] [--lang spa] [--json]
 gwt-fetch --delay 2 ...   # seconds between requests to one host, default 1
 gwt-fetch iiif URL --out DIR --rawstore   # also digibib and gazeta fetch: images go to the bucket
 ```
@@ -418,6 +419,24 @@ gwt-fetch quality --folder /tmp/reg --out quality.tsv
 Softness is asked twice, against `--blur-threshold` (default 120) and against half the folder's own median, because a register scanned at a lower resolution is soft as a whole and that is not a fault of one view. The stderr line carries the counts and the median the comparison used.
 
 The command reads local files only: it never opens the network, and an `unreadable` view is reported, never measured as if it were blank. Treat file names as private, as with `viewmap`. Needs Pillow. Exit 2 on a missing folder or a write error.
+
+## `ocr-cost`: what a pass costs a page, and a run that stops on a budget
+
+An OCR pass over a folder is work nobody can see: a register of 300 views is a few minutes on one machine and most of an afternoon on another, and the run that starts at nine says nothing until it ends. `ocr-cost` reads the views one at a time and prints what each one cost.
+
+```
+gwt-fetch ocr-cost --folder /tmp/reg
+gwt-fetch ocr-cost --folder /tmp/reg --budget-seconds 600 --max 40 --json
+```
+
+| Column | What it is |
+|---|---|
+| `file` | The view read. |
+| `seconds` | What that page took, measured around the OCR call. |
+| `peak_mb` | How much the process's peak memory grew while reading it. |
+| `note` | `error: ...` when the page could not be read at all; the run goes on and the summary counts it. |
+
+`--budget-seconds` stops the run before starting a page that would begin past the budget, and the stderr line says how many views were left: a run cut short on purpose knows what it did not do. `--max` reads at most that many views. Needs Tesseract, and the result is marked a screen and never a reading.
 
 ## `coverage`: which views of a register a sweep read
 

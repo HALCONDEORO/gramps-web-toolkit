@@ -164,6 +164,14 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--no-split", action="store_true", help="do not look for a fold")
     s.add_argument("--json", action="store_true", help="one JSON array on stdout")
 
+    s = sub.add_parser("ocr-cost", help="what an OCR pass costs a page, and a run that stops on a budget")
+    s.add_argument("--folder", default=".", help="the folder of saved views")
+    s.add_argument("--max", type=int, help="read at most this many views")
+    s.add_argument("--budget-seconds", type=float, default=0.0,
+                   help="stop before starting a page past this many seconds (default: no budget)")
+    s.add_argument("--lang", default="spa", help="the language tesseract reads in (default spa)")
+    s.add_argument("--json", action="store_true", help="one JSON object on stdout")
+
     s = sub.add_parser("digibib", help="download pages from a DIGIBIB viewer (BVPH, Defensa, ...)")
     s.add_argument("url", help=".../catalogo_imagenes/grupo.do?path=N")
     pick(s, labels=False)
@@ -453,6 +461,9 @@ def main(argv=None, bucket=None) -> int:
             return 2
     if args.cmd == "variants":
         return variants.run(args)
+    if args.cmd == "ocr-cost":
+        from . import ocr_cost
+        return ocr_cost.run(args, None)
     if args.cmd == "names" and not args.source:
         args.source = ["gazeta", "boe"]
     mod = {"iiif": iiif, "crop": crop, "digibib": digibib, "gazeta": gazeta, "boe": boe, "names": names, "europeana": europeana, "geo": geo, "geo-fr": geo_fr, "touraine": touraine, "murcia": murcia, "coverage": coverage, "notarial-plan": notarial, "index-locate": index_locator, "viewmap": viewmap, "quality": quality, "refetch": refetch, "enhance": enhance, "straighten": straighten, "mosaic": mosaic, "stitch": mosaic}[args.cmd]
