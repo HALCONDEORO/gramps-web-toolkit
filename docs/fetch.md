@@ -290,6 +290,24 @@ gwt-fetch locate page.jpg --word Testname --box 0,0,1500,2000
 
 It runs Tesseract (install it with its language data, e.g. `tesseract-ocr-fra`; `--lang`, default `fra`) and prints `word`, `read`, `x`, `y`, `w`, `h`, `conf`, `match` in pixels of the original image, ready for `crop --box`. Matching ignores case and accents; a word of four letters or more may be `near` (a misread letter or two), a year is only `exact`. `--box` needs Pillow. Exit 0 found, 1 not found, 2 error. **Tesseract is made for print.** On a manuscript register it misses most words: no hit is never proof of absence.
 
+## `folio-number`: a handwritten folio number, read twice and voted
+
+A folio written by hand in a corner is the datum a citation cannot get wrong: a misread digit sends the next reader to another leaf. One pass of an engine over a hand gives a number with no way to tell whether it is the number, so the same box is read by two page-segmentation modes and the two readings vote.
+
+```
+gwt-fetch folio-number page.jpg --box 1180,60,220,120            # two readings, voted
+gwt-fetch folio-number page.jpg --box 1180,60,220,120 --previous 11   # the next leaf settles a disagreement
+gwt-fetch folio-number page.jpg --tsv-a one.tsv --tsv-b other.tsv     # two readings saved earlier
+```
+
+| Column | What it is |
+|---|---|
+| `value` | The number, when the vote carries one. |
+| `how` | `agreed` (both models read the same), `continued` (one of them is the next leaf), `undecided`, `single` or `none`. |
+| `first`, `second` | What each model read, kept even when the vote decides nothing. |
+
+The rules: only one to three digits, with a side letter when the engine read one, so a year in the same box is not a folio; two readings that differ are settled only when one of them is `--previous` plus one, which is the only tie-break a page offers; and a model that read nothing is not a vote in favour of the other, so that number comes back as `single`. When nothing settles it the row is `undecided` with both readings and the command exits 1: a folio number is not guessed. `--lang` is Tesseract's language (default `fra`), `--box` is `x,y,w,h` in pixels and is required for a view, and `--tsv-a`/`--tsv-b` read two TSVs saved earlier and run nothing. Exit 0 a number, 1 undecided or nothing, 2 error. Needs Tesseract and Pillow.
+
 ## `touraine`: civil registers of Indre-et-Loire (AD37)
 
 `archives.touraine.fr` serves its digitised civil registers (cotes `6NUM...`) without a browser. `search` lists registers and `pages` lists or downloads their images. It is read only and keeps to one request a second whatever `--delay` says.

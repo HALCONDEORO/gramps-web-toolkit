@@ -380,6 +380,18 @@ def parser() -> argparse.ArgumentParser:
     s = sub.add_parser("index-locate", help="exact local index-to-image crosswalk; offline")
     s.add_argument("reference", help="local JSON: book, folio/face or page, source and checked date")
     s.add_argument("--mapping", help="optional exact local JSON mapping with explicit zero/one image base")
+    s = sub.add_parser("folio-number", help="a handwritten folio number read by two models and voted (needs tesseract)",
+                       description="Read one box of a view twice, with two page-segmentation modes, and vote: the "
+                                   "two readings carry the number when they agree, or when one of them continues "
+                                   "the previous folio; when nothing settles it, nothing is decided, because a "
+                                   "folio number is not guessed. Exit 0 a number, 1 undecided or nothing, 2 error.")
+    s.add_argument("image", metavar="IMG")
+    s.add_argument("--box", help="x,y,w,h in pixels: where the number stands on the view (needs Pillow)")
+    s.add_argument("--previous", type=int, help="the folio number of the leaf before, the one tie-break there is")
+    s.add_argument("--tsv-a", metavar="FILE", help="read a saved Tesseract TSV as the first model")
+    s.add_argument("--tsv-b", metavar="FILE", help="read a saved Tesseract TSV as the second model")
+    s.add_argument("--lang", default="fra", help="Tesseract language (default fra)")
+    s.add_argument("--json", action="store_true")
     leads.add_parser(sub)
     catalogo_fuentes.add_parser(sub)
     return p
@@ -442,6 +454,9 @@ def main(argv=None, bucket=None) -> int:
     if args.cmd == "locate":
         from . import locate
         return locate.run(args)
+    if args.cmd == "folio-number":
+        from . import folios
+        return folios.run(args)
     if args.cmd == "iiif" and (args.count or args.probe) and not args.image_base:
         p.error("--count and --probe need --image-base")
     if args.cmd == "iiif" and args.count and args.probe:
