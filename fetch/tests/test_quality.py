@@ -196,3 +196,25 @@ def test_a_folder_that_is_not_a_folder_is_refused(tmp_path, capsys):
                           "contrast_threshold": 0.35, "out": None, "json": False})()
     assert quality.run(args, None) == 2
     assert "not a folder" in capsys.readouterr().err
+
+def test_the_format_is_chosen_by_encoding_the_view_both_ways(tmp_path):
+    """Una pagina de escritura es plana y el PNG la comprime sin perdida; una con grano pide JPEG."""
+    import random
+    flat = _page(tmp_path, "flat.png", ink=20, paper=250)
+    row = quality.preferred_format(flat)
+    assert row["choice"] == "png" and int(row["png_bytes"]) < int(row["jpeg_bytes"])
+    random.seed(3)
+    noisy = Image.new("L", (200, 160))
+    noisy.putdata([random.randint(0, 255) for _ in range(200 * 160)])
+    noisy_path = tmp_path / "noisy.png"
+    noisy.save(noisy_path)
+    row = quality.preferred_format(noisy_path)
+    assert row["choice"] == "jpeg" and int(row["jpeg_bytes"]) < int(row["png_bytes"])
+
+
+def test_the_format_can_be_asked_for_from_the_cli(tmp_path, capsys):
+    flat = _page(tmp_path, "flat.png", ink=20, paper=250)
+    assert cli.main(["quality", "--format-for", str(flat), "--json"]) == 0
+    out = capsys.readouterr()
+    assert json.loads(out.out)[0]["choice"] == "png" and "keep flat.png as png" in out.err
+    assert cli.main(["quality", "--format-for", str(tmp_path / "nope.png")]) == 2

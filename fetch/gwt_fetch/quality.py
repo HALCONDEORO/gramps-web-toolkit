@@ -40,6 +40,8 @@ INK_SHARE_FLOOR = 0.001  # a view with less ink than this share of its pixels is
 SKEW_PITCH_MAX = 1.0  # a page this far off level does not give a line pitch to trust
 COVER_SHARE = 0.05  # below this share of ink the page holds a title or a stamp, and its sharpness is read on it
 COLUMNS = ["file", "sharpness", "ink_contrast", "skew", "px_per_line", "flag"]
+FORMAT_COLUMNS = ["file", "choice", "png_bytes", "jpeg_bytes", "why"]
+JPEG_QUALITY = 90  # the quality the comparison encodes at: the one a reader would keep
 REPORT_COLUMNS = ["folder", "views", "unreadable", "blank", "px_per_line", "pitch_unreliable", "sharpness",
                   "ink_contrast", "skew", "soft", "faint"]
 COLUMNS = ["file", "sharpness", "ink_contrast", "skew", "flag"]
@@ -277,6 +279,29 @@ def flag(sharp: float, contrast: float, blur_threshold: float, contrast_threshol
     return "+".join(marks)
 
 
+def preferred_format(p: Path, jpeg_quality: int = JPEG_QUALITY) -> dict:
+    """Which format to keep a view in, measured by encoding it both ways and comparing the bytes.
+
+    A page of writing is flat: large areas of one paper level, strokes with hard edges, few distinct greys. That is
+    what PNG compresses well and what JPEG spends its bits on, and the other way round for a photographed page with
+    grain. So the answer is not a rule about documents but two encodings of this file, which is the only evidence
+    that cannot be wrong about it."""
+    import io
+    from PIL import Image
+    with Image.open(p) as im:
+        page = im.convert("L") if im.mode not in ("L", "RGB") else im.copy()
+    png = io.BytesIO()
+    page.save(png, "PNG", optimize=True)
+    jpeg = io.BytesIO()
+    page.save(jpeg, "JPEG", quality=jpeg_quality)
+    png_size, jpeg_size = len(png.getvalue()), len(jpeg.getvalue())
+    choice = "png" if png_size <= jpeg_size else "jpeg"
+    why = (f"PNG {png_size} bytes against JPEG {jpeg_size} at quality {jpeg_quality}: "
+           f"{'flat writing compresses without loss' if choice == 'png' else 'grain and tone cost PNG more than JPEG'}")
+    return {"file": p.name, "choice": choice, "png_bytes": str(png_size), "jpeg_bytes": str(jpeg_size),
+            "why": why}
+
+
 def rows(folder: Path, blur_threshold: float = BLUR_THRESHOLD,
          contrast_threshold: float = CONTRAST_THRESHOLD, regions: bool = False) -> list[dict]:
     from .viewmap import _files  # the same list viewmap reads: manifest.tsv first, then the folder
@@ -390,6 +415,20 @@ def _summary(data: list[dict], blur_threshold: float, contrast_threshold: float,
 
 
 def run(args, _client) -> int:
+    asked = getattr(args, "format_for", None)
+    if asked:
+        path = Path(asked)
+        if not path.is_file():
+            print(f"gwt-fetch quality: not a file: {path}", file=sys.stderr)
+            return 2
+        row = preferred_format(path)
+        if args.json:
+            print(json.dumps([row], ensure_ascii=False))
+        else:
+            print("\t".join(FORMAT_COLUMNS))
+            print("\t".join(row[c] for c in FORMAT_COLUMNS))
+        print(f"gwt-fetch quality: keep {path.name} as {row['choice']}", file=sys.stderr)
+        return 0
     folders = args.folder if isinstance(args.folder, (list, tuple)) else [args.folder]
     folders = [f for f in folders if f] or ["."]
     for name in folders:
