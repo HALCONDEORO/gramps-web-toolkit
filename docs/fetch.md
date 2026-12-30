@@ -326,6 +326,23 @@ gwt-fetch folio-cite --folio 12 --side v --read-on r
 
 `fol. 12v` written on a leaf that only numbers its rectos is a deduction, and a citation has to say so: that is what the note carries. Nothing is added to the citation itself that the leaf does not say. `--folio` is 1 to 9999, `--side` is `r` or `v`, `--corner` is one of the four corners, and anything else exits 2.
 
+## `folio-run`: the folio that does not follow the one before it
+
+A reading log that says 12, 13, 15 has lost a leaf, and nothing in the three numbers says so. `folio-run` walks the folios of a log in reading order and names the one that does not follow the one before it.
+
+```
+gwt-fetch folio-run log.tsv                 # one row per view, the folio in the last column
+gwt-fetch folio-run log.tsv --allow 13 --allow 14   # leaves known to be missing
+```
+
+| Column | What it is |
+|---|---|
+| `view` | The first column of the row, so the view can be opened again. |
+| `folio` | The folio as the log writes it. |
+| `problem` | `repeated`, `backwards`, `out of order` or `jump: 14 missing`. |
+
+A log that names leaves (`12`, `13`) is read by leaves; a log that names a side (`12v`, `13r`) is read by pages, because a leaf is two pages and a reader who writes only leaves is not claiming the verso. A jump names the leaves it skips, and a leaf declared with `--allow` is not a jump, because a missing leaf can be known. A row whose last column is not a folio is an error, not a warning. Exit 0 every folio follows, 1 some do not, 2 error.
+
 ## `touraine`: civil registers of Indre-et-Loire (AD37)
 
 `archives.touraine.fr` serves its digitised civil registers (cotes `6NUM...`) without a browser. `search` lists registers and `pages` lists or downloads their images. It is read only and keeps to one request a second whatever `--delay` says.

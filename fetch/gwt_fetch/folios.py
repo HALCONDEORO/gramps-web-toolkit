@@ -13,6 +13,10 @@ which is two models of one line, and the two readings vote:
 A model that read nothing is not a vote in favour of the other one, so that number comes back as a single
 reading and says so.
 
+A run of leaves is a third thing: a reading log that says 12, 13, 15 has lost a leaf, and nothing in the three
+numbers says so. `folio-run` walks the folios of a log in reading order and reports the leaf that does not follow
+the one before it, because a gap in a book is a fact about the book and not about the reader.
+
 A number is not a citation. `folio-cite` writes the one a reader can paste into a note: the leaf, the side, the
 corner the number stands in, and whether the side was read on the leaf or counted from the other one, because
 `12v` written on a leaf that only numbers its rectos is a deduction and a citation has to say so.
@@ -40,6 +44,7 @@ SIDES = ("r", "v")
 CORNERS = ("top-left", "top-right", "bottom-left", "bottom-right")
 LEAF_TOP = 9999
 CITE_COLUMNS = ("cite", "side", "corner", "read_on", "note")
+FOLIO = re.compile(r"\s*(\d{1,4})\s*([rvRV])?\s*")
 
 
 def readings(tsv: str) -> list[str]:
@@ -120,6 +125,102 @@ def run_cite(args) -> int:
     else:
         print("\t".join(CITE_COLUMNS))
         print("\t".join((cite, side, corner, read_on, note)))
+    return 0
+
+
+def order(text: str):
+    """(leaf, side, whether the folio named a side) for a folio as a reader writes it: `12`, `12r`, `12v`, `12 v`."""
+    found = FOLIO.fullmatch(text or "")
+    if not found:
+        raise ValueError(f"not a folio: {text!r}")
+    leaf = int(found.group(1))
+    if not 1 <= leaf <= LEAF_TOP:
+        raise ValueError(f"a leaf is 1 to {LEAF_TOP}, not {leaf}")
+    return leaf, (found.group(2) or "r").lower(), bool(found.group(2))
+
+
+def _page(leaf: int, side: str):
+    """The order of a page: a recto comes before the verso of the same leaf."""
+    return leaf, 0 if side == "r" else 1
+
+
+def _between(start, stop):
+    """The pages after `start` and before `stop`, in reading order."""
+    leaf, side = start
+    while _page(leaf, side) < _page(*stop):
+        yield leaf, side
+        leaf, side = (leaf, "v") if side == "r" else (leaf + 1, "r")
+
+
+def sequence(rows, allow=()):
+    """(view, folio, problem) for each row that does not follow the one before it, in reading order.
+
+    A log that names leaves (`12`, `13`) is read by leaves, and a log that names a side (`12v`, `13r`) by pages,
+    because a leaf is two pages and a reader who writes only leaves is not claiming the verso. A repeated leaf,
+    a folio going back, a side out of order and a jump are reported, and a jump over a leaf named in `allow` is
+    not, because a missing leaf can be known and declared. The first row has nothing to follow."""
+    got = [(view, order(folio)) for view, folio in rows]
+    by_pages = any(named for _view, (_leaf, _side, named) in got)
+    problems, previous = [], None
+    for view, (leaf, side, named) in got:
+        if previous is not None:
+            was = _page(*previous)
+            now = _page(leaf, side)
+            want = (previous[0], "v") if by_pages and previous[1] == "r" else (previous[0] + 1, "r")
+            if not by_pages:
+                want = (previous[0] + 1, "r")
+            if now == was:
+                problems.append((view, f"{leaf}{side if named else ''}",
+                                 f"repeated: {previous[0]}{previous[1] if by_pages else ''} comes twice"))
+            elif now < was:
+                problems.append((view, f"{leaf}{side if named else ''}",
+                                 f"backwards: after {previous[0]}{previous[1] if by_pages else ''}"))
+            elif now != _page(*want):
+                if now < _page(*want):
+                    problems.append((view, f"{leaf}{side if named else ''}",
+                                     f"out of order: {want[0]}{want[1]} comes first"))
+                else:
+                    missing = [f"{n}{s if by_pages else ''}" for n, s in _between(want, (leaf, side))
+                               if n not in allow]
+                    if missing:
+                        problems.append((view, f"{leaf}{side if named else ''}",
+                                         "jump: " + ", ".join(missing) + " missing"))
+        previous = (leaf, side)
+    return problems
+
+
+def run_sequence(args) -> int:
+    """Walk the folios of a log and say which one does not follow the one before it."""
+    try:
+        path = Path(args.file)
+        if not path.is_file():
+            raise Unreadable(f"no such file {path}")
+        rows = []
+        for number, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            if not line.strip():
+                continue
+            cells = [cell.strip() for cell in line.split("\t")]
+            folio = cells[-1]
+            if not FOLIO.fullmatch(folio):
+                raise ValueError(f"line {number}: the last column is not a folio: {folio!r}")
+            rows.append((cells[0] if len(cells) > 1 else str(number), folio))
+        allow = {int(n) for n in args.allow or ()}
+        problems = sequence(rows, allow)
+    except (Unreadable, ValueError, OSError) as e:
+        print(f"gwt-fetch folio-run: {e}", file=sys.stderr)
+        return 2
+    if args.json:
+        print(json.dumps({"rows": len(rows), "problems": [{"view": v, "folio": f, "problem": p}
+                                                          for v, f, p in problems]},
+                         ensure_ascii=False, indent=1))
+    else:
+        print("\t".join(("view", "folio", "problem")))
+        for view, folio, problem in problems:
+            print("\t".join((view, folio, problem)))
+    if problems:
+        print(f"gwt-fetch folio-run: {len(problems)} folio(s) do not follow the one before; a gap in a book is a "
+              "fact about the book, and a declared gap is silenced with --allow", file=sys.stderr)
+        return 1
     return 0
 
 

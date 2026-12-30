@@ -403,6 +403,15 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--read-on", choices=("r", "v"), help="the side the number was actually seen on, when it was")
     s.add_argument("--book", help="the shelfmark the citation goes after, e.g. 'E-dépôt 209/3'")
     s.add_argument("--json", action="store_true")
+    s = sub.add_parser("folio-run", help="the folios of a log, and the one that does not follow the one before",
+                       description="Walk the folios of a reading log in order (one row per view, the folio in the "
+                                   "last column: `vista<TAB>folio`) and report a repeated leaf, a leaf going back, "
+                                   "a side out of order and a jump over leaves, naming the leaves a jump skips. A "
+                                   "jump over a leaf declared with --allow is not reported. Exit 0 every folio "
+                                   "follows, 1 some do not, 2 error.")
+    s.add_argument("file", help="the log: one row per view, the folio in the last column")
+    s.add_argument("--allow", action="append", metavar="N", help="a leaf known to be missing; repeatable")
+    s.add_argument("--json", action="store_true")
     leads.add_parser(sub)
     catalogo_fuentes.add_parser(sub)
     return p
@@ -471,6 +480,9 @@ def main(argv=None, bucket=None) -> int:
     if args.cmd == "folio-cite":
         from . import folios
         return folios.run_cite(args)
+    if args.cmd == "folio-run":
+        from . import folios
+        return folios.run_sequence(args)
     if args.cmd == "iiif" and (args.count or args.probe) and not args.image_base:
         p.error("--count and --probe need --image-base")
     if args.cmd == "iiif" and args.count and args.probe:

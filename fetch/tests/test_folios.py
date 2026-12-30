@@ -112,3 +112,54 @@ def test_a_side_counted_from_the_other_one_says_so(capsys):
 def test_a_leaf_of_zero_or_a_side_that_is_neither_is_refused(capsys):
     assert cli.main(["folio-cite", "--folio", "0"]) == 2
     assert "1 to 9999" in capsys.readouterr().err
+
+
+def _log(tmp_path, folios, name="log.tsv"):
+    path = tmp_path / name
+    path.write_text("".join(f"v{i}\t{f}\n" for i, f in enumerate(folios, 1)), encoding="utf-8")
+    return path
+
+
+def test_a_leaf_that_does_not_follow_the_one_before_is_named(tmp_path, capsys):
+    assert cli.main(["folio-run", str(_log(tmp_path, ["12", "13", "15"]))]) == 1
+    out = capsys.readouterr().out
+    assert "14 missing" in out and out.count("\n") == 2
+
+
+def test_two_sides_of_one_leaf_and_the_next_leaf_follow_in_order(tmp_path, capsys):
+    assert cli.main(["folio-run", str(_log(tmp_path, ["12r", "12v", "13r", "13v"]))]) == 0
+    assert "problem" in capsys.readouterr().out
+
+
+def test_a_leaf_going_back_and_a_side_out_of_order_are_reported(tmp_path, capsys):
+    assert cli.main(["folio-run", str(_log(tmp_path, ["12v", "12r", "11"]))]) == 1
+    out = capsys.readouterr().out
+    assert "backwards" in out or "out of order" in out
+
+
+def test_a_declared_gap_is_not_reported(tmp_path, capsys):
+    path = _log(tmp_path, ["12", "15"])
+    assert cli.main(["folio-run", str(path), "--allow", "13", "--allow", "14"]) == 0
+    assert cli.main(["folio-run", str(path)]) == 1
+
+
+def test_a_row_that_is_not_a_folio_is_an_error(tmp_path, capsys):
+    path = tmp_path / "bad.tsv"
+    path.write_text("v1\t12\nv2\tfolded\n", encoding="utf-8")
+    assert cli.main(["folio-run", str(path)]) == 2
+    assert "not a folio" in capsys.readouterr().err
+
+
+def test_a_leaf_that_comes_twice_is_reported(tmp_path, capsys):
+    assert cli.main(["folio-run", str(_log(tmp_path, ["12", "13", "13"]))]) == 1
+    assert "repeated" in capsys.readouterr().out
+
+
+def test_a_folio_that_goes_back_is_reported(tmp_path, capsys):
+    assert cli.main(["folio-run", str(_log(tmp_path, ["13", "12"]))]) == 1
+    assert "backwards" in capsys.readouterr().out
+
+
+def test_a_log_of_pages_is_read_by_pages_and_names_the_page_it_skips(tmp_path, capsys):
+    assert cli.main(["folio-run", str(_log(tmp_path, ["12r", "12v", "14r"]))]) == 1
+    assert "13r, 13v missing" in capsys.readouterr().out
