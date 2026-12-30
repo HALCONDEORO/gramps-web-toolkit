@@ -188,8 +188,10 @@ def test_the_join_says_what_it_cost(tmp_path, capsys):
     from PIL import Image
     base = _tiles(tmp_path)
     made = _run_mosaic(base, "page.png")
+    from gwt_fetch import mosaic
     cost = capsys.readouterr().out.splitlines()[-1]
-    assert cost.startswith("cost: 6 tiles, ") and cost.endswith(" s")
+    sizes = sum((base / "tiles" / "7" / f"{c}_{r}.jpg").stat().st_size for c in range(3) for r in range(2))
+    assert cost.startswith(f"cost: 6 tiles, {mosaic.human_bytes(sizes)}, ") and cost.endswith(" s")
     assert f"{made.width}x{made.height}" not in cost
     page = Image.effect_noise((200, 500), 60).convert("RGB")
     page.crop((0, 0, 200, 300)).save(base / "a.png")
