@@ -158,6 +158,9 @@ def parser() -> argparse.ArgumentParser:
                    help="which clean-up to try; showthrough mirrors the view and brings out the ink of the other "
                         "face as a hint, stroke pushes a faint stroke away from the paper, and debleed takes the "
                         "marks that came through the sheet back to paper (default normalise)")
+    s.add_argument("--compare", choices=enhance.MODES, metavar="MODE",
+                   help="try this clean-up against --mode and keep the one that gives more contrast without losing "
+                        "the page's strokes; the row gains a `chosen` column")
     s.add_argument("--preset", help="a JSON file of named presets (blur, k, margin, readable) for a series")
     s.add_argument("--preset-name", help="which preset of that file to use (default: the only one it holds)")
     s.add_argument("--out", help="where the copies go (default: an enhanced/ subfolder)")

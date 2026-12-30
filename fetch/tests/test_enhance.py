@@ -382,3 +382,44 @@ def test_the_cli_offers_every_mode_the_module_has(tmp_path, capsys):
     for mode in enhance.MODES:
         assert cli.main(["enhance", "--folder", str(tmp_path), "--mode", mode]) == 0
     capsys.readouterr()
+
+def test_two_clean_ups_are_compared_and_the_one_with_more_contrast_is_kept(tmp_path, capsys):
+    """Se prueban dos limpiezas y se guarda la que da mas contraste, con una sola copia escrita."""
+    folder = _page(tmp_path, ink=160, paper=210).parent
+    assert cli.main(["enhance", "--folder", str(folder), "--mode", "normalise",
+                     "--compare", "stretch", "--json"]) == 0
+    row = json.loads(capsys.readouterr().out)[0]
+    assert row["chosen"] == "stretch" and row["out"] == "0001_stretch.png"
+    assert float(row["after"]) > float(row["before"])
+    assert cli.main(["enhance", "--folder", str(folder), "--mode", "normalise",
+                     "--compare", "stretch", "--apply"]) == 0
+    assert sorted(p.name for p in (folder / "enhanced").iterdir()) == ["0001_stretch.png"]
+
+
+def test_the_chosen_clean_up_is_a_column_of_its_own(tmp_path, capsys):
+    folder = _page(tmp_path, ink=160, paper=210).parent
+    assert cli.main(["enhance", "--folder", str(folder), "--mode", "normalise", "--compare", "stretch"]) == 0
+    out = capsys.readouterr()
+    assert out.out.splitlines()[0].endswith("chosen") and "the better of normalise and stretch" in out.err
+
+
+def test_a_clean_up_that_burns_the_strokes_is_not_chosen(tmp_path, monkeypatch):
+    """Una limpieza que deja medio folio en negro mide el contraste mas alto y aun asi pierde frente a una mas suave."""
+    page = Image.open(_page(tmp_path, ink=160, paper=210)).convert("L")
+    burned = Image.new("L", page.size, 255)
+    ImageDraw.Draw(burned).rectangle([0, 0, page.width, page.height // 2], fill=0)  # contraste 1.00, tinta fuera de rango
+    gentle = Image.new("L", page.size, 200)
+    for i in range(10):
+        ImageDraw.Draw(gentle).rectangle([30, 30 + i * 36, 270, 38 + i * 36], fill=80)  # contraste 0.47, trazos
+    real = enhance.clean
+
+    def fake(im, mode, preset=None):
+        return burned if mode == "normalise" else gentle
+
+    monkeypatch.setattr(enhance, "clean", fake)
+    assert enhance.contrast(burned) > enhance.contrast(gentle)
+    chosen, before, after = enhance.better_of(page, "normalise", "stretch")
+    assert chosen == "stretch" and after == enhance.contrast(gentle)
+    assert not enhance.ink_kept(page, burned)
+    assert enhance.ink_kept(page, gentle) and enhance.ink_kept(page, real(page, "stretch"))
+    assert not enhance.ink_kept(page, Image.new("L", page.size, 255))  # los trazos borrados tampoco valen

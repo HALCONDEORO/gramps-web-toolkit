@@ -36,6 +36,8 @@ READABLE = 0.55  # a page above this paper-to-ink distance is read as it is: cle
 TWO_INK = 60  # the 3x3 mean (255/9 per pixel of ink) below which a pixel has fewer than two ink neighbours
 GRAIN = 0.02  # share of the ink that has to be grain before a despeckle has anything to take
 GRAIN_LEFT = 0.5  # a despeckle is kept when at most this share of that grain is left
+COMPARE_COLUMNS = ["chosen"]  # what `--compare` adds to a row: which of the two clean-ups was kept
+INK_KEPT = (0.5, 2.0)  # the share of ink a clean-up may take the page to, against the page's own share
 PARAMETERS = {  # what a preset may set: the numbers a series learns from the pages that read well there
     "blur": (1, 51), "k": (0.01, 1.0), "margin": (0.0, 1.0), "readable": (0.0, 1.0)}
 
@@ -317,6 +319,44 @@ def clean(im, mode: str, preset: dict | None = None):
     return despeckle(im)
 
 
+def ink_kept(page, cleaned) -> bool:
+    """Whether a clean-up left the page with a plausible amount of ink.
+
+    A stretch that takes the top of the range turns a thin stroke into a solid bar, and one that takes the bottom
+    turns the strokes to paper: both can raise the paper-to-ink distance while the page reads worse or stops reading.
+    The share of the page that is ink says which happened, so the cleaned page is held to the page's own share
+    within a factor of two either way."""
+    from .quality import ink_share_of
+    original = ink_share_of(page)
+    if original <= 0:
+        return True
+    return INK_KEPT[0] * original <= ink_share_of(cleaned) <= INK_KEPT[1] * original
+
+
+def better_of(page, first: str, second: str, preset: dict | None = None):
+    """Which of two clean-ups to keep, with the contrast of the page before and after it.
+
+    Two clean-ups can both raise the paper-to-ink distance and one of them can raise it by burning the strokes: a
+    stretch that takes the top of the range turns a thin stroke into a solid bar, and its number goes up while the
+    page reads worse. So the one with more contrast is kept only while it keeps at least as many of the page's
+    quarters carrying strokes; when it does not, the other one is kept instead. A tie keeps the mode that was asked
+    for first."""
+    before = contrast(page)
+    scores = {}
+    for mode in (first, second):
+        cleaned = clean(page, mode, preset)
+        scores[mode] = (contrast(cleaned), ink_kept(page, cleaned))
+    (contrast_one, kept_one), (contrast_two, kept_two) = scores[first], scores[second]
+    chosen = first
+    if kept_two and not kept_one:
+        chosen = second
+    elif kept_one and not kept_two:
+        chosen = first
+    elif contrast_two > contrast_one:
+        chosen = second
+    return chosen, before, scores[chosen][0]
+
+
 def measure(im, mode: str) -> float:
     """What the mode is judged on: contrast for the three ink clean-ups, the share of grain for a despeckle."""
     return grain(im) if mode == "despeckle" else contrast(im)
@@ -354,7 +394,12 @@ def run(args, _client) -> int:
     for p in _files(folder):
         page = _load(p)
         measured = _measure_copy(page)
-        if args.mode == "showthrough":
+        chosen = args.mode
+        compare = getattr(args, "compare", None)
+        if compare and compare != args.mode:  # dos limpiezas, y se queda la que da mas contraste sin perder trazos
+            chosen, before, after = better_of(measured, args.mode, compare, preset)
+            keep = worth_writing(before, after, chosen, margin, readable)
+        elif args.mode == "showthrough":
             # la medida se toma al tamano guardado: en una copia reducida la tinta tenue desaparece y el modo
             # no se guardaria justo en el caso para el que existe
             before = faint_depth(page)
@@ -372,29 +417,34 @@ def run(args, _client) -> int:
             before = measure(measured, args.mode)
             after = measure(clean(measured, args.mode, preset), args.mode)
             keep = worth_writing(before, after, args.mode, margin, readable)
-        name = f"{p.stem}_{args.mode}.png"
-        digits = 4 if args.mode in ("despeckle", "debleed") else 1 if args.mode in ("showthrough", "stroke") else 3
+        name = f"{p.stem}_{chosen}.png"
+        digits = 4 if chosen in ("despeckle", "debleed") else 1 if chosen in ("showthrough", "stroke") else 3
         rows.append({"file": p.name,
                      "measure": {"despeckle": "grain", "showthrough": "faint", "stroke": "faint",
                                  "debleed": "bleed"}.get(
                          args.mode, "contrast"),
                      "before": f"{before:.{digits}f}", "after": f"{after:.{digits}f}",
                      "kept": "yes" if keep else "no", "out": name if keep else ""})
+        if compare:
+            rows[-1]["chosen"] = chosen
         if args.apply and keep:
             target = out_dir / name
             if target.exists():
                 print(f"gwt-fetch enhance: {target} exists; nothing was written over it", file=sys.stderr)
                 return 1
             out_dir.mkdir(parents=True, exist_ok=True)
-            clean(page, args.mode, preset).save(target)  # every pixel of the page, not the smaller copy it was measured on
+            clean(page, chosen, preset).save(target)  # every pixel of the page, not the smaller copy it was measured on
+    columns = COLUMNS + (COMPARE_COLUMNS if getattr(args, "compare", None) else [])
     if args.json:
         print(json.dumps(rows, ensure_ascii=False))
     else:
-        print("\t".join(COLUMNS))
+        print("\t".join(columns))
         for row in rows:
-            print("\t".join(row[c] for c in COLUMNS))
+            print("\t".join(row[c] for c in columns))
     written = sum(1 for row in rows if row["kept"] == "yes")
-    print(f"gwt-fetch enhance: {len(rows)} views, {written} improved by {args.mode}, "
+    by = (f"the better of {args.mode} and {getattr(args, 'compare', None)}"
+          if getattr(args, "compare", None) else args.mode)
+    print(f"gwt-fetch enhance: {len(rows)} views, {written} improved by {by}, "
           f"{len(rows) - written} left as they were (nothing to bring back); "
           f"{str(out_dir) if args.apply else 'dry run, nothing written'}", file=sys.stderr)
     return 0

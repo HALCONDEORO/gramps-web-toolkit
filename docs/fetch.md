@@ -824,6 +824,8 @@ The comparison is on folded words, so an accent or a capital letter is not a dif
 The least sure comes first, so a reader who has ten minutes reads the ten worst. A word that is not listed is not a word that was read well: it is a word this screen has no reason to doubt. Offline, standard library only; the result is marked a screen and never a reading.
 `faint` is refined by the page's own quarters: a page whose ink is low in the whole view but still stands out in one quarter is `faint`, and a page where no quarter reaches the threshold is `illegible`. The difference is the decision a reader has to make: `faint` is read, carefully, and `illegible` is fetched again, because there is nothing anywhere to read harder.
 
+`--compare MODE` tries a second clean-up against `--mode` and keeps one of the two: the one that gives more contrast, unless it leaves the page with an implausible share of ink, which is how a stretch that burns a thin stroke into a solid bar and one that takes the strokes to paper both show up. The ink share is held to the page's own within a factor of two either way. The row gains a `chosen` column naming the clean-up that was kept, and the copy is named after it, so only one file is written per view.
+
 ## `coverage`: which views of a register a sweep read
 
 Some portals show every view as a double page, and the views are consecutive. A sweep that opens only the odd views, or the first of each pair, reads half of the register and raises no error. `coverage` is offline: it reads numbers, never a page.
