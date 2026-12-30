@@ -8,9 +8,9 @@ import sys
 from pathlib import Path
 from urllib.parse import quote, quote_plus
 
-from . import boe, catalogo_fuentes, coverage, crop, digibib, enhance, europeana, folio, gazeta, geo, geo_fr, iiif, index_locator, leads, mosaic, murcia, names, notarial, ocr_screen, page_map, pxline, quality, refetch, replay, straighten, strip, touraine, unread, variants, viewmap
+from . import boe, catalogo_fuentes, coverage, crop, digibib, enhance, europeana, folio, gazeta, geo, geo_fr, iiif, index_locator, leads, mosaic, murcia, names, notarial, ocr_screen, page_map, pxline, quality, refetch, replay, sheet, straighten, strip, touraine, unread, variants, viewmap
 
-SELF_REGISTERING = (page_map, pxline)  # modules that add their own subparsers: a new command is a new file
+SELF_REGISTERING = (page_map, pxline, sheet)  # modules that add their own subparsers: a new command is a new file
 
 
 def _max_images(text: str) -> int:
@@ -725,6 +725,9 @@ def main(argv=None, bucket=None) -> int:
         return murcia_cite.run(args)
     if args.cmd == "archive-map":
         return catalogo_fuentes.run(args)
+    if args.cmd == "sheet":
+        from . import sheet
+        return sheet.run(args)
     if args.cmd == "fs-crop":
         from . import fs_crop
         return fs_crop.run(args)
