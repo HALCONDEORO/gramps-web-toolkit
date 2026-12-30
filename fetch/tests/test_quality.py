@@ -196,3 +196,12 @@ def test_a_folder_that_is_not_a_folder_is_refused(tmp_path, capsys):
                           "contrast_threshold": 0.35, "out": None, "json": False})()
     assert quality.run(args, None) == 2
     assert "not a folder" in capsys.readouterr().err
+
+def test_the_view_table_keeps_its_pixels_per_line_column(tmp_path, capsys):
+    """La tabla por vista llevaba px_per_line desde #1031; una fusion lo dejo fuera y la columna desaparecia."""
+    _page(tmp_path, "0001_view.png")
+    args = type("A", (), {"folder": str(tmp_path), "blur_threshold": quality.BLUR_THRESHOLD,
+                          "contrast_threshold": quality.CONTRAST_THRESHOLD, "out": None, "json": False})()
+    assert quality.run(args, None) == 0
+    header = capsys.readouterr().out.splitlines()[0].split("\t")
+    assert "px_per_line" in header

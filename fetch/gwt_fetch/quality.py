@@ -42,7 +42,6 @@ COVER_SHARE = 0.05  # below this share of ink the page holds a title or a stamp,
 COLUMNS = ["file", "sharpness", "ink_contrast", "skew", "px_per_line", "flag"]
 REPORT_COLUMNS = ["folder", "views", "unreadable", "blank", "px_per_line", "pitch_unreliable", "sharpness",
                   "ink_contrast", "skew", "soft", "faint"]
-COLUMNS = ["file", "sharpness", "ink_contrast", "skew", "flag"]
 REGION_COLUMNS = ["regions", "worst"]
 REGIONS = ("top-left", "top-right", "bottom-left", "bottom-right")
 WEAK_QUARTER = 0.6  # a quarter this far below the median of the page's four quarters is the one to fetch again
