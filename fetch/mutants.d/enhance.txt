@@ -28,10 +28,10 @@ gwt_fetch/enhance.py | mask = ImageChops.multiply(inked, faint) | mask = inked |
 gwt_fetch/enhance.py | keep = before < _percentile(measured, 0.95) and after <= before - 4 | keep = True | se guarda un realce que no oscurece nada
 
 # stroke: alcanzable desde el CLI y util tambien en color
-gwt_fetch/enhance.py | if im.mode != "L": | if False: | una imagen en color no se convierte a gris y las capas no cuadran
+gwt_fetch/enhance.py | if im.mode != "L":  # el realce se mide en gris | if False: | una imagen en color no se convierte a gris y las capas no cuadran
 
 # debleed: el sangrado se va y la mano se queda
 gwt_fetch/enhance.py | return im.point(lambda v: paper if v > cut else v) | return im.point(lambda v: paper if v >= 0 else v) | toda la pagina se aplana a papel
 
 # debleed: alcanzable desde el CLI y util tambien en color
-gwt_fetch/enhance.py | if im.mode != "L": | if False: | una imagen en color no se convierte a gris y el corte no hace nada
+gwt_fetch/enhance.py | if im.mode != "L":  # el corte de papel se hace en gris | if False: | una imagen en color no se convierte a gris y el corte no hace nada

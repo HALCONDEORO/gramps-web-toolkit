@@ -229,7 +229,7 @@ def debleed(im):
     paper and the rest is left exactly as it is: the paper is the page's, not white, and a faint act, which is
     darker than the bleed, survives the cut."""
     from PIL import Image
-    if im.mode != "L":
+    if im.mode != "L":  # el corte de papel se hace en gris
         im = im.convert("L")  # una imagen en color no tiene un nivel de papel: se mide y se corta en gris
     paper = _percentile(im, 0.95)
     cut = paper - BLEED
@@ -261,7 +261,7 @@ def stroke(im):
     compared with its two neighbours along four directions, and only where one of those pairs is ink as well is the
     pixel's own distance to the paper doubled. Everything else, paper and grain included, is left exactly as it is."""
     from PIL import Image, ImageChops
-    if im.mode != "L":
+    if im.mode != "L":  # el realce se mide en gris
         im = im.convert("L")  # una imagen en color no tiene un nivel de papel: se mide y se realza en gris
     paper = _percentile(im, 0.95)
     pairs = ((_shift(im, -1, 0), _shift(im, 1, 0)), (_shift(im, 0, -1), _shift(im, 0, 1)),
