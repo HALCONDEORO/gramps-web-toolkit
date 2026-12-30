@@ -157,8 +157,6 @@ def square(args) -> int:
 
 def run(args, _client) -> int:
     from PIL import Image
-    if args.cmd == "square":
-        return square(args)
     folder = Path(args.folder)
     if not folder.is_dir():
         print(f"gwt-fetch straighten: not a folder: {folder}", file=sys.stderr)
