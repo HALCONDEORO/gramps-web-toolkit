@@ -2,3 +2,8 @@
 gwt_fetch/quality.py | if sharp < blur_threshold or (median_sharp and sharp < median_sharp * SOFT_AGAINST_THE_FOLDER): | if False: | ninguna vista se marca blanda
 gwt_fetch/quality.py | return round(max(0, paper - ink) / 255, 3) | return 1.0 | el contraste tinta-papel siempre sale perfecto
 gwt_fetch/quality.py | if score > best_score: | if False: | la inclinacion se queda en cero
+
+# regiones: el cuarto flojo se nombra, y una tabla con regiones las mide
+gwt_fetch/quality.py | if quarters[lowest] < middle * WEAK_QUARTER: | if False: | ningun cuarto se nombra nunca
+gwt_fetch/quality.py | quarters = region_sharpness(im) if regions else None | quarters = None | la tabla pide regiones y no las mide
+gwt_fetch/quality.py | row["worst"] = worst_quarter(quarters) | row["worst"] = "" | el cuarto flojo se mide y no se escribe
