@@ -37,6 +37,13 @@ def test_crop_says_what_it_would_write_and_writes_nothing(tmp_path, capsys):
     assert listing(tmp_path) == before  # no piece, and no manifest.tsv either
 
 
+def test_crop_dry_run_does_not_create_the_output_folder(tmp_path):
+    src = page(tmp_path)
+    out = tmp_path / "pieces"
+    assert run("crop", src, "--box", "10,20,100,50", "--out", out, "--dry-run") == 0
+    assert not out.exists()  # a dry run creates nothing, not even the folder the pieces would go in
+
+
 def test_crop_dry_run_does_not_write_the_recipe(tmp_path):
     src = page(tmp_path)
     recipe = tmp_path / "recipe.json"
