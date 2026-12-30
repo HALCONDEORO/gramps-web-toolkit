@@ -310,10 +310,31 @@ def positive(text):
 # reader gets wrong when the note is written without looking at the crop again. The words are the ones the acts use,
 # in the two languages the lanes read in.
 DECIDING_WORDS = {
-    'estado civil': ('viuda', 'viudo', 'soltera', 'soltero', 'doncella', 'casada', 'casado', 'femme', 'veufve',
-                     'veuve', 'veuf', 'fille', 'garcon', 'widow', 'widower', 'single', 'married'),
+    # `fille` and `femme` are left out: `fille de Jean` and `femme de Pierre` are filiation, not a civil status, and
+    # a gate that fires on every French baptism is a gate the reader learns to skip
+    'estado civil': ('viuda', 'viudo', 'soltera', 'soltero', 'doncella', 'casada', 'casado', 'veufve',
+                     'veuve', 'veuf', 'widow', 'widower', 'single', 'married'),
 }
-DATE_ASSERTION = re.compile(r'\b(\d{1,2})[/-](\d{1,2})([/-](\d{2,4}))?\b|\b(\d{1,2}) de (enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\b', re.IGNORECASE)
+MONTHS = ('enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre'
+          '|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre')
+DAY_WORD = re.compile(rf'\b\d{{1,2}}\s+de\s+(?:{MONTHS})\b', re.IGNORECASE)
+DAY_FULL = re.compile(r'\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b')
+DAY_SHORT = re.compile(r'\b\d{1,2}[/-]\d{1,2}\b')
+# what a number pair is when it is not a day: a range of views, which a log is full of
+VIEW_WORDS = ('vue', 'vista', 'imagen', 'image', 'img', 'folio', 'f.', 'v.')
+
+
+def day_assertion(text):
+    """Whether the text gives a day and a month. `11 de enero` and `11/01/1711` do; a range of views (`vue 12-14`,
+    `vues 33-44`, `imagen 12-14`) does not, because a log is full of those and a gate that fires on them is noise."""
+    text = text or ''
+    if DAY_WORD.search(text) or DAY_FULL.search(text):
+        return True
+    for match in DAY_SHORT.finditer(text):
+        before = text[max(0, match.start() - 14):match.start()].casefold()
+        if not any(word in before for word in VIEW_WORDS):
+            return True
+    return False
 
 
 def deciding_facts(text):
@@ -329,7 +350,7 @@ def deciding_facts(text):
         hits = [w for w in words if re.search(rf'\b{re.escape(w)}\b', folded)]
         if hits:
             found.append(f'{what} ({hits[0]})')
-    if DATE_ASSERTION.search(text or ''):
+    if day_assertion(text):
         found.append('a day and month')
     return found
 
@@ -1415,8 +1436,8 @@ def main(argv=None):
     a.add_argument('--acts', default='', help='what acts the image holds, as read (baptisms, marriages, ...)')
     a.add_argument('--priest', default='', help='the officiant named on the image, as read')
     a.add_argument('--reader', default='', help='who read the image: the relevo page groups by it')
-    a.add_argument('--recorte', help='the crop of this view: a reading that decides a civil status, a day or a '
-                                     'surname pair is not saved without one')
+    a.add_argument('--recorte', help='the crop of this view: a reading that decides a civil status or a day and a '
+                                     'month is not saved without one')
     a.add_argument('--sin-recorte', action='store_true', dest='sin_recorte',
                    help='save the reading knowing it has no crop: it is then counted on stderr')
     n = sub.add_parser('next')

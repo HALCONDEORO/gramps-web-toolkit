@@ -771,10 +771,28 @@ def test_a_note_that_decides_nothing_is_saved_as_before(tmp_path, capsys):
 
 
 def test_what_a_note_decides_reads_the_words_of_both_languages():
-    assert gb.deciding_facts('femme veufve') == ['estado civil (femme)']
-    assert gb.deciding_facts('fille de Jean') == ['estado civil (fille)']
+    assert gb.deciding_facts('femme veufve') == ['estado civil (veufve)']
     assert gb.deciding_facts('casada con Pedro') == ['estado civil (casada)']
+    assert gb.deciding_facts('viuda de Juan Perez') == ['estado civil (viuda)']
     assert 'a day and month' in gb.deciding_facts('11 de enero de 1711')
     assert 'a day and month' in gb.deciding_facts('11/01/1711')
     assert gb.deciding_facts('hijo de Juan y Maria') == [], 'dos nombres de pila no son un apellido'
     assert gb.deciding_facts('bautismo') == []
+
+
+def test_filiation_is_not_a_civil_status():
+    # "fille de Jean" y "femme de Pierre" son filiacion: si saltaran, saltarian en cada bautismo frances
+    assert gb.deciding_facts('fille de Jean') == []
+    assert gb.deciding_facts('femme de Pierre') == []
+    assert gb.deciding_facts('garcon de la paroisse') == []
+
+
+def test_a_range_of_views_is_not_a_day():
+    # un log esta lleno de rangos de vistas: vue 12-14, vues 33-44, imagen 12-14 no son una fecha
+    assert gb.deciding_facts('vue 12-14') == []
+    assert gb.deciding_facts('vues 33-44') == []
+    assert gb.deciding_facts('imagen 12-14') == []
+    assert gb.deciding_facts('vistas 5-9 y 12-14') == []
+    assert gb.day_assertion('11 de enero') is True
+    assert gb.day_assertion('11-01') is True, 'sin palabra de vista, un par de numeros puede ser un dia'
+    assert gb.day_assertion('vue 12-14') is False
