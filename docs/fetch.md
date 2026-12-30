@@ -488,9 +488,20 @@ gwt-fetch straighten --folder /tmp/reg --apply --out /tmp/level
 | `angle` | The skew `quality` measures, in degrees, applied to the copy. |
 | `frame` | The page box inside a scanner's black frame, or `none`. A frame row has to be dark all the way across, so a line of text is never mistaken for one. |
 | `fold` | The x of the fold of a double page, or empty. The fold is the brightest, emptiest column around the middle, and it has to stand at least 20 grey levels above the window's middle column: a single page has no such column, so it says nothing rather than cutting a page in two. |
+| `dewarp` | With `--dewarp`, how far the columns had to move, in pixels, to take the curvature of an open book out: the largest shift the page needed, or `0` for a page that is already straight. |
 | `out` | The name of the copy. With a fold, `<stem>_left.png` and `<stem>_right.png` are written too. |
 
 Nothing is overwritten, and the command refuses rather than risk it: `--out` pointing at the folder itself is refused (the copies would land on the originals, and a straightened page cannot replace the view it came from), and so is any name that already exists in the output folder. The copies go to `straight/` (or `--out`) and each keeps the name of its original. `--no-deskew`, `--no-frame` and `--no-split` turn each part off; without `--apply` it writes nothing. Needs Pillow.
+
+### `--dewarp`: the curve of an open book
+
+A book does not lie flat: the text near the gutter sits lower than the text at the edges, so a line of ink that is straight at the edge bends towards the fold, and a reader's crop taken by the eye cuts a line in two. `--dewarp` measures the page in 24 bands of columns, compares each band's rows of ink with the sharpest band's, and moves every column back up by the shift that lines its rows up again. The shifts are chosen together, with a penalty on jumps between neighbouring bands, because the lines of a register repeat every few pixels and one band alone cannot tell a real shift from a whole period; a band where no shift beats standing still stays where it is, and a page that needs no shift comes back as the same file, not a resampled copy. The `dewarp` column says the largest shift the page needed, and the summary line counts the views with a curved fold.
+
+```sh
+gwt-fetch straighten --folder /tmp/reg --dewarp --apply
+```
+
+It is for an open book read whole; a single page from a flatbed is straight and the run says `0`.
 
 ## `quality`: whether a saved view can be read at all
 

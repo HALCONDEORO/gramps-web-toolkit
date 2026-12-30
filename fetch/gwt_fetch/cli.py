@@ -164,6 +164,8 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--apply", action="store_true", help="write the copies; without it, a dry run")
     s.add_argument("--no-deskew", action="store_true", help="leave the page as it is, only frame and fold")
     s.add_argument("--no-frame", action="store_true", help="do not cut a scanner frame")
+    s.add_argument("--dewarp", action="store_true",
+                   help="take out the fold curvature of an open book: each column is moved back up to line its rows of ink up")
     s.add_argument("--no-split", action="store_true", help="do not look for a fold")
     s.add_argument("--json", action="store_true", help="one JSON array on stdout")
 
