@@ -72,3 +72,41 @@ def test_the_last_view_of_the_unit_is_reported_too(tmp_path):
     folder = _folder(tmp_path, range(1, 17))
     missing, extra, downloaded = gaps.reconcile(17, folder)
     assert missing == [17] and extra == [] and downloaded == 16
+
+
+def test_a_folder_that_skips_a_number_in_the_middle(tmp_path):
+    folder = _folder(tmp_path, [1, 2, 3, 4, 5, 8, 9, 10])
+    assert gaps.numbering(gaps.views(folder)) == [(6, 7)]
+
+
+def test_nothing_is_claimed_before_the_first_view_or_after_the_last(tmp_path):
+    folder = _folder(tmp_path, [12, 13, 15])
+    assert gaps.numbering(gaps.views(folder)) == [(14, 14)]
+
+
+def test_a_log_of_dates_that_jumps_two_years(tmp_path):
+    rows = [("v1", "1750-01-05"), ("v2", "1750-02-10"), ("v3", "1752-06-01")]
+    assert gaps.date_holes(rows) == [("1750-02-10", "1752-06-01", 28)]
+    assert gaps.date_holes(rows, 40) == []
+
+
+def test_the_command_reports_both_kinds_of_hole(tmp_path, capsys):
+    folder = _folder(tmp_path, [1, 2, 4])
+    log = tmp_path / "acts.tsv"
+    log.write_text("v1\t1750-01-05\nv2\t1750-02-10\nv3\t1751-01-02\n", encoding="utf-8")
+    assert cli.main(["holes", "--dir", str(folder), "--dates", str(log)]) == 1
+    out = capsys.readouterr().out
+    assert "numbering\t3\t3\t1 view(s) skipped" in out
+    assert "dates\t1750-02-10\t1751-01-02\t11 months" in out
+
+
+def test_a_clean_folder_and_a_clean_log_exit_0(tmp_path, capsys):
+    folder = _folder(tmp_path, [1, 2, 3])
+    log = tmp_path / "acts.tsv"
+    log.write_text("v1\t1750-01-05\nv2\t1750-02-10\n", encoding="utf-8")
+    assert cli.main(["holes", "--dir", str(folder), "--dates", str(log)]) == 0
+
+
+def test_neither_a_folder_nor_a_log_is_an_error(tmp_path, capsys):
+    assert cli.main(["holes"]) == 2
+    assert "--dir" in capsys.readouterr().err
