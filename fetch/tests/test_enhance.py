@@ -123,3 +123,21 @@ def test_stroke_is_kept_only_when_it_darkens_faint_ink(tmp_path, capsys):
     assert rows["0001.png"]["kept"] == "yes" and rows["0001.png"]["out"] == "0001_stroke.png"
     assert rows["0002.png"]["kept"] == "no"
     assert sorted(p.name for p in (tmp_path / "enhanced").iterdir()) == ["0001_stroke.png"]
+
+def test_stroke_reads_a_colour_page_as_grey(tmp_path):
+    """En color las capas no cuadran («images do not match»): se pasa a gris dentro de la funcion."""
+    rgb = Image.new("RGB", (200, 120), (230, 230, 230))
+    d = ImageDraw.Draw(rgb)
+    d.line([(20, 60), (180, 60)], fill=(205, 205, 205))
+    out = enhance.stroke(rgb)
+    assert out.mode == "L"
+    assert list(out.tobytes()) == list(enhance.stroke(rgb.convert("L")).tobytes())
+    assert out.getpixel((100, 60)) < 195
+
+
+def test_the_cli_offers_every_mode_the_module_has(tmp_path, capsys):
+    """El CLI listaba los modos a mano: un modo nuevo era "invalid choice" desde la linea de ordenes."""
+    _page_with_a_spent_hand(tmp_path)
+    for mode in enhance.MODES:
+        assert cli.main(["enhance", "--folder", str(tmp_path), "--mode", mode]) == 0
+    capsys.readouterr()
