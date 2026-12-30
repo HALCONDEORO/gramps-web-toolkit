@@ -10,7 +10,9 @@ downloaders of the toolkit write; the downloader's `.part` files and empty files
 
 A declared count is not always there, and a numbering that skips is not always a gap in the reading: a folder
 can be complete against its own numbers and still have a hole in the middle, and the dates of the acts say
-which. `holes` looks for both, the numbers a folder skips and the years a log of dates jumps over.
+which. `holes` looks for both, the numbers a folder skips and the years a log of dates jumps over. And a register can be
+bound out of order: the numbers run one way and the acts another, so a reader who follows the numbering reads the
+book backwards. `view-order` puts the views in the order of their acts and names the ones whose number disagrees.
 """
 from __future__ import annotations
 
@@ -26,6 +28,7 @@ VIEW = re.compile(r"^(\d{4,})_")
 TEMPORARY = (".part", ".tmp", ".crdownload")
 COLUMNS = ("declared", "downloaded", "missing", "extra")
 HOLE_COLUMNS = ("kind", "from", "to", "detail")
+ORDER_COLUMNS = ("view", "date", "problem")
 DATE = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
 
 
@@ -104,6 +107,64 @@ def date_holes(rows, months: int = 3):
         if months_apart > months:
             holes.append((before.isoformat(), after.isoformat(), months_apart))
     return holes
+
+
+def _number(view: str) -> int:
+    """The number a view label carries, so two labels can be put in the order of the book."""
+    found = re.search(r"\d+", view or "")
+    if not found:
+        raise ValueError(f"not a view label: {view!r}")
+    return int(found.group(0))
+
+
+def order_by_date(rows):
+    """(view, date, problem) for each view whose number disagrees with the order of the acts, in date order.
+
+    The rows are read as the log gives them and put in the order of their dates; a view whose number comes
+    before the one before it in the calendar is what a book bound out of order looks like."""
+    parsed = []
+    for view, text in rows:
+        found = DATE.search(text or "")
+        if not found:
+            raise ValueError(f"{view}: not a date: {text!r}")
+        parsed.append((view, datetime.date(*(int(g) for g in found.groups())), _number(view)))
+    problems = []
+    ordered = sorted(parsed, key=lambda row: row[1])
+    for (_view_a, _date_a, number_a), (view_b, date_b, number_b) in zip(ordered, ordered[1:]):
+        if number_b < number_a:
+            problems.append((view_b, date_b.isoformat(),
+                             f"its number {number_b} comes after {number_a} in the calendar but before it in the book"))
+    return problems
+
+
+def run_order(args) -> int:
+    """Put the views in the order of their acts and name the ones the numbering runs against."""
+    try:
+        path = Path(args.log)
+        if not path.is_file():
+            raise Unreadable(f"no such file {path}")
+        rows = []
+        for number, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            if not line.strip():
+                continue
+            cells = [cell.strip() for cell in line.split("\t")]
+            rows.append((cells[0] if len(cells) > 1 else str(number), cells[-1]))
+        problems = order_by_date(rows)
+    except (Unreadable, ValueError, OSError) as e:
+        print(f"gwt-fetch view-order: {e}", file=sys.stderr)
+        return 2
+    if args.json:
+        print(json.dumps({"problems": [{"view": v, "date": d, "problem": p} for v, d, p in problems]},
+                         ensure_ascii=False, indent=1))
+    else:
+        print("\t".join(ORDER_COLUMNS))
+        for row in problems:
+            print("\t".join(row))
+    if problems:
+        print(f"gwt-fetch view-order: {len(problems)} view(s) run against the numbering; read the register by the "
+              "dates of its acts, or the book is read backwards", file=sys.stderr)
+        return 1
+    return 0
 
 
 def run_holes(args) -> int:

@@ -406,6 +406,13 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--months", type=int, default=3, metavar="N",
                    help="a jump between two acts wider than this many months is a hole (default 3)")
     s.add_argument("--json", action="store_true")
+    s = sub.add_parser("view-order", help="the views a log gives out of order by their acts' dates",
+                       description="Put the views of a log in the order of their acts and name the ones whose number "
+                                   "disagrees: a register bound out of order runs one way in its numbers and the "
+                                   "other in its dates, so a reader who follows the numbering reads it backwards. "
+                                   "Exit 0 the numbering follows the acts, 1 it does not, 2 error.")
+    s.add_argument("log", help="the log: one row per view, the act date in its last column")
+    s.add_argument("--json", action="store_true")
     leads.add_parser(sub)
     catalogo_fuentes.add_parser(sub)
     return p
@@ -474,6 +481,9 @@ def main(argv=None, bucket=None) -> int:
     if args.cmd == "holes":
         from . import gaps
         return gaps.run_holes(args)
+    if args.cmd == "view-order":
+        from . import gaps
+        return gaps.run_order(args)
     if args.cmd == "iiif" and (args.count or args.probe) and not args.image_base:
         p.error("--count and --probe need --image-base")
     if args.cmd == "iiif" and args.count and args.probe:

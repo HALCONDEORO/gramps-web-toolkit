@@ -110,3 +110,25 @@ def test_a_clean_folder_and_a_clean_log_exit_0(tmp_path, capsys):
 def test_neither_a_folder_nor_a_log_is_an_error(tmp_path, capsys):
     assert cli.main(["holes"]) == 2
     assert "--dir" in capsys.readouterr().err
+
+
+def test_a_book_bound_out_of_order_is_named(tmp_path, capsys):
+    log = tmp_path / "bound.tsv"
+    log.write_text("v1\t1750-01-05\nv2\t1749-12-20\nv3\t1750-02-10\n", encoding="utf-8")
+    assert cli.main(["view-order", str(log)]) == 1
+    out = capsys.readouterr().out
+    assert "v1\t1750-01-05" in out and "comes after 2 in the calendar" in out
+
+
+def test_a_book_in_order_exits_0(tmp_path, capsys):
+    log = tmp_path / "ok.tsv"
+    log.write_text("v1\t1750-01-05\nv2\t1750-02-10\nv3\t1750-03-01\n", encoding="utf-8")
+    assert cli.main(["view-order", str(log), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["problems"] == []
+
+
+def test_a_row_without_a_date_is_an_error(tmp_path, capsys):
+    log = tmp_path / "bad.tsv"
+    log.write_text("v1\t1750-01-05\nv2\tfolded\n", encoding="utf-8")
+    assert cli.main(["view-order", str(log)]) == 2
+    assert "not a date" in capsys.readouterr().err

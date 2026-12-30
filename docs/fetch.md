@@ -327,6 +327,22 @@ gwt-fetch holes --dir /tmp/reg --dates /tmp/acts.tsv --months 6
 
 Nothing is claimed outside the range the folder or the log covers: a folder that starts at 12 is not missing 1 to 11, it is a sweep that began at 12, and the declared count (`reconcile`) is what says otherwise. A jump between two acts wider than `--months` (default 3) is a hole, because the dates are the acts' own and a register whose acts run to 1750 and pick up in 1752 has a hole whatever the file names do. A hole is a fact to write down, not to fill. Exit 0 no hole, 1 some hole, 2 error.
 
+## `view-order`: the views a log gives out of order by their acts
+
+A register can be bound out of order: the numbers run one way and the acts another, so a reader who follows the numbering reads the book backwards.
+
+```
+gwt-fetch view-order /tmp/acts.tsv
+```
+
+| Column | What it is |
+|---|---|
+| `view` | The view whose number disagrees with the calendar. |
+| `date` | The date of its act. |
+| `problem` | Which number it comes after in the calendar and before in the book. |
+
+The rows are the log's own (one per view, the act date in the last column) and are put in the order of their dates; a view whose number comes before the one before it in the calendar is what a book bound out of order looks like. Exit 0 the numbering follows the acts, 1 it does not, 2 error.
+
 ## `touraine`: civil registers of Indre-et-Loire (AD37)
 
 `archives.touraine.fr` serves its digitised civil registers (cotes `6NUM...`) without a browser. `search` lists registers and `pages` lists or downloads their images. It is read only and keeps to one request a second whatever `--delay` says.
