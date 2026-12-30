@@ -1558,13 +1558,13 @@ y para que nadie las busque en el codigo del toolkit.
 
 **Que pasa.** El texto OCR de una vista (`ark` + `&view=fullText`) sirve para cribar rapido si un bautismo nombra a la pareja buscada antes de leer la tinta: se uso asi toda la noche. El riesgo es guardar una lectura OCR como prueba de filiacion.
 
-**Que haria falta.** Una orden que, dado un ark y una pareja, diga si el OCR de esa vista nombra a los dos, con las palabras que lo dicen, marcado siempre como pista y nunca como lectura: el estado de la punta sigue siendo `hipotesis` (la 96) hasta que hay tinta leida.
+**Que haria falta.** Una orden que, dado un ark y una pareja, diga si el OCR de esa vista nombra a los dos, con las palabras que lo dicen, marcado siempre como pista y nunca como lectura: el estado de la punta sigue siendo `hipotesis` (la 67) hasta que hay tinta leida.
 
 **Como comprobarlo.** Un texto OCR inventado que nombra a la madre y no al padre: la orden dice que solo aparece uno y no la da por buena. El mismo texto con los dos: sale como pista, con la cautela escrita, y el acta sigue sin cita.
 
 **Coste.** M
 
-**Abierta**.
+**Abierta**. Pariente de la 88 (el localizador de palabras sobre la imagen, pendiente por #939) y de la 67 (el estado HIPOTESIS).
 
 ## 144. Una lectura que no vuelve al recorte se equivoca en la palabra que decide
 
