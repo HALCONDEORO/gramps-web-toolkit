@@ -380,6 +380,15 @@ def parser() -> argparse.ArgumentParser:
     s = sub.add_parser("index-locate", help="exact local index-to-image crosswalk; offline")
     s.add_argument("reference", help="local JSON: book, folio/face or page, source and checked date")
     s.add_argument("--mapping", help="optional exact local JSON mapping with explicit zero/one image base")
+    s = sub.add_parser("columns", help="the columns of a tabulated page, as boxes on the page (needs Pillow)",
+                       description="Find the columns of a padrón, an index or a census as the stretches of ink "
+                                   "between the vertical corridors where the page carries none, and print each "
+                                   "one's box and its ink. Reads no letter: which datum sits in a column is the "
+                                   "reader's to say. Exit 0 two or more columns, 1 one column, 2 error.")
+    s.add_argument("image", metavar="IMG")
+    s.add_argument("--band", help="top,bottom as fractions of the height to look at (default the whole page)")
+    s.add_argument("--gap", type=int, default=8, help="pixels a corridor needs to separate two columns (default 8)")
+    s.add_argument("--json", action="store_true")
     leads.add_parser(sub)
     catalogo_fuentes.add_parser(sub)
     return p
@@ -442,6 +451,9 @@ def main(argv=None, bucket=None) -> int:
     if args.cmd == "locate":
         from . import locate
         return locate.run(args)
+    if args.cmd == "columns":
+        from . import page_map
+        return page_map.run(args)
     if args.cmd == "iiif" and (args.count or args.probe) and not args.image_base:
         p.error("--count and --probe need --image-base")
     if args.cmd == "iiif" and args.count and args.probe:

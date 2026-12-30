@@ -1,0 +1,8 @@
+# page_map: a column is a stretch of ink, and a corridor narrower than the gap is not a boundary
+gwt_fetch/page_map.py | INK = 128  # grey level under which a pixel counts as ink | INK = 0 | no pixel is ink, so a ruled page comes back as one column
+gwt_fetch/page_map.py | EMPTY = 0.01  # a column with less ink than this share of its pixels is a corridor between columns | EMPTY = 0.5 | a column half full of ink is called a corridor and the page is cut inside its text
+gwt_fetch/page_map.py | GAP = 8  # pixels: a corridor narrower than this is a space between words, not a column boundary | GAP = 1 | a gap between two words splits a column in two
+gwt_fetch/page_map.py | if merged and left - merged[-1][1] < gap: | if False: | the corridors the gap asks to ignore are kept, so one column comes back as two
+gwt_fetch/page_map.py | if len(found) < 2: | if False: | a page of prose exits as if it were a table
+gwt_fetch/page_map.py | if args.gap < 1: | if False: | a corridor of no pixels is accepted as a column boundary
+gwt_fetch/page_map.py | if not (0 <= top < bottom <= 1): | if not (0 <= top < bottom): | a band past the foot of the page is measured as if it were inside it
