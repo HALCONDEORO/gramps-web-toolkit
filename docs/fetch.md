@@ -710,6 +710,7 @@ The comparison is on folded words, so an accent or a capital letter is not a dif
 | `x`, `y`, `width`, `height` | Its box in pixels, ready for `crop --box`. |
 
 The least sure comes first, so a reader who has ten minutes reads the ten worst. A word that is not listed is not a word that was read well: it is a word this screen has no reason to doubt. Offline, standard library only; the result is marked a screen and never a reading.
+`faint` is refined by the page's own quarters: a page whose ink is low in the whole view but still stands out in one quarter is `faint`, and a page where no quarter reaches the threshold is `illegible`. The difference is the decision a reader has to make: `faint` is read, carefully, and `illegible` is fetched again, because there is nothing anywhere to read harder.
 
 ## `coverage`: which views of a register a sweep read
 
