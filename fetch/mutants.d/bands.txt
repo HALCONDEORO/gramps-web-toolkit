@@ -20,3 +20,4 @@ gwt_fetch/bands.py | if args.shift < 0: | if False: | a negative drift is accept
 gwt_fetch/bands.py | for pattern in (COMPACT, SPACED): | for pattern in (COMPACT,): | a spaced shelfmark on a cover is not read
 gwt_fetch/bands.py |                     found.groupdict().get("piece"), found.groupdict().get("roll"), found.group(0)) |                     found.groupdict().get("piece"), None, found.group(0)) | the roll number of a shelfmark like 5 Mi 225 R3 is dropped
 gwt_fetch/bands.py |     if found is None: |     if False: | a cover with no shelfmark exits as if it carried one
+gwt_fetch/cli.py | s.add_argument("--psm", type=int, default=4, metavar="N", | s.add_argument("--psm", type=int, default=11, metavar="N", | a printed cover is read with the mode that returns nothing on one

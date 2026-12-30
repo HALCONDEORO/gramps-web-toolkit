@@ -243,3 +243,18 @@ def test_a_cover_with_no_shelfmark_exits_1(tmp_path, capsys):
     path = _saved(tmp_path, [("Registre", 40, 40, 200, 40, 90.0)], "plain.tsv")
     assert cli.main(["shelfmark", str(tmp_path / "x.png"), "--tsv", str(path)]) == 1
     assert "no shelfmark in this cover" in capsys.readouterr().err
+
+
+def test_a_cover_is_read_with_the_mode_for_printed_pages(tmp_path, monkeypatch, capsys):
+    seen = {}
+
+    def fake(image, lang, box=None, psm=11):
+        seen["psm"] = psm
+        return _tsv([("GG", 10, 10, 40, 20, 90.0), ("12", 60, 10, 30, 20, 90.0)])
+
+    image_mod = pytest.importorskip("PIL.Image")
+    image = tmp_path / "cover.png"
+    image_mod.new("L", (200, 100), 255).save(image)
+    monkeypatch.setattr(bands, "ocr", fake)
+    assert cli.main(["shelfmark", str(image)]) == 0
+    assert seen["psm"] == 4
