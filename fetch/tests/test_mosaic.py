@@ -197,7 +197,7 @@ def test_a_join_that_does_not_fit_says_why_it_does_not(tmp_path):
     repeating = Image.new("RGB", (200, 300))
     for top in (0, 100, 200):
         repeating.paste(block, (0, top))
-    with pytest.raises(SystemExit, match=r"two bands match about as well \(0\.0 at row 0, 0\.0 at row \d+\)"):
+    with pytest.raises(SystemExit, match=r"two bands match about as well \(0\.0 at row 0, 0\.0 at row 100\)"):
         mosaic.find_offset(repeating, repeating)
 
 

@@ -189,17 +189,18 @@ def find_offset(first, second) -> int:
                          f"anywhere ({blank} rows tried); give --offset N (the row of the first screenshot where the "
                          f"second begins)")
     best, offset = min(scores)
-    rivals = [(score, row) for score, row in scores if abs(row - offset) > 2]
+    rivals = [score for score, row in scores if abs(row - offset) > 2]
+    if best <= MAX_DIFF and (not rivals or min(rivals) > best * 1.5 + 1):
+        return offset
     if best > MAX_DIFF:
         raise SystemExit(f"gwt-fetch stitch: the best shared band differs by {best:.1f} grey levels, over the "
                          f"{MAX_DIFF} a join allows, so these are not two views of one act; give --offset N (the row "
                          f"of the first screenshot where the second begins)")
-    if rivals and min(rivals)[0] <= best * 1.5 + 1:
-        rival, row = min(rivals)
-        raise SystemExit(f"gwt-fetch stitch: two bands match about as well ({best:.1f} at row {offset}, {rival:.1f} "
-                         f"at row {row}), so the join is not unique; give --offset N (the row of the first screenshot "
-                         f"where the second begins)")
-    return offset
+    rival = min(rivals)
+    row = [r for score, r in scores if score == rival and abs(r - offset) > 2][0]
+    raise SystemExit(f"gwt-fetch stitch: two bands match about as well ({best:.1f} at row {offset}, {rival:.1f} "
+                     f"at row {row}), so the join is not unique; give --offset N (the row of the first screenshot "
+                     f"where the second begins)")
 
 
 def stitch(args) -> int:
