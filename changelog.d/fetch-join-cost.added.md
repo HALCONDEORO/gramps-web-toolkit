@@ -1,0 +1,1 @@
+- `gwt-fetch mosaic` and `gwt-fetch stitch` print what the join cost, as the last line of the run: the tiles read (or the two files), the bytes they hold on disk and the seconds the join took, e.g. `cost: 6 tiles, 3.4 MB, 1.2 s`. A measure of the run, not an estimate, so a reader knows what a page of a register is paying.

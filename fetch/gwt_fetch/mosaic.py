@@ -5,6 +5,7 @@ Both are offline: they read files the reader saved and write one PNG. Nothing is
 import math
 import re
 import sys
+import time
 from pathlib import Path
 
 MAX_TILES = 400  # a region, never a whole film, unless --tiles-budget says otherwise
@@ -104,6 +105,20 @@ def detect_overlap(left_tile, right_tile, declared: int, search: int = 4) -> int
     return best_overlap
 
 
+def human_bytes(n: int) -> str:
+    size = float(n)
+    for unit in ("B", "kB", "MB", "GB"):
+        if size < 1024 or unit == "GB":
+            return f"{size:.0f} {unit}" if unit == "B" else f"{size:.1f} {unit}"
+        size /= 1024
+    return f"{size:.1f} GB"
+
+
+def cost_line(pieces: int, nbytes: int, seconds: float, what: str = "tiles") -> str:
+    """What the join cost: how many pieces it read, how many bytes, how long it took."""
+    return f"cost: {pieces} {what}, {human_bytes(nbytes)}, {seconds:.1f} s"
+
+
 def _save(image, path: Path):
     if path.exists():
         raise SystemExit(f"gwt-fetch: {path} exists; not overwritten")
@@ -132,6 +147,8 @@ def mosaic(args) -> int:
     missing = [f"{level}/{p.name}" for p in paths.values() if not p.is_file()]
     if missing:
         raise SystemExit("gwt-fetch mosaic: missing tiles: " + " ".join(missing))
+    started = time.perf_counter()
+    nbytes = sum(p.stat().st_size for p in paths.values())
     canvas = Image.new("RGB", (x1 - x0, y1 - y0), "black")
     ts, ov = d["tile"], d["overlap"]
     overlap = ov
@@ -162,6 +179,7 @@ def mosaic(args) -> int:
             body = im.crop((left, top, min(im.width, left + ts), min(im.height, top + ts)))
             canvas.paste(body, (c * ts - x0, r * ts - y0))
     _save(canvas, Path(args.out))
+    print(cost_line(len(tiles), nbytes, time.perf_counter() - started))
     return 0
 
 
@@ -200,6 +218,8 @@ def stitch(args) -> int:
         raise SystemExit(f"gwt-fetch stitch: {exc}") from None
     if first.width != second.width:
         raise SystemExit("gwt-fetch stitch: the two screenshots must have the same width")
+    started = time.perf_counter()
+    nbytes = Path(args.first).stat().st_size + Path(args.second).stat().st_size
     offset = find_offset(first, second) if args.offset is None else args.offset
     if not 0 < offset <= first.height:
         raise SystemExit(f"gwt-fetch stitch: --offset is between 1 and {first.height}")
@@ -208,6 +228,7 @@ def stitch(args) -> int:
     out.paste(second, (0, offset))
     _save(out, Path(args.out or Path(args.first).parent) / f"stitch_{ark}.png")
     print(f"offset {offset}")
+    print(cost_line(2, nbytes, time.perf_counter() - started, "files"))
     return 0
 
 

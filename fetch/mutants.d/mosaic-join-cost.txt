@@ -1,0 +1,4 @@
+# mosaic/stitch: el coste de la union se mide y se imprime
+gwt_fetch/mosaic.py | nbytes = sum(p.stat().st_size for p in paths.values()) | nbytes = 0 | los bytes de la union no se miden
+gwt_fetch/mosaic.py | print(cost_line(len(tiles), nbytes, time.perf_counter() - started)) | pass | el coste de la union no se imprime
+gwt_fetch/mosaic.py | print(cost_line(2, nbytes, time.perf_counter() - started, "files")) | pass | el coste de la union de dos capturas no se imprime

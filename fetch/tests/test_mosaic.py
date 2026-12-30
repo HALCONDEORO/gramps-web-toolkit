@@ -181,3 +181,26 @@ def test_the_cli_keeps_the_400_tile_cap_unless_the_flag_raises_it(tmp_path):
         cli.main(["mosaic", str(tmp_path / "image.xml"), "--region", big])
     assert "tiles-budget" in str(exc.value)
     assert cli.main(["mosaic", str(tmp_path / "image.xml"), "--region", big, "--tiles-budget", "1200"]) == 0
+
+
+def test_the_join_says_what_it_cost(tmp_path, capsys):
+    """Lo que cuesta la union: teselas, bytes y segundos, en una linea al final."""
+    from PIL import Image
+    base = _tiles(tmp_path)
+    made = _run_mosaic(base, "page.png")
+    cost = capsys.readouterr().out.splitlines()[-1]
+    assert cost.startswith("cost: 6 tiles, ") and cost.endswith(" s")
+    assert f"{made.width}x{made.height}" not in cost
+    page = Image.effect_noise((200, 500), 60).convert("RGB")
+    page.crop((0, 0, 200, 300)).save(base / "a.png")
+    page.crop((0, 180, 200, 480)).save(base / "b.png")
+    assert run("stitch", base / "a.png", base / "b.png", "--ark", "DEMO") == 0
+    assert capsys.readouterr().out.splitlines()[-1].startswith("cost: 2 files, ")
+
+
+def test_bytes_are_written_in_the_unit_they_are_in():
+    from gwt_fetch import mosaic
+    assert mosaic.human_bytes(900) == "900 B"
+    assert mosaic.human_bytes(2048) == "2.0 kB"
+    assert mosaic.human_bytes(3 * 1024 * 1024 + 500000) == "3.5 MB"
+    assert mosaic.cost_line(6, 1200, 1.25) == "cost: 6 tiles, 1.2 kB, 1.2 s"
