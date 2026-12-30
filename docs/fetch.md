@@ -410,6 +410,22 @@ A log that names leaves (`12`, `13`) is read by leaves; a log that names a side 
 
 A column is a stretch of ink, and two stretches separated by a corridor narrower than `--gap` (default 8 pixels) are one column, because the space between two words is not a column boundary. `--band` is `top,bottom` as fractions of the page height, for a table that only fills part of the sheet. It reads no letter: which datum sits in a column is the reader's to say, and a page of prose comes back as one column with the reason on stderr. Exit 0 two or more columns, 1 one column, 2 error. Needs Pillow.
 
+## `page-map`: the header, the body, the margin and the stamp of a page
+
+A register page is not one thing: a header that names the year and the parish, a body that carries the act, a margin where a note or an amendment is written, and sometimes a stamp of the archive. `page-map` says where each one is, so each reader cuts its own box instead of guessing a fraction of the sheet.
+
+```
+gwt-fetch page-map page.jpg
+gwt-fetch page-map page.jpg --json
+```
+
+| Column | What it is |
+|---|---|
+| `box` | `header`, `body`, `margin` or `stamp`. |
+| `left`, `top`, `right`, `bottom` | The box in pixels of the original, ready for `crop --box`. A part the page does not carry is left empty. |
+
+The header is the top block of ink when it ends in the top third of the page and a corridor of paper wider than a line spacing separates it from what follows; the body is the largest block below it; the margin is a narrow strip of ink beside the body, narrower than a fifth of the width, with paper between them; the stamp is a small block of ink much denser than writing, smaller than a fifth of the page both ways. Lines closer than 12 rows are one block, because a line of text is not a part of the page. It reads no letter: which datum sits in a box is the reader's to say. Exit 0 a body found, 1 no body, 2 error. Needs Pillow.
+
 ## `touraine`: civil registers of Indre-et-Loire (AD37)
 
 `archives.touraine.fr` serves its digitised civil registers (cotes `6NUM...`) without a browser. `search` lists registers and `pages` lists or downloads their images. It is read only and keeps to one request a second whatever `--delay` says.

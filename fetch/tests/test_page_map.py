@@ -79,3 +79,72 @@ def test_a_missing_file_is_an_error_and_not_an_empty_page(tmp_path, capsys):
 def test_a_gap_of_no_pixels_is_refused(tmp_path, capsys):
     assert cli.main(["columns", str(_page(tmp_path)), "--gap", "0"]) == 2
     assert "--gap" in capsys.readouterr().err
+
+
+def _register_page(tmp_path, name="page.png", stamp=True, margin=True, header=True):
+    """A page with the four parts a register page has, each one where the map should find it."""
+    im = Image.new("L", (600, 800), 255)
+    draw = ImageDraw.Draw(im)
+    if header:
+        draw.rectangle([40, 30, 560, 50], fill=0)
+    for y in range(120, 700, 20):
+        draw.rectangle([120, y, 500, y + 8], fill=0)
+    if margin:
+        for y in range(160, 600, 80):
+            draw.rectangle([40, y, 90, y + 10], fill=0)
+    if stamp:
+        draw.rectangle([520, 720, 570, 770], fill=0)
+    path = tmp_path / name
+    im.save(path)
+    return path
+
+
+def test_the_four_parts_of_a_register_page(tmp_path):
+    header, body, margin, stamp = page_map.page_map(Image.open(_register_page(tmp_path)))
+    assert header is not None and header[0] == 0 and header[1] == 30 and 50 <= header[3] <= 51
+    assert body is not None and body[0] == 120 and 500 <= body[2] <= 501 and body[1] < 140 and body[3] >= 689
+    assert margin is not None and margin[0] == 40 and 90 <= margin[2] <= 91
+    assert stamp is not None and stamp[0] >= 500 and stamp[1] >= 700
+
+
+def test_a_page_without_a_margin_or_a_stamp_says_none(tmp_path):
+    header, body, margin, stamp = page_map.page_map(Image.open(_register_page(tmp_path, "plain.png",
+                                                                          stamp=False, margin=False)))
+    assert header is not None and body is not None
+    assert margin is None and stamp is None
+
+
+def test_the_command_prints_the_four_boxes(tmp_path, capsys):
+    path = _register_page(tmp_path)
+    assert cli.main(["page-map", str(path)]) == 0
+    out = capsys.readouterr().out
+    assert out.splitlines()[0] == "box\tleft\ttop\tright\tbottom"
+    assert out.count("\n") == 5
+
+
+def test_a_page_with_no_body_exits_1(tmp_path, capsys):
+    image_mod = pytest.importorskip("PIL.Image")
+    blank = tmp_path / "blank.png"
+    image_mod.new("L", (600, 800), 255).save(blank)
+    assert cli.main(["page-map", str(blank)]) == 1
+    assert "no body" in capsys.readouterr().err
+
+
+def test_the_map_json_names_every_box(tmp_path, capsys):
+    path = _register_page(tmp_path)
+    assert cli.main(["page-map", str(path), "--json"]) == 0
+    got = json.loads(capsys.readouterr().out)
+    assert got["size"] == [600, 800]
+    assert got["boxes"]["header"]["top"] == 30
+    assert got["boxes"]["body"]["left"] == 120
+    assert got["boxes"]["stamp"]["right"] > got["boxes"]["stamp"]["left"]
+
+
+def test_a_page_drenched_in_ink_has_no_stamp(tmp_path):
+    image_mod = pytest.importorskip("PIL.Image")
+    im = image_mod.new("L", (600, 800), 255)
+    ImageDraw.Draw(im).rectangle([0, 400, 599, 799], fill=0)
+    path = tmp_path / "dark.png"
+    im.save(path)
+    header, body, margin, stamp = page_map.page_map(Image.open(path))
+    assert header is None and body is not None and stamp is None
