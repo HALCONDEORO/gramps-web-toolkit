@@ -325,16 +325,17 @@ VIEW_WORDS = ('vue', 'vista', 'imagen', 'image', 'img', 'folio', 'f.', 'v.')
 
 
 def day_assertion(text):
-    """Whether the text gives a day and a month. `11 de enero` and `11/01/1711` do; a range of views (`vue 12-14`,
-    `vues 33-44`, `imagen 12-14`) does not, because a log is full of those and a gate that fires on them is noise."""
+    """Whether the text gives a day and a month. `11 de enero`, `6 avril 1676` and `11/01/1711` do; a range of views
+    (`vue 12-14`, `vues 33-44`, `imagen 12-14`) does not, because a log is full of those and a gate that fires on them
+    is noise."""
     text = text or ''
-    if DAY_WORD.search(text) or DAY_FULL.search(text):
-        return True
-    for match in DAY_SHORT.finditer(text):
+    found = bool(DAY_WORD.search(text) or DAY_FULL.search(text))
+    for match in [] if found else DAY_SHORT.finditer(text):
         before = text[max(0, match.start() - 14):match.start()].casefold()
         if not any(word in before for word in VIEW_WORDS):
-            return True
-    return False
+            found = True
+            break
+    return found
 
 
 def deciding_facts(text):
