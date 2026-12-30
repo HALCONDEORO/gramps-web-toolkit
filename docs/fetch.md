@@ -537,6 +537,27 @@ gwt-fetch straighten --folder /tmp/reg --dewarp --apply
 ```
 
 It is for an open book read whole; a single page from a flatbed is straight and the run says `0`.
+## `pxline`: how many pixels a line of writing gets
+
+`quality` says whether a page can be read; `pxline` says how big the writing is, which is the other half of the same question. A page can be sharp and still unreadable, because the scan was made for the page and not for the hand: at twenty pixels to a line the strokes are two or three pixels wide and a reader guesses at them.
+
+```
+gwt-fetch pxline --folder /tmp/reg
+gwt-fetch pxline --folder /tmp/reg --min-x 18 --json
+```
+
+| Column | What it is |
+|---|---|
+| `lines` | The bands of ink the page has, top to bottom: each one is a line of writing. |
+| `pitch` | The median distance from one line to the next, in pixels. |
+| `band` | The median height of a line of ink: the pixels a reader actually gets per line. |
+| `verdict` | `reads` when `band` reaches `--min-x`, `tight` when it does not, `no lines` on a blank page, `unreadable` on a file that is not an image. |
+
+The bands and the distance between them are the ones `quality` already measures; `pxline` adds the height of a line and the verdict, so there is one implementation of "where are the lines" in the toolkit and not two.
+
+Every number is in the pixels the file was saved in, not in the 900 px copy the measurement is taken on: the copy is measured and the answers are scaled back, because "pixels per line" is a question about the page a reader gets.
+
+`--min-x` is the height below which a reader starts guessing. The default, 15 pixels, is a default and not a law: a series with a known hand sets its own, and the run prints how many views fell below it. Offline; needs Pillow.
 
 ## `quality`: whether a saved view can be read at all
 
