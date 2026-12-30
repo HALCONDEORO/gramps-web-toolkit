@@ -290,6 +290,28 @@ gwt-fetch locate page.jpg --word Testname --box 0,0,1500,2000
 
 It runs Tesseract (install it with its language data, e.g. `tesseract-ocr-fra`; `--lang`, default `fra`) and prints `word`, `read`, `x`, `y`, `w`, `h`, `conf`, `match` in pixels of the original image, ready for `crop --box`. Matching ignores case and accents; a word of four letters or more may be `near` (a misread letter or two), a year is only `exact`. `--box` needs Pillow. Exit 0 found, 1 not found, 2 error. **Tesseract is made for print.** On a manuscript register it misses most words: no hit is never proof of absence.
 
+## `band`: the year, the parish and the folio of the header strip
+
+The three things that place an act in a register stand in a strip at the top of the view. Reading the whole view to get them spends the engine on the act; `band` cuts the strip and asks Tesseract for that alone, then picks the three fields out of the words it returned.
+
+```
+gwt-fetch band page.jpg                        # the top sixth, with Tesseract
+gwt-fetch band page.jpg --band 0,0,1,0.10      # a narrower strip
+gwt-fetch band page.jpg --tsv saved.tsv        # a TSV saved earlier: runs nothing
+```
+
+| Column | What it is |
+|---|---|
+| `field` | `year`, `parish` or `folio`. Every field gets a row, read or not. |
+| `value` | What was read, or empty. |
+| `word` | The word of the strip the value came from. |
+| `conf` | Tesseract's confidence for that word. |
+| `note` | Why a field is empty, or how it was read: `unmarked number`, `2 different years in the band`, `no word naming a parish in the band`. |
+
+The rules are narrow on purpose. A year is a four-digit number inside 1400-2099, so a shelfmark or a house number in the same strip is not one, and two different years are reported as two rather than hidden behind the one the engine was surest of. A parish is taken only after the word that says it is one (`parroquia`, `parroisse`, `paroisse`, `iglesia`, `eglise`, `villa`, `lugar`, `concejo`...), so a line of the act that falls inside the strip is not read as a parish. A folio is a number the strip marks as one (`fol. 12`, `fº 12v`, with the side letter kept); an unmarked number is taken only when it is the only one there, because on a header a bare number can be the year of the act below, the page of the volume or a shelfmark.
+
+`--band` is `x,y,w,h` as fractions of the view and has to sit inside it; `--lang` is Tesseract's language (default `fra`). `--tsv` reads a Tesseract TSV saved earlier and runs nothing, which is how the tests read a strip without the engine. **Tesseract is made for print:** on a printed header or a clear hand the strip is the cheapest way to place a view, on a running hand it returns little, and an empty field is not a page without a year. Exit 0 something read, 1 nothing read, 2 error. Needs Tesseract and Pillow.
+
 ## `touraine`: civil registers of Indre-et-Loire (AD37)
 
 `archives.touraine.fr` serves its digitised civil registers (cotes `6NUM...`) without a browser. `search` lists registers and `pages` lists or downloads their images. It is read only and keeps to one request a second whatever `--delay` says.
