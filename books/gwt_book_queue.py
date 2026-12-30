@@ -381,14 +381,18 @@ def rows_from_filas(filas, books, log, copies=None):
     stopped. A row with no window, and a window no book covers, come back apart and are named, never queued blind."""
     copies = copies or {}
     mark_coverage(books, log)
-    rows, no_year, no_book = [], [], []
+    rows, no_year, no_book, no_parish = [], [], [], []
     for fila in filas:
         window = year_window(fila.get('años') or '')
         if not window:
             no_year.append(fila['persona'])
             continue
         year, place = window[0], fila.get('parroquia') or ''
-        chosen, _ = drop_copies([b for b in books if covers(b, year) and same_place(b, place)], copies)
+        if not place.strip():  # sin parroquia no hay libro que elegir, y adivinarlo abre el libro de otro
+            no_parish.append(fila['persona'])
+            continue
+        chosen, _ = drop_copies([b for b in books if covers(b, year)
+                                 and place_verdict(b['place'], place)[0] == 'accept'], copies)
         if not chosen:
             no_book.append((fila['persona'], year, place))
             continue
@@ -399,7 +403,7 @@ def rows_from_filas(filas, books, log, copies=None):
                              missing=fila.get('acta') or '-', priority=0, year=year, book=book['book'],
                              image=image, why=why, fecha=provenance(''),
                              porque="la ventana del carril (%s)" % (fila.get('años') or ''), lugar=place))
-    return rows, no_year, no_book
+    return rows, no_year, no_book, no_parish
 
 
 def folio_rows(rows):
@@ -764,10 +768,21 @@ def run_desde_filas(args):
         print('gwt-book-queue: --desde-filas needs --books: the lane brings the parish and the window of years, and '
               'the sheet says which book covers them', file=sys.stderr)
         return 2
+    refused = [flag for flag in ('json', 'por_persona', 'queue_jsonl', 'revisado')
+               if getattr(args, flag, False) is True or isinstance(getattr(args, flag, None), str)]
+    if refused:
+        names = ', '.join('--' + flag.replace('_', '-') for flag in refused)
+        print(f'gwt-book-queue: {names} do not apply with --desde-filas: it prints the ready list from a lane table '
+              'and the books sheet, so ask for --json, --por-persona, --queue-jsonl or --revisado with --ready',
+              file=sys.stderr)
+        return 2
     filas, sin_ark = read_filas(args.filas)
     books = read_books(args.books)
+    books, code = books_with_portadas(books, args)
+    if code is not None:
+        return code
     log = B.read_log(args.log or 'libros.tsv')
-    rows, no_year, no_book = rows_from_filas(filas, books, log, book_copies(args.books))
+    rows, no_year, no_book, no_parish = rows_from_filas(filas, books, log, book_copies(args.books))
     ready = ready_from_rows(rows, books, log, arks=book_arks(args.books),
                             desde_ultima=getattr(args, 'desde_ultima', False) is True,
                             exigir_relevo=getattr(args, 'exigir_relevo', False))
@@ -780,6 +795,9 @@ def run_desde_filas(args):
     if no_year:
         print(f'gwt-book-queue: {len(no_year)} row(s) with no window of years, left out: '
               f'{", ".join(no_year[:5])}', file=sys.stderr)
+    if no_parish:
+        print(f'gwt-book-queue: {len(no_parish)} row(s) with no parish, left out: the parish is what picks the book, '
+              f'and a row without one would open another parish\'s book: {", ".join(no_parish[:5])}', file=sys.stderr)
     if no_book:
         for name, year, place in no_book[:5]:
             print(f'gwt-book-queue: no book covers {year} in {place or "(no parish)"}: {name} stays out',
@@ -790,6 +808,48 @@ def run_desde_filas(args):
     for row in ready:
         print('\t'.join(str(row.get(k, '-')) for k in READY))
     return 0
+
+
+def books_with_portadas(books, args):
+    """The sheet's books with the parish and the years their title page itself says, and the notes the run has
+    to make about them: a page that contradicts the sheet wins, and a book with no page keeps the label's
+    years unless `--exigir-portada` holds it back. Returns (books, exit code or None)."""
+    exigir_portada = getattr(args, 'exigir_portada', False) is True
+    portadas_path = getattr(args, 'portadas', None)
+    if exigir_portada and not isinstance(portadas_path, str):
+        print('gwt-book-queue: --exigir-portada needs --portadas STATE: the title page record lives in the gwt-sweep '
+              'state', file=sys.stderr)
+        return books, 2
+    if isinstance(portadas_path, str):
+        try:
+            portadas, incompletas = read_portadas(portadas_path)
+        except OSError as exc:
+            print(f'gwt-book-queue: {exc}', file=sys.stderr)
+            return books, 2
+        except ValueError as exc:
+            print(f'gwt-book-queue: {portadas_path}: {exc}', file=sys.stderr)
+            return books, 2
+        if incompletas:
+            names = ', '.join('%s (no %s)' % (b, '/'.join(m)) for b, m in list(incompletas.items())[:5])
+            left_out = 'left out of the queue; ' if exigir_portada else ''
+            print(f'gwt-book-queue: {len(incompletas)} book(s) with a title page recorded but incomplete: {names}. '
+                  f'{left_out}Read it again and record it: gwt-sweep portada --book BOOK --place PARISH --from YEAR '
+                  f'--to YEAR', file=sys.stderr)
+        books, sin_portada, contradicen = apply_portadas(books, portadas, exigir_portada, incompletas)
+        if contradicen:
+            book, sheet_years, page_years = contradicen[0]
+            print(f'gwt-book-queue: {len(contradicen)} book(s) whose sheet years the title page contradicts: '
+                  f'{book} sheet {sheet_years} page {page_years}; the page wins', file=sys.stderr)
+        if sin_portada:
+            names = ', '.join(b['book'] for b in sin_portada[:5])
+            if exigir_portada:
+                print(f'gwt-book-queue: {len(sin_portada)} book(s) left out, no title page recorded: {names}. Read '
+                      f'it and record it first: gwt-sweep portada --book BOOK --place PARISH --from YEAR --to YEAR',
+                      file=sys.stderr)
+            else:
+                print(f'gwt-book-queue: {len(sin_portada)} book(s) with no title page recorded ({names}): their '
+                      f'years are the catalogue label\'s', file=sys.stderr)
+    return books, None
 
 
 def run(args):
@@ -820,41 +880,9 @@ def run(args):
     with open(args.missing, encoding='utf-8') as fh:  # skipcq: PTC-W6004
         missing = json.load(fh)
     books = read_books(args.books)
-    exigir_portada = getattr(args, 'exigir_portada', False) is True
-    portadas_path = getattr(args, 'portadas', None)
-    if exigir_portada and not isinstance(portadas_path, str):
-        print('gwt-book-queue: --exigir-portada needs --portadas STATE: the title page record lives in the gwt-sweep '
-              'state', file=sys.stderr)
-        return 2
-    if isinstance(portadas_path, str):
-        try:
-            portadas, incompletas = read_portadas(portadas_path)
-        except OSError as exc:
-            print(f'gwt-book-queue: {exc}', file=sys.stderr)
-            return 2
-        except ValueError as exc:
-            print(f'gwt-book-queue: {portadas_path}: {exc}', file=sys.stderr)
-            return 2
-        if incompletas:
-            names = ', '.join('%s (no %s)' % (b, '/'.join(m)) for b, m in list(incompletas.items())[:5])
-            left_out = 'left out of the queue; ' if exigir_portada else ''
-            print(f'gwt-book-queue: {len(incompletas)} book(s) with a title page recorded but incomplete: {names}. '
-                  f'{left_out}Read it again and record it: gwt-sweep portada --book BOOK --place PARISH --from YEAR '
-                  f'--to YEAR', file=sys.stderr)
-        books, sin_portada, contradicen = apply_portadas(books, portadas, exigir_portada, incompletas)
-        if contradicen:
-            book, sheet_years, page_years = contradicen[0]
-            print(f'gwt-book-queue: {len(contradicen)} book(s) whose sheet years the title page contradicts: '
-                  f'{book} sheet {sheet_years} page {page_years}; the page wins', file=sys.stderr)
-        if sin_portada:
-            names = ', '.join(b['book'] for b in sin_portada[:5])
-            if exigir_portada:
-                print(f'gwt-book-queue: {len(sin_portada)} book(s) left out, no title page recorded: {names}. Read '
-                      f'it and record it first: gwt-sweep portada --book BOOK --place PARISH --from YEAR --to YEAR',
-                      file=sys.stderr)
-            else:
-                print(f'gwt-book-queue: {len(sin_portada)} book(s) with no title page recorded ({names}): their '
-                      f'years are the catalogue label\'s', file=sys.stderr)
+    books, code = books_with_portadas(books, args)
+    if code is not None:
+        return code
     log = B.read_log(args.log or 'libros.tsv')
     rows, no_year = queue_rows(missing, books, log, book_copies(args.books))
     repeated = sorted(pid for pid, n in collections.Counter(
@@ -906,7 +934,6 @@ def run(args):
         resume = {book: view for book, (view, _note) in stopped.items()}
         ready = ready_from_rows(rows, books, log, arks=book_arks(args.books), desde_ultima=desde_ultima,
                                 exigir_relevo=getattr(args, 'exigir_relevo', False))
-        _, skipped = pending_folios(folio_rows(rows), last, resume)
         if isinstance(getattr(args, 'revisado', None), str):
             with open(args.revisado, encoding='utf-8') as fh:  # skipcq: PTC-W6004
                 try:
