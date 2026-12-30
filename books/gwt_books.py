@@ -306,11 +306,68 @@ def positive(text):
     return n
 
 
+# What a reading decides, and what a crop has to back: a civil status, a surname pair or a dated day are what a
+# reader gets wrong when the note is written without looking at the crop again. The words are the ones the acts use,
+# in the two languages the lanes read in.
+DECIDING_WORDS = {
+    'estado civil': ('viuda', 'viudo', 'soltera', 'soltero', 'doncella', 'casada', 'casado', 'femme', 'veufve',
+                     'veuve', 'veuf', 'fille', 'garcon', 'widow', 'widower', 'single', 'married'),
+}
+DATE_ASSERTION = re.compile(r'\b(\d{1,2})[/-](\d{1,2})([/-](\d{2,4}))?\b|\b(\d{1,2}) de (enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\b', re.IGNORECASE)
+
+
+def deciding_facts(text):
+    """What a note or an `--acts` value decides on its own: a civil status and a day and month. A reading that says
+    one of these without the crop behind it is the reading that goes wrong (`fille` for `femme veufve`, 11 for 5), so
+    the list comes back for the caller to ask for the crop or for a deliberate `--sin-recorte`. A surname pair is not
+    one of them on purpose: a note's words do not tell a surname pair from two given names ("hijo de Juan y Maria"),
+    and a gate that fires on every note is a gate the reader learns to skip."""
+    folded = ' '.join(unicodedata.normalize('NFD', (text or '').casefold())
+                      .encode('ascii', 'ignore').decode('ascii').split())
+    found = []
+    for what, words in DECIDING_WORDS.items():
+        hits = [w for w in words if re.search(rf'\b{re.escape(w)}\b', folded)]
+        if hits:
+            found.append(f'{what} ({hits[0]})')
+    if DATE_ASSERTION.search(text or ''):
+        found.append('a day and month')
+    return found
+
+
+def recortes_path(log):
+    """Where the crops of a log are kept, beside it: book, image, path and the day the crop was recorded."""
+    return os.path.join(os.path.dirname(os.path.abspath(log)), 'recortes.tsv')
+
+
+def note_crop(log, book, image, path):
+    """Record the crop of one view beside the log, so a reading that decides something can be checked later."""
+    if not os.path.isfile(path) or os.path.getsize(path) == 0:
+        raise SystemExit(f'--recorte {path}: there is no such file, or it is empty: a crop that is not there is '
+                         'not a crop')
+    target = recortes_path(log)
+    new = not os.path.exists(target)
+    with open(target, 'a', encoding='utf-8') as fh:
+        if new:
+            fh.write('book\timage\tpath\tdate\n')
+        fh.write('\t'.join([book, str(image), os.path.abspath(path), datetime.date.today().isoformat()]) + '\n')
+
+
 def cmd_add(args):
     parse_date(args.date)
     book = args.book
     note, acts, priest, reader = (clean(getattr(args, k) or '', f'--{k}') for k in ('note', 'acts', 'priest', 'reader'))
     path = log_path(args)
+    facts = deciding_facts(' '.join([note, acts]))
+    recorte = getattr(args, 'recorte', None)
+    if facts and not recorte and getattr(args, 'sin_recorte', False) is not True:
+        print(f'gwt-books: the note decides {", ".join(facts)} and no crop backs it. Record the crop with '
+              f'--recorte PATH, or say --sin-recorte if the reading was made without one: a word read without the '
+              f'crop again is the reading that goes wrong', file=sys.stderr)
+        return 2
+    if recorte:
+        note_crop(path, book, args.image, recorte)
+    elif facts:
+        print(f'gwt-books: {book} image {args.image} decides {", ".join(facts)} with no crop recorded', file=sys.stderr)
     if os.path.exists(path):  # the same image read twice with two dates: one of the readings is wrong
         for row in read_log(path):
             if (row.get('book') == book and str(row.get('image')) == str(args.image)
@@ -1358,6 +1415,10 @@ def main(argv=None):
     a.add_argument('--acts', default='', help='what acts the image holds, as read (baptisms, marriages, ...)')
     a.add_argument('--priest', default='', help='the officiant named on the image, as read')
     a.add_argument('--reader', default='', help='who read the image: the relevo page groups by it')
+    a.add_argument('--recorte', help='the crop of this view: a reading that decides a civil status, a day or a '
+                                     'surname pair is not saved without one')
+    a.add_argument('--sin-recorte', action='store_true', dest='sin_recorte',
+                   help='save the reading knowing it has no crop: it is then counted on stderr')
     n = sub.add_parser('next')
     n.add_argument('--book', type=book_name, required=True)
     n.add_argument('--target', required=True)
