@@ -33,6 +33,7 @@ gwt-fetch archive-map fuentes.json --sha256 HASH [--territory CODE] [--municipal
 gwt-fetch notarial-plan CATALOGUE.json --locality PLACE --from YEAR --to YEAR
 gwt-fetch geo PLACE [...] [--types Municipio,poblacion] [--province NAME] [--limit N]
 gwt-fetch ocr-screen --tsv PAGE.tsv [--bands N] [--min-conf 60] [--band-conf 70] [--json]
+gwt-fetch ocr-vote --first A.tsv --second B.tsv [--json]
 gwt-fetch --delay 2 ...   # seconds between requests to one host, default 1
 gwt-fetch iiif URL --out DIR --rawstore   # also digibib and gazeta fetch: images go to the bucket
 ```
@@ -546,6 +547,13 @@ An OCR pass over a register is a screen, never a reading: it says where to look.
 tesseract page.jpg stdout -l fra --psm 11 tsv > page.tsv   # the table ocr-screen reads
 gwt-fetch ocr-screen --tsv page.tsv                        # which bands can be trusted
 gwt-fetch ocr-screen --tsv page.tsv --bands 6 --min-conf 50 --band-conf 65 --json
+## `ocr-vote`: two engines, one page, a vote per word
+
+Two engines make different mistakes, and on one page they rarely fail on the same word: what they agree on is worth more than either alone, and what they disagree on is where a reader should look. `ocr-vote` reads the same page twice, as two word tables in the shape Tesseract writes (another engine's output is converted to that shape first), and lines them up by position.
+
+```
+gwt-fetch ocr-vote --first tesseract.tsv --second other.tsv
+gwt-fetch ocr-vote --first a.tsv --second b.tsv --json
 ```
 
 | Column | What it is |
@@ -556,6 +564,13 @@ gwt-fetch ocr-screen --tsv page.tsv --bands 6 --min-conf 50 --band-conf 65 --jso
 | `verdict` | `read` when the kept words average at least `--band-conf` (default 70), `doubt` when they do not or when every word was dropped, `empty` when the band holds no word at all. |
 
 The words it keeps are printed under the table, band by band, so a reader sees which part of the page the pass is worth before trusting the rest. The engine's own page, block and line rows hold no word and are not counted. `--json` marks the result `"kind": "screen"` and `"reading": false`: a word the OCR missed is not a word that is not on the page, and the ink is what counts. It reads a local file or `-` for stdin, fetches nothing, and needs only the standard library.
+| `kind` | `agreed` when the two readings fold to the same word, `disagreed` when they do not, `first-only` or `second-only` for a word just one engine saw. |
+| `text` | The reading kept: for a pair, the one with the higher confidence. On a tie the first table's reading stands and the pair is still `disagreed`. |
+| `first`, `second` | Both readings, so a disagreement can be read without going back to the tables. |
+| `conf_first`, `conf_second` | Their confidences. |
+| `x`, `y` | The box the word stands in, in pixels, ready for `crop --box`. |
+
+A word of one engine pairs with the word of the other whose box covers at least half of the smaller of the two, so the engines may draw their boxes differently. One box of the second table is claimed by one word only: where one engine read two words inside a box of the other, the first pairs and the second is listed as its own engine's alone. A word only one engine saw never enters the voted text, because one engine is not a majority. The voted text is printed under the table and is a screen like any other: agreement makes a word likelier, it does not make it the ink. Offline, standard library only.
 
 ## `coverage`: which views of a register a sweep read
 
