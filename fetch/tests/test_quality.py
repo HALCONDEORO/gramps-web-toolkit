@@ -196,3 +196,41 @@ def test_a_folder_that_is_not_a_folder_is_refused(tmp_path, capsys):
                           "contrast_threshold": 0.35, "out": None, "json": False})()
     assert quality.run(args, None) == 2
     assert "not a folder" in capsys.readouterr().err
+
+def _folder_with_a_manifest(tmp_path):
+    """Una carpeta con su manifiesto, como la deja una descarga: hash de lo que se trajo, fuente y fecha."""
+    import hashlib
+    path = _page(tmp_path, "0001_view.png", ink=0)
+    recorded = hashlib.sha256(path.read_bytes()).hexdigest()
+    (tmp_path / "manifest.tsv").write_text(
+        "file\tlabel\timage_url\tmanifest_url\tsha256\tfetched_at\n"
+        f"0001_view.png\tv0001\thttps://example.test/0001.jpg\t\t{recorded}\t2026-12-30T10:00:00\n",
+        encoding="utf-8")
+    return path, recorded
+
+
+def test_sha_says_where_a_view_came_from_and_whether_it_still_matches(tmp_path, capsys):
+    path, recorded = _folder_with_a_manifest(tmp_path)
+    args = type("A", (), {"folder": str(tmp_path), "blur_threshold": quality.BLUR_THRESHOLD,
+                          "contrast_threshold": quality.CONTRAST_THRESHOLD, "out": None, "json": True,
+                          "sha": True})()
+    assert quality.run(args, None) == 0
+    out = capsys.readouterr()
+    row = json.loads(out.out)[0]
+    assert row["source"] == "https://example.test/0001.jpg" and row["fetched_at"] == "2026-12-30T10:00:00"
+    assert row["sha256"] == recorded[:12] and "changed" not in row["flag"]
+    assert "0 view(s) whose bytes" in out.err
+    _page(tmp_path, "0001_view.png", ink=200)  # el fichero ya no es el que se descargo
+    assert quality.run(args, None) == 0
+    out = capsys.readouterr()
+    assert "changed" in json.loads(out.out)[0]["flag"]
+    assert "1 view(s) whose bytes" in out.err
+
+
+def test_without_sha_the_table_has_no_provenance_columns(tmp_path, capsys):
+    _folder_with_a_manifest(tmp_path)
+    args = type("A", (), {"folder": str(tmp_path), "blur_threshold": quality.BLUR_THRESHOLD,
+                          "contrast_threshold": quality.CONTRAST_THRESHOLD, "out": None, "json": False})()
+    assert quality.run(args, None) == 0
+    header = capsys.readouterr().out.splitlines()[0].split("\t")
+    assert "sha256" not in header and "source" not in header

@@ -133,6 +133,9 @@ def parser() -> argparse.ArgumentParser:
     s = sub.add_parser("quality", help="measure a downloaded folder: sharpness, ink contrast, skew and pixels per line (reads no network)")
     s.add_argument("--folder", action="append",
                    help="folder with manifest.tsv and downloaded views; repeat it with --report, one row per folder")
+    s.add_argument("--sha", action="store_true",
+                   help="recompute each view's hash and compare it with the manifest: where it came from, when, "
+                        "and whether the bytes still match")
     s.add_argument("--report", action="store_true",
                    help="one row per folder instead of one row per view, to compare folders before opening them")
     s.add_argument("--blur-threshold", type=float, default=quality.BLUR_THRESHOLD,

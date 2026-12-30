@@ -40,6 +40,7 @@ INK_SHARE_FLOOR = 0.001  # a view with less ink than this share of its pixels is
 SKEW_PITCH_MAX = 1.0  # a page this far off level does not give a line pitch to trust
 COVER_SHARE = 0.05  # below this share of ink the page holds a title or a stamp, and its sharpness is read on it
 COLUMNS = ["file", "sharpness", "ink_contrast", "skew", "px_per_line", "flag"]
+SHA_COLUMNS = ["sha256", "source", "fetched_at"]
 REPORT_COLUMNS = ["folder", "views", "unreadable", "blank", "px_per_line", "pitch_unreliable", "sharpness",
                   "ink_contrast", "skew", "soft", "faint"]
 COLUMNS = ["file", "sharpness", "ink_contrast", "skew", "flag"]
@@ -277,8 +278,47 @@ def flag(sharp: float, contrast: float, blur_threshold: float, contrast_threshol
     return "+".join(marks)
 
 
+def sha256_of(p: Path) -> str:
+    """The hash of the bytes as they are on disk now: what a reader of the manifest can compare against."""
+    import hashlib
+    digest = hashlib.sha256()
+    with open(p, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def manifest_rows(folder: Path) -> dict:
+    """The folder's manifest by file name, when it has one: the row that says what was fetched and when."""
+    import csv
+    path = folder / "manifest.tsv"
+    if not path.is_file():
+        return {}
+    with open(path, newline="", encoding="utf-8") as f:
+        return {row["file"]: row for row in csv.DictReader(f, delimiter="\t") if row.get("file")}
+
+
+def provenance(folder: Path) -> dict:
+    """For each file the manifest knows: its hash now, where it came from, when, and whether the bytes still match.
+
+    The manifest records the hash of what was fetched. Recomputing it is the only way to know that the file a
+    reader is about to read is the file that was downloaded, and not one a run, a resize or a hand has replaced."""
+    out = {}
+    for name, row in manifest_rows(folder).items():
+        path = folder / name
+        if not path.is_file():
+            continue
+        current = sha256_of(path)
+        recorded = (row.get("sha256") or "").strip()
+        out[name] = {"sha256": current[:12], "source": row.get("image_url", ""),
+                     "fetched_at": row.get("fetched_at", ""),
+                     "changed": bool(recorded) and recorded != current}
+    return out
+
+
 def rows(folder: Path, blur_threshold: float = BLUR_THRESHOLD,
-         contrast_threshold: float = CONTRAST_THRESHOLD, regions: bool = False) -> list[dict]:
+         contrast_threshold: float = CONTRAST_THRESHOLD, regions: bool = False,
+         sha: bool = False) -> list[dict]:
     from .viewmap import _files  # the same list viewmap reads: manifest.tsv first, then the folder
     measured = []  # (path, sharpness, contrast, skew, px per line, ink share, sharp quarters, contrast quarters); Nones when it is not an image
     for p in _files(folder):
@@ -297,6 +337,7 @@ def rows(folder: Path, blur_threshold: float = BLUR_THRESHOLD,
         measured.append((p, sharp, contrast_of(im), _skew_of(im),  # decoded once per file
                          round(line_pitch(im) * scale, 1), share, sharp_quarters, region_contrast(im)))
     folder_median = median([item[1] for item in measured if item[1] is not None])
+    prov = provenance(folder) if sha else {}
     out = []
     for p, sharp, contrast, turned, pitch, share, sharp_quarters, contrast_quarters in measured:
         if sharp is None:
@@ -304,6 +345,8 @@ def rows(folder: Path, blur_threshold: float = BLUR_THRESHOLD,
                    "flag": "unreadable"}
             if regions:
                 row["regions"], row["worst"] = "", ""
+            if sha:
+                row["sha256"], row["source"], row["fetched_at"] = "", "", ""
             out.append(row)
             continue
         row = {
@@ -318,6 +361,12 @@ def rows(folder: Path, blur_threshold: float = BLUR_THRESHOLD,
         if regions:
             row["regions"] = " ".join(f"{q:.0f}" for q in sharp_quarters) if sharp_quarters else ""
             row["worst"] = worst_quarter(sharp_quarters) if sharp_quarters else ""
+        if sha:
+            seen = prov.get(p.name, {})
+            row["sha256"], row["source"], row["fetched_at"] = (seen.get("sha256", ""), seen.get("source", ""),
+                                                              seen.get("fetched_at", ""))
+            if seen.get("changed"):
+                row["flag"] = f"{row['flag']}+changed" if row["flag"] else "changed"
         out.append(row)
     return out
 
@@ -403,8 +452,9 @@ def run(args, _client) -> int:
         return 2
     folder = Path(folders[0])
     regions = bool(getattr(args, "regions", False))
-    data = rows(folder, args.blur_threshold, args.contrast_threshold, regions)
-    columns = COLUMNS + (REGION_COLUMNS if regions else [])
+    sha = bool(getattr(args, "sha", False))
+    data = rows(folder, args.blur_threshold, args.contrast_threshold, regions, sha)
+    columns = COLUMNS + (REGION_COLUMNS if regions else []) + (SHA_COLUMNS if sha else [])
     text = "\t".join(columns) + "\n" + "".join("\t".join(row[c] for c in columns) + "\n" for row in data)
     if args.json:
         print(json.dumps(data, ensure_ascii=False))
@@ -414,6 +464,9 @@ def run(args, _client) -> int:
     else:
         sys.stdout.write(text)
     print(_summary(data, args.blur_threshold, args.contrast_threshold, regions), file=sys.stderr)
+    if sha:
+        changed = sum(1 for row in data if "changed" in row["flag"])
+        print(f"gwt-fetch quality: {changed} view(s) whose bytes no longer match the manifest", file=sys.stderr)
     return 0
 
 
