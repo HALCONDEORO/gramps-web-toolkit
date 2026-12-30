@@ -6,4 +6,4 @@ gwt_fetch/quality.py | if score > best_score: | if False: | la inclinacion se qu
 # ilegible: sin un cuarto que aguante el umbral no hay nada que leer
 gwt_fetch/quality.py | return bool(quarters) and max(quarters) < contrast_threshold | return False | ninguna pagina es ilegible
 gwt_fetch/quality.py | marks.append("illegible" if illegible(quarters or [], contrast_threshold) else "faint") | marks.append("faint") | una pagina sin un cuarto legible se queda en floja
-gwt_fetch/quality.py | measured.append((p, _sharpness_of(im), contrast_of(im), _skew_of(im), region_contrast(im)))  # one decode | measured.append((p, _sharpness_of(im), contrast_of(im), _skew_of(im), []))  # one decode | los cuartos se miden y se tiran
+gwt_fetch/quality.py | round(line_pitch(im) * scale, 1), region_contrast(im))) | round(line_pitch(im) * scale, 1), [])) | los cuartos se miden y se tiran
