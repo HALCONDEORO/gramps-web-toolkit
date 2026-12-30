@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 from urllib.parse import quote, quote_plus
 
-from . import boe, catalogo_fuentes, crop, coverage, digibib, enhance, europeana, gazeta, geo, geo_fr, iiif, index_locator, leads, mosaic, murcia, names, notarial, quality, refetch, straighten, touraine, variants, viewmap
+from . import boe, catalogo_fuentes, crop, coverage, digibib, enhance, europeana, gazeta, geo, geo_fr, iiif, index_locator, leads, mosaic, murcia, names, notarial, quality, refetch, straighten, touraine, unread, variants, viewmap
 
 
 def _max_images(text: str) -> int:
@@ -377,6 +377,19 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("total", type=int, help="number of views in the register")
     s.add_argument("--read", action="append", help="views read, e.g. 1-5,9,12-; may be repeated")
     s.add_argument("--dir", help="a download folder: files named NNNN_label count as that view")
+
+    s = sub.add_parser("unread", help="what a sweep left unread and why, in four reasons; offline",
+                       description="Count the views a sweep left unread apart by reason, and name them: refused (the "
+                                   "server did not serve the view), absent (declared and not in the folder), blank "
+                                   "(below the folder median) and not opened (a usable view the reading log never "
+                                   "names). A refused view is never counted as blank. Exit 0 nothing unread, 1 views "
+                                   "left unread, 2 error.")
+    s.add_argument("--dir", required=True, help="the folder the sweep wrote")
+    s.add_argument("--log", help="reading log TSV with a vista, view, imagen, image, file or fichero column")
+    s.add_argument("--read", action="append", help="views read, e.g. 1-5,9,12-; may be repeated")
+    s.add_argument("--total", type=int, help="views in the register, so a view declared and never downloaded counts")
+    s.add_argument("--threshold", type=float, default=0.55,
+                   help="ratio to folder median below which a view counts as blank (default 0.55, as viewmap)")
     s = sub.add_parser("notarial-plan", help="local notarial catalogue research candidates; offline",
                        description="Plan a candidate search chain from local JSON catalogue metadata. "
                                    "Years are inclusive; no contract or kinship is inferred. No network or file writes.")
@@ -477,7 +490,7 @@ def main(argv=None, bucket=None) -> int:
         return variants.run(args)
     if args.cmd == "names" and not args.source:
         args.source = ["gazeta", "boe"]
-    mod = {"iiif": iiif, "crop": crop, "digibib": digibib, "gazeta": gazeta, "boe": boe, "names": names, "europeana": europeana, "geo": geo, "geo-fr": geo_fr, "touraine": touraine, "murcia": murcia, "coverage": coverage, "notarial-plan": notarial, "index-locate": index_locator, "viewmap": viewmap, "quality": quality, "refetch": refetch, "enhance": enhance, "straighten": straighten, "mosaic": mosaic, "spread": mosaic, "stitch": mosaic}[args.cmd]
+    mod = {"iiif": iiif, "crop": crop, "digibib": digibib, "gazeta": gazeta, "boe": boe, "names": names, "europeana": europeana, "geo": geo, "geo-fr": geo_fr, "touraine": touraine, "murcia": murcia, "coverage": coverage, "unread": unread, "notarial-plan": notarial, "index-locate": index_locator, "viewmap": viewmap, "quality": quality, "refetch": refetch, "enhance": enhance, "straighten": straighten, "mosaic": mosaic, "spread": mosaic, "stitch": mosaic}[args.cmd]
     if args.cmd == "touraine" and args.action == "catalogue":
         from . import touraine_catalogue
         mod = touraine_catalogue
@@ -496,7 +509,7 @@ def main(argv=None, bucket=None) -> int:
             # the command spaces its own requests with --wait, so the client gets no delay of its own:
             # the same wait in both places is a wait applied twice between two requests
             return mod.run(args, Client(delay=0.0))
-        if args.cmd in ("coverage", "notarial-plan", "index-locate"):
+        if args.cmd in ("coverage", "unread", "notarial-plan", "index-locate"):
             return mod.run(args, None)
         from .net import Client
         client = Client(delay=args.delay, stop_on_refusal=True) if args.stop_on_refusal else Client(delay=args.delay)
