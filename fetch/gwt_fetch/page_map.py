@@ -425,4 +425,20 @@ def register(sub) -> tuple[str, ...]:
     s.add_argument("--direction", choices=("ltr", "rtl"), default="ltr",
                    help="the way the columns follow each other, which the reader says and the ink does not (default ltr)")
     s.add_argument("--json", action="store_true")
+    s = sub.add_parser("page-map", help="the header, body, margin and stamp of a page, as boxes (needs Pillow)",
+                       description="Say where the parts of a page are, so the header is cut for the year, the "
+                                   "body for the act and the margin for the note, instead of guessing a fraction "
+                                   "of the sheet for each one. A part the page does not carry comes back as none, "
+                                   "and no letter is read. Exit 0 a body found, 1 no body, 2 error.")
+    s.add_argument("image", metavar="IMG")
+    s.add_argument("--json", action="store_true")
+    s = sub.add_parser("page-kind", help="whether a page is an index, a title page or an act (needs tesseract)",
+                       description="Say which kind of page this is, so an index or a title page is skipped instead "
+                                   "of read: an index is dotted leaders with numbers at the end of the rows, a title "
+                                   "page is a few lines, an act is many lines of running text. Anything else is "
+                                   "undecided, which is an answer. Exit 0 decided, 1 undecided, 2 error.")
+    s.add_argument("image", metavar="IMG")
+    s.add_argument("--tsv", metavar="FILE", help="read a saved Tesseract TSV instead of running it")
+    s.add_argument("--lang", default="fra", help="Tesseract language (default fra)")
+    s.add_argument("--json", action="store_true")
     return COMMANDS
