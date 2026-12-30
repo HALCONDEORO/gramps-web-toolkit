@@ -5,7 +5,7 @@ description: "Las cosas que hoy fallan o faltan en gramps-web-toolkit, cada una 
 
 # Backlog
 
-Ciento treinta y cinco fallos, huecos y mejoras del toolkit, compilados el 27, el 28 y el 29 de diciembre de 2026 a partir de lo que
+Ciento cuarenta y cinco fallos, huecos y mejoras del toolkit, compilados el 27, el 28 y el 29 de diciembre de 2026 a partir de lo que
 reportaron el coordinador, el escritor de Gramps y los lectores esa tarde. Incluye la tanda de Villazul. Cada uno lleva el caso que lo motiva, como comprobarlo y
 un coste estimado (S, M, L). No es una promesa de fechas: es la lista de la que sale el trabajo, en el orden
 que decida quien lo lleva.
@@ -20,6 +20,11 @@ funciona hoy va dicho en cada entrada, para no volver a comprobarlo.
 
 La ultima tanda es la ronda de friccion de la noche de los cinco lectores (entradas 107 a 119), ya deduplicada
 contra lo anterior: lo que repetia una entrada vieja se dice en la entrada nueva como pariente y no suma otra.
+
+La ultima tanda, entradas 141 a 145, son las fricciones de lectura de la noche del 29 al 30 de diciembre, tambien
+deduplicadas: el indice de matrimonios que da asiento y no folio, el indice encuadernado fuera de orden, el OCR por
+imagen como criba y no prueba, la lectura que no vuelve al recorte, y el tramo real de un libro que no es el del
+catalogo.
 
 Tres entradas que estaban en la lista ya estan cerradas o en curso y no figuran: `missing-acts` ya dice cuantos
 enlaces excluye y por que, un enlace oculto por privacidad ya no se llama "padres ambiguos" (#838), y el abanico
@@ -1524,3 +1529,63 @@ y para que nadie las busque en el codigo del toolkit.
 **Coste.** M
 
 **Abierta**.
+
+## 141. El numero que da un indice de matrimonios puede ser numero de asiento, no folio
+
+**Que pasa.** Se busco "fº 113" en el visor del libro equivocado porque el numero que devolvio el indice de matrimonios era el asiento de la serie, no el folio del tomo. Los indices del mismo fondo no usan todos la misma convencion: unos dan folio, otros asiento, y el numero no lo dice por si mismo.
+
+**Que haria falta.** Que la hoja de indices declare que cuenta cada numero (folio, asiento o imagen) y que la cola de folios no convierta un asiento en folio: si la hoja no lo dice, la cola pide el folio o abre por la imagen del asiento, y lo dice.
+
+**Como comprobarlo.** Una hoja de indices inventada con dos libros, uno que numera por folio y otro por asiento: la cola manda a la imagen correcta en los dos. La misma hoja sin la columna que lo declara: la cola no inventa un folio, lo dice.
+
+**Coste.** S
+
+**Abierta**. Pariente de la 14, que ya resuelve el bloque de imagenes de cada letra.
+
+## 142. Un indice encuadernado fuera de orden se salta asientos en un barrido por letra
+
+**Que pasa.** El indice va por nombre de pila (la 14) y ademas las hojas estan encuadernadas desordenadas: la misma letra puede volver mas adelante. Un barrido por bloque de letra deja asientos fuera sin avisar, y el barrido se da por completo.
+
+**Que haria falta.** Que `gwt-books letter` registre mas de un bloque por letra y que la cola avise cuando un barrido por letra no cubre toda la extension del libro: una letra con dos bloques, o un tramo de imagenes sin letra conocida.
+
+**Como comprobarlo.** Un mapa de letras inventado donde la M aparece dos veces: el barrido devuelve los dos bloques. Con solo uno registrado y la segunda M dentro del tramo barrido, lo dice en vez de darlo por completo.
+
+**Coste.** S
+
+**Abierta**. Pariente de la 14.
+
+## 143. El OCR por imagen criba los padres de un bautismo, y no es prueba
+
+**Que pasa.** El texto OCR de una vista (`ark` + `&view=fullText`) sirve para cribar rapido si un bautismo nombra a la pareja buscada antes de leer la tinta: se uso asi toda la noche. El riesgo es guardar una lectura OCR como prueba de filiacion.
+
+**Que haria falta.** Una orden que, dado un ark y una pareja, diga si el OCR de esa vista nombra a los dos, con las palabras que lo dicen, marcado siempre como pista y nunca como lectura: el estado de la punta sigue siendo `hipotesis` (la 96) hasta que hay tinta leida.
+
+**Como comprobarlo.** Un texto OCR inventado que nombra a la madre y no al padre: la orden dice que solo aparece uno y no la da por buena. El mismo texto con los dos: sale como pista, con la cautela escrita, y el acta sigue sin cita.
+
+**Coste.** M
+
+**Abierta**.
+
+## 144. Una lectura que no vuelve al recorte se equivoca en la palabra que decide
+
+**Que pasa.** Dos actas de la noche se leyeron mal por no volver al recorte: "fille" donde el acta dice "femme veufve" (cambia el estado civil y con el la identificacion de la persona) y un 11 de enero donde decia 5. Las dos se habrian visto mirando el recorte nativo antes de guardar.
+
+**Que haria falta.** Que la nota de una lectura no se pueda guardar afirmando un estado civil, una relacion o una fecha sin su recorte: `gwt-books add` avisa cuando la nota dice esas cosas y no hay recorte anotado para esa vista, y `gwt-check` lo cuenta en la revision.
+
+**Como comprobarlo.** Una nota inventada que dice "viuda" sin recorte: avisa. La misma con recorte anotado: pasa. Una nota que solo dice "bautismo de un nino": no avisa, porque no afirma nada que decida.
+
+**Coste.** S
+
+**Abierta**.
+
+## 145. El tramo real de un libro no es el que supone el catalogo, y hay vistas fuera de orden
+
+**Que pasa.** En AD41 007/4 el libro empieza en 1693 y no donde decia el catalogo, y hay vistas fuera de orden dentro del tomo. Un barrido que se fia del rango supuesto empieza tarde o busca en el ano equivocado, y el desorden hace que dos lectores crean haber avanzado cuando no.
+
+**Que haria falta.** Que la portada leida mande sobre el catalogo: cuando la portada dice otro ano de inicio, la hoja del libro se corrige con la cita de la portada y se avisa; y que el registro de vistas pueda marcar una vista fuera de orden sin romper el relevo (la 138).
+
+**Como comprobarlo.** Una hoja inventada que declara 1690-1700 y una portada leida que dice 1693: la cola avisa y usa 1693. Un registro con las vistas 40, 41, 38: el relevo sigue diciendo cual fue la ultima leida y cual toca, sin dar el salto por bueno.
+
+**Coste.** S
+
+**Abierta**. Pariente de la 6 y de la 133.
