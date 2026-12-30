@@ -10,9 +10,12 @@ HEAD = "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidt
 
 
 def _tsv(rows):
-    """A Tesseract TSV as the engine writes it, from (text, left, top, width, height, conf) rows."""
-    body = "".join(f"5\t1\t1\t1\t1\t{n}\t{left}\t{top}\t{w}\t{h}\t{conf}\t{text}\n"
-                   for n, (text, left, top, w, h, conf) in enumerate(rows, 1))
+    """A Tesseract TSV as the engine writes it, from (text, left, top, width, height, conf[, line]) rows."""
+    body = ""
+    for n, row in enumerate(rows, 1):
+        text, left, top, w, h, conf = row[:6]
+        line = row[6] if len(row) > 6 else 1
+        body += f"5\t1\t1\t1\t{line}\t{n}\t{left}\t{top}\t{w}\t{h}\t{conf}\t{text}\n"
     return HEAD + body
 
 
@@ -131,3 +134,31 @@ def test_a_synthetic_printed_band_is_read_from_the_strip(tmp_path, capsys):
     assert cli.main(["band", str(path), "--lang", "eng"]) == 0
     out = capsys.readouterr().out
     assert "1734" in out
+
+
+def test_the_footer_band_is_the_bottom_sixth_by_default(tmp_path, capsys):
+    path = _saved(tmp_path, [("Item", 60, 900, 120, 40, 91.0)])
+    assert cli.main(["band", str(tmp_path / "x.png"), "--tsv", str(path), "--footer", "--json"]) == 0
+    got = json.loads(capsys.readouterr().out)
+    assert got["band"] == [0.0, 0.84, 1.0, 0.16] and got["footer"] is True
+
+
+def test_a_note_at_the_foot_is_joined_and_its_unsure_words_are_left_out(tmp_path):
+    path = _saved(tmp_path, [("Item", 60, 900, 120, 40, 91.0), ("nota", 200, 900, 120, 40, 88.0),
+                             ("de", 340, 900, 80, 40, 85.0), ("enmienda", 440, 900, 200, 40, 21.0, 1),
+                             ("tachado", 60, 960, 160, 40, 12.0, 2)])
+    rows = bands.notes(path.read_text(encoding="utf-8"))
+    assert rows[0][1] == "Item nota de" and rows[0][4] == 1
+    assert rows[1][1] == "" and rows[1][4] == 1
+
+
+def test_a_lower_threshold_keeps_the_unsure_word(tmp_path):
+    path = _saved(tmp_path, [("enmienda", 440, 900, 200, 40, 21.0)])
+    assert bands.notes(path.read_text(encoding="utf-8"))[0][1] == ""
+    assert bands.notes(path.read_text(encoding="utf-8"), 0.0)[0][1] == "enmienda"
+
+
+def test_a_footer_with_nothing_it_can_use_exits_1(tmp_path, capsys):
+    path = _saved(tmp_path, [("~~", 60, 900, 60, 40, 5.0)])
+    assert cli.main(["band", str(tmp_path / "x.png"), "--tsv", str(path), "--footer"]) == 1
+    assert "nothing read in the footer" in capsys.readouterr().err

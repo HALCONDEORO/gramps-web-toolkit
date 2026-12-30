@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import csv
 import io
+import itertools
 import json
 import re
 import sys
@@ -22,6 +23,8 @@ from pathlib import Path
 from .locate import Unreadable, ocr
 
 HEADER = "0,0,1,0.16"  # x,y,w,h as fractions of the view: the top sixth, where a header strip sits
+FOOTER = "0,0.84,1,0.16"  # the bottom sixth, where a marginal note or an amendment is written
+NOTE_MIN_CONF = 40.0  # Tesseract's own confidence, below which a word of a note is left out and counted
 YEAR = re.compile(r"(?<!\d)(\d{4})(?!\d)")
 NUMBER = re.compile(r"(?<!\d)(\d{1,3})(?!\d)")
 SIDE = re.compile(r"^([rv])\b", re.IGNORECASE)
@@ -65,23 +68,56 @@ def box(band, size) -> tuple[int, int, int, int]:
     return x, y, w, h
 
 
+def _conf(value) -> float:
+    """Tesseract's confidence as a number; a cell it left empty or unreadable counts as none."""
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return -1.0
+
+
 def words(tsv: str):
     """(text, left, top, width, height, conf) for every word Tesseract returned, in the order it gave them."""
     for row in csv.DictReader(io.StringIO(tsv), delimiter="\t", quoting=csv.QUOTE_NONE):
         text = (row.get("text") or "").strip()
         if not text:
             continue
-        try:
-            conf = float(row.get("conf") or -1)
-        except ValueError:
-            conf = -1.0
         yield (text, int(row.get("left") or 0), int(row.get("top") or 0),
-               int(row.get("width") or 0), int(row.get("height") or 0), conf)
+               int(row.get("width") or 0), int(row.get("height") or 0), _conf(row.get("conf")))
 
 
 def is_name_word(text: str) -> bool:
     """A word a place name can be made of: letters, an apostrophe or a hyphen, and no digit."""
     return any(c.isalpha() for c in text) and not any(c.isdigit() for c in text)
+
+
+def lines(tsv: str):
+    """(line, [(text, conf), ...]) for each line Tesseract returned, in the order it gave them.
+
+    A marginal note at the foot of a page is a line or two, so the line is the unit that reads as the note."""
+    rows = csv.DictReader(io.StringIO(tsv), delimiter="\t", quoting=csv.QUOTE_NONE)
+    for key, group in itertools.groupby(rows, key=lambda r: (r.get("block_num"), r.get("par_num"),
+                                                             r.get("line_num"))):
+        got = [((r.get("text") or "").strip(), _conf(r.get("conf"))) for r in group]
+        got = [word for word in got if word[0]]
+        if got:
+            yield key[2], got
+
+
+def notes(tsv: str, min_conf: float = NOTE_MIN_CONF):
+    """(line, text, words, conf, dropped) for each line of a footer band.
+
+    The words of a line are joined into the note, and the ones the engine was unsure of are left out and
+    counted instead of being read as part of it: an amendment is shown, never invented."""
+    out = []
+    for line, got in lines(tsv):
+        kept = [word for word in got if word[1] >= min_conf]
+        if not kept:
+            out.append((line, "", 0, 0.0, len(got)))
+            continue
+        out.append((line, " ".join(text for text, _c in kept), len(kept),
+                    sum(conf for _t, conf in kept) / len(kept), len(got) - len(kept)))
+    return out
 
 
 def year_of(words):
@@ -179,9 +215,34 @@ def size_of(image: Path) -> tuple[int, int]:
         return im.size
 
 
+def _print_footer(tsv: str, band, args) -> int:
+    """Print the note the foot of the view carries: one row per line, with the words it kept and the ones it
+    left out, and exit 1 when the strip said nothing a reader could use."""
+    min_conf = NOTE_MIN_CONF if args.min_conf is None else args.min_conf
+    rows = notes(tsv, min_conf)
+    read_rows = [row for row in rows if row[1]]
+    if args.json:
+        print(json.dumps({"band": list(band), "footer": True, "min_conf": min_conf,
+                          "lines": [{"line": r[0], "text": r[1], "words": r[2], "conf": round(r[3], 1),
+                                     "dropped": r[4]} for r in rows]}, ensure_ascii=False, indent=1))
+    else:
+        print("\t".join(("line", "text", "words", "conf", "dropped")))
+        for line, text, count, conf, dropped in rows:
+            print("\t".join((str(line), text, str(count), f"{conf:.0f}" if count else "", str(dropped))))
+    if not read_rows:
+        print("gwt-fetch band: nothing read in the footer; that is not proof the view carries no note "
+              "(a running hand is mostly unreadable to OCR)", file=sys.stderr)
+        return 1
+    for row in rows:
+        if row[4]:
+            print(f"gwt-fetch band: line {row[0]}: {row[4]} word(s) left out below confidence {min_conf:.0f}",
+                  file=sys.stderr)
+    return 0
+
+
 def run(args) -> int:
     try:
-        band = parse_band(args.band)
+        band = parse_band(args.band or (FOOTER if args.footer else HEADER))
         if args.tsv:
             tsv = Path(args.tsv).read_text(encoding="utf-8", errors="replace")
         else:
@@ -192,6 +253,8 @@ def run(args) -> int:
     except (Unreadable, ValueError, OSError) as e:
         print(f"gwt-fetch band: {e}", file=sys.stderr)
         return 2
+    if args.footer:
+        return _print_footer(tsv, band, args)
     rows = read(tsv)
     if args.json:
         print(json.dumps({"band": list(band),

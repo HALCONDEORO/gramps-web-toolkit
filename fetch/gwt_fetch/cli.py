@@ -386,8 +386,12 @@ def parser() -> argparse.ArgumentParser:
                                    "out empty with the reason in its note: this is a screen, never a certified "
                                    "reading. Exit 0 something read, 1 nothing read, 2 error.")
     s.add_argument("image", metavar="IMG")
-    s.add_argument("--band", default="0,0,1,0.16",
-                   help="x,y,w,h as fractions of the view (default 0,0,1,0.16: the top sixth)")
+    s.add_argument("--band", help="x,y,w,h as fractions of the view (default 0,0,1,0.16 for the header, "
+                                  "0,0.84,1,0.16 with --footer)")
+    s.add_argument("--footer", action="store_true",
+                   help="read the bottom strip (a marginal note or an amendment) instead of the header")
+    s.add_argument("--min-conf", type=float, metavar="C",
+                   help="with --footer: leave out a word Tesseract is less sure of than this (default 40)")
     s.add_argument("--tsv", metavar="FILE", help="read a saved Tesseract TSV instead of running it")
     s.add_argument("--lang", default="fra", help="Tesseract language (default fra)")
     s.add_argument("--json", action="store_true")
