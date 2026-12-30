@@ -31,6 +31,7 @@ gwt-fetch europeana QUERY [--provider any|NAME] [--data-provider NAME] [--countr
 gwt-fetch archive-map fuentes.json --sha256 HASH [--territory CODE] [--municipality INE] [--year YEAR] [--level LEVEL]
 gwt-fetch notarial-plan CATALOGUE.json --locality PLACE --from YEAR --to YEAR
 gwt-fetch geo PLACE [...] [--types Municipio,poblacion] [--province NAME] [--limit N]
+gwt-fetch ocr-nouns (--tsv PAGE.tsv | --text PAGE.txt) [--variants TABLE.json] [--json]
 gwt-fetch --delay 2 ...   # seconds between requests to one host, default 1
 gwt-fetch iiif URL --out DIR --rawstore   # also digibib and gazeta fetch: images go to the bucket
 ```
@@ -418,6 +419,24 @@ gwt-fetch quality --folder /tmp/reg --out quality.tsv
 Softness is asked twice, against `--blur-threshold` (default 120) and against half the folder's own median, because a register scanned at a lower resolution is soft as a whole and that is not a fault of one view. The stderr line carries the counts and the median the comparison used.
 
 The command reads local files only: it never opens the network, and an `unreadable` view is reported, never measured as if it were blank. Treat file names as private, as with `viewmap`. Needs Pillow. Exit 2 on a missing folder or a write error.
+
+## `ocr-nouns`: the names a pass read, and which of them the toolkit knows
+
+Before anyone reads the ink, a screened pass can say which names are on the page and whether those names are already in the tree: a surname the table holds is a spelling to look for in the entries already read, one of its known spellings is a variant to link with it, and anything else is a name nobody has entered yet.
+
+```
+gwt-fetch ocr-nouns --tsv page.tsv --variants variants.json
+gwt-fetch ocr-nouns --text page.txt --variants variants.json --json
+```
+
+| Column | What it is |
+|---|---|
+| `noun` | The noun as the page reads it, the first spelling when the page reads it more than once. |
+| `count` | How many times the pass reads it. |
+| `link` | `known` when the surname table holds that surname, `variant` when the noun is one of a surname's spellings, `new` when it holds neither. |
+| `surname` | The surname a `known` or `variant` noun belongs to. |
+
+The table is the one `variants` reads: a JSON object of surname to the spellings of that surname, compared with accents and case folded. A proper noun is taken as a word that starts with a capital letter and is not a word an act capitalises for its own reasons: a sentence's first word, the headings of a register (`Item`, `Testigo`, `Bautismo`, `Ano`), the months. That rule is a screen and it is wrong in both directions, which the caution on stderr says every run: a name written in lower case is not seen, and a word that only looks like a heading is dropped. Offline, standard library only.
 
 ## `coverage`: which views of a register a sweep read
 
