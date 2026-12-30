@@ -31,6 +31,7 @@ gwt-fetch europeana QUERY [--provider any|NAME] [--data-provider NAME] [--countr
 gwt-fetch archive-map fuentes.json --sha256 HASH [--territory CODE] [--municipality INE] [--year YEAR] [--level LEVEL]
 gwt-fetch notarial-plan CATALOGUE.json --locality PLACE --from YEAR --to YEAR
 gwt-fetch geo PLACE [...] [--types Municipio,poblacion] [--province NAME] [--limit N]
+gwt-fetch ocr-years --image VIEW [--where top|bottom] [--share 0.15] [--lang spa] [--json]
 gwt-fetch --delay 2 ...   # seconds between requests to one host, default 1
 gwt-fetch iiif URL --out DIR --rawstore   # also digibib and gazeta fetch: images go to the bucket
 ```
@@ -418,6 +419,23 @@ gwt-fetch quality --folder /tmp/reg --out quality.tsv
 Softness is asked twice, against `--blur-threshold` (default 120) and against half the folder's own median, because a register scanned at a lower resolution is soft as a whole and that is not a fault of one view. The stderr line carries the counts and the median the comparison used.
 
 The command reads local files only: it never opens the network, and an `unreadable` view is reported, never measured as if it were blank. Treat file names as private, as with `viewmap`. Needs Pillow. Exit 2 on a missing folder or a write error.
+
+## `ocr-years`: the year in the band of a view, to put a series in order
+
+A register is a series of views in an order nobody wrote down, and on most of them the only thing that says where a view belongs is the year in the band at the top or the bottom of the page. Reading that band is cheap and reading the act is not.
+
+```
+gwt-fetch ocr-years --image 0012.jpg
+gwt-fetch ocr-years --image 0012.jpg --where bottom --share 0.1 --lang spa --json
+```
+
+| Column | What it is |
+|---|---|
+| `year` | A four-digit word between 1500 and 2100, the years a parish or notary series carries. |
+| `count` | How many times the band reads it: a band that repeats its year is one way a series says it is a title page. |
+| `read` | The word as the OCR read it. |
+
+The band is the top or the bottom `--share` of the page height (default 0.15, never less than a pixel), and the JSON carries the box in pixels. A view with no year in its band is not a view of another year: it is a band that was not read, it exits 1 and says so, and it is left out of the order instead of being dropped into it. Needs Pillow and Tesseract; the result is marked a screen and never a reading.
 
 ## `coverage`: which views of a register a sweep read
 
