@@ -146,10 +146,13 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--out", help="write the TSV here instead of stdout")
     s.add_argument("--json", action="store_true", help="one JSON array on stdout")
 
-    s = sub.add_parser("refetch", help="ask again for the views a source refused, with a cap and a wait")
+    s = sub.add_parser("refetch", help="ask again for the views a source refused, with a cap, a wait and rounds")
     s.add_argument("--folder", default=".", help="folder with manifest.tsv and the downloaded views")
-    s.add_argument("--max", type=int, default=20, help="how many views one run asks for (default 20)")
+    s.add_argument("--max", type=int, default=20, help="how many views one round asks for (default 20)")
     s.add_argument("--wait", type=float, default=2.0, help="seconds between two requests to the same host (default 2)")
+    s.add_argument("--rounds", type=int, default=2,
+                   help="how many passes over the views that stay refused (default 2); --max applies to each")
+    s.add_argument("--round-wait", type=float, default=30.0, help="seconds between two rounds (default 30)")
     s.add_argument("--apply", action="store_true", help="write what arrives; without it, a dry run")
     s.add_argument("--json", action="store_true", help="one JSON array on stdout")
 

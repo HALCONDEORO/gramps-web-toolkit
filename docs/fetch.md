@@ -558,14 +558,16 @@ A burst of downloads is answered, sooner or later, with an HTML error body or a 
 ```
 gwt-fetch refetch --folder /tmp/reg                  # dry run: says what it would ask for
 gwt-fetch refetch --folder /tmp/reg --apply --max 10 --wait 5
+gwt-fetch refetch --folder /tmp/reg --apply --max 10 --rounds 3 --round-wait 60
 ```
 
 - It reads the folder's `manifest.tsv`, takes the `image_url` of each refused file, and asks that URL again.
 - What arrives is judged before anything is written: an error body, an empty answer or a small square challenge is a refusal, and a refusal is **never** written over the file. Only a plausible view replaces it.
-- `--max N` stops the run after N views (default 20) and the rest are reported as left for the next run. `--wait SECONDS` spaces the requests to the same host (default 2): the point is to be let back in, not to insist. The wait is applied once: the command spaces its own requests, and the client it uses is built without a delay of its own, so a run does not wait twice between two requests. A body that is neither text nor an image a reader could use counts as a refusal, so it is never written over a view.
+- `--rounds N` asks again, after `--round-wait SECONDS` (default 30), for the views that were still refused at the end of the round before (default 2 rounds). A refusal that arrives with a burst often lifts by itself a minute later, and the second pass is the one that gets the view; the view that arrives in a later round says so in its `round` column.
+- `--max N` stops each round after N views (default 20) and the rest are reported as left for the next run, so a run asks at most `--max` times per round and never insists past it. `--wait SECONDS` spaces the requests to the same host (default 2): the point is to be let back in, not to insist. The wait is applied once: the command spaces its own requests, and the client it uses is built without a delay of its own, so a run does not wait twice between two requests. A body that is neither text nor an image a reader could use counts as a refusal, so it is never written over a view.
 - Without `--apply` nothing is written; `--json` gives the same rows for a lane.
 
-A run ends with the counts on stderr: refused views found, fetched (or would fetch), still refused, and left for the next run. Exit 2 when the folder is missing or has no `manifest.tsv` with an `image_url` column.
+A run ends with the counts on stderr: refused views found, fetched (or would fetch), still refused, and left for the next run, with the cap of each round and how many rounds the run made. Exit 2 when the folder is missing or has no `manifest.tsv` with an `image_url` column.
 
 `faint` is refined by the page's own quarters: a page whose ink is low in the whole view but still stands out in one quarter is `faint`, and a page where no quarter reaches the threshold is `illegible`. The difference is the decision a reader has to make: `faint` is read, carefully, and `illegible` is fetched again, because there is nothing anywhere to read harder.
 
