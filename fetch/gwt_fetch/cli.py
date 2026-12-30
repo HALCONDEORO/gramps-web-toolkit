@@ -154,7 +154,8 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--folder", default=".", help="folder with manifest.tsv and downloaded views")
     s.add_argument("--mode", choices=enhance.MODES, default="normalise",
                    help="which clean-up to try; showthrough mirrors the view and brings out the ink of the other "
-                        "face as a hint, and stroke pushes a faint stroke away from the paper (default normalise)")
+                        "face as a hint, stroke pushes a faint stroke away from the paper, and debleed takes the "
+                        "marks that came through the sheet back to paper (default normalise)")
     s.add_argument("--preset", help="a JSON file of named presets (blur, k, margin, readable) for a series")
     s.add_argument("--preset-name", help="which preset of that file to use (default: the only one it holds)")
     s.add_argument("--out", help="where the copies go (default: an enhanced/ subfolder)")

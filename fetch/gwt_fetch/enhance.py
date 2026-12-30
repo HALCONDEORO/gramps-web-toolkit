@@ -228,6 +228,9 @@ def debleed(im):
     that wrote on the front. So everything within `BLEED` grey levels of the page's own paper is flattened to that
     paper and the rest is left exactly as it is: the paper is the page's, not white, and a faint act, which is
     darker than the bleed, survives the cut."""
+    from PIL import Image
+    if im.mode != "L":
+        im = im.convert("L")  # una imagen en color no tiene un nivel de papel: se mide y se corta en gris
     paper = _percentile(im, 0.95)
     cut = paper - BLEED
     return im.point(lambda v: paper if v > cut else v)
