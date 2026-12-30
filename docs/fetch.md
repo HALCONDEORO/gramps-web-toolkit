@@ -316,6 +316,24 @@ The rules are narrow on purpose. A year is a four-digit number inside 1400-2099,
 
 `--band` is `x,y,w,h` as fractions of the view and has to sit inside it; `--lang` is Tesseract's language (default `fra`). `--tsv` reads a Tesseract TSV saved earlier and runs nothing, which is how the tests read a strip without the engine. **Tesseract is made for print:** on a printed header or a clear hand the strip is the cheapest way to place a view, on a running hand it returns little, and an empty field is not a page without a year. Exit 0 something read, 1 nothing read, 2 error. Needs Tesseract and Pillow.
 
+## `shelfmark`: the call number a cover or a spine carries
+
+A citation needs the shelfmark of the whole unit before it can cite an act inside it, and that number is printed on the cover, the title page or the spine.
+
+```
+gwt-fetch shelfmark cover.jpg
+gwt-fetch shelfmark cover.jpg --tsv saved.tsv
+```
+
+| Column | What it is |
+|---|---|
+| `line` | The line of the reading the shelfmark came from. |
+| `series` | The series or sub-series as written: `E-dépôt`, `GG`, `4 E`, `5 Mi`, `6NUM8`. |
+| `number`, `piece`, `roll` | The numbers of the shelfmark, empty when the shape has none. |
+| `raw` | The text the reading gave, so the line can be checked against the cover. |
+
+Two shapes are read: the spaced one (`E-dépôt 209/3`, `GG 12`, `4 E 018/2`, `5 Mi 225 R3`) and the compact one (`6NUM8/281/002`). A cover that carries neither comes back empty with the reason and exit 1: a hand or a label in a corner is mostly unreadable to OCR, and a shelfmark is not guessed. `--tsv` reads a Tesseract TSV saved earlier and runs nothing; `--lang` is Tesseract's language (default `fra`). Exit 0 a shelfmark, 1 none, 2 error. Needs Tesseract.
+
 ## `touraine`: civil registers of Indre-et-Loire (AD37)
 
 `archives.touraine.fr` serves its digitised civil registers (cotes `6NUM...`) without a browser. `search` lists registers and `pages` lists or downloads their images. It is read only and keeps to one request a second whatever `--delay` says.
