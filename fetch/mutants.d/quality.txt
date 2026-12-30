@@ -5,5 +5,5 @@ gwt_fetch/quality.py | if score > best_score: | if False: | la inclinacion se qu
 
 # regiones: el cuarto flojo se nombra, y una tabla con regiones las mide
 gwt_fetch/quality.py | if quarters[lowest] < middle * WEAK_QUARTER: | if False: | ningun cuarto se nombra nunca
-gwt_fetch/quality.py | quarters = region_sharpness(im) if regions else None | quarters = None | la tabla pide regiones y no las mide
+gwt_fetch/quality.py | region_sharpness(im) if regions else None | None | la tabla pide regiones y no las mide
 gwt_fetch/quality.py | row["worst"] = worst_quarter(quarters) | row["worst"] = "" | el cuarto flojo se mide y no se escribe
