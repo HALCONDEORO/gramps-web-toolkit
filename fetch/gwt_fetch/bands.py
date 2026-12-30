@@ -114,6 +114,8 @@ def parish_of(words):
             if not is_name_word(nxt):
                 break
             name.append(nxt)
+        if len(name) == 1:
+            continue  # the band ends at the marker: the word that says it is a parish is not the parish's name
         return " ".join(name), text, words[i][5]
     return None
 

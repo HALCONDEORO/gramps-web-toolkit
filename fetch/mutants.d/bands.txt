@@ -8,3 +8,4 @@ gwt_fetch/bands.py | if len(plain) == 1: | if plain: | one of several unmarked n
 gwt_fetch/bands.py | if marked: | if False: | a number the band marks as a folio is treated as an unmarked one
 gwt_fetch/bands.py | if not any(row[1] for row in rows): | if False: | a band that read nothing exits as if it had
 gwt_fetch/bands.py | if args.tsv: | if False: | a saved TSV is ignored and the image is asked for again
+gwt_fetch/bands.py | if len(name) == 1: | if False: | the word that says a word is a parish is returned as the name of the parish

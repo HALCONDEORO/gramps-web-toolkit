@@ -131,3 +131,13 @@ def test_a_synthetic_printed_band_is_read_from_the_strip(tmp_path, capsys):
     assert cli.main(["band", str(path), "--lang", "eng"]) == 0
     out = capsys.readouterr().out
     assert "1734" in out
+
+
+def test_a_band_that_ends_at_the_word_parish_names_no_parish(tmp_path):
+    path = _saved(tmp_path, [("1734", 60, 40, 160, 40, 96.0), ("parroquia", 300, 40, 200, 40, 88.0)])
+    rows = {row[0]: row for row in bands.read(path.read_text(encoding="utf-8"))}
+    assert rows["parish"][1] == "" and "no word naming a parish" in rows["parish"][4]
+    named = _saved(tmp_path, [("parroquia", 60, 40, 200, 40, 88.0), ("de", 280, 40, 60, 40, 86.0),
+                              ("Vernou", 360, 40, 160, 40, 90.0)], "named.tsv")
+    rows = {row[0]: row for row in bands.read(named.read_text(encoding="utf-8"))}
+    assert rows["parish"][1] == "parroquia de Vernou"
