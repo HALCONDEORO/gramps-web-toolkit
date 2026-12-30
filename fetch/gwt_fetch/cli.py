@@ -164,6 +164,11 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--no-split", action="store_true", help="do not look for a fold")
     s.add_argument("--json", action="store_true", help="one JSON array on stdout")
 
+    s = sub.add_parser("ocr-twice", help="compare two OCR passes over the same page, word by word")
+    s.add_argument("--first", required=True, help="the text of the first pass")
+    s.add_argument("--second", required=True, help="the text of the second pass over the same page")
+    s.add_argument("--json", action="store_true", help="one JSON object on stdout")
+
     s = sub.add_parser("digibib", help="download pages from a DIGIBIB viewer (BVPH, Defensa, ...)")
     s.add_argument("url", help=".../catalogo_imagenes/grupo.do?path=N")
     pick(s, labels=False)
@@ -453,6 +458,9 @@ def main(argv=None, bucket=None) -> int:
             return 2
     if args.cmd == "variants":
         return variants.run(args)
+    if args.cmd == "ocr-twice":
+        from . import ocr_twice
+        return ocr_twice.run(args, None)
     if args.cmd == "names" and not args.source:
         args.source = ["gazeta", "boe"]
     mod = {"iiif": iiif, "crop": crop, "digibib": digibib, "gazeta": gazeta, "boe": boe, "names": names, "europeana": europeana, "geo": geo, "geo-fr": geo_fr, "touraine": touraine, "murcia": murcia, "coverage": coverage, "notarial-plan": notarial, "index-locate": index_locator, "viewmap": viewmap, "quality": quality, "refetch": refetch, "enhance": enhance, "straighten": straighten, "mosaic": mosaic, "stitch": mosaic}[args.cmd]

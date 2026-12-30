@@ -31,6 +31,7 @@ gwt-fetch europeana QUERY [--provider any|NAME] [--data-provider NAME] [--countr
 gwt-fetch archive-map fuentes.json --sha256 HASH [--territory CODE] [--municipality INE] [--year YEAR] [--level LEVEL]
 gwt-fetch notarial-plan CATALOGUE.json --locality PLACE --from YEAR --to YEAR
 gwt-fetch geo PLACE [...] [--types Municipio,poblacion] [--province NAME] [--limit N]
+gwt-fetch ocr-twice --first A.txt --second B.txt [--json]
 gwt-fetch --delay 2 ...   # seconds between requests to one host, default 1
 gwt-fetch iiif URL --out DIR --rawstore   # also digibib and gazeta fetch: images go to the bucket
 ```
@@ -418,6 +419,22 @@ gwt-fetch quality --folder /tmp/reg --out quality.tsv
 Softness is asked twice, against `--blur-threshold` (default 120) and against half the folder's own median, because a register scanned at a lower resolution is soft as a whole and that is not a fault of one view. The stderr line carries the counts and the median the comparison used.
 
 The command reads local files only: it never opens the network, and an `unreadable` view is reported, never measured as if it were blank. Treat file names as private, as with `viewmap`. Needs Pillow. Exit 2 on a missing folder or a write error.
+
+## `ocr-twice`: two passes over one page, and where they differ
+
+Where a series has a view twice, or a page was read once by hand and once by a machine, the two passes over the same page are the cheapest check an OCR has: a word both passes read is a word to trust a little more, and a word they read differently is a word to look at on the ink.
+
+```
+gwt-fetch ocr-twice --first pass-a.txt --second pass-b.txt
+gwt-fetch ocr-twice --first a.txt --second b.txt --json
+```
+
+| Column | What it is |
+|---|---|
+| `kind` | `replace` when one word was read for another, `delete` when the first pass read a word the second did not, `insert` when the second read one the first did not. |
+| `first`, `second` | What each pass made of that place on the page. |
+
+The comparison is on folded words, so an accent or a capital letter is not a difference: two passes of one page disagree on letters, not on spelling. The stderr line carries both word counts, how many places differ and the share of words the two passes read the same, and the exit code is 0 when they agree and 1 when they do not, so a lane can branch on it. Offline, standard library only; the result is marked a screen and never a reading.
 
 ## `coverage`: which views of a register a sweep read
 
