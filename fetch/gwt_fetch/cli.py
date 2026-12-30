@@ -588,6 +588,15 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--threshold", type=float, metavar="D",
                    help="mean grey difference under which the headers are the same (default 0.06)")
     s.add_argument("--json", action="store_true")
+    s = sub.add_parser("shelfmark", help="the shelfmark a cover or a spine carries (needs tesseract)",
+                       description="Read a cover, a title page or a spine and take the series, the number, the "
+                                   "piece and the roll out of the line that carries the shelfmark. A cover with no "
+                                   "such line comes back empty with the reason. Exit 0 a shelfmark, 1 none, "
+                                   "2 error.")
+    s.add_argument("image", metavar="IMG")
+    s.add_argument("--tsv", metavar="FILE", help="read a saved Tesseract TSV instead of running it")
+    s.add_argument("--lang", default="fra", help="Tesseract language (default fra)")
+    s.add_argument("--json", action="store_true")
     leads.add_parser(sub)
     catalogo_fuentes.add_parser(sub)
     return p
@@ -680,6 +689,9 @@ def main(argv=None, bucket=None) -> int:
     if args.cmd == "band-align":
         from . import bands
         return bands.run_align(args)
+    if args.cmd == "shelfmark":
+        from . import bands
+        return bands.run_shelfmark(args)
     if args.cmd == "iiif" and (args.count or args.probe) and not args.image_base:
         p.error("--count and --probe need --image-base")
     if args.cmd == "iiif" and args.count and args.probe:

@@ -364,6 +364,13 @@ A folio written by hand in a corner is the datum a citation cannot get wrong: a 
 gwt-fetch folio-number page.jpg --box 1180,60,220,120            # two readings, voted
 gwt-fetch folio-number page.jpg --box 1180,60,220,120 --previous 11   # the next leaf settles a disagreement
 gwt-fetch folio-number page.jpg --tsv-a one.tsv --tsv-b other.tsv     # two readings saved earlier
+## `shelfmark`: the call number a cover or a spine carries
+
+A citation needs the shelfmark of the whole unit before it can cite an act inside it, and that number is printed on the cover, the title page or the spine.
+
+```
+gwt-fetch shelfmark cover.jpg
+gwt-fetch shelfmark cover.jpg --tsv saved.tsv
 ```
 
 | Column | What it is |
@@ -445,6 +452,12 @@ gwt-fetch page-kind page.jpg --tsv saved.tsv
 | `why` | The counts the verdict rests on. |
 
 An index is dotted leaders with numbers at the end of the rows; a title page is a few lines and a few words; an act is many lines of running text. **Ink density is not a signal and is not used:** two density detectors were tried on a register whose tables are dotted lists and they gave identical values for known tables and for known acts, so a page like that is not told apart by how much ink it carries. A page of dotted entries without numbers is `undecided`, with the reason, and so is a short page of many words: a page the reading does not decide goes to a contact sheet (`sheet`) and an eye, not to a guess. Exit 0 decided, 1 undecided, 2 error. Needs Tesseract.
+| `line` | The line of the reading the shelfmark came from. |
+| `series` | The series or sub-series as written: `E-dépôt`, `GG`, `4 E`, `5 Mi`, `6NUM8`. |
+| `number`, `piece`, `roll` | The numbers of the shelfmark, empty when the shape has none. |
+| `raw` | The text the reading gave, so the line can be checked against the cover. |
+
+Two shapes are read: the spaced one (`E-dépôt 209/3`, `GG 12`, `4 E 018/2`, `5 Mi 225 R3`) and the compact one (`6NUM8/281/002`). A cover that carries neither comes back empty with the reason and exit 1: a hand or a label in a corner is mostly unreadable to OCR, and a shelfmark is not guessed. `--tsv` reads a Tesseract TSV saved earlier and runs nothing; `--lang` is Tesseract's language (default `fra`). Exit 0 a shelfmark, 1 none, 2 error. Needs Tesseract.
 
 ## `touraine`: civil registers of Indre-et-Loire (AD37)
 

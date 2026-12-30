@@ -10,6 +10,9 @@ Tesseract is made for print. On a printed header, or a clear hand, the band is t
 view; on a running hand it returns little, and a field it does not return stays empty. An empty field is not
 a page without a year, and a number read here is a screen, never a certified reading.
 
+A cover or a spine carries the shelfmark of the whole unit, and that is what a citation needs before any act in
+it can be cited; `shelfmark` reads it and takes the series, the number and the piece out of the line.
+
 Consecutive views of one register repeat the same printed header, and a sweep that reads it on every view pays
 for the same words a hundred times. `band-align` compares the strip of two views, allows for the few pixels a
 scanner drifts between them, and says whether it is the same header, so the header is read once.
@@ -32,6 +35,11 @@ FOOTER = "0,0.84,1,0.16"  # the bottom sixth, where a marginal note or an amendm
 NOTE_MIN_CONF = 40.0  # Tesseract's own confidence, below which a word of a note is left out and counted
 ALIGN_SHIFT = 12  # pixels a scan can drift between two consecutive views
 SAME = 0.06  # mean grey difference, over 255, under which two strips are the same header
+SPACED = re.compile(
+    r"(?i)\b(?P<series>\d{1,2}\s*[A-Z]{1,2}|[A-Z]{1,2}[- ]?d[eé]p[oô]t|[A-Z]{2})"
+    r"\s*\.?\s+(?P<number>\d{1,4})(?:\s*/\s*(?P<piece>\d{1,4}))?(?:\s*R\s*(?P<roll>\d{1,3}))?\b")
+COMPACT = re.compile(
+    r"(?i)\b(?P<series>\d\s*NUM\s*\d)\s*/\s*(?P<number>\d{1,4})(?:\s*/\s*(?P<piece>\d{1,4}))?\b")
 YEAR = re.compile(r"(?<!\d)(\d{4})(?!\d)")
 NUMBER = re.compile(r"(?<!\d)(\d{1,3})(?!\d)")
 SIDE = re.compile(r"^([rv])\b", re.IGNORECASE)
@@ -137,6 +145,29 @@ def align(first, second, shift_max: int = ALIGN_SHIFT):
         if best is None or got < best[1]:
             best = (shift, got)
     return best
+
+
+def shelfmark(text: str):
+    """(series, number, piece, roll, raw) for the shelfmark a line of a cover or a spine carries, or None.
+
+    Two shapes cover the archives the toolkit reads: the spaced one (`E-dépôt 209/3`, `GG 12`, `4 E 018/2`,
+    `5 Mi 225 R3`) and the compact one (`6NUM8/281/002`). Nothing is guessed from a line that carries neither,
+    and a line with two candidates gives the first: a cover is read by a person when it matters."""
+    for pattern in (COMPACT, SPACED):
+        found = pattern.search(text)
+        if found:
+            return (found.group("series").strip(), found.group("number"),
+                    found.groupdict().get("piece"), found.groupdict().get("roll"), found.group(0))
+    return None
+
+
+def read_shelfmark(tsv: str):
+    """(line, series, number, piece, roll, raw) for the first line of a cover that carries a shelfmark, or None."""
+    for line, got in lines(tsv):
+        found = shelfmark(" ".join(text for text, _conf in got))
+        if found:
+            return (line,) + found
+    return None
 
 
 def lines(tsv: str):
@@ -330,16 +361,43 @@ def run_align(args) -> int:
     return 0
 
 
+def run_shelfmark(args) -> int:
+    """Read a cover or a spine and print the shelfmark it carries, with the line it came from."""
+    try:
+        tsv = saved_or_read(args)
+    except (Unreadable, ValueError, OSError) as e:
+        print(f"gwt-fetch shelfmark: {e}", file=sys.stderr)
+        return 2
+    found = read_shelfmark(tsv)
+    if args.json:
+        print(json.dumps({} if not found else {"line": found[0], "series": found[1], "number": found[2],
+                                              "piece": found[3], "roll": found[4], "raw": found[5]},
+                         ensure_ascii=False, indent=1))
+    else:
+        print("\t".join(("line", "series", "number", "piece", "roll", "raw")))
+        if found:
+            print("\t".join(str(value or "") for value in found))
+    if found is None:
+        print("gwt-fetch shelfmark: no shelfmark in this cover; that is not proof it carries none (a hand or a "
+              "label in the corner is mostly unreadable to OCR)", file=sys.stderr)
+        return 1
+    return 0
+
+
+def saved_or_read(args, band=None) -> str:
+    """The words of a strip: a TSV saved earlier, or Tesseract on the band of the image."""
+    if args.tsv:
+        return Path(args.tsv).read_text(encoding="utf-8", errors="replace")
+    image = Path(args.image)
+    if not image.is_file():
+        raise Unreadable(f"no such file {image}")
+    return ocr(image, args.lang, box(band, size_of(image))) if band else ocr(image, args.lang)
+
+
 def run(args) -> int:
     try:
         band = parse_band(args.band or (FOOTER if args.footer else HEADER))
-        if args.tsv:
-            tsv = Path(args.tsv).read_text(encoding="utf-8", errors="replace")
-        else:
-            image = Path(args.image)
-            if not image.is_file():
-                raise Unreadable(f"no such file {image}")
-            tsv = ocr(image, args.lang, box(band, size_of(image)))
+        tsv = saved_or_read(args, band)
     except (Unreadable, ValueError, OSError) as e:
         print(f"gwt-fetch band: {e}", file=sys.stderr)
         return 2

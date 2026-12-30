@@ -218,3 +218,28 @@ def test_a_negative_shift_is_refused(tmp_path, capsys):
     second = _view(tmp_path, "v2.png")
     assert cli.main(["band-align", str(first), str(second), "--shift", "-1"]) == 2
     assert "--shift" in capsys.readouterr().err
+
+
+def test_the_shapes_of_a_shelfmark():
+    assert bands.shelfmark("E-dépôt 209/3")[:4] == ("E-dépôt", "209", "3", None)
+    assert bands.shelfmark("GG 12")[:4] == ("GG", "12", None, None)
+    assert bands.shelfmark("4 E 018/2")[:4] == ("4 E", "018", "2", None)
+    assert bands.shelfmark("5 Mi 225 R3")[:4] == ("5 Mi", "225", None, "3")
+    assert bands.shelfmark("6NUM8/281/002")[:4] == ("6NUM8", "281", "002", None)
+    assert bands.shelfmark("bapteme de Pierre") is None
+
+
+def test_the_shelfmark_is_taken_from_the_line_that_carries_it(tmp_path, capsys):
+    path = _saved(tmp_path, [("Registre", 40, 40, 200, 40, 90.0),
+                             ("paroissial", 260, 40, 200, 40, 90.0, 1),
+                             ("E-dépôt", 40, 120, 200, 40, 88.0, 2),
+                             ("209/3", 260, 120, 160, 40, 88.0, 2)], "cover.tsv")
+    assert cli.main(["shelfmark", str(tmp_path / "x.png"), "--tsv", str(path)]) == 0
+    out = capsys.readouterr().out
+    assert "2\tE-dépôt\t209\t3" in out
+
+
+def test_a_cover_with_no_shelfmark_exits_1(tmp_path, capsys):
+    path = _saved(tmp_path, [("Registre", 40, 40, 200, 40, 90.0)], "plain.tsv")
+    assert cli.main(["shelfmark", str(tmp_path / "x.png"), "--tsv", str(path)]) == 1
+    assert "no shelfmark in this cover" in capsys.readouterr().err
