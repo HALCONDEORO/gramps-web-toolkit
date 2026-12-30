@@ -183,6 +183,32 @@ def test_the_cli_keeps_the_400_tile_cap_unless_the_flag_raises_it(tmp_path):
     assert cli.main(["mosaic", str(tmp_path / "image.xml"), "--region", big, "--tiles-budget", "1200"]) == 0
 
 
+def test_a_join_that_does_not_fit_says_why_it_does_not(tmp_path):
+    """Tres negativas con su numero: la banda no cuadra, no hay filas bastantes, o hay dos bandas que cuadran igual."""
+    from PIL import Image
+    from gwt_fetch import mosaic
+    one = Image.effect_noise((200, 300), 60).convert("RGB")
+    two = Image.effect_noise((200, 300), 60).convert("RGB")
+    with pytest.raises(SystemExit, match=r"differs by \d+\.\d grey levels, over the 4\.0"):
+        mosaic.find_offset(one, two)
+    with pytest.raises(SystemExit, match="the screenshots are 300 and 12 rows tall, and a join needs 20 shared rows"):
+        mosaic.find_offset(one, Image.effect_noise((200, 12), 60).convert("RGB"))
+    block = Image.effect_noise((200, 100), 60).convert("RGB")
+    repeating = Image.new("RGB", (200, 300))
+    for top in (0, 100, 200):
+        repeating.paste(block, (0, top))
+    with pytest.raises(SystemExit, match=r"two bands match about as well \(0\.0 at row 0, 0\.0 at row 100\)"):
+        mosaic.find_offset(repeating, repeating)
+
+
+def test_blank_paper_says_it_is_blank_paper():
+    from PIL import Image
+    from gwt_fetch import mosaic
+    blank = Image.new("RGB", (100, 200), "white")
+    with pytest.raises(SystemExit, match="every band the two screenshots can share is blank paper"):
+        mosaic.find_offset(blank, blank)
+
+
 def test_a_mosaic_leaves_the_record_of_what_it_joined(tmp_path):
     """El registro de la union: nivel, caja, y las teselas en su orden con su sha; el sha del PNG es el del fichero."""
     import hashlib, json
@@ -220,6 +246,7 @@ def test_no_meta_writes_no_record(tmp_path):
     page.crop((0, 180, 200, 480)).save(tmp_path / "b.png")
     assert run("stitch", tmp_path / "a.png", tmp_path / "b.png", "--ark", "DEMO", "--no-meta") == 0
     assert not (tmp_path / "stitch_DEMO.json").exists()
+
 
 
 def _halves(tmp_path, page, left_box, right_box):
