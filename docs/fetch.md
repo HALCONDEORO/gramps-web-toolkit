@@ -377,6 +377,29 @@ gwt-fetch folder-diff /tmp/reg-pass1 /tmp/reg-pass2
 
 The two folders are matched by the number their names start with, and the bytes are compared with sha256: a second download that came back different is the one thing a comparison of names alone never shows, and it is worth opening. Exit 0 no change, 1 some change, 2 error. Offline.
 
+## `catalogue-check`: what the catalogue says a roll holds, against the folder
+
+```
+gwt-fetch catalogue-check --catalogue roll.json --dir /tmp/roll
+```
+
+The catalogue is the shape a roll needs: each unit's shelfmark and the views it occupies, both ends included.
+
+```json
+{"roll": "DEMO-1", "units": [{"shelfmark": "GG 12", "views": [1, 240]},
+                             {"shelfmark": "GG 13", "views": [241, 380]}]}
+```
+
+| Column | What it is |
+|---|---|
+| `shelfmark` | The unit as the catalogue writes it. |
+| `declared` | How many views the catalogue gives it. |
+| `found` | How many of those are on disk. |
+| `missing` | The view numbers inside its range that are not, or `-`. |
+| `outside` | Files whose number falls in no unit, counted on the last row: another roll, or a wrong catalogue. |
+
+A unit with no views, a range that runs backwards and two units that overlap are refused: a catalogue that cannot say where a unit starts cannot be compared with a folder. Exit 0 complete, 1 something missing or outside, 2 error. Offline.
+
 ## `touraine`: civil registers of Indre-et-Loire (AD37)
 
 `archives.touraine.fr` serves its digitised civil registers (cotes `6NUM...`) without a browser. `search` lists registers and `pages` lists or downloads their images. It is read only and keeps to one request a second whatever `--delay` says.

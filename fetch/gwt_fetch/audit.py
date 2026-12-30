@@ -27,6 +27,7 @@ VIEW = (".png", ".jpg", ".jpeg", ".tif", ".tiff", ".webp")
 NUMBERED = re.compile(r"^(\d{4,})_")
 REPORT_COLUMNS = ("what", "count", "detail")
 DIFF_COLUMNS = ("what", "view", "detail")
+CATALOGUE_COLUMNS = ("shelfmark", "declared", "found", "missing", "outside")
 
 
 def sha(path: Path) -> str:
@@ -167,6 +168,85 @@ def run_diff(args) -> int:
     if changes:
         print(f"gwt-fetch folder-diff: {len(changes)} change(s) between the two passes; a view that came back "
               "different is worth opening, a view that only one pass has is worth fetching", file=sys.stderr)
+        return 1
+    return 0
+
+
+def catalogue(text) -> list:
+    """[(shelfmark, first, last)] for the units a catalogue declares, in the order it gives them.
+
+    The shape is the one a roll needs: the shelfmark of each unit and the views it occupies, as `views: [first,
+    last]` with both ends included. A unit with no views, a range that runs backwards and two units that overlap
+    are refused: a catalogue that cannot say where a unit starts cannot be compared with a folder."""
+    try:
+        got = json.loads(text)
+    except json.JSONDecodeError as e:
+        raise ValueError(f"the catalogue is not JSON: {e}") from None
+    units = got.get("units") if isinstance(got, dict) else None
+    if not isinstance(units, list) or not units:
+        raise ValueError("the catalogue carries no units")
+    out = []
+    for unit in units:
+        shelfmark = str(unit.get("shelfmark") or "").strip()
+        views = unit.get("views")
+        if not shelfmark or not isinstance(views, list) or len(views) != 2:
+            raise ValueError(f"a unit is a shelfmark and a views range of two ends: {unit!r}")
+        first, last = int(views[0]), int(views[1])
+        if first < 1 or last < first:
+            raise ValueError(f"{shelfmark}: the views range runs from a first view to a last one, not {views!r}")
+        if out and first <= out[-1][2]:
+            raise ValueError(f"{shelfmark}: its views start inside the unit before it")
+        out.append((shelfmark, first, last))
+    return out
+
+
+def catalogue_check(units, folder: Path):
+    """(shelfmark, declared, found, missing, outside) for each unit the catalogue declares.
+
+    `found` counts the views of the unit that are on disk, `missing` names the ones inside its range that are
+    not, and `outside` counts the files whose number falls in no unit at all, which is how a wrong roll or a
+    wrong catalogue gets noticed."""
+    numbers = set(numbered(folder))
+    rows, covered = [], set()
+    for shelfmark, first, last in units:
+        inside = set(range(first, last + 1))
+        covered |= inside
+        on_disk = numbers & inside
+        missing = sorted(inside - numbers)
+        rows.append((shelfmark, len(inside), len(on_disk), missing))
+    outside = sorted(numbers - covered)
+    return [(shelfmark, declared, found, ", ".join(map(str, missing[:20])) + ("..." if len(missing) > 20 else ""),
+             len(outside) if index == len(rows) - 1 else 0)
+            for index, (shelfmark, declared, found, missing) in enumerate(rows)]
+
+
+def run_catalogue(args) -> int:
+    """Put what the catalogue says a roll holds beside what the folder really has."""
+    try:
+        path = Path(args.catalogue)
+        if not path.is_file():
+            raise Unreadable(f"no such catalogue {path}")
+        units = catalogue(path.read_text(encoding="utf-8", errors="replace"))
+        rows = catalogue_check(units, Path(args.dir))
+    except (Unreadable, ValueError, OSError) as e:
+        print(f"gwt-fetch catalogue-check: {e}", file=sys.stderr)
+        return 2
+    if args.json:
+        print(json.dumps({"units": [{"shelfmark": s, "declared": d, "found": f, "missing": m, "outside": o}
+                                    for s, d, f, m, o in rows]}, ensure_ascii=False, indent=1))
+    else:
+        print("\t".join(CATALOGUE_COLUMNS))
+        for row in rows:
+            print("\t".join((row[0], str(row[1]), str(row[2]), row[3] or "-", str(row[4]))))
+    short = [(s, d - f) for s, d, f, _m, _o in rows if f < d]
+    outside = rows[-1][4] if rows else 0
+    if short or outside:
+        for shelfmark, count in short:
+            print(f"gwt-fetch catalogue-check: {shelfmark}: {count} view(s) the catalogue declares are not in the "
+                  "folder", file=sys.stderr)
+        if outside:
+            print(f"gwt-fetch catalogue-check: {outside} file(s) fall in no unit of the catalogue: another roll, "
+                  "or a catalogue that is wrong", file=sys.stderr)
         return 1
     return 0
 

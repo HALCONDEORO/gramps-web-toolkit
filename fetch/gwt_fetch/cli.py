@@ -429,6 +429,14 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("first", metavar="FOLDER")
     s.add_argument("second", metavar="FOLDER")
     s.add_argument("--json", action="store_true")
+    s = sub.add_parser("catalogue-check", help="what the catalogue says a roll holds against the folder",
+                       description="Read a catalogue of one roll (each unit's shelfmark and the views it occupies) and "
+                                   "say, unit by unit, how many of its views are on disk, which ones are missing and "
+                                   "how many files fall in no unit. Offline. Exit 0 complete, 1 something missing or "
+                                   "outside, 2 error.")
+    s.add_argument("--catalogue", required=True, help="the JSON catalogue: units of shelfmark and views range")
+    s.add_argument("--dir", required=True, help="the folder the sweep wrote")
+    s.add_argument("--json", action="store_true")
     leads.add_parser(sub)
     catalogo_fuentes.add_parser(sub)
     return p
@@ -497,6 +505,9 @@ def main(argv=None, bucket=None) -> int:
     if args.cmd == "reconcile":
         from . import gaps
         return gaps.run(args)
+    if args.cmd == "catalogue-check":
+        from . import audit
+        return audit.run_catalogue(args)
     if args.cmd == "folder-diff":
         from . import audit
         return audit.run_diff(args)
