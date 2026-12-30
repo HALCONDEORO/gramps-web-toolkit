@@ -216,6 +216,20 @@ def median(values: list[float]) -> float:
     return (ordered[middle - 1] + ordered[middle]) / 2
 
 
+def region_contrast(im) -> list[float]:
+    """Paper-to-ink distance of each quarter of the page: where the writing still stands out, and where it does not."""
+    width, height = im.size
+    boxes = ((0, 0, width // 2, height // 2), (width // 2, 0, width, height // 2),
+             (0, height // 2, width // 2, height), (width // 2, height // 2, width, height))
+    return [contrast_of(im.crop(box)) for box in boxes]
+
+
+def illegible(quarters: list[float], contrast_threshold: float) -> bool:
+    """No quarter of the page reaches the contrast threshold: there is nothing to read anywhere, so the view has to
+    be fetched again rather than read harder."""
+    return bool(quarters) and max(quarters) < contrast_threshold
+
+
 def region_sharpness(im) -> list[float]:
     """Sharpness of each quarter of the page, in the order of `REGIONS`.
 
@@ -240,7 +254,8 @@ def worst_quarter(quarters: list[float]) -> str:
 
 
 def flag(sharp: float, contrast: float, blur_threshold: float, contrast_threshold: float,
-         median_sharp: float = 0.0, ink_share: float = 1.0, turned: float = 0.0, pitch: float = 1.0) -> str:
+         median_sharp: float = 0.0, ink_share: float = 1.0, turned: float = 0.0, pitch: float = 1.0,
+         quarters: list[float] | None = None) -> str:
     """The one word a reader needs: `blank`, `soft`, `faint`, `pitch?`, in any combination, or nothing.
 
     A view with almost no ink is a plate the viewer served, not a page: it is not called soft, because a plate
@@ -255,7 +270,8 @@ def flag(sharp: float, contrast: float, blur_threshold: float, contrast_threshol
     if sharp < blur_threshold or (median_sharp and sharp < median_sharp * SOFT_AGAINST_THE_FOLDER):
         marks.append("soft")
     if contrast < contrast_threshold:
-        marks.append("faint")
+        # una pagina floja se lee donde la tinta aguanta; si no aguanta en ningun cuarto, no hay nada que leer
+        marks.append("illegible" if illegible(quarters or [], contrast_threshold) else "faint")
     if abs(turned) >= SKEW_PITCH_MAX or not pitch:
         marks.append("pitch?")
     return "+".join(marks)
@@ -264,12 +280,12 @@ def flag(sharp: float, contrast: float, blur_threshold: float, contrast_threshol
 def rows(folder: Path, blur_threshold: float = BLUR_THRESHOLD,
          contrast_threshold: float = CONTRAST_THRESHOLD, regions: bool = False) -> list[dict]:
     from .viewmap import _files  # the same list viewmap reads: manifest.tsv first, then the folder
-    measured = []  # (path, sharpness, contrast, skew, px per line, ink share, quarters); Nones when it is not an image
+    measured = []  # (path, sharpness, contrast, skew, px per line, ink share, sharp quarters, contrast quarters); Nones when it is not an image
     for p in _files(folder):
         try:
             im, scale = _load_measured(p)
         except Exception:  # a refusal body or a file that is not an image at all: not a view to measure
-            measured.append((p, None, None, None, None, None, None))
+            measured.append((p, None, None, None, None, None, None, None))
             continue
         share = ink_share_of(im)
         sharp = _sharpness_of(im)
@@ -277,12 +293,12 @@ def rows(folder: Path, blur_threshold: float = BLUR_THRESHOLD,
             box = ink_box(im)
             if box and box[2] - box[0] > 2 and box[3] - box[1] > 2:
                 sharp = _sharpness_of(im.crop(box))
-        quarters = region_sharpness(im) if regions else None
+        sharp_quarters = region_sharpness(im) if regions else None
         measured.append((p, sharp, contrast_of(im), _skew_of(im),  # decoded once per file
-                         round(line_pitch(im) * scale, 1), share, quarters))
+                         round(line_pitch(im) * scale, 1), share, sharp_quarters, region_contrast(im)))
     folder_median = median([item[1] for item in measured if item[1] is not None])
     out = []
-    for p, sharp, contrast, turned, pitch, share, quarters in measured:
+    for p, sharp, contrast, turned, pitch, share, sharp_quarters, contrast_quarters in measured:
         if sharp is None:
             row = {"file": p.name, "sharpness": "", "ink_contrast": "", "skew": "", "px_per_line": "",
                    "flag": "unreadable"}
@@ -297,11 +313,11 @@ def rows(folder: Path, blur_threshold: float = BLUR_THRESHOLD,
             "skew": f"{turned:.1f}",
             "px_per_line": f"{pitch:.1f}" if pitch else "",
             "flag": flag(sharp, contrast, blur_threshold, contrast_threshold, folder_median, share, turned,
-                         pitch),
+                         pitch, contrast_quarters),
         }
         if regions:
-            row["regions"] = " ".join(f"{q:.0f}" for q in quarters) if quarters else ""
-            row["worst"] = worst_quarter(quarters) if quarters else ""
+            row["regions"] = " ".join(f"{q:.0f}" for q in sharp_quarters) if sharp_quarters else ""
+            row["worst"] = worst_quarter(sharp_quarters) if sharp_quarters else ""
         out.append(row)
     return out
 
@@ -357,6 +373,7 @@ def _summary(data: list[dict], blur_threshold: float, contrast_threshold: float,
         return "gwt-fetch quality: no views in the folder"
     soft = sum(1 for row in data if "soft" in row["flag"])
     faint = sum(1 for row in data if "faint" in row["flag"])
+    blind = sum(1 for row in data if "illegible" in row["flag"])
     unreadable = sum(1 for row in data if row["flag"] == "unreadable")
     readable = [row for row in data if row["flag"] != "unreadable"]
     worst = max((abs(float(row["skew"])) for row in readable), default=0.0)
@@ -367,7 +384,8 @@ def _summary(data: list[dict], blur_threshold: float, contrast_threshold: float,
     quarters = f", {sum(1 for row in readable if row.get('worst'))} with a weak quarter" if regions else ""
     return (f"gwt-fetch quality: {len(data)} views ({unreadable} unreadable), {soft} soft (sharpness below "
             f"{blur_threshold:g} or below {SOFT_AGAINST_THE_FOLDER:g}x the folder median, which is "
-            f"{folder_median:.0f}), {faint} faint (ink contrast below {contrast_threshold:g}), "
+            f"{folder_median:.0f}), {faint} faint and {blind} illegible (ink contrast below "
+            f"{contrast_threshold:g}; illegible means no quarter of the page reaches it), "
             f"worst skew {worst:.1f} degrees{quarters}")
 
 
