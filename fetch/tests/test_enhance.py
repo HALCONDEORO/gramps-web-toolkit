@@ -203,3 +203,38 @@ def test_a_preset_can_clean_a_page_the_defaults_would_leave_alone(tmp_path, caps
     assert enhance.run(args, None) == 0
     assert json.loads(capsys.readouterr().out)[0]["kept"] == "yes"
     assert (tmp_path / "enhanced" / "0001_stretch.png").exists()
+def _page_with_bleed(tmp_path, name="0001.png"):
+    """Una pagina con su propia escritura a la izquierda y el sangrado del reverso, flojo, a la derecha."""
+    im = Image.new("L", (300, 200), 230)
+    d = ImageDraw.Draw(im)
+    d.rectangle([20, 30, 120, 45], fill=25)     # la cara que se fotografio
+    d.rectangle([250, 100, 280, 110], fill=205)  # lo que se ve a traves del papel
+    path = tmp_path / name
+    im.save(path)
+    return path
+
+
+def _darkest(im, box):
+    return min(im.crop(box).tobytes())
+
+
+def test_showthrough_mirrors_the_page_so_the_other_face_reads_the_right_way_round(tmp_path):
+    """El sangrado llega volteado; voltear la vista lo pone derecho y deja la tinta que atraveso el papel."""
+    with Image.open(_page_with_bleed(tmp_path)) as im:
+        page = im.convert("L")
+    out = enhance.showthrough(page)
+    assert out.size == page.size
+    assert _darkest(out, (19, 100, 49, 110)) < 215  # la marca, ya en su sitio
+    assert _darkest(out, (250, 100, 280, 110)) >= 250  # y ya no donde se veia
+    assert _darkest(out, (179, 30, 279, 45)) < 60  # la escritura propia va con ella, volteada
+    assert _darkest(out, (20, 30, 120, 45)) >= 250
+
+
+def test_showthrough_is_written_as_one_copy_and_named(tmp_path, capsys):
+    _page_with_bleed(tmp_path)
+    args = type("A", (), {"folder": str(tmp_path), "mode": "showthrough", "out": None, "apply": True,
+                          "json": True})()
+    assert enhance.run(args, None) == 0
+    rows = json.loads(capsys.readouterr().out)
+    assert rows[0]["out"] == "0001_showthrough.png"
+    assert (tmp_path / "enhanced" / "0001_showthrough.png").exists()

@@ -153,7 +153,8 @@ def parser() -> argparse.ArgumentParser:
     s = sub.add_parser("enhance", help="bring faded ink back or take the grain out, keeping a clean-up only when it measures better")
     s.add_argument("--folder", default=".", help="folder with manifest.tsv and downloaded views")
     s.add_argument("--mode", choices=enhance.MODES, default="normalise",
-                   help="which clean-up to try (default normalise)")
+                   help="which clean-up to try; showthrough mirrors the view and brings out the ink of the other "
+                        "face as a hint (default normalise)")
     s.add_argument("--preset", help="a JSON file of named presets (blur, k, margin, readable) for a series")
     s.add_argument("--preset-name", help="which preset of that file to use (default: the only one it holds)")
     s.add_argument("--out", help="where the copies go (default: an enhanced/ subfolder)")
