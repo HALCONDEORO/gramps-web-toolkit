@@ -236,6 +236,15 @@ Checked on archives41.fr: with the toolkit's own descriptive User-Agent and the 
 
 When `info.json` answers 404 the message says that the server has no IIIF Image API endpoint for that unit (AD41 E-dépôt 259 is one): take the image from the archive's viewer instead, for AD41 with `gwt-ad41`.
 
+### AD41: the two image routes, and how the reference is obtained
+
+Two routes serve images on archives41.fr and they are not interchangeable. Both were seen from the field; the references here are invented, the shapes are not.
+
+- **A direct `iipsrv.fcgi` path**, for a greffe register served as plain JPEG files: the folder is built from the series and the unit, and the file name repeats the unit with a **four-digit** view number, `.../iipsrv.fcgi?.../FRAD041_4_E_900_001/FRAD041_4_E_900_001_0001.jpg`. The four digits are part of the name: the same request with `_1` answers 404. A register of this kind holds about 240 views; the example covers 1667-1746.
+- **IIIF, for the `1 MIEC` films**, on a path of its own, different from the E-dépôt one: `.../iiif/disk1/cache/AD41/FRAD041_1_MIEC/...` with `/full/max/0/default.jpg` for the image at its real native size, not a rescaled cut.
+
+Neither path is worth guessing. The way to the reference is the Cote form at `/archive/recherche/etatcivil`, which gives the call number, and then the manifest of the ark it opens: the manifest names the images the server will serve. A guessed IIIF path answers with something that is not the view, and a page that looks like a refusal is cheaper to explain than a page that looks like a page.
+
 ## `ad41-catalogue`: a name search on the archive's own catalogue, kept
 
 The AD41 catalogue answers a search by name with the registers that name it, and that list is reading work already
