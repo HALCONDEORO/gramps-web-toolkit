@@ -352,6 +352,12 @@ A folio written by hand in a corner is the datum a citation cannot get wrong: a 
 gwt-fetch folio-number page.jpg --box 1180,60,220,120            # two readings, voted
 gwt-fetch folio-number page.jpg --box 1180,60,220,120 --previous 11   # the next leaf settles a disagreement
 gwt-fetch folio-number page.jpg --tsv-a one.tsv --tsv-b other.tsv     # two readings saved earlier
+## `duplicates`: the views of a folder that repeat one already in it
+
+A roll of film photographs one leaf on two frames, and a reader who takes the folder at face value reads the same page twice and counts two acts.
+
+```
+gwt-fetch duplicates --dir /tmp/reg
 ```
 
 | Column | What it is |
@@ -396,6 +402,10 @@ gwt-fetch folio-run log.tsv --allow 13 --allow 14   # leaves known to be missing
 | `problem` | `repeated`, `backwards`, `out of order` or `jump: 14 missing`. |
 
 A log that names leaves (`12`, `13`) is read by leaves; a log that names a side (`12v`, `13r`) is read by pages, because a leaf is two pages and a reader who writes only leaves is not claiming the verso. A jump names the leaves it skips, and a leaf declared with `--allow` is not a jump, because a missing leaf can be known. A row whose last column is not a folio is an error, not a warning. Exit 0 every folio follows, 1 some do not, 2 error.
+| `view` | The file that repeats. |
+| `same_as` | The first file of the folder that carries the same bytes. |
+
+A repeat is the same bytes, sha256, and nothing else. Comparing layout was tried and dropped: a page reduced to a grid of grey values does not separate two leaves of one register from one leaf photographed twice, because the leaves share their ruling, their margins and their hand, and the drift of a second scan is as large as the difference between two pages. A near-duplicate class was measured on a real register and called distinct acts the same page (0.013 to 0.024 apart), so this command only names what is provably one file. Two views that look alike are for the reader to judge. Exit 0 no repeat, 1 some repeat, 2 error. No Pillow needed.
 
 ## `touraine`: civil registers of Indre-et-Loire (AD37)
 
