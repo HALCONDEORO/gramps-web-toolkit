@@ -21,6 +21,7 @@ import re
 from collections import deque
 
 from gwt_apply import dates
+from gwt_apply.ops import stable_handle
 from gwt_core.rules import LIVING_YEARS, LOCALES, DateError, find_ids, fold, load_locale, possibly_living, read_date
 
 from .framework import (MERGED, PROBABLE, Mutant, NothingToCheck, Rule, attach_targets, creates, refs, tags_of,
