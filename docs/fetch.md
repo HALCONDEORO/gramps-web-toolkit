@@ -31,6 +31,7 @@ gwt-fetch europeana QUERY [--provider any|NAME] [--data-provider NAME] [--countr
 gwt-fetch archive-map fuentes.json --sha256 HASH [--territory CODE] [--municipality INE] [--year YEAR] [--level LEVEL]
 gwt-fetch notarial-plan CATALOGUE.json --locality PLACE --from YEAR --to YEAR
 gwt-fetch geo PLACE [...] [--types Municipio,poblacion] [--province NAME] [--limit N]
+gwt-fetch ocr-mark --folder DIR --view N --tsv PAGE.tsv [--json]
 gwt-fetch --delay 2 ...   # seconds between requests to one host, default 1
 gwt-fetch iiif URL --out DIR --rawstore   # also digibib and gazeta fetch: images go to the bucket
 ```
@@ -419,6 +420,25 @@ Softness is asked twice, against `--blur-threshold` (default 120) and against ha
 
 The command reads local files only: it never opens the network, and an `unreadable` view is reported, never measured as if it were blank. Treat file names as private, as with `viewmap`. Needs Pillow. Exit 2 on a missing folder or a write error.
 
+## `ocr-mark`: the record of a screen, beside the views
+
+A folder of downloads keeps its own manifest, one row per file with the address it came from and its checksum. What an OCR pass made of a view had nowhere to go, so it travelled in a note or in someone's memory, and a word the OCR read could end up quoted as if the ink had been read. `ocr-mark` keeps that record where the views are.
+
+```
+gwt-fetch ocr-mark --folder /tmp/reg --view 12 --tsv page.tsv
+gwt-fetch ocr-mark --folder /tmp/reg --view 12 --tsv page.tsv --json
+```
+
+| Column | What it is |
+|---|---|
+| `view` | The view the screen is of, as the manifest names it. |
+| `source` | The word table the screen was read from. |
+| `words`, `kept` | The words the engine read and the ones kept: a word under 60 of confidence is not part of what the screen keeps. |
+| `mean` | The mean confidence of the kept words. |
+| `verdict` | `read` when the kept words average at least 60, `doubt` otherwise or when nothing was kept. |
+| `screened_at` | When the record was made, in UTC. |
+
+The record is `screen.tsv`, beside `manifest.tsv`, and the download manifest is never touched: it says where a file came from, and a screen is not a fact about the file. A view screened twice keeps one row, the last screen, and the other views keep theirs. Every row says `screen` and none says `read`, so a folder found later shows which pages a machine guessed at and which nobody has read yet. A folder with no `manifest.tsv` is refused. Offline, standard library only.
 ## `coverage`: which views of a register a sweep read
 
 Some portals show every view as a double page, and the views are consecutive. A sweep that opens only the odd views, or the first of each pair, reads half of the register and raises no error. `coverage` is offline: it reads numbers, never a page.
