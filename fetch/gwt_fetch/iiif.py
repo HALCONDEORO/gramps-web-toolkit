@@ -451,6 +451,10 @@ def _fetch_canvas(args, client, store, c, manifest_url, referer, region=None):
             p = store.adopt(stem, part, ctype, c.label, url, manifest_url)
             print(f"{p}", file=sys.stderr)
             return True
+        if r.status_code == 416 and part.exists():  # the part is the whole view: publish it, do not fail the page
+            p = store.adopt(stem, part, None, c.label, url, manifest_url)
+            print(f"{p}", file=sys.stderr)
+            return True
         tried.append(f"{url} -> {r.status_code} {ctype}")
     print(f"gwt-fetch: canvas {c.index} ({c.label}) failed: {'; '.join(tried)}", file=sys.stderr)
     return False

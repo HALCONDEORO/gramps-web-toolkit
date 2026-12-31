@@ -142,6 +142,36 @@ def test_adopt_refuses_a_web_page_under_an_image_type(tmp_path):
     assert not (tmp_path / '0001_act.jpg').exists()
 
 
+def test_adopt_with_no_content_type_takes_the_type_from_the_part(tmp_path):
+    """A 416 answers with no Content-Type; the part it answers for is the whole view, so the extension
+    comes from what is inside it."""
+    store = Store(tmp_path)
+    part = store.part('0001_act', 'https://archive.example/a.jpg')
+    part.write_bytes(b'\xff\xd8\xff\xe0' + b'jpeg bytes')
+    final = store.adopt('0001_act', part, None, 'act 1', 'https://archive.example/a.jpg', 'manifest')
+    assert final.name == '0001_act.jpg' and final.exists()
+
+
+def test_a_416_publishes_the_part_instead_of_failing_the_page(tmp_path, monkeypatch):
+    """The reader asks for the rest, the server says the part is already the whole view, and the view is
+    saved: a complete part is a saved page, not a failed one."""
+    import types
+    import requests
+    from gwt_fetch import iiif
+
+    canvas = types.SimpleNamespace(index=1, label='pag. 1', service='https://archive.example/iiif/2/aa',
+                                   service_v3=False, image='', canvas_id='', permalink='', call_number='',
+                                   refused='')
+    store = Store(tmp_path)
+    url = f'{canvas.service}/full/max/0/default.jpg'
+    part = store.part('0001_pag-1', url)
+    part.write_bytes(b'\xff\xd8\xff\xe0' + b'whole view')
+    monkeypatch.setattr(iiif, 'stream_to', lambda client, u, p, **kw: answer(u, b'', 416))
+    args = types.SimpleNamespace(native=False, format='auto')
+    assert iiif._fetch_canvas(args, object(), store, canvas, 'manifest', None) is True
+    assert (tmp_path / '0001_pag-1.jpg').read_bytes().endswith(b'whole view')
+
+
 def test_the_part_of_one_url_is_not_the_part_of_another(tmp_path):
     store = Store(tmp_path)
     one = store.part('0001_act', 'https://archive.example/a.jpg')
