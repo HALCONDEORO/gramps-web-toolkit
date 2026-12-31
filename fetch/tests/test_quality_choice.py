@@ -147,3 +147,16 @@ def test_the_default_quality_is_the_one_the_api_calls_default(tmp_path, monkeypa
     monkeypatch.setattr(iiif, "pixel_width", lambda body: 200)
     assert iiif._fetch_native(client, _Store(), "0001", "a", "https://archive.invalid/a", "s", "r")
     assert client.asked[-1].endswith("/0/default.jpg")
+
+
+def test_a_thin_ring_of_colour_is_not_turned_grey(tmp_path):
+    """A stamp ringed in red, six pixels wide on a 200x200 page, is half a percent of it: the colour has to be seen
+    anyway, because a bitonal copy would turn that ring grey and a reader would lose the mark."""
+    from PIL import Image, ImageDraw
+    im = Image.new("RGB", (1200, 1600), (245, 245, 240))  # a view of a book, not a thumbnail
+    ImageDraw.Draw(im).ellipse([300, 500, 900, 1100], outline=(190, 30, 30), width=6)
+    path = tmp_path / "0001_sello.jpg"
+    im.save(path)
+    row = quality_choice.read(path)
+    assert float(row["colour"].rstrip("%")) < 1.0, f"the ring is a thin mark: {row['colour']}"
+    assert row["quality"] == "color", row

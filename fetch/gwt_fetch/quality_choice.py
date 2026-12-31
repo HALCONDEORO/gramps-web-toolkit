@@ -28,7 +28,9 @@ COLUMNS = ["file", "contrast", "midtones", "colour", "quality", "why", "after"]
 QUALITIES = ("native", "color", "gray", "bitonal")  # the four the Image API must serve
 FAINT = 0.35  # paper-to-ink distance under which the ink is faint and the colour planes only carry noise
 BILEVEL = 0.12  # share of pixels between the two populations under which a page is already two tones
-COLOUR = 0.01  # share of pixels whose channels differ: a stamp, a coloured ink, a tinted paper
+COLOUR = 0.0025  # share of pixels whose channels differ: a stamp, a coloured ink, a tinted paper. A thin
+                # ring of red on a 200x200 page is 0.5% of it and 1% was too high to see it: a mark that thin
+                # is exactly what a bitonal copy would turn grey
 
 
 def _numbers(im) -> dict:

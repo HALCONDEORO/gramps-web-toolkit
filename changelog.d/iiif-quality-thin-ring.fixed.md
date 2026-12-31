@@ -1,0 +1,1 @@
+- `gwt-fetch iiif-quality` sees a thin mark: a red ring six pixels wide on a page-size view is half a percent of it, and the colour share that asks for `color` is now a quarter of a percent, so a stamp ringed in red is not turned grey by a bitonal copy.
