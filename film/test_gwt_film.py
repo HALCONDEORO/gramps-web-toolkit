@@ -716,3 +716,13 @@ def test_images_save_keeps_twins_that_differ_at_another_size_and_records_absent_
     assert '3' in capsys.readouterr().err
     assert gf.main(['images-check', '--film', 'F', '--out', str(out)]) is not None
     assert '3\t\t\tno such view' in capsys.readouterr().out
+
+
+def test_images_save_dry_run_says_how_many_and_writes_nothing(tmp_path, capsys):
+    """Saving is where a result becomes files on disk: it can be walked before it writes."""
+    res = result_file(tmp_path, {'12': data_url('jpeg', b'JPEGDATA'), '7': data_url('png', b'PNGDATA')})
+    out = tmp_path / 'out'
+    assert gf.main(['images-save', res, '--film', 'AB 1/2', '--out', str(out), '--dry-run']) == 0
+    text, _err = capsys.readouterr()
+    assert not out.exists(), 'a dry run made the folder it was only asked about'
+    assert 'would save 2 image(s) of film AB_1_2 to' in text and 'nothing written' in text

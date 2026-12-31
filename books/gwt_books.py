@@ -489,18 +489,29 @@ def cmd_status(args):
         return 1
     total = book_total(args, args.book)
     check_total(marks, total)
-    print(f'{args.book}: {len(marks)} landmarks, images {marks[0][0]} to {marks[-1][0]}, dates {marks[0][1]} to {marks[-1][1]}')
+    as_json = getattr(args, 'json', False)  # the same answer a caller can read without parsing a sentence
+    answer = {'book': args.book, 'landmarks': len(marks), 'first_image': marks[0][0], 'last_image': marks[-1][0],
+              'first_date': str(marks[0][1]), 'last_date': str(marks[-1][1])}
+    if not as_json:
+        print(f'{args.book}: {len(marks)} landmarks, images {marks[0][0]} to {marks[-1][0]}, dates {marks[0][1]} to {marks[-1][1]}')
     if args.target:
         target = parse_date(args.target)
         if gone := missing_years(log_path(args), args.book, target.year, target.year):
-            print(missing_warning(log_path(args), args.book, gone))
+            warning = missing_warning(log_path(args), args.book, gone)
+            print(json.dumps({**answer, 'target': args.target, 'missing_years': gone}) if as_json else warning)
             return 1
         desc = descending(log_path(args), args.book)
         image, why = suggest(marks, target, total, desc)
-        print(f'target {args.target}: ' + (f'next open image {image} ({why})' if image else why))
+        answer.update({'target': args.target, 'next_image': image, 'why': why})
         z = zone(marks, target, total, desc)
         if z:
-            print(zone_line(z))
+            answer['zone'] = {'first': z[0], 'last': z[1], 'count': z[2]}
+        if not as_json:
+            print(f'target {args.target}: ' + (f'next open image {image} ({why})' if image else why))
+            if z:
+                print(zone_line(z))
+    if as_json:
+        print(json.dumps(answer, ensure_ascii=False))
     return 0
 
 
@@ -522,14 +533,23 @@ def cmd_books(args):
         print('no books yet: gwt-books add --book B --image N --date D')
         return 1
     gaps = book_gaps(getattr(args, 'books', None))
-    print('book\tlandmarks\timages\tdates\tacts\tpriest' + ('\tgaps' if gaps else ''))
+    as_json = getattr(args, 'json', False)  # a caller that reads the log should not have to parse a table
+    if not as_json:
+        print('book\tlandmarks\timages\tdates\tacts\tpriest' + ('\tgaps' if gaps else ''))
     for name in sorted(books):
         vs = [books[name][n] for n in sorted(books[name])]
         dates = [parse_date(r['date']) for r in vs]
         acts = sum(1 for r in vs if r['acts'])
         priest = sum(1 for r in vs if r['priest'])
-        tail = f"\t{gaps[name]}" if gaps else ''
-        print(f"{name}\t{len(vs)}\t{vs[0]['image']}..{vs[-1]['image']}\t{dates[0]}..{dates[-1]}\t{acts}\t{priest}{tail}")
+        row = {'book': name, 'landmarks': len(vs), 'first_image': vs[0]['image'], 'last_image': vs[-1]['image'],
+               'first_date': str(dates[0]), 'last_date': str(dates[-1]), 'acts': acts, 'priest': priest}
+        if gaps:
+            row['gaps'] = gaps[name]
+        if as_json:
+            print(json.dumps(row, ensure_ascii=False))
+        else:
+            tail = f"\t{gaps[name]}" if gaps else ''
+            print(f"{name}\t{len(vs)}\t{vs[0]['image']}..{vs[-1]['image']}\t{dates[0]}..{dates[-1]}\t{acts}\t{priest}{tail}")
     return 0
 
 
@@ -978,6 +998,12 @@ def cmd_merge(args):
     if any(same_file(args.out, p) for p in paths):
         raise SystemExit(f'{args.out}: refusing to write over one of the logs being merged; give another file')
     rows, warnings, read = merge_logs(paths)
+    if getattr(args, 'dry_run', False):  # walk the merge without writing the log it would produce
+        for warning in warnings:
+            print(f'gwt-books: {warning}', file=sys.stderr)
+        print(f"would merge {len(paths)} logs: {read['in']} rows read, {read['twice']} of them on a view another log "
+              f"already had, {read['kept']} rows to {args.out}; nothing written")
+        return 0
     with open(args.out, 'w', encoding='utf-8') as fh:
         fh.write('\t'.join(COLUMNS) + '\n')
         for r in rows:
@@ -997,6 +1023,9 @@ def cmd_export(args):
         raise SystemExit('--out is the log file itself: export would destroy the other books in it')
     if not args.out:
         write_csv(sys.stdout, args.book, vrows)
+        return 0
+    if getattr(args, 'dry_run', False):  # the file is written atomically, so it is either there or not: walk it first
+        print(f"would export {len(vrows)} row(s) of {args.book} to {args.out}; nothing written")
         return 0
     directory = os.path.dirname(os.path.abspath(args.out))
     fd, tmp = tempfile.mkstemp(prefix='.gwt-books-', suffix='.tmp', dir=directory)
@@ -1458,8 +1487,10 @@ def main(argv=None):
     t.add_argument('--book', type=book_name, required=True)
     t.add_argument('--target')
     t.add_argument('--total', type=positive)
+    t.add_argument('--json', action='store_true', help='the same answer as one JSON object instead of lines')
     b = sub.add_parser('books', help='every book in the log, one line each: how much of it is indexed')
     b.add_argument('--books', help='the catalogue sheet: its `gaps` column names the ranges the collection lacks')
+    b.add_argument('--json', action='store_true', help='one JSON object per book instead of the table')
     d = sub.add_parser('dup-acts', help='the same entry seen in more than one book: one original, several copies')
     d.add_argument('--log', default=argparse.SUPPRESS,
                    help='the gwt-books log (default ./libros.tsv); accepted here or before the command')
@@ -1511,10 +1542,13 @@ def main(argv=None):
     m = sub.add_parser('merge', help='unite two or more logs into a third, one row per book, image and date')
     m.add_argument('logs', nargs='+', metavar='TSV')
     m.add_argument('--out', required=True, help='the merged log to write (never one of the inputs)')
+    m.add_argument('--dry-run', action='store_true',
+                   help='say what the merge would write and write nothing')
 
     e = sub.add_parser('export', help='the landmarks as CSV')
     e.add_argument('--book', type=book_name, required=True)
     e.add_argument('--out')
+    e.add_argument('--dry-run', action='store_true', help='say what would be exported and write nothing')
     v = sub.add_parser('order-volumes', help='suggest a first volume from two documented boundary entries')
     v.add_argument('--seam', required=True, help='local JSON file with checked boundaries for the two volumes')
     v.add_argument('--from', dest='from_date', required=True)

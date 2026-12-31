@@ -130,6 +130,13 @@ class SplitTest(unittest.TestCase):
             self.assertEqual(code, 2, name)
             self.assertFalse(os.path.exists(self.out))
 
+    def test_a_dry_run_says_what_each_front_would_hold_and_writes_nothing(self):
+        code, out = run('split', self.diary, '--frente', 'beniel=beniel', '--frente', 'mallorca=mallorca',
+                        '--out', self.out, '--dry-run')
+        self.assertEqual(code, 0)
+        self.assertFalse(os.path.exists(self.out), 'a dry run made the folder it was only asked about')
+        self.assertIn('nothing written', out)
+
     def test_two_fronts_with_the_same_name_are_refused(self):
         code, _out = run('split', self.diary, '--frente', 'beniel=a', '--frente', 'beniel=b', '--out', self.out)
         self.assertEqual(code, 2)

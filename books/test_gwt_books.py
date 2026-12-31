@@ -1,4 +1,4 @@
-import datetime, os, sys
+import datetime, json, os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 import pytest
 import gwt_books as gb
@@ -808,3 +808,49 @@ def test_a_range_of_views_is_not_a_day():
     assert gb.day_assertion('11 de enero') is True
     assert gb.day_assertion('11-01') is True, 'sin palabra de vista, un par de numeros puede ser un dia'
     assert gb.day_assertion('vue 12-14') is False
+
+
+def test_merge_dry_run_says_what_it_would_write_and_writes_nothing(tmp_path, capsys):
+    """The merge is the step that makes one log of two readers' work: it can be walked before it is written."""
+    out = tmp_path / 'merged.tsv'
+    assert gb.main(['merge', book_log(FIRST), book_log(SECOND), '--out', str(out), '--dry-run']) == 0
+    text, err = capsys.readouterr()
+    assert not out.exists(), 'a dry run wrote the log it was only asked about'
+    assert 'would merge 2 logs: 5 rows read, 1 of them on a view another log already had, 4 rows to' in text
+    assert 'nothing written' in text
+    assert 'the two logs disagree on acts' in err
+
+
+def test_export_dry_run_says_how_many_rows_and_writes_nothing(tmp_path, capsys):
+    out = tmp_path / 'landmarks.csv'
+    assert gb.main(['export', '--book', 'Bautismos 3', '--out', str(out), '--dry-run',
+                    '--log', book_log(FIRST)]) == 0
+    text, _err = capsys.readouterr()
+    assert not out.exists(), 'a dry run wrote the CSV it was only asked about'
+    assert 'would export 2 row(s) of Bautismos 3 to' in text and 'nothing written' in text
+
+
+def test_books_json_is_one_object_per_book_with_the_same_numbers(tmp_path, capsys):
+    """A caller that reads the log should not have to parse a table: the same numbers, one object per book."""
+    log = book_log(FIRST + SECOND)
+    assert gb.main(['books', '--json', '--log', log]) == 0
+    out, _err = capsys.readouterr()
+    rows = [json.loads(line) for line in out.splitlines() if line.strip()]
+    assert [r['book'] for r in rows] == ['Bautismos 3', 'Bautismos 4']
+    assert rows[0]['landmarks'] == 3 and rows[0]['acts'] == 3 and rows[0]['first_image'] == '40'
+    assert rows[1]['landmarks'] == 1 and rows[1]['last_date'] == '1800-01-01'
+    # and the table is unchanged when the flag is not given
+    assert gb.main(['books', '--log', log]) == 0
+    table, _err = capsys.readouterr()
+    assert table.splitlines()[0].startswith('book\tlandmarks\timages\tdates')
+
+
+def test_status_json_answers_the_same_as_the_lines(tmp_path, capsys):
+    """A caller that asks where to open next should read one object, not parse a sentence."""
+    log = book_log(FIRST + SECOND)
+    assert gb.main(['status', '--book', 'Bautismos 3', '--target', '1789-02-20', '--log', log, '--json']) == 0
+    out, _err = capsys.readouterr()
+    row = json.loads(out)
+    assert row['book'] == 'Bautismos 3' and row['landmarks'] == 3
+    assert row['first_image'] == 40 and row['last_image'] == 42  # the log keeps images as whole numbers
+    assert row['target'] == '1789-02-20' and 'next_image' in row
