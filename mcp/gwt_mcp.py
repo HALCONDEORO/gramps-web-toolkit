@@ -248,7 +248,7 @@ def tool_of(program: str, path: tuple[str, ...], row: dict, command_row: dict) -
         # cannot be passed to it, so confining it would be a promise about nothing.
         "paths": [one for one in dict.fromkeys(list(_field(row, "paths", []) or [])
                                                + list(_field(command_row, "paths", []) or []))
-                  if one in schema],
+                  if one in schema and schema[one]["type"] in ("string", "array")],
         # A state command keeps a store, and its paths are that store: touching one of them is writing it. A
         # `files` command says which of its paths it writes to, because it also reads some.
         "writes_with": sorted(set(_field(row, "writes_with", []) or [])
@@ -421,7 +421,7 @@ def is_write(entry: dict, arguments: dict) -> bool:
         return True
     if arguments.get("apply") is True:
         return True
-    return any(dest in arguments for dest in entry.get("writes_with", []))
+    return any(arguments.get(dest) for dest in entry.get("writes_with", []))
 
 
 def needed_capability(entry: dict, arguments: dict) -> list[str]:
@@ -466,9 +466,11 @@ def check_arguments(name: str, arguments: dict, entry: dict) -> dict:
 def check_paths(name: str, arguments: dict, roots: list[Path], entry: dict) -> None:
     """Every path a call names has to sit inside a root the server was started with."""
     for arg in entry.get("paths", []):
-        if arg not in arguments:
+        if arg not in arguments or not arguments[arg]:
             continue
         for one in arguments[arg] if isinstance(arguments[arg], list) else [arguments[arg]]:
+            if not isinstance(one, str):  # a flag that is not text is not a path, whatever the policy says
+                continue
             resolved = Path(one).expanduser().resolve()
             if not any(resolved == root or root in resolved.parents for root in roots):
                 raise Refused(f"{name}: {arg} is outside the roots this server serves: {resolved}")

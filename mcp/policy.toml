@@ -526,7 +526,7 @@ writes_with = ["save"]
 
 [command."gwt-fetch".archive_map]
 side_effect = "net"
-paths = ["agent_json", "snapshot"]
+paths = ["snapshot"]
 writes_with = ["agent_json"]
 
 [command."gwt-fetch".archive_meta]

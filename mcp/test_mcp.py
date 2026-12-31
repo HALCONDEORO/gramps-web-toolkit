@@ -311,6 +311,20 @@ def test_a_file_tool_declares_every_path_it_writes(catalogue):
         assert entry["writes_with"], (name, entry["paths"])
 
 
+def test_a_path_is_always_text(catalogue):
+    """Un flag booleano no es una ruta: declararlo como tal reventaba una llamada legitima con `true`."""
+    for name, entry in catalogue.items():
+        for arg in entry["paths"]:
+            assert entry["schema"][arg]["type"] in ("string", "array"), (name, arg)
+
+
+def test_a_boolean_that_asks_for_an_output_is_a_write_only_when_it_is_true(catalogue):
+    entry = catalogue["fetch_archive_map"]
+    assert entry["schema"]["agent_json"]["type"] == "boolean"
+    assert gwt_mcp.is_write(entry, {"agent_json": True}) is True
+    assert gwt_mcp.is_write(entry, {"agent_json": False}) is False
+
+
 def test_every_network_command_declares_the_path_it_writes(catalogue):
     """Lo que una orden de red escribe queda dentro de las raices: su salida esta declarada y cuenta como escritura."""
     for name, entry in catalogue.items():
