@@ -1561,6 +1561,28 @@ A source the toolkit reads without a credential never gets one, whatever its man
 
 The value of the session is never printed, logged or returned: the row names the header and the endpoint, and every line the run writes goes through the redaction, which is what a clean log means. Exit 0 a header would be sent, 1 it would not, 2 error. Offline: it reads the manifest and the cookies file, and asks no archive anything.
 
+## `iiif-quality`: which quality an Image API is asked for
+
+A IIIF Image API takes a `quality` segment, and the four it must serve are `native`, `color`, `gray` and `bitonal`. Asking for `default` asks the server to decide, and a server decides for the archive: a colour scan of a faint hand comes back with the chroma noise of the paper, a page that is already two tones comes back as a colour file several times its size, and a page with a stamp comes back with the stamp turned grey.
+
+```
+gwt-fetch iiif-quality --folder /tmp/reg
+gwt-fetch iiif-quality --folder /tmp/reg --json
+gwt-fetch iiif --image-base "https://archive.invalid/iiif/{page}" --pages 1-20 --quality gray
+```
+
+| Column | What it is |
+|---|---|
+| `contrast` | The paper-to-ink distance of the page, 0 to 1. |
+| `midtones` | The share of the page between the two populations: a page already in two tones has almost none. |
+| `colour` | The share of pixels whose three channels differ: a stamp, a coloured ink, a tinted paper. |
+| `quality` | `color`, `gray`, `bitonal` or `native`, and the row that follows says why. |
+| `after` | The contrast the page would have once that quality is applied, measured on the same page. |
+
+The order of precedence is the one the page deserves: a page with colour of its own keeps it, because a grey ask throws it away; a page of faint ink is asked for grey, because the noise that hides a thin stroke sits in the colour planes and the page has no colour of its own; a page already in two tones is asked for bitonal, which is the same page with the grain of the scan taken out; anything else is asked for native, the file the archive holds with nothing done to it. `after` is the check: a page whose quality would make it worse is seen before it is asked for.
+
+The choice is a screen, never a reading, and nothing here talks to an archive: it reads the views in a folder and prints the segment to ask for. `iiif --quality` takes the segment the run names (`default` is the server's own decision), and a saved-at-native file is only recognised as one when the run asks for `default`: another quality is a different URL and is asked for again. Exit 0 something chosen, 1 nothing, 2 error. Offline; needs Pillow.
+
 ## `unread`: what a sweep left unread and why
 
 A sweep's report names the acts it found, which reads as if it had seen the whole register. `unread` closes that gap: it counts the views left unread apart by reason and names them, so the last line of a report says what it did not read. It is offline: it reads the folder's files, the flags `viewmap` gives them, and a reading log, and it never opens the network.

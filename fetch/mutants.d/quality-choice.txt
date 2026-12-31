@@ -1,0 +1,6 @@
+# iiif-quality: el color de la pagina manda, la tinta desvaida pide gris, dos tonos piden bitonal, y la calidad llega a la URL
+gwt_fetch/quality_choice.py |     if measured["colour"] >= COLOUR: |     if False: | una pagina con color propio se pide sin el
+gwt_fetch/quality_choice.py |     if measured["contrast"] < FAINT: |     if False: | la tinta desvaida no se pide en gris
+gwt_fetch/quality_choice.py |     if measured["midtones"] < BILEVEL: |     if False: | una pagina de dos tonos se pide en nativo
+gwt_fetch/quality_choice.py |         colour = different / (len(data) // 3) |         colour = 0.0 | el color de la pagina no se cuenta
+gwt_fetch/iiif.py |     url = f"{base}/{region or 'full'}/{size}/0/{want_quality}.{fmt}" |     url = f"{base}/{region or 'full'}/{size}/0/default.{fmt}" | la calidad elegida no llega a la peticion

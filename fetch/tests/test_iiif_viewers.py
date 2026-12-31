@@ -740,3 +740,28 @@ def test_ad37_manifest_gets_the_archive_viewer_as_referer():
     # not pass itself off as a browser
     from gwt_fetch.net import USER_AGENT
     assert USER_AGENT.startswith("Mozilla/5.0 (compatible; gwt-fetch/") and "gramps-web-toolkit" in USER_AGENT
+
+
+def quality_routes():
+    """The same archive, serving the page at every quality a IIIF Image API must serve."""
+    routes = antenati_routes()
+    for quality in ("gray", "color", "bitonal"):
+        routes["https://iiif-antenati.cultura.gov.it/iiif/2/aAaa111/full/4929,/0/%s.jpg" % quality] = waf(
+            Resp(jpeg(4929), "image/jpeg"))
+    return routes
+
+
+def test_a_second_pass_at_another_quality_asks_for_nothing(tmp_path):
+    """A file saved at gray, color or bitonal is already native: the second pass must not re-ask for the page
+    nor save it again as <stem>_native, which is what happened while NATIVE_URL only knew `default`."""
+    c = RefererClient(quality_routes())
+    for quality in ("gray", "bitonal", "color"):
+        out = tmp_path / quality
+        out.mkdir()
+        assert iiif.run(ns(url=MANIFEST, out=str(out), pages="1", native=True, quality=quality), c) == 0
+        saved = sorted(p.name for p in out.iterdir())
+        n = len(c.calls)
+        assert iiif.run(ns(url=MANIFEST, out=str(out), pages="1", native=True, quality=quality), c) == 0
+        assert [u for u, _, _ in c.calls[n:]] == [MANIFEST], (quality, c.calls[n:])
+        assert sorted(p.name for p in out.iterdir()) == saved, (quality, saved)
+        assert not any("_native" in name for name in saved), (quality, saved)
