@@ -528,6 +528,31 @@ TURN_MIN = 14  # px under which a radial label is not worth reading, so the labe
 TURN_ROOM = 0.86  # share of the cell's chord and band a turned label may use: the rest is margin, so it reads clean
 
 
+def wrap(parts, width, minfont, stack=None, most=4):
+    """(lines, size) with the text re-flowed into at most `most` lines that fit `width`, the largest type first.
+
+    A name is split at its spaces rather than shrunk: in a wide cell the room along the arc is one long line's
+    worth, and the same room in two or three lines carries a bigger type that still reads at a glance.
+    """
+    words = []
+    for part in parts:
+        words.extend(str(part).split())
+    if not words:
+        return None, 0
+    best, best_size = None, 0
+    for count in range(1, most + 1):
+        if count > len(words):
+            break
+        per = math.ceil(len(words) / count)
+        lines = [' '.join(words[i:i + per]) for i in range(0, len(words), per)]
+        longest = max(len(x) for x in lines)
+        room = stack * 0.9 / (len(lines) * 1.15) if stack else 34  # the lines stack across the ring's width
+        size = min(34, width * 0.94 / (longest * 0.56), room)
+        if size >= minfont and (size > best_size or (size == best_size and lines != best)):
+            best, best_size = lines, size
+    return (best, best_size) if best else (None, 0)
+
+
 def fit(parts, arc, width, minfont):
     """(lines, size) with the largest type that fits the cell, dropping years then the name until it does."""
     for keep in range(len(parts), 0, -1):
@@ -774,13 +799,17 @@ def render(tree, sosa, new, root_label, rings, theme='dark', dumped='', mobile=F
         # long side of a deep cell. In a wide one (the first rings of a deep fan) the width is the short side, so
         # a long name falls to two or three pixels and is dropped: then the label is turned a quarter turn and
         # laid along the arc, where the room is.
-        lines, size = fit(text, arc, ring_w, minf)
+        # radial: the lines stack along the arc and each line runs across the ring's width. The name is wrapped
+        # rather than shrunk, so a long one is broken at its spaces instead of being dropped to two pixels.
+        lines, size = wrap(text, ring_w, minf, stack=arc) or fit(text, arc, ring_w, minf)
+        if not lines:
+            lines, size = fit(text, arc, ring_w, minf)
         rot = mid + 180 if 90 < (mid % 360) < 270 else mid
         if chord > WIDE_CELL * ring_w:
             # In a wide cell the radial label may keep only the sosa id and drop the name: `fit` shrinks the type
             # until it fits, and dropping a line is how it gets there. So the turned layout is taken when it keeps
             # more of the label, not only when the radial one was refused outright.
-            turned, tsize = fit(text, ring_w * TURN_ROOM, chord * TURN_ROOM, minf)
+            turned, tsize = wrap(text, chord * TURN_ROOM, minf, stack=ring_w * TURN_ROOM)
             if turned and (not lines or len(turned) > len(lines) or (len(turned) == len(lines) and tsize > size)):
                 lines, size = turned, tsize
                 rot = mid + 90
