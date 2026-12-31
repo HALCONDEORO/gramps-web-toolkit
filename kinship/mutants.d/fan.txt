@@ -19,7 +19,7 @@ gwt_fan.py | if g < first or (quarter and not on_branch(n, branch)): | if g < fi
 gwt_fan.py | if len(body) >= MAX_DRAWN: | if False: | the number of cells is capped
 gwt_fan.py | if is_gap: | if False: | a gap has no label
 gwt_fan.py | if not lines: | if False: | a label that does not fit is not written
-gwt_fan.py | rot = mid + 180 if 90 < (mid % 360) < 270 else mid | rot = mid | labels on the left side are turned to read upright
+gwt_fan.py |     return mid + 180 if 90 < (mid % 360) < 270 else mid |     return mid | labels on the left side are turned to read upright
 gwt_fan.py | if not quarter: | if True: | a quarter has no centre disc
 gwt_fan.py | if mobile: | if False: | the phone legend is shorter
 gwt_fan.py | if x + w > width and x > fs: | if False: | the legend wraps at the canvas width
