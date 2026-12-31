@@ -26,7 +26,10 @@ import argparse, collections, datetime, fcntl, hashlib, json, os, re, stat, sys,
 
 COLUMNS = ('id', 'person_key', 'person_label', 'kind', 'source', 'query', 'priority', 'status',
            'lane', 'claimed_at', 'done_at', 'result', 'evidence', 'tries', 'next_at', 'note', 'token',
-           'lease_until', 'dedupe_key')
+           'lease_until', 'dedupe_key',
+           # where the task is in the book, and what a reader needs to take it over: appended, never inserted, so
+           # every column read by number (the claim token is 17) keeps its place and an older file still reads
+           'folio', 'view', 'resume')
 RESULTS = ('hit', 'none', 'partial', 'blocked', 'denied', 'restricted', 'paid', 'in-person', 'out-of-coverage',
            'unproven')  # same words as gwt-ledger
 SEARCHED = ('hit', 'none', 'partial', 'out-of-coverage')  # results of a search that ran, as in gwt-ledger
@@ -131,7 +134,10 @@ def queue_save_rows(path):
         fields = line.split('\t')
         padded = any(cell.strip() for cell in fields[len(COLUMNS):])
         if not header:
-            if tuple(fields[:len(COLUMNS)]) != COLUMNS or padded:
+            cells = tuple(fields)
+            # a queue written before the folio columns were added has the older, shorter header: it is a prefix of
+            # this one, its rows are padded with empty cells, and saving it adds the columns rather than losing it
+            if not cells or cells != COLUMNS[:len(cells)] or padded:
                 raise QueueSaveRefused('not the declared queue header')
             header = True
         elif padded:
@@ -390,7 +396,7 @@ def priority_value(priority):
 
 
 def new_row(rows, person, label='', kind='search', source='', query='', priority=None, note='', next_at='',
-            dedupe_key='', task_id=None):
+            dedupe_key='', task_id=None, folio='', view='', resume=''):
     """A new open row. Its id is a placeholder until add_rows appends it; task_id skips scanning rows for it."""
     if kind not in KINDS:
         raise ValueError(f"kind must be one of {', '.join(KINDS)}, not {kind!r}")
@@ -400,7 +406,8 @@ def new_row(rows, person, label='', kind='search', source='', query='', priority
             'priority': priority_value(priority), 'status': 'open',
             'lane': '', 'claimed_at': '', 'done_at': '', 'result': '', 'evidence': '', 'tries': '0',
             'next_at': iso_or_empty(next_at), 'note': clean(note), 'token': '', 'lease_until': '',
-            'dedupe_key': clean(dedupe_key)}
+            'dedupe_key': clean(dedupe_key), 'folio': clean(folio), 'view': clean(view),
+            'resume': clean(resume)}
 
 
 def add_rows(rows, wanted, dedupe, retry_failed, *, keep_existing=False):  # skipcq: PY-R1000 - pre-existing complexity, not this change's
@@ -468,7 +475,8 @@ def add_rows(rows, wanted, dedupe, retry_failed, *, keep_existing=False):  # ski
 
 def read_jsonl(stream, rows):
     """Rows from JSON lines: {"person", "label", "kind", "source", "query", "priority", "note", "next_at",
-    "dedupe_key"}; only person is required. A bad line stops the whole batch before anything is written."""
+    "dedupe_key", "folio", "view", "resume"}; only person is required. A bad line stops the whole batch before
+    anything is written."""
     out, task_id = [], None
     for n, line in enumerate(stream, 1):
         if not line.strip():
@@ -480,7 +488,7 @@ def read_jsonl(stream, rows):
             out.append(new_row(rows, obj['person'], obj.get('label', ''), obj.get('kind', 'search'),
                                obj.get('source', ''), obj.get('query', ''), obj.get('priority'),
                                obj.get('note', ''), obj.get('next_at', ''), obj.get('dedupe_key', ''),
-                               task_id))
+                               task_id, obj.get('folio', ''), obj.get('view', ''), obj.get('resume', '')))
             task_id = out[-1]['id']  # every row of a batch gets the same placeholder id
         except (ValueError, TypeError, argparse.ArgumentTypeError) as e:
             raise ValueError(f'line {n}: {e}')
@@ -1015,7 +1023,12 @@ def run(argv=None):  # skipcq: PY-R1000 - a dispatch table: its complexity is th
     a.add_argument('--source', default=''); a.add_argument('--query', default='')
     a.add_argument('--priority', type=int,
                    help='higher goes first (default 0); suggested: 100 direct ancestor, 50 their sibling, 10 collateral')
-    a.add_argument('--note', default=''); a.add_argument('--next-at', default='', type=iso_or_empty,
+    a.add_argument('--note', default='')
+    a.add_argument('--folio', default='', help='the leaf or page this task is about, as the book numbers it')
+    a.add_argument('--view', default='', help='the view of the book to open first, e.g. 137 of 413')
+    a.add_argument('--resume', default='',
+                   help='what a reader needs to take the task over: the last view read and what to do next')
+    a.add_argument('--next-at', default='', type=iso_or_empty,
                    help='not claimable before this ISO instant (UTC when no zone is given), e.g. a cool-down')
     a.add_argument('--dedupe-key', default='',
                    help='match duplicates on this key instead of person+kind+source+query')
@@ -1114,7 +1127,8 @@ def run(argv=None):  # skipcq: PY-R1000 - a dispatch table: its complexity is th
                     wanted = read_jsonl(batch, rows)
                 else:
                     wanted = [new_row(rows, args.person, args.label, args.kind, args.source, args.query,
-                                      args.priority, args.note, args.next_at, args.dedupe_key)]
+                                      args.priority, args.note, args.next_at, args.dedupe_key,
+                                      folio=args.folio, view=args.view, resume=args.resume)]
             except ValueError as e:
                 return refuse(rows, str(e))
             for row in add_rows(rows, wanted, args.dedupe, args.retry_failed, keep_existing=args.keep_existing):
