@@ -557,10 +557,10 @@ def wrap(parts, width, minfont, stack=None, most=4):
             order = sorted(range(len(chunks)), key=lambda i: -max(len(x) for x in chunks[i]))
             for i in order:
                 longest = max(chunks[i], key=len)
-                cut = _split_at_space(longest)
-                if cut:
+                halves = _split_at_space(longest)
+                if halves:
                     at = chunks[i].index(longest)
-                    chunks[i][at:at + 1] = [cut[0], cut[1]]
+                    chunks[i][at:at + 1] = [halves[0], halves[1]]
                     break
             else:
                 break
