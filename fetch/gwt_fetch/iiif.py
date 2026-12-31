@@ -436,7 +436,7 @@ def _fetch_canvas(args, client, store, c, manifest_url, referer, region=None):
         stem += "_" + slug(region)  # a cut is a different file from the whole page of the same stem
     if getattr(args, "native", False) and c.service:
         return _fetch_native(client, store, stem, c.label, c.service, manifest_url, referer, region,
-                             getattr(args, "format", "auto"))
+                             getattr(args, "format", "auto"), getattr(args, "quality", "default"))
     urls = candidates(c, region)
     if store.done(stem, c.label, urls[0] if urls else "", manifest_url):
         return True
@@ -544,7 +544,8 @@ NATIVE_URL = re.compile(r"/full/(?:full|\d+,\d*)/0/default\.(?:jpg|png|webp)$")
 
 
 def _fetch_native(client, store: Store, stem: str, label: str, base: str, source: str, referer: str,
-                  region: str | None = None, want_format: str = "auto") -> bool:
+                  region: str | None = None, want_format: str = "auto",
+                  want_quality: str = "default") -> bool:
     """Fetch one image at the width its info.json gives. Refuse (write nothing) a file of another width.
 
     With `region` the URL cuts it server-side and the width check is against the cut's width, not
@@ -577,7 +578,7 @@ def _fetch_native(client, store: Store, stem: str, label: str, base: str, source
     # image needs.
     size = 'full' if region else size_param(info, width)  # the form this server's profile accepts
     fmt = format_for(info, want_format)
-    url = f"{base}/{region or 'full'}/{size}/0/default.{fmt}"
+    url = f"{base}/{region or 'full'}/{size}/0/{want_quality}.{fmt}"
     if store.done(stem, label, url, source):
         return True
     r = client.get(url, referer=referer)
@@ -626,7 +627,7 @@ def run_image_base(args, client) -> int:
         if region:
             stem += "_" + slug(region)
         ok = _fetch_native(client, store, stem, label, base, f"{base}/info.json", referer, region,
-                           getattr(args, "format", "auto"))
+                           getattr(args, "format", "auto"), getattr(args, "quality", "default"))
         failed += not ok
     if store.manifest.exists():
         print(f"gwt-fetch: manifest rows in {store.manifest}", file=sys.stderr)
