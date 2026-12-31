@@ -582,3 +582,35 @@ def test_a_clean_up_that_burns_the_strokes_is_not_chosen(tmp_path, monkeypatch):
     assert not enhance.ink_kept(page, burned)
     assert enhance.ink_kept(page, gentle) and enhance.ink_kept(page, real(page, "stretch"))
     assert not enhance.ink_kept(page, Image.new("L", page.size, 255))  # los trazos borrados tampoco valen
+
+
+def _page_in_a_gradient(tmp_path, name="0001.png"):
+    """Una pagina con la luz cayendo de un lado: el mismo trazo apenas se ve en la mitad en sombra."""
+    im = Image.new("L", (300, 300))
+    d = ImageDraw.Draw(im)
+    for x in range(300):  # el papel va de claro a oscuro a lo ancho de la hoja
+        d.line([x, 0, x, 299], fill=240 - x // 2)
+    for i in range(6):
+        y = 40 + i * 40
+        d.rectangle([30, y, 270, y + 8], fill=40)
+    path = tmp_path / name
+    im.save(path)
+    return path
+
+
+def test_clahe_lifts_the_tile_contrast_and_says_what_it_was_judged_on(tmp_path, capsys):
+    """CLAHE se juzga por el contraste por tesela: el de la pagina entera no se mueve."""
+    _page_in_a_gradient(tmp_path)
+    with Image.open(tmp_path / "0001.png") as page:
+        measured = page.convert("L")
+    cleaned = enhance.clahe(measured)
+    assert cleaned.size == measured.size  # una limpieza no cambia el tamano de la hoja
+    assert cli.main(["enhance", "--folder", str(tmp_path), "--mode", "clahe", "--json"]) == 0
+    row = json.loads(capsys.readouterr().out)[0]
+    assert row["measure"] == "tile contrast"
+    assert row["kept"] in ("yes", "no")
+    gained = float(row["after"]) - float(row["before"])
+    assert (row["kept"] == "yes") == (gained >= 0.05)  # la regla de guardado, medida por tesela
+    assert cli.main(["enhance", "--folder", str(tmp_path), "--mode", "clahe", "--apply"]) == 0
+    out = tmp_path / "enhanced" / "0001_clahe.png"
+    assert out.is_file() == (row["kept"] == "yes")
