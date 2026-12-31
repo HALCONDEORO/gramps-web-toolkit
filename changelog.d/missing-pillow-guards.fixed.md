@@ -1,0 +1,1 @@
+`gwt-fetch pxline`, `gwt-fetch viewmap` and the same-picture comparison of `gwt-fetch replay` now stop with the install line and exit 2 when Pillow is missing, instead of reporting every view as `unreadable`, calling a challenge image a page, or calling two pieces different pictures.

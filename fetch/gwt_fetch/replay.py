@@ -22,7 +22,10 @@ import sys
 from pathlib import Path
 
 from . import crop
+from .locate import Unreadable
 from .store import sha256_file
+
+MISSING_PILLOW = "comparing two pieces needs Pillow: pip install 'gramps-web-toolkit[crop]'"
 
 CROP_LABEL = re.compile(r"^crop (\d+),(\d+),(\d+),(\d+) of (\S+) sha256:([0-9a-f]{64})(?: (.*))?$")
 TAG = re.compile(r"^_([cflsr])(.+)$")
@@ -79,7 +82,7 @@ def same_pixels(a: bytes, b: bytes) -> bool:
     try:
         from PIL import Image
     except ImportError:
-        return False
+        raise Unreadable(MISSING_PILLOW) from None
     try:
         with Image.open(io.BytesIO(a)) as one, Image.open(io.BytesIO(b)) as two:
             one, two = one.convert("RGB"), two.convert("RGB")

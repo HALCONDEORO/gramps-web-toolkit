@@ -174,3 +174,17 @@ def test_a_heavy_square_image_is_not_a_challenge(tmp_path):
     (tmp_path / "0001_view.jpg").write_bytes(b"\0" * 500_000)
     rows = viewmap.rows(tmp_path, 0.55)
     assert rows[0]["flag"] != "refused"
+
+
+def test_an_html_body_is_a_refusal(tmp_path):
+    """A 403 served where a view should be is a refusal, and the test says so without touching permissions.
+
+    The flag path is what a lane reads, but a test that only goes through it depends on how the file system
+    behaves, and one that depends on it can pass where it should fail. This asks `refusal` directly: an HTML
+    body is `refused` and a plain-text body is `refused`, whatever the folder is mounted on."""
+    html = tmp_path / "0001.jpg"
+    html.write_bytes(b"<!doctype html><html><body>403 Forbidden</body></html>")
+    assert viewmap.refusal(html) == "refused"
+    text = tmp_path / "0002.jpg"
+    text.write_bytes(b"403 Forbidden: request forbidden by administrative rules")
+    assert viewmap.refusal(text) == "refused"

@@ -23,6 +23,8 @@ import json
 import sys
 from pathlib import Path
 
+from .locate import Unreadable
+
 COLUMNS = ["file", "lines", "pitch", "band", "verdict"]
 MIN_BAND = 2  # a band of one or two rows is a speck or a rule, not a line of writing
 MIN_X = 15.0  # below this many pixels to a line, a reader guesses at the strokes
@@ -110,6 +112,8 @@ def rows(folder: Path, min_x: float = MIN_X) -> list[dict]:
     for p in _files(folder):
         try:
             im, scale = _load_measured(p)
+        except Unreadable:  # no Pillow: the folder cannot be measured at all, and saying "unreadable" would lie
+            raise
         except Exception:  # a refusal body or a file that is not an image at all: nothing to measure
             out.append({"file": p.name, "lines": "", "pitch": "", "band": "", "verdict": "unreadable"})
             continue

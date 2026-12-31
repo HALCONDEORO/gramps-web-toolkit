@@ -28,6 +28,10 @@ import sys
 import tempfile
 from pathlib import Path
 
+from .locate import Unreadable
+
+MISSING_PILLOW = "telling a challenge from a view needs Pillow: pip install 'gramps-web-toolkit[crop]'"
+
 IMG_EXT = {".jpg", ".jpeg", ".jp2", ".png", ".tif", ".gif", ".webp", ".pdf"}
 COLUMNS = ["file", "bytes", "ratio_to_median", "flag"]
 
@@ -90,8 +94,8 @@ def _is_challenge_image(p: Path) -> bool:
         return False
     try:
         from PIL import Image
-    except Exception:
-        return False
+    except ImportError:
+        raise Unreadable(MISSING_PILLOW) from None
     try:
         with Image.open(p) as im:
             width, height = im.size

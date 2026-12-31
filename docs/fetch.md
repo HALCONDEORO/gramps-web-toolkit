@@ -547,7 +547,7 @@ Exit status follows the rest of `gwt-fetch`: 0 when everything asked was done, 1
 
 ## `viewmap`: which downloaded views are probably blank
 
-A sweep of a register costs one image read per view, and reading is the slow step. Blank endpapers and printed placeholder cards are much smaller files than pages with writing. `viewmap` is offline: it measures the files in a folder and never opens the network or an image.
+A sweep of a register costs one image read per view, and reading is the slow step. Blank endpapers and printed placeholder cards are much smaller files than pages with writing. `viewmap` is offline: it measures the files in a folder and never opens the network. It opens an image only to tell the server's anti-bot challenge from a real view, which is why it needs Pillow: without it the command prints how to install it and exits 2, rather than counting a challenge as a page.
 
 ```
 gwt-fetch viewmap --folder /tmp/reg                 # table on stdout, count on stderr
@@ -924,7 +924,7 @@ gwt-fetch replay --dir /tmp/reg
 - Each piece gets one line: `same bytes`, `same pixels, different bytes` (the same picture written by another encoder), `different pixels`, `piece changed` (the file is not the piece the row recorded), `source changed` (the source no longer holds the pixels the row recorded, or the box now reaches past it), `no source`, or `not replayable`.
 - A piece cut from another piece is not replayed: its box is recorded in the root image's pixels, and the box of its parent in its own. Saying so is the honest answer.
 - The last line counts the pieces replayed byte for byte.
-- Exit 0 when every replayable piece came back byte for byte, 1 when one did not, 2 for a missing folder, a folder with no crop row or no Pillow.
+- Exit 0 when every replayable piece came back byte for byte, 1 when one did not, 2 for a missing folder, a folder with no crop row or no Pillow. The same-picture comparison needs Pillow too: without it a piece is never called a different picture by accident, the run stops and says what to install.
 
 
 ## `notarial-plan`: local catalogue research chain
@@ -1498,7 +1498,7 @@ The bands and the distance between them are the ones `quality` already measures;
 
 Every number is in the pixels the file was saved in, not in the 900 px copy the measurement is taken on: the copy is measured and the answers are scaled back, because "pixels per line" is a question about the page a reader gets.
 
-`--min-x` is the height below which a reader starts guessing. The default, 15 pixels, is a default and not a law: a series with a known hand sets its own, and the run prints how many views fell below it. Offline; needs Pillow.
+`--min-x` is the height below which a reader starts guessing. The default, 15 pixels, is a default and not a law: a series with a known hand sets its own, and the run prints how many views fell below it. Offline; needs Pillow, and without it the command prints how to install it and exits 2 rather than reporting every view as `unreadable`.
 
 ## `unread`: what a sweep left unread and why
 
