@@ -116,6 +116,35 @@ def test_report_reads_no_network(tmp_path, monkeypatch):
     assert cli.main(["quality", "--folder", str(tmp_path / "reg"), "--report"]) == 0
 
 
+def _recorded_profiles():
+    """Los perfiles de tinta grabados de tres actas reales, sin ningun dato que las identifique."""
+    from pathlib import Path
+    data = Path(__file__).parent / "data" / "row-ink-profiles.txt"
+    for line in data.read_text().splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        name, rows, profile = line.split(" ", 2)
+        yield name, int(rows), [int(value) for value in profile.split(",")]
+
+
+def test_a_profile_recorded_from_a_real_act_gives_its_lines():
+    # tres actas reales daban cero porque una fila oscura ponia el suelo por encima de los renglones: con el
+    # extremo alto del suelo en el percentil 90 las tres miden, y el paso cae donde lo tiene un acta a 900 px
+    for name, rows, profile in _recorded_profiles():
+        pitch = quality._pitch_of_profile(profile, rows)
+        assert 15 <= pitch <= 60, f"{name} dio {pitch}"
+
+
+def test_the_recorded_pages_measured_nothing_with_the_darkest_row_as_the_top():
+    # el mismo perfil con el suelo de antes: cero, que es lo que habia que arreglar
+    for name, rows, profile in _recorded_profiles():
+        floor_share, quality.LINE_PEAK_SHARE = quality.LINE_PEAK_SHARE, 1.0
+        try:
+            assert quality._pitch_of_profile(profile, rows) == 0.0, name
+        finally:
+            quality.LINE_PEAK_SHARE = floor_share
+
+
 def test_one_dark_row_does_not_lift_the_floor_over_the_lines(tmp_path):
     # una raya negra (un arañazo, el lomo) en una pagina de tinta floja: la fila mas oscura no puede poner el suelo
     folder = tmp_path / "scratch"
@@ -139,6 +168,40 @@ def test_two_lines_are_not_a_pitch_to_measure(tmp_path):
     d = ImageDraw.Draw(im)
     for y in (20, 54):
         d.rectangle([20, y, 380, y + 11], fill=0)
+    path = folder / "0001_view.png"
+    im.save(path)
+    assert quality.px_per_line(path) == 0.0
+
+
+def test_a_page_photographed_on_a_table_does_not_invent_a_pitch(tmp_path):
+    # la geometria exacta que dio 695 px por linea: papel gris con textura, 17 renglones a 43 y un margen negro
+    # de 60 px en los cuatro bordes. Dos bandas separadas casi la pagina entera no son dos renglones
+    folder = tmp_path / "table"
+    folder.mkdir()
+    im = Image.new("L", (900, 756), 170)
+    d = ImageDraw.Draw(im)
+    for x in range(0, 900, 2):
+        d.line([x, 0, x, 755], fill=105)
+    for i in range(17):
+        y = int(10 + i * 736 / 17)
+        d.rectangle([100, y, 800, y + 11], fill=70)
+    for box in ([0, 0, 900, 60], [0, 696, 900, 756], [0, 0, 60, 756], [840, 0, 900, 756]):
+        d.rectangle(box, fill=0)
+    path = folder / "0001_view.png"
+    im.save(path)
+    assert quality.px_per_line(path) == 0.0
+
+
+def test_three_bands_a_page_apart_are_not_a_line_pitch(tmp_path):
+    # tres bandas: una arriba, un renglon en medio y otra abajo. Ya no las para el minimo de bandas, las para el
+    # techo: la mediana entre sus centros es media pagina, no un paso de linea
+    folder = tmp_path / "three"
+    folder.mkdir()
+    im = Image.new("L", (400, 756), 255)
+    d = ImageDraw.Draw(im)
+    d.rectangle([20, 10, 380, 41], fill=0)
+    d.rectangle([20, 370, 380, 381], fill=0)
+    d.rectangle([20, 700, 380, 731], fill=0)
     path = folder / "0001_view.png"
     im.save(path)
     assert quality.px_per_line(path) == 0.0

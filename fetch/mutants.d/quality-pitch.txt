@@ -1,4 +1,5 @@
-# gwt-fetch quality: el paso de linea se mide contra el papel de su propia fila, con tres bandas y un techo
+# gwt-fetch quality: el paso de linea se mide contra el papel de su propia fila, con tres bandas, un techo y un suelo por percentil
 gwt_fetch/quality.py |         paper = row_paper if row_paper * 2 >= page_paper else page_paper |         paper = row_paper | una fila que es casi toda tinta se queda sin papel y no da renglon
 gwt_fetch/quality.py |     if len(merged) < LINE_MIN_BANDS: |     if len(merged) < 2: | dos bandas vuelven a bastar para dar una mediana que no se sostiene
-gwt_fetch/quality.py |     if pitch > im.height * PITCH_MAX_SHARE: |     if False: | una banda oscura y el texto se vuelven a leer como dos renglones
+gwt_fetch/quality.py |     if pitch > height * PITCH_MAX_SHARE: |     if False: | tres bandas separadas media pagina se vuelven a leer como renglones
+gwt_fetch/quality.py | LINE_PEAK_SHARE = 0.90 | LINE_PEAK_SHARE = 1.0 | el suelo vuelve a subir hasta la fila mas oscura y las actas reales se quedan sin paso
