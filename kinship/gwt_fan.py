@@ -525,6 +525,7 @@ def halo(fill, size):
 
 WIDE_CELL = 1.6  # arc over the ring's width above which a cell is wider than it is deep
 TURN_MIN = 14  # px under which a radial label is not worth reading, so the label is turned along the arc
+TURN_ROOM = 0.86  # share of the cell's chord and band a turned label may use: the rest is margin, so it reads clean
 
 
 def fit(parts, arc, width, minfont):
@@ -779,7 +780,7 @@ def render(tree, sosa, new, root_label, rings, theme='dark', dumped='', mobile=F
             # In a wide cell the radial label may keep only the sosa id and drop the name: `fit` shrinks the type
             # until it fits, and dropping a line is how it gets there. So the turned layout is taken when it keeps
             # more of the label, not only when the radial one was refused outright.
-            turned, tsize = fit(text, ring_w, chord, minf)
+            turned, tsize = fit(text, ring_w * TURN_ROOM, chord * TURN_ROOM, minf)
             if turned and (not lines or len(turned) > len(lines) or (len(turned) == len(lines) and tsize > size)):
                 lines, size = turned, tsize
                 rot = mid + 90
