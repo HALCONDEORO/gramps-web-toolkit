@@ -53,7 +53,7 @@ SKEW_STEPS = (-3.0, -2.5, -2.0, -1.5, -1.0, -0.5, 0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 
 LAPLACIAN = (-1, -1, -1, -1, 8, -1, -1, -1, -1)
 PAPER_SHARE = 0.95  # nine pixels in twenty of a page are its paper: the light end of the page is where it sits
 LINE_FLOOR_SHARE = 0.35  # a row this far from the page's quiet rows towards its darkest carries a line
-LINE_PEAK_SHARE = 0.99  # the floor's top is this percentile of the rows, so one dark row cannot set it
+LINE_PEAK_SHARE = 0.90  # the floor's top is this percentile of the rows, so a dark edge cannot set it
 LINE_MIN_BANDS = 3  # two bands are one line and a shadow: a median distance needs three to mean anything
 PITCH_MAX_SHARE = 0.25  # a page has no lines a quarter of its own height apart: that is the page, not a line
 LINE_MIN_PITCH = 4  # two lines closer together than this many pixels are one line
@@ -234,8 +234,9 @@ def _ink_floor(profile: list[float]) -> float:
     A clean page has rows of bare paper at zero and the floor lands well above them; a grey photograph of a page
     has no zero at all, and a share of the darkest row would leave every row above the floor, so the whole page
     would be one band and no line pitch. Taking the quiet tenth of the rows as the floor's foot measures both,
-    and taking its top from the ninety-ninth percentile keeps one dark row — a shadow, a binding, the edge of a
-    table — from lifting the floor over the lines it was meant to find."""
+    and taking its top from the ninetieth percentile keeps a dark edge — a shadow, a binding, the edge of a table
+    — from lifting the floor over the lines it was meant to find: on three real registers whose profiles are kept
+    in the tests, the darkest row was five times the lines and the pages measured nothing until it was."""
     if not profile:
         return 0.0
     ordered = sorted(profile)
@@ -253,6 +254,17 @@ def line_pitch(im) -> float:
     between two band centres: a page with a title, a gap and a body of text gives the body's pitch, which is
     the one a reader needs, and the two edges of one thick stroke stay in one band."""
     profile = _ink_rows(im)
+    if len(profile) < 2 * LINE_MIN_PITCH:
+        return 0.0
+    return _pitch_of_profile(profile, im.height)
+
+
+def _pitch_of_profile(profile: list[int], height: int) -> float:
+    """The pitch of a row profile already measured, so a profile recorded from a real page can be tested as it is.
+
+    The profile is smoothed by three rows so one noisy row is not a line of its own, and the floor it must pass is
+    `_ink_floor`'s: a share of the way from the page's quiet rows to the top of its ink. Fewer than three bands is
+    not a pitch, and neither is a distance wider than a quarter of the page."""
     if len(profile) < 2 * LINE_MIN_PITCH:
         return 0.0
     last = len(profile) - 1
@@ -278,7 +290,7 @@ def line_pitch(im) -> float:
         return 0.0
     centres = [(start + end) / 2 for start, end in merged]
     pitch = median([b - a for a, b in zip(centres, centres[1:])])
-    if pitch > im.height * PITCH_MAX_SHARE:
+    if pitch > height * PITCH_MAX_SHARE:
         return 0.0  # dos bandas separadas media pagina no son dos renglones: es la pagina, no el paso
     return pitch
 
