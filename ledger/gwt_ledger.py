@@ -1599,6 +1599,11 @@ def run_split(args):
         for path in targets:
             if _same_file(path, args.diary):
                 return fail('%s is the diary itself: a split never writes over its own input' % path)
+        if getattr(args, 'dry_run', False):  # the folder and its files are made below: walk the split first
+            counts = ', '.join('%s %d' % (name, len(claimed[name])) for name, _ in frentes)
+            print('would write %d file(s) in %s: %s, otros %d; nothing written'
+                  % (len(frentes) + 3, folder, counts, len(other)))
+            return 0
         os.makedirs(folder, exist_ok=True)
         for name, _ in frentes:
             with open(os.path.join(folder, '%s.tsv' % name), 'w', encoding='utf-8') as f:
@@ -1771,6 +1776,8 @@ def main(argv=None):
     spl.add_argument('--columna', default='source',
                      help='the header column the patterns are matched in (default source); a diary without it is matched whole-line')
     spl.add_argument('--out', help='folder for the split files; without it only the counts print')
+    spl.add_argument('--dry-run', action='store_true',
+                     help='say what each front would hold and where, and write nothing')
     so.add_argument('--country')
     cv = sub.add_parser('coverage', help='person x source matrix: hit, none, blocked, due, n/a (outside the years), -')
     cv.add_argument('--dump', required=True, help='a gwt-check dump or a gwt-apply snapshot')
