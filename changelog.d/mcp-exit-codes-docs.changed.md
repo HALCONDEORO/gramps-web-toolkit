@@ -1,0 +1,1 @@
+`docs/mcp.md` now tells the three exit codes of one call apart: the server's own code for `gwt-mcp call`, the command's `exit` in the stderr line, and the `exit` some commands print inside their `--json`, with which one a lane should branch on.

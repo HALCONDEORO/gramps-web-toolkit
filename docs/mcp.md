@@ -78,7 +78,7 @@ gwt-mcp tools --only fetch                                   # the names, the ar
 gwt-mcp call fetch_quality '{"folder":"/data/reg/act-435"}' --root /data/reg
 ```
 
-`call` answers with the command's own output and exits 1 when the command refused, so a lane can test the exit code the way it always has. What it adds over the bare command is the part that matters to a lane that does not know the toolkit by heart: the arguments are checked against the command's own parser, every path is kept inside the root it was given, and a command that would write is refused unless the lane started the server with `--allow-write`. What it does not add is speed or familiarity: a lane that already knows `gwt-fetch crop --frac ...` loses nothing by keeping to the command.
+`call` answers with the command's own output. Its own exit code is about the call, not about the command: 0 when the tool answered without an error, 1 when it did not (the command exited non-zero, or the server refused to run it), 2 when the call was never made at all (arguments that are not JSON, a tool the catalogue does not have, a protocol error). What it adds over the bare command is the part that matters to a lane that does not know the toolkit by heart: the arguments are checked against the command's own parser, every path is kept inside the root it was given, and a command that would write is refused unless the lane started the server with `--allow-write`. What it does not add is speed or familiarity: a lane that already knows `gwt-fetch crop --frac ...` loses nothing by keeping to the command.
 
 ## Every call leaves a line
 
@@ -89,6 +89,18 @@ gwt-mcp: {"tool": "fetch_quality", "argv": ["quality", "--folder", "/data/reg/ac
 ```
 
 The protocol's own answers travel on stdout, so this line never gets in the way of a client, and a lane's log shows exactly what an agent asked for.
+
+### Three numbers, and which one to branch on
+
+One call can leave three different numbers, and they answer three different questions.
+
+| The number | Where it comes from | What it says |
+| --- | --- | --- |
+| the exit code of `gwt-mcp call` | the server | 0 the tool answered, 1 the call ended in an error, 2 the call was never made |
+| `exit` in the stderr line | the command | the code the command itself would have returned; on a refusal by the server it is 2, because nothing ran |
+| `exit` inside the command's own `--json` | the command | the same code, for the commands that print one of their own (`apply`, `lint`, `check`, `run`) |
+
+A lane branches on the first: it is the only one that says whether the call worked. The second says what the call was: a `refused` beside it means the server would not run the command, and the reason is in the same line, while a nonzero `exit` with no `refused` is the command's own finding, which for `lint` or `check` is a result and not a broken call. The third is there for a lane that reads the command's JSON and wants the code inside it, and it is the same number as the line, never the server's.
 
 ## A catalogue of hundreds is not one answer
 
