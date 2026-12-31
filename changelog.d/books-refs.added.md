@@ -1,0 +1,1 @@
+- `gwt-books refs` lists the rows whose reference cannot be trusted as written: one shared by several rows (the same image and act written five times) or a date outside the years the book covers (`--coverage TSV` with `book`, `first`, `last`). The verdict says «por verificar», never «wrong»: both are reasons to look, and the run exits 1 when there is something to look at.
