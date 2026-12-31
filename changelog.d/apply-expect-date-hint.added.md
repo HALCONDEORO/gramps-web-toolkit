@@ -1,1 +1,1 @@
-A date conflict in `gwt apply` names the exact string `expect.date` needs, written in the change list's own grammar (`bef 1800`, `est bef 1800`, `text: ...`), instead of only saying the tree has something else.
+- `gwt-apply` names the exact string an `expect.date` needs when a date conflict stops it, and only when that string reads back as the same date: a Hebrew or Islamic date, a day with no month, or a modifier or quality with no date at all gets no hint rather than a wrong one.

@@ -169,3 +169,28 @@ def test_a_date_conflict_names_the_exact_expect_string_the_tree_needs(fake):
         assert date_key(parse_date(expect_text(parse_date(written)))) == date_key(parse_date(written)), written
     assert expect_text(parse_date("est bef 1800")) == "est bef 1800"
     assert expect_text(None) == ""
+
+
+def test_a_hint_reads_back_as_the_date_it_names():
+    """The hint is the string a person copies into expect.date, so it has to come back as the date it names."""
+    from gwt_apply import dates
+    for text in ("1800", "bef 1800", "aft 1700-05", "abt 1750-02-11", "est 1800", "calc bef 1750",
+                 "julian 1700-02-11", "french 12-05-04", "bet 1700 and 1800", "from 1700 to 1800",
+                 "text: antes de 1800"):
+        date = dates.parse_date(text)
+        hint = dates.expect_text(date)
+        assert hint, f"{text!r} has no hint"
+        assert dates.date_key(dates.parse_date(hint)) == dates.date_key(date), f"{text!r} came back as {hint!r}"
+
+
+def test_a_date_this_grammar_cannot_name_gets_no_hint_rather_than_a_wrong_one():
+    """A Hebrew or Islamic date, a day with no month, a modifier or a quality with no date: the string would read
+    back as a different date, so the conflict names no expect at all instead of naming a wrong one."""
+    from gwt_apply import dates
+    hebrew = dict(dates.empty_date(), calendar=2, dateval=[5, 7, 5700, False])
+    islamic = dict(dates.empty_date(), calendar=4, dateval=[12, 9, 1200, False])
+    day_only = dict(dates.empty_date(), dateval=[14, 0, 0, False])
+    before_nothing = dict(dates.empty_date(), modifier=dates.MOD_BEFORE)
+    est_nothing = dict(dates.empty_date(), quality=dates.QUAL_ESTIMATED)
+    for date in (hebrew, islamic, day_only, before_nothing, est_nothing):
+        assert dates.expect_text(date) == "", date

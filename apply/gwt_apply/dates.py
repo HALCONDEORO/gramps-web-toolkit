@@ -231,7 +231,24 @@ def expect_text(date: dict | None) -> str:
     `bef 1800` is what a date with modifier before, no quality, Gregorian and year 1800 is written as;
     `est bef 1800` is the same date with quality estimated, which is a different date to date_key and
     therefore a different expect. A text-only date comes back as `text: ...`. The empty date is `""`.
+
+    Only a hint that reads back as the same date is offered. The grammar names three calendars, and a date in a
+    Hebrew or Islamic one would come back Gregorian; a date with a day but no month, or with a modifier or a quality
+    and no date at all, comes back different or not at all. In those cases there is no string to name, and a wrong
+    hint is worse than none: the conflict still says what it saw, it just does not pretend to know the expect.
     """
+    hint = _expect_hint(date)
+    if not hint:
+        return ""
+    try:
+        back = parse_date(hint)
+    except (DateError, ValueError, TypeError, KeyError):
+        return ""
+    return hint if date_key(back) == date_key(date) else ""
+
+
+def _expect_hint(date: dict | None) -> str:
+    """The date written in the grammar, before it is checked to read back as itself."""
     if not date:
         return ""
     modifier = date.get("modifier", MOD_NONE)
