@@ -11,6 +11,8 @@ import time
 from pathlib import Path
 
 MAX_TILES = 400  # a region, never a whole film, unless --tiles-budget says otherwise
+CANVAS_BYTES_PER_PIXEL = 3  # the RGB canvas the join builds: the memory a region costs before any tile is opened
+MEMORY_BUDGET = 1024 << 20  # what one join may hold in that canvas, unless --memory-budget says otherwise
 TILES_BUDGET = 1200  # what --tiles-budget may raise the cap to
 MIN_OVERLAP = 20  # rows two screenshots must share for the offset to be found
 MAX_DIFF = 4.0  # mean grey difference above which two screenshots do not overlap
@@ -54,6 +56,26 @@ def plan(d: dict, region: str, level=None, budget: int = MAX_TILES):
         raise SystemExit(f"gwt-fetch mosaic: {len(cols) * len(rows)} tiles; narrow the region or raise "
                          f"--tiles-budget (at most {budget})")
     return level, (x0, y0, x1, y1), [(c, r) for r in rows for c in cols]
+
+
+def canvas_bytes(width: int, height: int) -> int:
+    """The memory the join's own canvas needs: three bytes a pixel, and nothing else counted."""
+    return width * height * CANVAS_BYTES_PER_PIXEL
+
+
+def check_memory(box, budget: int = MEMORY_BUDGET) -> None:
+    """Refuse a region whose canvas would not fit the budget, naming the size and what it would need.
+
+    More tiles of a big region are a canvas the machine cannot hold, and the join then dies with a
+    memory error after the tiles were downloaded. The size is known from the descriptor before the
+    first tile is opened, so the run stops here instead of half way through.
+    """
+    width, height = box[2] - box[0], box[3] - box[1]
+    need = canvas_bytes(width, height)
+    if need > budget:
+        raise SystemExit(f"gwt-fetch mosaic: a {width}x{height} canvas needs {need / (1 << 20):.0f} MiB, over the "
+                         f"{budget / (1 << 20):.0f} MiB a join may hold; take a smaller region, a lower level, "
+                         f"or raise --memory-budget")
 
 
 def blend_into(canvas, body, dest, ramp_x: int = 0, ramp_y: int = 0) -> None:
@@ -183,6 +205,7 @@ def mosaic(args) -> int:
         return 0
     if not args.out:
         raise SystemExit("gwt-fetch mosaic: --tiles needs --out FILE.png")
+    check_memory((x0, y0, x1, y1), int(getattr(args, "memory_budget", MEMORY_BUDGET >> 20)) << 20)
     from PIL import Image
     paths = {key: Path(args.tiles) / str(level) / name for key, name in names.items()}
     missing = [f"{level}/{p.name}" for p in paths.values() if not p.is_file()]

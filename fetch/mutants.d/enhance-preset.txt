@@ -1,0 +1,3 @@
+gwt_fetch/enhance.py |     "clahe_tiles": (2, 16), "clahe_clip": (0.5, 8.0)} |     } | a preset may set the tiles and the clip of a local stretch
+gwt_fetch/enhance.py | int(preset.get("clahe_tiles", CLAHE_TILES)) | CLAHE_TILES | the grid of a local stretch comes from the preset
+gwt_fetch/enhance.py | float(preset.get("clahe_clip", CLAHE_CLIP)) | CLAHE_CLIP | the clip of a local stretch comes from the preset

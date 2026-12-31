@@ -345,6 +345,9 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--tiles-budget", type=int, default=mosaic.MAX_TILES,
                    help=f"how many tiles one region may need (default {mosaic.MAX_TILES}, at most "
                         f"{mosaic.TILES_BUDGET}): a region, never a whole film")
+    s.add_argument("--memory-budget", type=int, default=mosaic.MEMORY_BUDGET >> 20, metavar="MIB",
+                   help=f"the canvas a join may hold, in MiB (default {mosaic.MEMORY_BUDGET >> 20}): a region whose "
+                        f"canvas would not fit stops before the first tile is opened")
     s.add_argument("--detect-overlap", action="store_true",
                    help="compare a pair of neighbouring tiles and use the overlap they really share")
     s.add_argument("--blend", action="store_true",
