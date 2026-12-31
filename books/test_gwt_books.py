@@ -808,3 +808,23 @@ def test_a_range_of_views_is_not_a_day():
     assert gb.day_assertion('11 de enero') is True
     assert gb.day_assertion('11-01') is True, 'sin palabra de vista, un par de numeros puede ser un dia'
     assert gb.day_assertion('vue 12-14') is False
+
+
+def test_merge_dry_run_says_what_it_would_write_and_writes_nothing(tmp_path, capsys):
+    """The merge is the step that makes one log of two readers' work: it can be walked before it is written."""
+    out = tmp_path / 'merged.tsv'
+    assert gb.main(['merge', book_log(FIRST), book_log(SECOND), '--out', str(out), '--dry-run']) == 0
+    text, err = capsys.readouterr()
+    assert not out.exists(), 'a dry run wrote the log it was only asked about'
+    assert 'would merge 2 logs: 5 rows read, 1 of them on a view another log already had, 4 rows to' in text
+    assert 'nothing written' in text
+    assert 'the two logs disagree on acts' in err
+
+
+def test_export_dry_run_says_how_many_rows_and_writes_nothing(tmp_path, capsys):
+    out = tmp_path / 'landmarks.csv'
+    assert gb.main(['export', '--book', 'Bautismos 3', '--out', str(out), '--dry-run',
+                    '--log', book_log(FIRST)]) == 0
+    text, _err = capsys.readouterr()
+    assert not out.exists(), 'a dry run wrote the CSV it was only asked about'
+    assert 'would export 2 row(s) of Bautismos 3 to' in text and 'nothing written' in text

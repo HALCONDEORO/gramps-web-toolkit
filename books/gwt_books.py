@@ -978,6 +978,12 @@ def cmd_merge(args):
     if any(same_file(args.out, p) for p in paths):
         raise SystemExit(f'{args.out}: refusing to write over one of the logs being merged; give another file')
     rows, warnings, read = merge_logs(paths)
+    if getattr(args, 'dry_run', False):  # walk the merge without writing the log it would produce
+        for warning in warnings:
+            print(f'gwt-books: {warning}', file=sys.stderr)
+        print(f"would merge {len(paths)} logs: {read['in']} rows read, {read['twice']} of them on a view another log "
+              f"already had, {read['kept']} rows to {args.out}; nothing written")
+        return 0
     with open(args.out, 'w', encoding='utf-8') as fh:
         fh.write('\t'.join(COLUMNS) + '\n')
         for r in rows:
@@ -997,6 +1003,9 @@ def cmd_export(args):
         raise SystemExit('--out is the log file itself: export would destroy the other books in it')
     if not args.out:
         write_csv(sys.stdout, args.book, vrows)
+        return 0
+    if getattr(args, 'dry_run', False):  # the file is written atomically, so it is either there or not: walk it first
+        print(f"would export {len(vrows)} row(s) of {args.book} to {args.out}; nothing written")
         return 0
     directory = os.path.dirname(os.path.abspath(args.out))
     fd, tmp = tempfile.mkstemp(prefix='.gwt-books-', suffix='.tmp', dir=directory)
@@ -1511,10 +1520,13 @@ def main(argv=None):
     m = sub.add_parser('merge', help='unite two or more logs into a third, one row per book, image and date')
     m.add_argument('logs', nargs='+', metavar='TSV')
     m.add_argument('--out', required=True, help='the merged log to write (never one of the inputs)')
+    m.add_argument('--dry-run', action='store_true',
+                   help='say what the merge would write and write nothing')
 
     e = sub.add_parser('export', help='the landmarks as CSV')
     e.add_argument('--book', type=book_name, required=True)
     e.add_argument('--out')
+    e.add_argument('--dry-run', action='store_true', help='say what would be exported and write nothing')
     v = sub.add_parser('order-volumes', help='suggest a first volume from two documented boundary entries')
     v.add_argument('--seam', required=True, help='local JSON file with checked boundaries for the two volumes')
     v.add_argument('--from', dest='from_date', required=True)
