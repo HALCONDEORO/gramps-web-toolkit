@@ -489,18 +489,29 @@ def cmd_status(args):
         return 1
     total = book_total(args, args.book)
     check_total(marks, total)
-    print(f'{args.book}: {len(marks)} landmarks, images {marks[0][0]} to {marks[-1][0]}, dates {marks[0][1]} to {marks[-1][1]}')
+    as_json = getattr(args, 'json', False)  # the same answer a caller can read without parsing a sentence
+    answer = {'book': args.book, 'landmarks': len(marks), 'first_image': marks[0][0], 'last_image': marks[-1][0],
+              'first_date': str(marks[0][1]), 'last_date': str(marks[-1][1])}
+    if not as_json:
+        print(f'{args.book}: {len(marks)} landmarks, images {marks[0][0]} to {marks[-1][0]}, dates {marks[0][1]} to {marks[-1][1]}')
     if args.target:
         target = parse_date(args.target)
         if gone := missing_years(log_path(args), args.book, target.year, target.year):
-            print(missing_warning(log_path(args), args.book, gone))
+            warning = missing_warning(log_path(args), args.book, gone)
+            print(json.dumps({**answer, 'target': args.target, 'missing_years': gone}) if as_json else warning)
             return 1
         desc = descending(log_path(args), args.book)
         image, why = suggest(marks, target, total, desc)
-        print(f'target {args.target}: ' + (f'next open image {image} ({why})' if image else why))
+        answer.update({'target': args.target, 'next_image': image, 'why': why})
         z = zone(marks, target, total, desc)
         if z:
-            print(zone_line(z))
+            answer['zone'] = {'first': z[0], 'last': z[1], 'count': z[2]}
+        if not as_json:
+            print(f'target {args.target}: ' + (f'next open image {image} ({why})' if image else why))
+            if z:
+                print(zone_line(z))
+    if as_json:
+        print(json.dumps(answer, ensure_ascii=False))
     return 0
 
 
@@ -1476,6 +1487,7 @@ def main(argv=None):
     t.add_argument('--book', type=book_name, required=True)
     t.add_argument('--target')
     t.add_argument('--total', type=positive)
+    t.add_argument('--json', action='store_true', help='the same answer as one JSON object instead of lines')
     b = sub.add_parser('books', help='every book in the log, one line each: how much of it is indexed')
     b.add_argument('--books', help='the catalogue sheet: its `gaps` column names the ranges the collection lacks')
     b.add_argument('--json', action='store_true', help='one JSON object per book instead of the table')

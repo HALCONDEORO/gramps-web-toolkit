@@ -843,3 +843,14 @@ def test_books_json_is_one_object_per_book_with_the_same_numbers(tmp_path, capsy
     assert gb.main(['books', '--log', log]) == 0
     table, _err = capsys.readouterr()
     assert table.splitlines()[0].startswith('book\tlandmarks\timages\tdates')
+
+
+def test_status_json_answers_the_same_as_the_lines(tmp_path, capsys):
+    """A caller that asks where to open next should read one object, not parse a sentence."""
+    log = book_log(FIRST + SECOND)
+    assert gb.main(['status', '--book', 'Bautismos 3', '--target', '1789-02-20', '--log', log, '--json']) == 0
+    out, _err = capsys.readouterr()
+    row = json.loads(out)
+    assert row['book'] == 'Bautismos 3' and row['landmarks'] == 3
+    assert row['first_image'] == 40 and row['last_image'] == 42  # the log keeps images as whole numbers
+    assert row['target'] == '1789-02-20' and 'next_image' in row

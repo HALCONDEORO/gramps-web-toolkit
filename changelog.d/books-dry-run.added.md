@@ -1,3 +1,4 @@
 - `gwt-books merge` and `gwt-books export` take `--dry-run`: the merge says how many rows it would read and write and the export how many rows it would put in the CSV, and neither writes the file it was only asked about.
 - `gwt-film images-save` takes `--dry-run`: it says how many images of which film it would save and where, and writes nothing (the folder is not even made).
 - `gwt-books books --json` gives one JSON object per book (book, landmarks, first and last image and date, acts, priest, gaps) instead of the table, so a caller reads the log without parsing it; without the flag the table is unchanged.
+- `gwt-books status --json` answers as one object (book, landmarks, first and last image and date, and with a target the next image, why, and the zone left) instead of a sentence.
