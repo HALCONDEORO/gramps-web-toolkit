@@ -69,10 +69,16 @@ def test_the_redaction_takes_the_session_out_of_a_line():
     assert manifest_auth.redact("nothing here", None) == "nothing here"
 
 
+def _netscape(tmp_path, domain, name="SESSID", value=None):
+    """A cookie file in the format a browser writes: the domain is the first field and the cookie the last two."""
+    path = tmp_path / "cookies.txt"
+    path.write_text(f"{domain}\tFALSE\t/\tTRUE\t1900000000\t{name}\t{value or SECRET}\n", encoding="utf-8")
+    return path
+
+
 def test_the_command_says_a_header_would_be_sent_and_prints_no_secret(tmp_path, capsys):
     path = _manifest(tmp_path, _cookie_service())
-    cookies = tmp_path / "cookies.txt"
-    cookies.write_text(f"Cookie: {SECRET}\n", encoding="utf-8")
+    cookies = _netscape(tmp_path, "archive.invalid")
     args = type("A", (), {"manifest": str(path), "url": "https://archive.invalid/iiif/1",
                           "cookie_file": str(cookies), "public_host": None, "json": False})()
     assert manifest_auth.run(args, None) == 0
@@ -83,8 +89,7 @@ def test_the_command_says_a_header_would_be_sent_and_prints_no_secret(tmp_path, 
 
 def test_the_command_refuses_a_public_source(tmp_path, capsys):
     path = _manifest(tmp_path, _cookie_service())
-    cookies = tmp_path / "cookies.txt"
-    cookies.write_text(f"Cookie: {SECRET}\n", encoding="utf-8")
+    cookies = _netscape(tmp_path, "archives.touraine.fr")
     args = type("A", (), {"manifest": str(path), "url": "https://archives.touraine.fr/iiif/1",
                           "cookie_file": str(cookies), "public_host": None, "json": True})()
     assert manifest_auth.run(args, None) == 1
@@ -116,3 +121,39 @@ def test_the_command_reads_no_network(tmp_path, monkeypatch):
     monkeypatch.setattr(net, "Client", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no network")))
     path = _manifest(tmp_path, _cookie_service())
     assert cli.main(["manifest-auth", "--manifest", str(path)]) == 1
+
+
+def test_a_cookie_of_another_domain_is_never_sent(tmp_path, capsys):
+    """A session for one archive is not a session for another: a manifest naming another host must not pull it out."""
+    path = _manifest(tmp_path, _cookie_service())
+    cookies = _netscape(tmp_path, "archives.touraine.fr")
+    args = type("A", (), {"manifest": str(path), "url": "https://otro-archivo.example/iiif/1",
+                          "cookie_file": str(cookies), "public_host": None, "json": False})()
+    assert manifest_auth.run(args, None) == 1
+    out, err = capsys.readouterr()
+    assert "no" in out.split("\n")[1]
+    assert "holds no cookie for otro-archivo.example" in err
+    assert SECRET not in out and SECRET not in err
+
+
+def test_a_bare_cookie_line_names_no_domain_and_is_refused(tmp_path, capsys):
+    """A line that only says `Cookie: a=b` cannot be bound to a host, so it is refused rather than guessed at."""
+    path = _manifest(tmp_path, _cookie_service())
+    cookies = tmp_path / "cookies.txt"
+    cookies.write_text(f"Cookie: {SECRET}\n", encoding="utf-8")
+    args = type("A", (), {"manifest": str(path), "url": "https://archive.invalid/iiif/1",
+                          "cookie_file": str(cookies), "public_host": None, "json": False})()
+    assert manifest_auth.run(args, None) == 1
+    _out, err = capsys.readouterr()
+    assert "names no domain" in err
+    assert SECRET not in err
+
+
+def test_a_subdomain_of_the_cookie_domain_gets_it(tmp_path, capsys):
+    path = _manifest(tmp_path, _cookie_service())
+    cookies = _netscape(tmp_path, ".archive.invalid")
+    args = type("A", (), {"manifest": str(path), "url": "https://iiif.archive.invalid/iiif/1",
+                          "cookie_file": str(cookies), "public_host": None, "json": False})()
+    assert manifest_auth.run(args, None) == 0
+    out, err = capsys.readouterr()
+    assert "yes" in out and SECRET not in out and SECRET not in err

@@ -120,6 +120,38 @@ def headers_for(url: str, auth: dict | None, secret: str | None, known: list[str
     return {name: f"Basic {secret}"}
 
 
+def cookie_for(path, host: str) -> tuple[str, str]:
+    """`name=value` of the cookies in a Netscape file whose domain is `host` or a parent of it, and why there is none.
+
+    A cookie is only ever offered to the domain that set it: a session for one archive is not a session for another,
+    and a manifest that names another host must not be able to pull it out. A bare `Cookie:` line names no domain at
+    all, so it is refused rather than guessed at."""
+    text = Path(path).read_text(encoding="utf-8", errors="replace")
+    pairs, domains, bare = [], set(), False
+    for line in text.splitlines():
+        raw = line.strip()
+        if raw.lower().startswith("cookie:"):
+            bare = True
+            continue
+        if raw.startswith("#HttpOnly_"):
+            raw = raw[len("#HttpOnly_"):]  # a browser marks the session cookie HttpOnly; it still belongs to it
+        elif not raw or raw.startswith("#"):
+            continue
+        fields = raw.split("\t")
+        if len(fields) < 7 or not fields[5]:
+            continue
+        domain = fields[0].lstrip(".").lower()
+        domains.add(domain)
+        if host == domain or host.endswith("." + domain):
+            pairs.append(f"{fields[5]}={fields[6]}")
+    if pairs:
+        return "; ".join(pairs), ""
+    if bare and not domains:
+        return "", f"the cookie file names no domain, so no cookie is offered to {host}"
+    return "", (f"the cookie file holds no cookie for {host}: it holds {', '.join(sorted(domains))}" if domains
+                else "the cookie file holds no cookie")
+
+
 def redact(text: str, secret: str | None) -> str:
     """The same line with the secret taken out: what a run writes down about a session that was carried."""
     if not secret:
@@ -139,10 +171,10 @@ def run(args, _client) -> int:
         return 2
     auth = declared(manifest)
     url = args.url or (auth or {}).get("endpoint") or ""
-    secret = None
-    if args.cookie_file:
-        from .ad37_units import session_headers
-        secret = (session_headers(args.cookie_file).get("Cookie") or None)
+    secret, why_not = None, ""
+    if args.cookie_file and url:
+        secret, why_not = cookie_for(args.cookie_file, host_of(url))
+        secret = secret or None
     known = args.public_host or None
     row = {"declared": "yes" if auth else "no", "kind": (auth or {}).get("kind", ""),
            "endpoint": (auth or {}).get("endpoint", ""), "host": host_of(url) if url else "",
@@ -162,7 +194,7 @@ def run(args, _client) -> int:
             row["header"] = ",".join(sorted(headers)) if headers else ""
             row["send"] = "yes" if headers else "no"
             if not headers:
-                row["why"] = ("no session was given: pass --cookie-file" if not secret
+                row["why"] = (why_not or "no session was given: pass --cookie-file" if not secret
                               else f"the {auth['kind']} declaration names no header this toolkit carries")
     if args.json:
         print(json.dumps([row], ensure_ascii=False))
