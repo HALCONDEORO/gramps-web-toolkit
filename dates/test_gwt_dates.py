@@ -309,3 +309,33 @@ def test_fits_rejects_negative_completed_years_without_emitting_a_verdict(capsys
             assert out.startswith(prefix) and not err
         else:
             assert not out and 'cannot be negative' in err
+
+
+def test_header_and_marriage_answer_json(capsys):
+    """A caller that reads a page header or a wedding window should not parse a sentence."""
+    import json
+    assert gd.main(['header', 'auril 1683', '--json']) == 0
+    out, _err = capsys.readouterr()
+    assert json.loads(out) == {'text': 'auril 1683', 'header': '1683-04'}
+    assert gd.main(['marriage', '--first-child', '1789', '--json']) == 0
+    out, _err = capsys.readouterr()
+    row = json.loads(out)
+    assert row['first_child'] == '1789' and row['window'] == 'between 1786 and 1789'
+
+
+def test_the_other_date_answers_are_json_too(capsys):
+    """Every date command answers one object, so a caller reads dates the same way everywhere."""
+    import json
+    for argv, keys in (
+        (['r2g', '14 germinal an 13', '--json'], ('date', 'answer')),
+        (['g2r', '1805-04-04', '--json'], ('republican',)),
+        (['parse', '30 7bre 1812', '--json'], ('date',)),
+        (['bef', '1812-09-30', '--json'], ('answer',)),
+        (['age', '1812-09-30', '--years', '40', '--json'], ('answer',)),
+        (['fits', '1812-01-01', '1812-09-30', '--years', '40', '--json'], ('fits', 'answer')),
+    ):
+        assert gd.main(argv) in (0, 1), argv
+        out, _err = capsys.readouterr()
+        row = json.loads(out)
+        for k in keys:
+            assert k in row, (argv, k, row)

@@ -1,0 +1,1 @@
+- `gwt-access show --json` answers the whole row as one object, and `gwt-access plan --json` one object per archive with its verdict, so a run that plans which archives it can read branches on a field instead of splitting a sentence.
