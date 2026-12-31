@@ -1490,7 +1490,7 @@ def main(argv=None):
     t.add_argument('--json', action='store_true', help='the same answer as one JSON object instead of lines')
     b = sub.add_parser('books', help='every book in the log, one line each: how much of it is indexed')
     b.add_argument('--books', help='the catalogue sheet: its `gaps` column names the ranges the collection lacks')
-    b.add_argument('--json', action='store_true', help='one JSON object per book instead of the table')
+    b.add_argument('--json', action='store_true', help='one JSON object per book, one per line (JSONL), instead of the table')
     d = sub.add_parser('dup-acts', help='the same entry seen in more than one book: one original, several copies')
     d.add_argument('--log', default=argparse.SUPPRESS,
                    help='the gwt-books log (default ./libros.tsv); accepted here or before the command')

@@ -131,11 +131,23 @@ class SplitTest(unittest.TestCase):
             self.assertFalse(os.path.exists(self.out))
 
     def test_a_dry_run_says_what_each_front_would_hold_and_writes_nothing(self):
-        code, out = run('split', self.diary, '--frente', 'beniel=beniel', '--frente', 'mallorca=mallorca',
+        code, out = run('split', self.diary, '--frente', 'ad41=ad41', '--frente', 'murcia=murcia',
                         '--out', self.out, '--dry-run')
         self.assertEqual(code, 0)
         self.assertFalse(os.path.exists(self.out), 'a dry run made the folder it was only asked about')
         self.assertIn('nothing written', out)
+
+    def test_a_dry_run_fails_on_an_empty_front_as_the_real_pass_does(self):
+        """The walk must not promise a split the real pass refuses: an empty front is the same failure, and it
+        says nothing was written instead of saying what it would write."""
+        code, out = run('split', self.diary, '--frente', 'ad41=ad41', '--frente', 'mallorca=nada-de-eso',
+                        '--out', self.out, '--dry-run')
+        self.assertEqual(code, 1)
+        self.assertFalse(os.path.exists(self.out))
+        self.assertNotIn('would write', out)
+        code, out = run('split', self.diary, '--frente', 'ad41=ad41', '--frente', 'mallorca=nada-de-eso',
+                        '--out', self.out)
+        self.assertEqual(code, 1, 'the real pass and the walk must agree')
 
     def test_two_fronts_with_the_same_name_are_refused(self):
         code, _out = run('split', self.diary, '--frente', 'beniel=a', '--frente', 'beniel=b', '--out', self.out)
