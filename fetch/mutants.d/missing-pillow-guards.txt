@@ -1,0 +1,4 @@
+# sin Pillow los comandos que leen una pagina se paran y lo dicen, en vez de contestar en falso
+gwt_fetch/pxline.py |         except Unreadable:  # no Pillow: the folder cannot be measured at all, and saying "unreadable" would lie |         except ZeroDivisionError: | la falta de Pillow se traga otra vez y toda la carpeta queda ilegible con salida 0
+gwt_fetch/replay.py |         raise Unreadable(MISSING_PILLOW) from None |         return False | sin Pillow dos piezas distintas se dan por iguales o por distintas en silencio
+gwt_fetch/viewmap.py |         raise Unreadable(MISSING_PILLOW) from None |         return False | sin Pillow un reto del servidor se cuenta como vista
