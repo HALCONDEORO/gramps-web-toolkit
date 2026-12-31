@@ -82,6 +82,64 @@ class Cache:
         self.write(url, body, answer.headers.get("ETag", ""))
         return body
 
+    def entries(self):
+        """Every copy in the folder, as its file and what it says: a copy that does not parse comes back as None."""
+        for path in sorted(self.folder.rglob("*.json")):
+            try:
+                entry = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                yield path, None
+                continue
+            if not isinstance(entry, dict) or not isinstance(entry.get("url"), str):
+                yield path, None
+                continue
+            yield path, entry
+
+    def purge(self, older_than: float, dry_run: bool = False) -> dict:
+        """Delete the copies older than `older_than` seconds and the ones that do not read, and say what went.
+
+        The age is the time the answer arrived, not the file's own: a copy renewed by a 304 is as old as the last
+        answer the archive gave, which is what `fetched_at` holds. A copy that does not parse is a half write or a
+        hand edit and is not an answer either, so it goes with the old ones and is counted apart. A shard folder
+        left empty goes too, so the cache does not grow a tree of empty folders. `dry_run` names what it would
+        delete and deletes nothing."""
+        report = {"removed": [], "kept": 0, "unreadable": 0, "bytes": 0}
+        now = self.clock()
+        folders = set()
+        for path, entry in self.entries():
+            age = None
+            if entry is not None:
+                try:
+                    age = now - float(entry.get("fetched_at", 0))
+                except (TypeError, ValueError):
+                    age = None
+            if age is not None and 0 <= age < older_than:  # a copy the archive answered within the age stays
+                report["kept"] += 1
+                continue
+            if age is None:
+                report["unreadable"] += 1
+            try:
+                report["bytes"] += path.stat().st_size
+            except OSError:
+                pass
+            if dry_run:
+                report["removed"].append(str(path))
+                continue
+            try:
+                path.unlink()
+            except OSError:  # a file that cannot go is still there: it is not counted as removed
+                report["kept"] += 1
+                continue
+            report["removed"].append(str(path))
+            folders.add(path.parent)
+        if not dry_run:
+            for folder in sorted(folders, key=lambda p: len(p.parts), reverse=True):
+                try:
+                    folder.rmdir()
+                except OSError:  # a folder that still holds a copy stays
+                    pass
+        return report
+
     def json(self, client, url: str, **kw) -> dict:
         """The copy of a manifest or an info.json, parsed: a document that does not parse is not kept."""
         body = self.get(client, url, **kw)
