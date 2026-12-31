@@ -23,9 +23,15 @@ def test_the_level_is_read_from_the_profile_string_or_its_features():
 
 
 def test_the_three_size_forms_of_a_level_two_level_one_and_level_zero_server():
-    assert size_param(LEVEL2, 1200) == "!1200,1200"  # sizeByConfinedWh: the page keeps its shape
+    assert size_param(LEVEL2, 1200) == "1200,3600"  # sizeByWh: the exact box, so the width is the width asked for
     assert size_param(LEVEL1, 1200) == "1200,"  # sizeByW
     assert size_param(LEVEL0, 1200) == "full"  # a width is a request this server does not serve
+
+
+def test_a_level_two_server_without_a_height_gets_the_width_alone():
+    """A confined box would cap the height at the width and shrink a vertical page; without a height to
+    name, the width alone is asked for, which level 2 also serves."""
+    assert size_param({"profile": "level2", "width": 2400}, 1200) == "1200,"
 
 
 def test_a_width_that_is_not_a_width_is_refused():
@@ -45,10 +51,18 @@ def test_a_jpeg_is_asked_for_when_the_server_serves_one():
     assert format_for({"preferredFormats": ["image/png"]}) == "png"
 
 
+def test_a_server_that_declares_only_formats_this_toolkit_cannot_read_gets_a_jpeg():
+    """A TIFF or a GIF is not read back for its width, so the run would refuse a file the server sent
+    correctly; a JPEG is asked for instead."""
+    assert format_for({"preferredFormats": ["image/tiff", "image/gif"]}) == "jpg"
+    assert format_for({"preferredFormats": ["image/tiff"]}, "png") == "jpg"
+
+
 def test_a_png_is_asked_for_only_when_the_server_declares_it():
     assert format_for({"preferredFormats": ["image/jpeg"], "extraFormats": ["image/png"]}, "png") == "png"
     assert format_for({"preferredFormats": ["image/jpeg"]}, "png") == "jpg"  # never a PNG name on a JPEG body
-    assert format_for({"preferredFormats": ["image/webp"]}, "jpg") == "webp"
+    assert format_for({"preferredFormats": ["image/png"]}, "jpg") == "png"  # the readable one it declares
+    assert format_for({"preferredFormats": ["image/webp"]}, "jpg") == "jpg"  # webp is not read back for its width
 
 
 def test_the_reader_asks_the_size_and_format_the_info_json_declares(tmp_path):
@@ -73,7 +87,7 @@ def test_the_reader_asks_the_size_and_format_the_info_json_declares(tmp_path):
 
         def get(self, url, **kw):
             asked.append(url)
-            assert "!2,2" in url, url
+            assert "/full/2,1/0/default.png" in url, url
             assert url.endswith("/0/default.png"), url
             response = requests.Response()
             response.url = url

@@ -16,6 +16,7 @@ LEVEL_FEATURES = {  # what each compliance level adds to the sizes a request may
 }
 FORMATS = {"image/jpeg": "jpg", "image/jpg": "jpg", "image/png": "png", "image/webp": "webp",
            "image/tiff": "tif", "image/gif": "gif"}
+READABLE = ("jpg", "png")  # the only two whose width this toolkit can read back, so the only two it asks for
 
 
 def level(info: dict) -> int:
@@ -40,18 +41,23 @@ def level(info: dict) -> int:
     return 1
 
 
-def size_param(info: dict, width: int) -> str:
-    """The `size` segment that asks for `width` pixels wide, in the form this server accepts.
+def size_param(info: dict, width: int, height: int | None = None) -> str:
+    """The `size` segment that asks for a page `width` pixels wide, in the form this server accepts.
 
-    Level 2 gets `!width,width`, the confined box: the image keeps its shape and no side is above
-    `width`, so a page wider than tall comes back exactly `width` wide. Level 1 gets `width,`. Level 0
-    gets `full`, since a width is a request it does not serve.
+    Level 2 gets `width,height`, the exact box, so the width that comes back is the width that was
+    asked for and the run's width check still means something. A confined box (`!width,width`) is not
+    used: it caps the *height* at the width, so a page taller than it is wide comes back narrower than
+    asked and the exact-width check refuses a file the server sent correctly. Level 1 gets `width,`;
+    level 0 gets `full`, since a width is a request it does not serve.
     """
     if width < 1:
         raise ValueError(f"a width is a positive number of pixels, not {width}")
     declared = level(info)
     if declared >= 2:
-        return f"!{width},{width}"
+        tall = height if isinstance(height, int) and height > 0 else (info or {}).get("height")
+        if isinstance(tall, int) and tall > 0:
+            return f"{width},{tall}"
+        return f"{width},"  # a box we cannot name: the width alone, which level 2 also serves
     if declared == 1:
         return f"{width},"
     return "full"
@@ -75,11 +81,9 @@ def format_for(info: dict, want: str = "auto") -> str:
     `jpg` or `png`. A `png` the server does not declare falls back to what it does declare, because an
     extension it never lists comes back as a 400 or, worse, as a JPEG with a PNG name.
     """
-    declared = formats(info)
+    declared = [ext for ext in formats(info) if ext in READABLE]
     if want == "png":
-        return "png" if "png" in declared else (declared[0] if declared else "jpg")
-    if want in ("jpg", "jpeg"):
-        return "jpg" if "jpg" in declared or not declared else declared[0]
-    if not declared:
+        return "png" if "png" in declared else "jpg"
+    if not declared:  # nothing readable declared: a JPEG, whose width the run can check
         return "jpg"
     return "jpg" if "jpg" in declared else declared[0]

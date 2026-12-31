@@ -540,7 +540,7 @@ def pixel_width(data: bytes) -> int | None:
 ERROR_IMAGE = (256, 256)
 
 
-NATIVE_URL = re.compile(r"/full/(\d+,|!\d+,\d+)/0/default\.(jpg|png|webp)$")
+NATIVE_URL = re.compile(r"/full/(?:full|\d+,\d*)/0/default\.(?:jpg|png|webp)$")
 
 
 def _fetch_native(client, store: Store, stem: str, label: str, base: str, source: str, referer: str,
@@ -633,7 +633,7 @@ def run_image_base(args, client) -> int:
     return 1 if failed else 0
 
 
-NATIVE_URL = re.compile(r"/full/(\d+,|!\d+,\d+)/0/default\.(jpg|png|webp)$")
+
 
 
 
