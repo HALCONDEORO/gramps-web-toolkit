@@ -1276,6 +1276,11 @@ def main(argv=None):
     if stats['cut']:
         print(f'gwt-fan: warning: {stats["cut"]} cells were not drawn (too many); use fewer --generations', file=sys.stderr)
     print(f'gwt-fan: {len(sosa) - 1} direct ancestors, {len(new)} new, {rings} rings -> ' + ', '.join(written))
+    shown = [cell_info(tree, sosa[n], LOOK['private'] or unlocked(tree, sosa, n, args.names_from))[1] for n in sosa if n != 1]
+    unnamed = sum(1 for status in shown if status == 'vivo')
+    if unnamed and unnamed == len(shown):  # a name or two missing is a relative with no dates, not a broken chart
+        print(f'gwt-fan: ninguna de las {unnamed} casillas lleva nombre: personas sin ningún evento en el volcado, que el '
+              f'abanico trata como posiblemente vivas; usa --private si es tu propio árbol', file=sys.stderr)
     return 0
 
 
