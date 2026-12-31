@@ -1041,7 +1041,7 @@ would write /tmp/reg/0012_f12_box-100-200-900-1200_c1.5.jpg  900x1200 px  box 10
 dry run: 1 image(s) read, nothing written
 ```
 
-- The flag is on `crop`, `mosaic`, `stitch`, `spread` and `fs-crop`, so a chain can be walked step by step (cut, join, level) and looked at before the first byte is written.
+- The flag is on `crop`, `mosaic`, `stitch`, `spread`, `fs-crop` and `sheet`, so a chain can be walked step by step (cut, join, level, lay it out) and looked at before the first byte is written. The commands that measure a folder rather than build a file are dry unless `--apply` is given (`enhance`, `straighten`, `refetch`, `strips`), and `iiif --list` is the dry mode of the downloader, so every command that writes an image can be run first without writing one.
 - `enhance`, `straighten` and `refetch` are already dry unless `--apply` is given, so the whole chain can be run without writing.
 - Exit codes are the ones the command gives without the flag: a box that reaches past the image is still refused in a dry run, because that is what would happen.
 

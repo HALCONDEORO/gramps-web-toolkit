@@ -64,7 +64,8 @@ def run(args, client=None) -> int:
     given = [Path(name) for name in args.images]
     folder = given[0] if len(given) == 1 and given[0].is_dir() else given[0].parent
     out = Path(args.out) if args.out else folder / "sheet.png"
-    if out.exists():  # before any work: a sheet that cannot be written is not worth building
+    dry = getattr(args, "dry_run", False)
+    if out.exists() and not dry:  # before any work: a sheet that cannot be written is not worth building
         raise SystemExit(f"gwt-fetch sheet: {out} exists; name another with --out")
     if len(given) == 1 and given[0].is_dir():
         views = sorted(path for path in folder.iterdir()
@@ -78,11 +79,14 @@ def run(args, client=None) -> int:
     if missing:
         raise SystemExit("gwt-fetch sheet: no such file: " + " ".join(missing))
     sheet, rows = grid(views, cols=args.cols, width=args.width, gap=args.gap, top=args.top)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    sheet.save(out, "PNG")
     for line in names_rows(views, args.cols):
         print(line)
     print(f"{len(views)} view(s), {rows} row(s) of {args.cols}; {sheet.width}x{sheet.height} px")
+    if dry:  # the grid is built in memory, so the size it would have is the size it has
+        print(f"dry run, nothing written; the sheet would go to {out}")
+        return 0
+    out.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(out, "PNG")
     print(out)
     return 0
 
@@ -103,4 +107,5 @@ def register(sub) -> tuple[str, ...]:
     s.add_argument("--gap", type=int, default=GAP, help=f"white between two views (default {GAP} px)")
     s.add_argument("--top", type=float, default=TOP,
                    help="share of each view kept from the top, e.g. 0.2 for a register's header band (default: all)")
+    s.add_argument("--dry-run", action="store_true", help="say what it would write and write nothing")
     return COMMANDS
