@@ -1,1 +1,2 @@
 - `gwt-books merge` and `gwt-books export` take `--dry-run`: the merge says how many rows it would read and write and the export how many rows it would put in the CSV, and neither writes the file it was only asked about.
+- `gwt-film images-save` takes `--dry-run`: it says how many images of which film it would save and where, and writes nothing (the folder is not even made).

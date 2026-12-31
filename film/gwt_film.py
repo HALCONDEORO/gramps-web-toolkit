@@ -627,6 +627,9 @@ def cmd_images_save(args):
         if not key.isdigit() or not m:
             raise ValueError('image ' + key[:20] + ': not a number with a base64 image')
         decoded.append((f"{film}-{int(key):04d}.{'jpg' if m.group(1) == 'jpeg' else m.group(1)}", m.group(2)))
+    if getattr(args, 'dry_run', False):  # the folder is made and files written below: walk it first, touch nothing
+        print(f"would save {len(decoded)} image(s) of film {film} to {args.out}; nothing written")
+        return 0
     os.makedirs(args.out, exist_ok=True)
     seen = {}       # sha256 -> the first image number that has it, from the files already in the folder
     start = set()   # the image numbers already in the folder before this run
@@ -1072,6 +1075,7 @@ def main(argv=None):
     v.add_argument('--film', required=True)
     v.add_argument('--out', required=True)
     v.add_argument('--force', action='store_true', help='overwrite files that already exist')
+    v.add_argument('--dry-run', action='store_true', help='say how many images would be saved and where, and write nothing')
     v.set_defaults(fn=cmd_images_save)
     c = sub.add_parser('images-check', help='list the sha256 of the saved images of a film and the pages that are a copy of another')
     c.add_argument('--film', required=True)
