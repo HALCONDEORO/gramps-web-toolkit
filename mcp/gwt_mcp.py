@@ -189,9 +189,7 @@ def _spec(action) -> dict:
     spec: dict = {"type": kind, "description": (action.help or "").strip().split("\n")[0][:300]
                   or f"{action.dest.replace('_', ' ')}"}
     if action.choices:
-        spec["enum"] = [choice for choice in action.choices]
-        if kind == "string":
-            spec["enum"] = [str(choice) for choice in action.choices]
+        spec["enum"] = [str(choice) for choice in action.choices] if kind == "string" else list(action.choices)
     if kind == "array":
         spec["items"] = {"type": "string"}
     return spec

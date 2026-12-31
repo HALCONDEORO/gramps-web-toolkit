@@ -124,6 +124,13 @@ def test_the_family_tree_is_never_served(catalogue):
                 if entry["command"][0] in ("gwt-apply", "gwt-run", "gwt", "gwt-mh")]
 
 
+def test_a_tree_command_is_not_served_even_without_the_flag():
+    """La clase `tree` basta para dejar un comando fuera: la fila `served = false` es la segunda red, no la unica."""
+    policy = {"gwt-fetch": {"target": "gwt_fetch.cli:main", "side_effect": "tree"}}
+    tools, _ = gwt_mcp.build_catalogue(policy=policy)
+    assert not [name for name in tools if name.startswith("fetch_")]
+
+
 def test_every_console_script_is_classified():
     """Un comando nuevo en pyproject sin fila en la politica rompe la construccion en vez de colarse."""
     scripts = set(_scripts()) - {"gwt-mcp"}

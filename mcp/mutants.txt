@@ -24,4 +24,4 @@ gwt_mcp.py | if side_effect not in SERVED: | if False: | una herramienta del arb
 gwt_mcp.py |     return action.nargs not in ("?", "*") and action.default is None |     return False | un argumento de posicion obligatorio deja de serlo
 gwt_mcp.py | if "enum" in spec and value not in spec["enum"]: | if False: | un valor fuera de la lista de la orden pasa
 gwt_mcp.py |         if action["type"] == "boolean": |         if False: | un flag booleano se manda con su valor pegado
-gwt_mcp.py |             spec["enum"] = [str(choice) for choice in action.choices] |             pass | el esquema pierde los valores que la orden admite
+gwt_mcp.py |         spec["enum"] = [str(choice) for choice in action.choices] if kind == "string" else list(action.choices) |         pass | el esquema pierde los valores que la orden admite
