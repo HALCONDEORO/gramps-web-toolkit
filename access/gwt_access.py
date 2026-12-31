@@ -277,11 +277,13 @@ def parse_arguments(argv):
     s.add_argument("--max-px", type=int, help="widest image the viewer serves, checked with a well-formed request")
     sh = sub.add_parser("show")
     sh.add_argument("archive")
+    sh.add_argument("--json", action="store_true", help="the row as one JSON object, keys and values")
     ls = sub.add_parser("list")
     for k in ("captcha", "viewer", "download", "writes", "index"):
         ls.add_argument("--" + k, choices=CHOICES[k])
     pl = sub.add_parser("plan")
     pl.add_argument("archives", help="comma-separated archive names")
+    pl.add_argument("--json", action="store_true", help="one object per archive: the name and its verdict")
     co = sub.add_parser("corpus", help="what departmental archives have put online, from the data.gouv open data file")
     co.add_argument("csv")
     co.add_argument("--place", help="departement, as the file spells it (e.g. Orne)")
@@ -833,6 +835,10 @@ def show_command(a, rows):
     if not r:
         print(f"no row for {a.archive}", file=sys.stderr)
         return 1
+    if getattr(a, "json", False):
+        print(json.dumps({"archive": r.get("archive", a.archive), "row": {c: r.get(c, "") for c in COLS}},
+                         ensure_ascii=False))
+        return 0
     for c in COLS:
         print(f"{c}: {r.get(c, '')}")
     return 0
@@ -850,6 +856,7 @@ def plan_command(p, a, rows):
     names = [n.strip() for n in a.archives.split(",") if n.strip()]
     if not names:
         p.error("plan needs at least one archive")
+    answers = []
     for n in names:
         r = find(rows, n)
         if not r:
@@ -862,7 +869,12 @@ def plan_command(p, a, rows):
             verdict = "write for the act (captcha or no viewer)"
         else:
             verdict = "blocked: captcha or no route; needs a person"
+        if getattr(a, "json", False):
+            answers.append({"archive": n, "verdict": verdict})
+            continue
         print("%s\t%s" % (n, verdict))
+    if getattr(a, "json", False):
+        print(json.dumps(answers, ensure_ascii=False))
     return 0
 
 

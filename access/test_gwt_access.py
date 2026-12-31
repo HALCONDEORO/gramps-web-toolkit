@@ -249,3 +249,19 @@ class CoverageTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_show_and_plan_answer_json(tmp_path, capsys):
+    """A caller that plans a reading run branches on a verdict, so the verdict is a field and not a sentence."""
+    import json
+    mapa = tmp_path / "access.tsv"
+    mapa.write_text("archive\tcaptcha\tviewer\tdownload\twrites\tindex\turl\tnote\n", encoding="utf-8")
+    assert A.main(["--map", str(mapa), "set", "archivo-a", "--captcha", "no", "--viewer", "images"]) == 0
+    capsys.readouterr()
+    assert A.main(["--map", str(mapa), "show", "archivo-a", "--json"]) == 0
+    row = json.loads(capsys.readouterr().out)
+    assert row["archive"] == "archivo-a" and row["row"]["captcha"] == "no"
+    assert A.main(["--map", str(mapa), "plan", "archivo-a,archivo-c", "--json"]) == 0
+    plan = json.loads(capsys.readouterr().out)
+    assert plan[0] == {"archive": "archivo-a", "verdict": "read now (images viewer, no captcha)"}
+    assert plan[1]["archive"] == "archivo-c" and plan[1]["verdict"].startswith("unknown:")
