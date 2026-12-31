@@ -14,7 +14,7 @@ from fractions import Fraction
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from .iiif_manifest import ordered_canvases
-from .net import ArchiveRefused
+from .net import ArchiveRefused, ViewTooLarge, stream_to
 from .store import Store, slug
 
 
@@ -440,14 +440,22 @@ def _fetch_canvas(args, client, store, c, manifest_url, referer, region=None):
         return True
     tried = []
     for url in urls:
-        r = client.get(url, referer=referer, stream=True)
+        part = store.part(stem, url)
+        try:
+            r = stream_to(client, url, part, referer=referer)
+        except ViewTooLarge as e:
+            tried.append(f"{url} -> {e.seen} bytes, over the {e.cap} a view may take")
+            continue
         ctype = r.headers.get("Content-Type", "")
         if r.ok and not ctype.startswith("text/"):
-            p = store.write(stem, r.iter_content(1 << 16), ctype, c.label, url, manifest_url)
+            p = store.adopt(stem, part, ctype, c.label, url, manifest_url)
+            print(f"{p}", file=sys.stderr)
+            return True
+        if r.status_code == 416 and part.exists():  # the part is the whole view: publish it, do not fail the page
+            p = store.adopt(stem, part, None, c.label, url, manifest_url)
             print(f"{p}", file=sys.stderr)
             return True
         tried.append(f"{url} -> {r.status_code} {ctype}")
-        r.close()
     print(f"gwt-fetch: canvas {c.index} ({c.label}) failed: {'; '.join(tried)}", file=sys.stderr)
     return False
 
