@@ -1,0 +1,1 @@
+`gwt-fetch duplicates --near` reports the views that look like the same page saved twice, by a 64-bit dHash of the layout (the algorithm of the `imagehash` package, BSD-2-Clause, written into the toolkit so it needs nothing new), with the bits between each pair as the evidence and the pair called probable.

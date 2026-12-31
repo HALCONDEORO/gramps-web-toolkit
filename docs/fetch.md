@@ -371,7 +371,10 @@ A roll of film photographs one leaf on two frames, and a reader who takes the fo
 
 ```
 gwt-fetch duplicates --dir /tmp/reg
+gwt-fetch duplicates --dir /tmp/reg --near
 ```
+
+With `--near` it also asks the question sha256 cannot answer: is this view the same page saved twice, re-encoded or re-cropped? Each view gets a 64-bit `dHash` of its own layout (the algorithm of the `imagehash` package, BSD-2-Clause, written here so the toolkit needs nothing new) and two views at `--near-bits` apart or fewer (default 10) are printed with the number of bits between them. The number is the evidence: a pair at two bits is the same page, a pair at nine is worth opening side by side. It is called **probable** and never proved, because the two leaves of one register share their ruling, their margins and their hand, and a folder of one hand is the worst case for any hash. From 25 bits on the pair is not printed at all. Exit 0 nothing, 1 a repeat or a probable pair, 2 error. Needs Pillow.
 
 | Column | What it is |
 |---|---|
@@ -432,7 +435,7 @@ gwt-fetch folder-report --dir /tmp/reg --json
 | `views` | The image files of the folder. |
 | `refusals` | Files that cannot be opened as an image, and files that are not images at all: a refusal saved as a `.jpg` or an HTML body beside the views. |
 | `holes` | The view numbers the folder skips between the first and the last it holds, as ranges. |
-| `duplicates` | The pages it repeats, by the same bytes (`duplicates`): a repeat here is a sha256, not a lookalike. |
+| `duplicates` | The pages it repeats, by the same bytes (`duplicates`): a repeat here is a sha256. With `--near`, also the pairs that look like the same page saved twice, by dHash, printed with the bits between them and called probable. |
 | `flagged` | The views too soft or too faint to read, measured by `quality` with its own thresholds. |
 
 Each row carries the names it counted, so the next step is a command and not a search. A refusal is not counted again among the flagged views: a file that cannot be opened is a refusal, not a page to fetch again. Exit 0 a clean folder, 1 something a reader would trip over, 2 error. Offline; needs Pillow.
