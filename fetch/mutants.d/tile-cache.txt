@@ -4,3 +4,7 @@ gwt_fetch/tile_cache.py |         if status == 304 and entry is not None: |     
 gwt_fetch/tile_cache.py |             self.write(url, entry["body"], entry.get("etag", ""))  # the copy is good: only its age is renewed |             pass | a 304 renews the copy's age, so the next read is free
 gwt_fetch/tile_cache.py |         if status in (403, 429): |         if False: | a refusal is raised, never kept as an answer
 gwt_fetch/tile_cache.py |         if not isinstance(entry, dict) or entry.get("url") != url or not isinstance(entry.get("body"), str): |         if False: | a copy of the wrong shape is ignored
+gwt_fetch/tile_cache.py | if age is not None and 0 <= age < older_than:  # a copy the archive answered within the age stays | if age is not None:  # a copy the archive answered within the age stays | la purga se lleva las copias frescas y no purga nada
+gwt_fetch/tile_cache.py |             if dry_run: |             if False: | el modo seco borra de verdad
+gwt_fetch/tile_cache.py |             if age is None: |             if False: | una copia que no se lee no se cuenta aparte
+gwt_fetch/tile_cache.py |                     folder.rmdir() |                     pass | la carpeta del trozo se queda vacia

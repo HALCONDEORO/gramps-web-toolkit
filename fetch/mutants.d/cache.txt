@@ -1,0 +1,3 @@
+# cache: sin edad solo cuenta, y una purga que no quito nada no dice que si
+gwt_fetch/cache.py |     if args.older_than is None: |     if False: | sin edad se purga con una edad que no existe
+gwt_fetch/cache.py |     return 0 if got["removed"] else 1 |     return 0 | una purga que no quito nada sale como si hubiera quitado

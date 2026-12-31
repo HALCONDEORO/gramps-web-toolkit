@@ -1514,6 +1514,14 @@ A crop is taken as fractions of the view, chosen by eye from a thumbnail, and th
 ```
 gwt-fetch useful page.jpg
 gwt-fetch useful page.jpg --margin 40 --json
+## `cache`: what the toolkit keeps of an archive's answers
+
+A session asks an archive for the same manifest and the same `info.json` once per view, so the toolkit keeps each answer on disk with the ETag the server gave it: a later run asks with `If-None-Match`, or asks nothing at all while the copy is fresh. That is what makes a book cheap to sweep twice, and it is also a folder that only grows.
+
+```
+gwt-fetch cache --folder ~/.cache/gwt/iiif
+gwt-fetch cache --folder ~/.cache/gwt/iiif --older-than 30 --dry-run
+gwt-fetch cache --folder ~/.cache/gwt/iiif --older-than 30
 ```
 
 | Column | What it is |
@@ -1525,6 +1533,13 @@ gwt-fetch useful page.jpg --margin 40 --json
 The sheet is found first, from the rows and columns that carry paper at all: a frame row is dark from edge to edge and carries none, so the frame is never taken for writing, however dense the act written on the sheet. The ink is then found inside the sheet alone, and a row or a column of it counts as writing only when it holds at least three dark pixels, which is what keeps dust, a scratch or a speck of the film out of the box.
 
 `--margin` keeps that many pixels of paper around the writing, and never reaches outside the sheet: a box grown past the paper would include the frame a reader wants out of the crop. The measurement is taken on the 900 px copy every other measure uses and scaled back, so the box is in the pixels of the file and not of the copy. Exit 0 a box, 1 no writing or no sheet, 2 error. Offline; needs Pillow.
+| `copies`, `bytes`, `oldest_days` | What the folder holds, and how old the oldest answer is. Without `--older-than` the run says this and stops. |
+| `removed`, `kept`, `unreadable` | With `--older-than`: the copies taken out, the ones left, and the ones that did not parse. |
+| `bytes_freed` | The bytes the run took back. |
+
+The age is the time the last answer arrived, not the file's own: a copy renewed by a 304 is as old as that answer, which is what the toolkit stores. A copy that does not parse is a half write or a hand edit and is not an answer either, so it goes with the old ones and is counted apart. A shard folder left empty goes too. `--dry-run` names what would go and deletes nothing, which is how a folder is measured before it is emptied.
+
+Nothing here talks to an archive: it reads the cache folder, deletes files in it and says what it did. Exit 0 something was found or removed, 1 nothing, 2 error.
 
 ## `unread`: what a sweep left unread and why
 
