@@ -1,0 +1,3 @@
+# gwt-fetch quality: sin Pillow la medida se para y lo dice, en vez de llamar ilegible a la carpeta entera
+gwt_fetch/quality.py |     except ImportError: |     except ZeroDivisionError: | sin Pillow la medida vuelve a devolver cero en vez de pararse
+gwt_fetch/quality.py | MISSING_PILLOW = "measuring a page needs Pillow: pip install 'gramps-web-toolkit[crop]'" | MISSING_PILLOW = "" | la medida se para pero ya no dice que hay que instalar

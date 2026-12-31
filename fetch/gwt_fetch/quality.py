@@ -28,6 +28,23 @@ import sys
 
 from pathlib import Path
 
+from .locate import Unreadable
+
+MISSING_PILLOW = "measuring a page needs Pillow: pip install 'gramps-web-toolkit[crop]'"
+
+
+def _pillow():
+    """Pillow, or the refusal that names the package to install.
+
+    Every measurement in this module goes through here, so a machine without the extra gets one line saying
+    what to install instead of a folder of views reported as `unreadable`."""
+    try:
+        from PIL import Image, ImageOps
+        return Image, ImageOps
+    except ImportError:
+        raise Unreadable(MISSING_PILLOW) from None
+
+
 BLUR_THRESHOLD = 120.0  # variance of the Laplacian below which a view is called soft
 CONTRAST_THRESHOLD = 0.35  # paper-to-ink distance, 0..1, below which a view is called faint
 SOFT_AGAINST_THE_FOLDER = 0.5  # a view this far below its own folder's median sharpness is soft too
@@ -64,7 +81,7 @@ STRIP_COLUMNS = ["file", "x0", "y0", "x1", "y1", "height_share", "why"]
 
 def exif_turned(p: Path) -> bool:
     """True when the file carries an EXIF orientation that a viewer would apply: the page is stored on its side."""
-    from PIL import Image
+    Image, _ = _pillow()
     try:
         with Image.open(p) as im:
             return int(im.getexif().get(274, 1) or 1) != 1
@@ -77,7 +94,7 @@ def _load_measured(p: Path):
 
     The copy is turned the way a viewer turns it: a photograph saved on its side carries the rotation in its
     EXIF and the pixels are still sideways, so measuring them untouched would describe a page nobody sees."""
-    from PIL import Image, ImageOps
+    Image, ImageOps = _pillow()
     with Image.open(p) as im:
         im = ImageOps.exif_transpose(im)
         im = im.convert("L")
@@ -161,6 +178,8 @@ def sharpness(p: Path) -> float:
     """Variance of the Laplacian: the higher, the more edge there is to read."""
     try:
         return _sharpness_of(_load(p))
+    except Unreadable:
+        raise
     except Exception:
         return 0.0
 
@@ -169,6 +188,8 @@ def ink_contrast(p: Path) -> float:
     """Paper minus ink over the full grey range, from the page's own percentiles."""
     try:
         return contrast_of(_load(p))
+    except Unreadable:
+        raise
     except Exception:
         return 0.0
 
@@ -177,6 +198,8 @@ def skew(p: Path) -> float:
     """The rotation, in degrees, that makes the rows of ink line up best."""
     try:
         return _skew_of(_load(p))
+    except Unreadable:
+        raise
     except Exception:
         return 0.0
 
@@ -264,6 +287,8 @@ def px_per_line(p: Path) -> float:
     """Pixels per line of text in the file as it was saved, measured on the copy `quality` reads."""
     try:
         im, scale = _load_measured(p)
+    except Unreadable:
+        raise
     except Exception:
         return 0.0
     pitch = line_pitch(im)
@@ -457,7 +482,7 @@ def preferred_format(p: Path, jpeg_quality: int = JPEG_QUALITY) -> dict:
     grain. So the answer is not a rule about documents but two encodings of this file, which is the only evidence
     that cannot be wrong about it."""
     import io
-    from PIL import Image
+    Image, _ = _pillow()
     with Image.open(p) as im:
         page = im.convert("L") if im.mode not in ("L", "RGB") else im.copy()
     png = io.BytesIO()
@@ -480,6 +505,8 @@ def rows(folder: Path, blur_threshold: float = BLUR_THRESHOLD,
     for p in _files(folder):
         try:
             im, scale = _load_measured(p)
+        except Unreadable:
+            raise
         except Exception:  # a refusal body or a file that is not an image at all: not a view to measure
             measured.append((p, None, None, None, None, None, None, None))
             continue
