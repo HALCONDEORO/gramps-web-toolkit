@@ -164,6 +164,8 @@ A `detach` whose object is gone, when a `delete` op of the same list takes it (d
 - The field already has the value `set` gives it: nothing changes for that field. A rerun and `--verify` of a landed list stay a skip, not a conflict.
 - Anything else: someone changed the field since. The op is a conflict, in the dry run and in `--apply`, and nothing of it is written. The conflict line shows the value the tree has now: `Event E0042 no longer has description 'Baptised at home' (it has 'Baptised in church'); read it again`.
 
+A date is compared by its whole key: modifier, quality, day, month, year and calendar, and the text of a text-only date. `bef 1800` and `est bef 1800` are two different dates, so a date conflict names the string the tree needs, in this list's own grammar: `Event E0042 no longer has date '1800' (it has '1800 (with a modifier or quality)'); expect.date would be 'est bef 1800' in the change list's own grammar; read it again`. Write that string in `expect.date` and the guard matches; `gwt-apply`'s date grammar is `[calendar] [quality] [modifier] YYYY[-MM[-DD]]`, `bet A and B`, `from A to B`, or `text: ...`.
+
 ```json
 {"op": "update_event", "key": "fix-birth", "ruling": "book-42 p. 7", "event": "E0042",
  "set": {"description": "Baptised at home, born the day before", "date": "1890-03-16"},

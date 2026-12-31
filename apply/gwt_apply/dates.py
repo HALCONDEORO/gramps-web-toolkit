@@ -218,3 +218,70 @@ def date_key(date: dict | None) -> tuple:
         parts = (0, 0, 0)
     text = (date.get("text") or "") if date.get("modifier") == MOD_TEXTONLY else ""
     return (date.get("modifier", 0), date.get("quality", 0), parts, date.get("calendar") or CAL_GREGORIAN, text)
+
+
+_MOD_WORD = {MOD_BEFORE: "bef", MOD_AFTER: "aft", MOD_ABOUT: "abt"}
+_QUAL_WORD = {QUAL_ESTIMATED: "est", QUAL_CALCULATED: "calc"}
+_CAL_WORD = {CAL_JULIAN: "julian", CAL_FRENCH: "french"}
+
+
+def expect_text(date: dict | None) -> str:
+    """A stored date written back in the grammar this change list reads, so a conflict can name the string to use.
+
+    `bef 1800` is what a date with modifier before, no quality, Gregorian and year 1800 is written as;
+    `est bef 1800` is the same date with quality estimated, which is a different date to date_key and
+    therefore a different expect. A text-only date comes back as `text: ...`. The empty date is `""`.
+
+    Only a hint that reads back as the same date is offered. The grammar names three calendars, and a date in a
+    Hebrew or Islamic one would come back Gregorian; a date with a day but no month, or with a modifier or a quality
+    and no date at all, comes back different or not at all. In those cases there is no string to name, and a wrong
+    hint is worse than none: the conflict still says what it saw, it just does not pretend to know the expect.
+    """
+    hint = _expect_hint(date)
+    if not hint:
+        return ""
+    try:
+        back = parse_date(hint)
+    except (DateError, ValueError, TypeError, KeyError):
+        return ""
+    return hint if date_key(back) == date_key(date) else ""
+
+
+def _expect_hint(date: dict | None) -> str:
+    """The date written in the grammar, before it is checked to read back as itself."""
+    if not date:
+        return ""
+    modifier = date.get("modifier", MOD_NONE)
+    if modifier == MOD_TEXTONLY:
+        return f"text: {(date.get('text') or '').strip()}".strip()
+    val = list(date.get("dateval") or [0, 0, 0, False])
+    parts = [v for i, v in enumerate(val) if i % 4 != 3] or [0, 0, 0]
+    if all(v == 0 for v in parts):
+        parts = [0, 0, 0]
+
+    def ymd(triple) -> str:
+        day, month, year = (list(triple) + [0, 0, 0])[:3]
+        if not year and not month and not day:
+            return ""
+        out = f"{year:04d}"
+        if month:
+            out += f"-{month:02d}"
+            if day:
+                out += f"-{day:02d}"
+        return out
+
+    words = []
+    calendar = date.get("calendar") or CAL_GREGORIAN
+    if calendar in _CAL_WORD:
+        words.append(_CAL_WORD[calendar])
+    if date.get("quality", QUAL_NONE) in _QUAL_WORD:
+        words.append(_QUAL_WORD[date["quality"]])
+    if modifier in (MOD_RANGE, MOD_SPAN) and len(parts) >= 6:
+        joiner = "and" if modifier == MOD_RANGE else "to"
+        lead = "bet" if modifier == MOD_RANGE else "from"
+        words += [lead, ymd(parts[:3]), joiner, ymd(parts[3:6])]
+        return " ".join(w for w in words if w)
+    if modifier in _MOD_WORD:
+        words.append(_MOD_WORD[modifier])
+    words.append(ymd(parts))
+    return " ".join(w for w in words if w)

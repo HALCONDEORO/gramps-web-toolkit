@@ -1,0 +1,1 @@
+- `gwt-apply` names the exact string an `expect.date` needs when a date conflict stops it, and only when that string reads back as the same date: a Hebrew or Islamic date, a day with no month, or a modifier or quality with no date at all gets no hint rather than a wrong one.

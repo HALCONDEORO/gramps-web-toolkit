@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .client import ApiError, Client, Retryable
-from .dates import DateError, date_key, parse_date
+from .dates import DateError, date_key, expect_text, parse_date
 from .merge_guard import same_day_review_required
 
 TARGET_KINDS = {
@@ -1047,7 +1047,9 @@ class Applier:
         for f, read in (op.get("expect") or {}).items():
             has, shown = self._field_now(obj, f)
             if has != self._field_form(f, op["set"][f]) and has != self._field_form(f, read):
-                raise Conflict(f"{obj['_class']} {self.label(obj)} no longer has {f} {read!r} (it has {shown!r}); "
+                hint = (f"; expect.{f} would be {expect_text(obj.get(f))!r} in the change list's own grammar"
+                        if f == "date" else "")
+                raise Conflict(f"{obj['_class']} {self.label(obj)} no longer has {f} {read!r} (it has {shown!r}){hint}; "
                                "read it again")
 
     def _field_form(self, f: str, value):
