@@ -1,0 +1,1 @@
+- `gwt-fetch manifest-auth` offers a cookie only to the domain that set it: a cookie file for one archive is no longer offered to another host a manifest names, and a bare `Cookie:` line, which names no domain, is refused rather than guessed at.

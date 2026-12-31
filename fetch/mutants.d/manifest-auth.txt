@@ -1,0 +1,6 @@
+# manifest-auth: una fuente publica no recibe sesion, sin declaracion no hay cabecera, y el valor no queda en el log
+gwt_fetch/manifest_auth.py |     if public_host(url, known): |     if False: | la sesion se manda a una fuente publica
+gwt_fetch/manifest_auth.py |     if auth is None or not secret: |     if not secret: | se arma una cabecera sin que el manifiesto la declare
+gwt_fetch/manifest_auth.py |     return str(text).replace(secret, MASK) |     return str(text) | la sesion se queda escrita en el log
+gwt_fetch/manifest_auth.py |         if host == bare or host.endswith("." + bare): |         if host == bare: | un subdominio de una fuente publica recibe la sesion
+gwt_fetch/manifest_auth.py |     if auth["kind"] == "token": |     if False: | el token se manda como autenticacion basica

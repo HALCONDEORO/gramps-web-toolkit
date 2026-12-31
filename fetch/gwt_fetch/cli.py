@@ -8,9 +8,9 @@ import sys
 from pathlib import Path
 from urllib.parse import quote, quote_plus
 
-from . import boe, cache, catalogo_fuentes, coverage, crop, digibib, doubt, enhance, europeana, folio, gazeta, geo, geo_fr, iiif, index_locator, leads, mosaic, murcia, names, notarial, ocr_screen, page_map, pxline, quality, refetch, replay, sheet, straighten, strip, tiles, touraine, unread, useful, variants, viewmap
+from . import boe, cache, catalogo_fuentes, coverage, crop, digibib, doubt, enhance, europeana, folio, gazeta, geo, geo_fr, iiif, index_locator, leads, mosaic, murcia, names, notarial, ocr_screen, page_map, pxline, quality, refetch, replay, sheet, straighten, strip, tiles, touraine, unread, useful, manifest_auth, variants, viewmap
 
-SELF_REGISTERING = (doubt, page_map, pxline, sheet, tiles, useful, cache)  # modules that add their own subparsers: a new command is a new file
+SELF_REGISTERING = (doubt, page_map, pxline, sheet, tiles, useful, cache, manifest_auth)  # modules that add their own subparsers: a new command is a new file
 
 
 def _max_images(text: str) -> int:
@@ -876,7 +876,7 @@ def main(argv=None, bucket=None) -> int:
         return ocr_unsure.run(args, None)
     if args.cmd == "names" and not args.source:
         args.source = ["gazeta", "boe"]
-    mod = {"iiif": iiif, "crop": crop, "digibib": digibib, "gazeta": gazeta, "boe": boe, "names": names, "europeana": europeana, "geo": geo, "geo-fr": geo_fr, "touraine": touraine, "murcia": murcia, "coverage": coverage, "notarial-plan": notarial, "index-locate": index_locator, "viewmap": viewmap, "quality": quality, "refetch": refetch, "enhance": enhance, "straighten": straighten, "mosaic": mosaic, "pxline": pxline, "strips": strip, "spread": mosaic, "square": straighten, "unread": unread, "stitch": mosaic, "folio": folio, "sheet": sheet, "tiles": tiles, "useful": useful, "cache": cache}[args.cmd]
+    mod = {"iiif": iiif, "crop": crop, "digibib": digibib, "gazeta": gazeta, "boe": boe, "names": names, "europeana": europeana, "geo": geo, "geo-fr": geo_fr, "touraine": touraine, "murcia": murcia, "coverage": coverage, "notarial-plan": notarial, "index-locate": index_locator, "viewmap": viewmap, "quality": quality, "refetch": refetch, "enhance": enhance, "straighten": straighten, "mosaic": mosaic, "pxline": pxline, "strips": strip, "spread": mosaic, "square": straighten, "unread": unread, "stitch": mosaic, "folio": folio, "sheet": sheet, "tiles": tiles, "useful": useful, "cache": cache, "manifest-auth": manifest_auth}[args.cmd]
     if args.cmd == "touraine" and args.action == "catalogue":
         from . import touraine_catalogue
         mod = touraine_catalogue
@@ -890,7 +890,7 @@ def main(argv=None, bucket=None) -> int:
     try:
         if args.cmd == "square":
             return straighten.square(args)
-        if args.cmd in ("viewmap", "quality", "enhance", "straighten", "pxline", "useful", "cache"):
+        if args.cmd in ("viewmap", "quality", "enhance", "straighten", "pxline", "useful", "cache", "manifest-auth"):
             return mod.run(args, None)
         if args.cmd in ("refetch", "strips"):
             from .net import Client

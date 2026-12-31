@@ -1541,6 +1541,26 @@ The age is the time the last answer arrived, not the file's own: a copy renewed 
 
 Nothing here talks to an archive: it reads the cache folder, deletes files in it and says what it did. Exit 0 something was found or removed, 1 nothing, 2 error.
 
+## `manifest-auth`: the session a manifest declares, and the source that never gets one
+
+An archive that wants a session says so in its manifest: a service of type `AuthCookieService1`, `AuthTokenService1` or `AuthBasicHttpAuthentication1`, with the endpoint the toolkit would have to go through. Reading that by hand is how a cookie ends up in a command line, in a shell history and in a log.
+
+```
+gwt-fetch manifest-auth --manifest manifest.json
+gwt-fetch manifest-auth --manifest manifest.json --url https://archive.invalid/iiif/1 --cookie-file cookies.txt
+```
+
+| Column | What it is |
+|---|---|
+| `declared`, `kind`, `endpoint` | What the manifest declares: no authentication, a cookie, a token or basic, and the endpoint it names. |
+| `host`, `public` | The host the request would go to, and whether it is one this toolkit reads without a credential. |
+| `send`, `header` | Whether a header would be sent, and which one. The value is never shown. |
+| `why` | Why nothing is sent: no declaration, no session given, or a public source. |
+
+A source the toolkit reads without a credential never gets one, whatever its manifest declares: the hosts of the route catalogue (`tile_routes/*.json`) are public by definition, subdomains included, and `--public-host` adds another. A declaration on such a source is a mistake, a copy of another archive's manifest or a trap, and none of the three is a reason to hand over a session. Nothing is sent either when the manifest declares no authentication: a session is only carried where the archive asked for one.
+
+The value of the session is never printed, logged or returned: the row names the header and the endpoint, and every line the run writes goes through the redaction, which is what a clean log means. Exit 0 a header would be sent, 1 it would not, 2 error. Offline: it reads the manifest and the cookies file, and asks no archive anything.
+
 ## `unread`: what a sweep left unread and why
 
 A sweep's report names the acts it found, which reads as if it had seen the whole register. `unread` closes that gap: it counts the views left unread apart by reason and names them, so the last line of a report says what it did not read. It is offline: it reads the folder's files, the flags `viewmap` gives them, and a reading log, and it never opens the network.
