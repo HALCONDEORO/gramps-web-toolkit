@@ -540,7 +540,9 @@ def pixel_width(data: bytes) -> int | None:
 ERROR_IMAGE = (256, 256)
 
 
-NATIVE_URL = re.compile(r"/full/(?:full|\d+,\d*)/0/default\.(?:jpg|png|webp)$")
+# The quality segment is part of the URL, so a file saved at gray, color or bitonal is as native as one saved
+# at default: asking for another quality must not save the same page a second time as <stem>_native.
+NATIVE_URL = re.compile(r"/full/(?:full|\d+,?\d*)/0/(?:default|native|color|gray|bitonal)\.(?:jpg|png|webp)$")
 
 
 def _fetch_native(client, store: Store, stem: str, label: str, base: str, source: str, referer: str,
