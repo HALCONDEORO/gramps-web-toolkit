@@ -36,6 +36,9 @@ SKEW_STEPS = (-3.0, -2.5, -2.0, -1.5, -1.0, -0.5, 0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 
 LAPLACIAN = (-1, -1, -1, -1, 8, -1, -1, -1, -1)
 PAPER_SHARE = 0.95  # nine pixels in twenty of a page are its paper: the light end of the page is where it sits
 LINE_FLOOR_SHARE = 0.35  # a row this far from the page's quiet rows towards its darkest carries a line
+LINE_PEAK_SHARE = 0.99  # the floor's top is this percentile of the rows, so one dark row cannot set it
+LINE_MIN_BANDS = 3  # two bands are one line and a shadow: a median distance needs three to mean anything
+PITCH_MAX_SHARE = 0.25  # a page has no lines a quarter of its own height apart: that is the page, not a line
 LINE_MIN_PITCH = 4  # two lines closer together than this many pixels are one line
 INK_SHARE_FLOOR = 0.001  # a view with less ink than this share of its pixels is a plate, not a page to read
 SKEW_PITCH_MAX = 1.0  # a page this far off level does not give a line pitch to trust
@@ -207,15 +210,17 @@ def _ink_floor(profile: list[float]) -> float:
 
     A clean page has rows of bare paper at zero and the floor lands well above them; a grey photograph of a page
     has no zero at all, and a share of the darkest row would leave every row above the floor, so the whole page
-    would be one band and no line pitch. Taking the quiet tenth of the rows as the floor's foot measures both."""
+    would be one band and no line pitch. Taking the quiet tenth of the rows as the floor's foot measures both,
+    and taking its top from the ninety-ninth percentile keeps one dark row — a shadow, a binding, the edge of a
+    table — from lifting the floor over the lines it was meant to find."""
     if not profile:
         return 0.0
     ordered = sorted(profile)
     quiet = ordered[len(ordered) // 10]
-    darkest = ordered[-1]
-    if darkest <= quiet:
+    peak = ordered[min(len(ordered) - 1, int(len(ordered) * LINE_PEAK_SHARE))]
+    if peak <= quiet:
         return 0.0
-    return quiet + (darkest - quiet) * LINE_FLOOR_SHARE
+    return quiet + (peak - quiet) * LINE_FLOOR_SHARE
 
 
 def line_pitch(im) -> float:
@@ -246,10 +251,13 @@ def line_pitch(im) -> float:
             merged[-1][1] = band[1]
         else:
             merged.append(band)
-    if len(merged) < 2:
+    if len(merged) < LINE_MIN_BANDS:
         return 0.0
     centres = [(start + end) / 2 for start, end in merged]
-    return median([b - a for a, b in zip(centres, centres[1:])])
+    pitch = median([b - a for a, b in zip(centres, centres[1:])])
+    if pitch > im.height * PITCH_MAX_SHARE:
+        return 0.0  # dos bandas separadas media pagina no son dos renglones: es la pagina, no el paso
+    return pitch
 
 
 def px_per_line(p: Path) -> float:

@@ -116,6 +116,66 @@ def test_report_reads_no_network(tmp_path, monkeypatch):
     assert cli.main(["quality", "--folder", str(tmp_path / "reg"), "--report"]) == 0
 
 
+def test_one_dark_row_does_not_lift_the_floor_over_the_lines(tmp_path):
+    # una raya negra (un arañazo, el lomo) en una pagina de tinta floja: la fila mas oscura no puede poner el suelo
+    folder = tmp_path / "scratch"
+    folder.mkdir()
+    im = Image.new("L", (400, 560), 165)
+    d = ImageDraw.Draw(im)
+    d.rectangle([0, 300, 399, 300], fill=0)
+    for i in range(12):
+        y = 20 + i * 34
+        d.rectangle([20, y, 380, y + 2], fill=140)
+    path = folder / "0001_view.png"
+    im.save(path)
+    assert abs(quality.px_per_line(path) - 34) <= 1
+
+
+def test_two_lines_are_not_a_pitch_to_measure(tmp_path):
+    # un recorte de dos renglones no da una mediana: es un dato que no se puede sostener
+    folder = tmp_path / "two"
+    folder.mkdir()
+    im = Image.new("L", (400, 200), 255)
+    d = ImageDraw.Draw(im)
+    for y in (20, 54):
+        d.rectangle([20, y, 380, y + 11], fill=0)
+    path = folder / "0001_view.png"
+    im.save(path)
+    assert quality.px_per_line(path) == 0.0
+
+
+def test_a_dark_band_away_from_the_lines_is_not_a_line_pitch(tmp_path):
+    # una banda oscura (la mesa, el lomo) y dos renglones muy abajo: la distancia entre la banda y el texto no es
+    # el paso de linea, y darla seria peor que no dar nada
+    folder = tmp_path / "band"
+    folder.mkdir()
+    im = Image.new("L", (400, 560), 165)
+    d = ImageDraw.Draw(im)
+    d.rectangle([0, 5, 399, 20], fill=25)
+    for y in (400, 443):
+        d.rectangle([20, y, 380, y + 11], fill=60)
+    path = folder / "0001_view.png"
+    im.save(path)
+    assert quality.px_per_line(path) == 0.0
+
+
+def test_a_dark_margin_and_textured_paper_still_give_the_lines(tmp_path):
+    # la foto de una pagina sobre una mesa oscura, con el papel texturado: el paso es el de los renglones, no la pagina
+    folder = tmp_path / "table"
+    folder.mkdir()
+    im = Image.new("L", (400, 560), 25)
+    d = ImageDraw.Draw(im)
+    d.rectangle([60, 60, 339, 499], fill=165)
+    for x in range(60, 340, 2):
+        d.line([x, 60, x, 499], fill=100)
+    for i in range(12):
+        y = 70 + i * 34
+        d.rectangle([70, y, 330, y + 11], fill=60)
+    path = folder / "0001_view.png"
+    im.save(path)
+    assert abs(quality.px_per_line(path) - 34) <= 1
+
+
 def test_a_page_of_grey_paper_with_texture_measures_its_lines(tmp_path):
     # una foto de un registro: papel gris con textura y tinta que no llega a negro; cada fila lleva algo de tinta,
     # asi que el suelo no puede ser una parte de la fila mas oscura, que dejaria toda la pagina en una sola banda
