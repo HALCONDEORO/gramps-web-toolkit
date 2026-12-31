@@ -1507,6 +1507,25 @@ Every number is in the pixels the file was saved in, not in the 900 px copy the 
 
 `--min-x` is the height below which a reader starts guessing. The default, 15 pixels, is a default and not a law: a series with a known hand sets its own, and the run prints how many views fell below it. Offline; needs Pillow, and without it the command prints how to install it and exits 2 rather than reporting every view as `unreadable`.
 
+## `useful`: the box of the writing on a page
+
+A crop is taken as fractions of the view, chosen by eye from a thumbnail, and the act does not sit in the same place on two views of one book: the frame a flatbed leaves is a border of another width, the sheet is another size, and the writing starts lower on a left-hand page than on a right-hand one. `useful` measures the page instead and answers the box of the writing, which is what a crop has to contain.
+
+```
+gwt-fetch useful page.jpg
+gwt-fetch useful page.jpg --margin 40 --json
+```
+
+| Column | What it is |
+|---|---|
+| `x`, `y`, `w`, `h` | The box of the writing, in the pixels of the file, ready for `crop --box`. Empty when there is no writing to box. |
+| `page` | The box of the sheet, in the same pixels: the paper, without the frame around it. |
+| `verdict` | `box` when writing was found, `blank` on a sheet with no ink, `no page` on a view with no paper at all (a refusal saved as an image, a photograph of a dark room). |
+
+The sheet is found first, from the rows and columns that carry paper at all: a frame row is dark from edge to edge and carries none, so the frame is never taken for writing, however dense the act written on the sheet. The ink is then found inside the sheet alone, and a row or a column of it counts as writing only when it holds at least three dark pixels, which is what keeps dust, a scratch or a speck of the film out of the box.
+
+`--margin` keeps that many pixels of paper around the writing, and never reaches outside the sheet: a box grown past the paper would include the frame a reader wants out of the crop. The measurement is taken on the 900 px copy every other measure uses and scaled back, so the box is in the pixels of the file and not of the copy. Exit 0 a box, 1 no writing or no sheet, 2 error. Offline; needs Pillow.
+
 ## `unread`: what a sweep left unread and why
 
 A sweep's report names the acts it found, which reads as if it had seen the whole register. `unread` closes that gap: it counts the views left unread apart by reason and names them, so the last line of a report says what it did not read. It is offline: it reads the folder's files, the flags `viewmap` gives them, and a reading log, and it never opens the network.

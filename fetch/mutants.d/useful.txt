@@ -1,0 +1,6 @@
+# useful: el marco no es la hoja, una hoja en blanco no tiene caja, y una mota no mueve la caja
+gwt_fetch/useful.py | if not lit or lit[-1] - lit[0] < INK_DROP:  # one flat shade: no paper and no ink to tell apart | if False:  # one flat shade: no paper and no ink to tell apart | una vista de un solo tono se mide como si tuviera hoja
+gwt_fetch/useful.py | if page_rows is None or page_cols is None: | if False: | una vista sin papel se mide como si tuviera hoja
+gwt_fetch/useful.py | if ink_row_span is None or ink_col_span is None: | if False: | una hoja en blanco sale con caja
+gwt_fetch/useful.py | hits = [i for i in range(span[0], span[1] + 1) if counts[i] >= least] | hits = [i for i in range(span[0], span[1] + 1) if counts[i]] | una mota de un pixel mueve la caja
+gwt_fetch/useful.py | x0 = max(page[0], box[0] - margin) | x0 = box[0] - margin | el margen se sale de la hoja
