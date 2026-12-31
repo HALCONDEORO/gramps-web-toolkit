@@ -63,6 +63,7 @@ description = "gwt-acts: check act cards offline before anything is written to t
 
 [command."gwt-acts".check]
 paths = ["cards", "dump"]
+writes_with = ["cards"]
 
 [command."gwt-ad37"]
 target = "gwt_ad37:main"
@@ -71,9 +72,11 @@ description = "gwt-ad37: addresses and crop boxes for the public viewer of the I
 
 [command."gwt-ad37".gaps]
 paths = ["file"]
+writes_with = ["file"]
 
 [command."gwt-ad37".segments]
 paths = ["file"]
+writes_with = ["file"]
 
 [command."gwt-ad37".units]
 paths = ["base"]
@@ -90,6 +93,7 @@ description = "Read one public AD41 IIIF view, locally, without accounts or tree
 
 [command."gwt-ad41".ark]
 paths = ["file"]
+writes_with = ["file"]
 
 [command."gwt-ad41".halves]
 paths = ["manifest"]
@@ -372,7 +376,7 @@ paths = ["rows"]
 target = "gwt_corpus:main"
 side_effect = "files"
 paths = ["db", "dump", "file", "ledger", "roots"]
-writes_with = ["db", "ledger"]
+writes_with = ["db", "file", "ledger"]
 always_writes = true
 
 [command."gwt-couple"]
@@ -501,22 +505,105 @@ target = "gwt_fetch.cli:main"
 side_effect = "net"
 description = "gwt-fetch: pull archive images and text without a browser."
 
+[command."gwt-fetch".ad37_iiif]
+side_effect = "net"
+paths = ["manifest"]
+
+[command."gwt-fetch".ad37_js]
+side_effect = "net"
+paths = ["out"]
+writes_with = ["out"]
+
+[command."gwt-fetch".ad37_units]
+side_effect = "net"
+paths = ["out"]
+writes_with = ["out"]
+
+[command."gwt-fetch".archive_map]
+side_effect = "net"
+paths = ["snapshot"]
+
+[command."gwt-fetch".archive_meta]
+side_effect = "net"
+paths = ["manifest"]
+
+[command."gwt-fetch".band]
+side_effect = "net"
+paths = ["image", "tsv"]
+
+[command."gwt-fetch".catalogue_check]
+side_effect = "net"
+paths = ["catalogue", "dir"]
+writes_with = ["catalogue", "dir"]
+
+[command."gwt-fetch".columns]
+side_effect = "net"
+paths = ["image"]
+
+[command."gwt-fetch".coverage]
+side_effect = "net"
+paths = ["dir"]
+writes_with = ["dir"]
+
 [command."gwt-fetch".crop]
 description = "Cut the box that decides out of saved views, at the source's own pixels: one box, a grid, a half or both halves, with the magnification printed for every piece. `frac` takes the box as fractions of the image, for a box measured on a preview. Dry run unless the server allows writes."
 side_effect = "files"
 paths = ["images", "out"]
 writes_with = ["out", "save_recipe"]
 
+[command."gwt-fetch".digibib]
+side_effect = "net"
+paths = ["out"]
+writes_with = ["out"]
+
+[command."gwt-fetch".duplicates]
+side_effect = "net"
+paths = ["dir"]
+writes_with = ["dir"]
+
 [command."gwt-fetch".enhance]
 description = "Bring faded ink back with one clean-up (normalise, stretch or threshold), keeping it only when it measures better. Dry run unless the server allows writes."
 side_effect = "files"
 paths = ["folder", "out"]
-writes_with = ["apply", "out"]
+writes_with = ["out"]
+
+[command."gwt-fetch".folder_report]
+side_effect = "net"
+paths = ["dir"]
+writes_with = ["dir"]
+
+[command."gwt-fetch".folio_number]
+side_effect = "net"
+paths = ["image"]
+
+[command."gwt-fetch".folio_run]
+side_effect = "net"
+paths = ["file"]
+writes_with = ["file"]
 
 [command."gwt-fetch".fs_crop]
 side_effect = "files"
 paths = ["out"]
 writes_with = ["out"]
+
+[command."gwt-fetch".holes]
+side_effect = "net"
+paths = ["dir"]
+writes_with = ["dir"]
+
+[command."gwt-fetch".iiif]
+side_effect = "net"
+paths = ["out"]
+writes_with = ["out"]
+
+[command."gwt-fetch".index_locate]
+side_effect = "net"
+paths = ["mapping"]
+
+[command."gwt-fetch".intruders]
+side_effect = "net"
+paths = ["dir"]
+writes_with = ["dir"]
 
 [command."gwt-fetch".locate]
 side_effect = "read"
@@ -526,6 +613,52 @@ paths = ["image"]
 side_effect = "files"
 paths = ["out", "tiles"]
 writes_with = ["out", "tiles"]
+
+[command."gwt-fetch".names]
+side_effect = "net"
+paths = ["out"]
+writes_with = ["out"]
+
+[command."gwt-fetch".notarial_plan]
+side_effect = "net"
+paths = ["catalogue"]
+writes_with = ["catalogue"]
+
+[command."gwt-fetch".ocr_cost]
+side_effect = "net"
+paths = ["folder"]
+
+[command."gwt-fetch".ocr_expect]
+side_effect = "net"
+paths = ["text", "tsv"]
+
+[command."gwt-fetch".ocr_formulas]
+side_effect = "net"
+paths = ["text", "tsv"]
+
+[command."gwt-fetch".ocr_mark]
+side_effect = "net"
+paths = ["folder", "tsv"]
+
+[command."gwt-fetch".ocr_nouns]
+side_effect = "net"
+paths = ["text", "tsv"]
+
+[command."gwt-fetch".ocr_screen]
+side_effect = "net"
+paths = ["tsv"]
+
+[command."gwt-fetch".ocr_unsure]
+side_effect = "net"
+paths = ["tsv"]
+
+[command."gwt-fetch".ocr_years]
+side_effect = "net"
+paths = ["image"]
+
+[command."gwt-fetch".page_kind]
+side_effect = "net"
+paths = ["image", "tsv"]
 
 [command."gwt-fetch".page_map]
 side_effect = "read"
@@ -539,6 +672,21 @@ paths = ["folder"]
 description = "Measure a folder of downloaded views before reading them: sharpness, ink contrast and skew per view, with soft and faint flags."
 side_effect = "read"
 paths = ["folder", "out"]
+writes_with = ["out"]
+
+[command."gwt-fetch".reading_log]
+side_effect = "net"
+paths = ["dir", "log"]
+writes_with = ["dir", "log"]
+
+[command."gwt-fetch".reconcile]
+side_effect = "net"
+paths = ["dir"]
+writes_with = ["dir"]
+
+[command."gwt-fetch".refetch]
+side_effect = "net"
+paths = ["folder"]
 
 [command."gwt-fetch".replay]
 side_effect = "files"
@@ -550,16 +698,55 @@ side_effect = "files"
 paths = ["images", "out"]
 writes_with = ["out"]
 
+[command."gwt-fetch".shelfmark]
+side_effect = "net"
+paths = ["image", "tsv"]
+
+[command."gwt-fetch".spread]
+side_effect = "net"
+paths = ["out"]
+writes_with = ["out"]
+
+[command."gwt-fetch".square]
+side_effect = "net"
+paths = ["image", "out"]
+writes_with = ["out"]
+
+[command."gwt-fetch".stitch]
+side_effect = "net"
+paths = ["out"]
+writes_with = ["out"]
+
 [command."gwt-fetch".straighten]
 description = "Level a page, cut a scanner frame and split a double page at the fold. Dry run unless the server allows writes."
 side_effect = "files"
 paths = ["folder", "out"]
-writes_with = ["apply", "out"]
+writes_with = ["out"]
+
+[command."gwt-fetch".strips]
+side_effect = "net"
+paths = ["folder", "out"]
+writes_with = ["out"]
 
 [command."gwt-fetch".tiles]
 side_effect = "files"
 paths = ["cache", "catalogue"]
 writes_with = ["cache", "catalogue"]
+
+[command."gwt-fetch".unread]
+side_effect = "net"
+paths = ["dir", "log"]
+writes_with = ["dir", "log"]
+
+[command."gwt-fetch".variants]
+side_effect = "net"
+paths = ["file"]
+writes_with = ["file"]
+
+[command."gwt-fetch".view_order]
+side_effect = "net"
+paths = ["log"]
+writes_with = ["log"]
 
 [command."gwt-fetch".viewmap]
 description = "Mark the views a source refused or that look blank, from the folder's own manifest, so a lane knows which files are not pages."
@@ -582,6 +769,7 @@ target = "gwt_film:main"
 side_effect = "net"
 description = "gwt-film: find the image that shows a folio in a filmed register, when the offset drifts."
 paths = ["log"]
+writes_with = ["log"]
 
 [command."gwt-film".add]
 paths = ["image", "log"]
@@ -589,7 +777,7 @@ writes_with = ["log"]
 
 [command."gwt-film".ark]
 paths = ["file", "log"]
-writes_with = ["log"]
+writes_with = ["file", "log"]
 
 [command."gwt-film".arks]
 paths = ["image", "log", "map"]
@@ -682,6 +870,7 @@ paths = ["files"]
 
 [command."gwt-fulltext".filtra]
 paths = ["file"]
+writes_with = ["file"]
 
 [command."gwt-fulltext".log]
 paths = ["image"]
@@ -694,9 +883,11 @@ paths = ["files"]
 
 [command."gwt-fulltext".phrase]
 paths = ["file"]
+writes_with = ["file"]
 
 [command."gwt-fulltext".scan]
 paths = ["file"]
+writes_with = ["file"]
 
 [command."gwt-fulltext".url]
 paths = ["text"]
@@ -716,6 +907,7 @@ served = false
 
 [command."gwt-gate".challenge]
 paths = ["file"]
+writes_with = ["file"]
 
 [command."gwt-genae-act-link"]
 target = "gwt_genae_act_link:main"
@@ -744,6 +936,7 @@ paths = ["dump"]
 target = "gwt_geocode:main"
 side_effect = "net"
 paths = ["out", "snapshot"]
+writes_with = ["out"]
 
 [command."gwt-georef"]
 target = "gwt_georef:main"
@@ -785,7 +978,7 @@ writes_with = ["out", "report"]
 target = "gwt_gedcom.cli:main"
 side_effect = "files"
 paths = ["decisions", "file", "out", "report", "tree", "write_decisions"]
-writes_with = ["decisions", "out", "report", "write_decisions"]
+writes_with = ["decisions", "file", "out", "report", "write_decisions"]
 
 [command."gwt-independent"]
 target = "gwt_independent:main"
@@ -1079,9 +1272,11 @@ description = "gwt-sponsors: repeated sponsors and sibling groups across the act
 
 [command."gwt-sponsors".siblings]
 paths = ["rows"]
+writes_with = ["rows"]
 
 [command."gwt-sponsors".sponsors]
 paths = ["rows"]
+writes_with = ["rows"]
 
 [command."gwt-surname-clusters"]
 target = "gwt_fetch.surname_clusters:main"
@@ -1159,6 +1354,7 @@ paths = ["rows"]
 
 [command."gwt-vocab".scribes]
 paths = ["rows"]
+writes_with = ["rows"]
 
 [command."gwt-warn"]
 target = "gwt_warn:main"

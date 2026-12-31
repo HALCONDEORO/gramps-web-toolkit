@@ -242,8 +242,18 @@ def test_a_write_is_told_apart_from_a_dry_run(catalogue):
     crop = catalogue["fetch_crop"]
     assert gwt_mcp.is_write(crop, {"images": ["a.png"]}) is False
     assert gwt_mcp.is_write(crop, {"images": ["a.png"], "out": "/tmp/x"}) is True
-    assert gwt_mcp.needed_capability(crop, {"images": ["a.png"], "out": "/tmp/x"}) == "allow_write"
-    assert gwt_mcp.needed_capability(crop, {"images": ["a.png"]}) is None
+    assert gwt_mcp.needed_capability(crop, {"images": ["a.png"], "out": "/tmp/x"}) == ["allow_write"]
+    assert gwt_mcp.needed_capability(crop, {"images": ["a.png"]}) == []
+
+
+def test_a_network_command_that_writes_needs_the_write_flag_too(catalogue):
+    """Una orden de red que escribe lo descargado pide las dos cosas: la red y la escritura."""
+    net_writer = next((name for name, entry in sorted(catalogue.items())
+                       if entry["side_effect"] == "net" and "out" in entry["paths"]), None)
+    assert net_writer, "ninguna herramienta de red declara su salida"
+    entry = catalogue[net_writer]
+    assert gwt_mcp.needed_capability(entry, {"out": "/tmp/x"}) == ["allow_network", "allow_write"]
+    assert gwt_mcp.needed_capability(entry, {}) == ["allow_network"]
 
 
 def test_a_list_argument_has_to_carry_something(tmp_path, catalogue):
@@ -299,6 +309,16 @@ def test_a_file_tool_declares_every_path_it_writes(catalogue):
         if entry["side_effect"] not in ("files", "state") or not entry["paths"]:
             continue
         assert entry["writes_with"], (name, entry["paths"])
+
+
+def test_every_network_command_declares_the_path_it_writes(catalogue):
+    """Lo que una orden de red escribe queda dentro de las raices: su salida esta declarada y cuenta como escritura."""
+    for name, entry in catalogue.items():
+        if entry["side_effect"] != "net":
+            continue
+        for arg in entry["paths"]:
+            if arg in ("out", "outdir", "dir", "log", "file", "salida", "output"):
+                assert arg in entry["writes_with"], (name, arg)
 
 
 def test_a_write_outside_the_roots_is_refused_before_anything_runs(tmp_path, catalogue):

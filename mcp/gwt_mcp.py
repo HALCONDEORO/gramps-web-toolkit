@@ -407,8 +407,11 @@ def build_argv(entry: dict, arguments: dict) -> list[str]:
 
 
 def is_write(entry: dict, arguments: dict) -> bool:
-    """Whether this call would write anything: the flag that asks for it, or a command that always writes."""
-    if entry["side_effect"] not in ("files", "state"):
+    """Whether this call would write anything: the flag that asks for it, or a command that always writes.
+
+    A command that reaches the network can also write what it downloaded, and that write is the one that leaves the
+    roots: the network class is not exempt from the write rule."""
+    if entry["side_effect"] not in ("files", "state", "net"):
         return False
     if entry.get("always_writes"):
         return True
@@ -417,15 +420,16 @@ def is_write(entry: dict, arguments: dict) -> bool:
     return any(dest in arguments for dest in entry.get("writes_with", []))
 
 
-def needed_capability(entry: dict, arguments: dict) -> str | None:
-    """The start-up flag this call needs, or None when it needs none."""
+def needed_capability(entry: dict, arguments: dict) -> list[str]:
+    """The start-up flags this call needs, in the order it should be told about them."""
+    needed = []
     if entry["side_effect"] == "net":
-        return "allow_network"
+        needed.append("allow_network")
     if entry["side_effect"] == "state":
-        return "allow_state"
-    if entry["side_effect"] == "files" and is_write(entry, arguments):
-        return "allow_write"
-    return None
+        needed.append("allow_state")
+    if entry["side_effect"] in ("files", "net") and is_write(entry, arguments):
+        needed.append("allow_write")
+    return needed
 
 
 def check_arguments(name: str, arguments: dict, entry: dict) -> dict:
@@ -514,10 +518,10 @@ def run_command(name: str, arguments: dict, capabilities: dict, catalogue: dict,
                 timeout: float = DEFAULT_TIMEOUT) -> dict:
     """Run the tool's own command and carry back what it printed."""
     entry = catalogue[name]
-    needed = needed_capability(entry, arguments)
-    if needed and not capabilities.get(needed):
-        raise Refused(f"{name}: this server was started without {FLAG_OF[needed]}, so it will not; "
-                      f"start it with {FLAG_OF[needed]} to allow this, or ask for a dry run")
+    for needed in needed_capability(entry, arguments):
+        if not capabilities.get(needed):
+            raise Refused(f"{name}: this server was started without {FLAG_OF[needed]}, so it will not; "
+                          f"start it with {FLAG_OF[needed]} to allow this, or ask for a dry run")
     if entry.get("run"):
         return entry["run"](arguments, timeout)
     writes = is_write(entry, arguments)
