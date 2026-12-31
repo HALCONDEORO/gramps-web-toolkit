@@ -522,14 +522,23 @@ def cmd_books(args):
         print('no books yet: gwt-books add --book B --image N --date D')
         return 1
     gaps = book_gaps(getattr(args, 'books', None))
-    print('book\tlandmarks\timages\tdates\tacts\tpriest' + ('\tgaps' if gaps else ''))
+    as_json = getattr(args, 'json', False)  # a caller that reads the log should not have to parse a table
+    if not as_json:
+        print('book\tlandmarks\timages\tdates\tacts\tpriest' + ('\tgaps' if gaps else ''))
     for name in sorted(books):
         vs = [books[name][n] for n in sorted(books[name])]
         dates = [parse_date(r['date']) for r in vs]
         acts = sum(1 for r in vs if r['acts'])
         priest = sum(1 for r in vs if r['priest'])
-        tail = f"\t{gaps[name]}" if gaps else ''
-        print(f"{name}\t{len(vs)}\t{vs[0]['image']}..{vs[-1]['image']}\t{dates[0]}..{dates[-1]}\t{acts}\t{priest}{tail}")
+        row = {'book': name, 'landmarks': len(vs), 'first_image': vs[0]['image'], 'last_image': vs[-1]['image'],
+               'first_date': str(dates[0]), 'last_date': str(dates[-1]), 'acts': acts, 'priest': priest}
+        if gaps:
+            row['gaps'] = gaps[name]
+        if as_json:
+            print(json.dumps(row, ensure_ascii=False))
+        else:
+            tail = f"\t{gaps[name]}" if gaps else ''
+            print(f"{name}\t{len(vs)}\t{vs[0]['image']}..{vs[-1]['image']}\t{dates[0]}..{dates[-1]}\t{acts}\t{priest}{tail}")
     return 0
 
 
@@ -1469,6 +1478,7 @@ def main(argv=None):
     t.add_argument('--total', type=positive)
     b = sub.add_parser('books', help='every book in the log, one line each: how much of it is indexed')
     b.add_argument('--books', help='the catalogue sheet: its `gaps` column names the ranges the collection lacks')
+    b.add_argument('--json', action='store_true', help='one JSON object per book instead of the table')
     d = sub.add_parser('dup-acts', help='the same entry seen in more than one book: one original, several copies')
     d.add_argument('--log', default=argparse.SUPPRESS,
                    help='the gwt-books log (default ./libros.tsv); accepted here or before the command')

@@ -1,4 +1,4 @@
-import datetime, os, sys
+import datetime, json, os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 import pytest
 import gwt_books as gb
@@ -828,3 +828,18 @@ def test_export_dry_run_says_how_many_rows_and_writes_nothing(tmp_path, capsys):
     text, _err = capsys.readouterr()
     assert not out.exists(), 'a dry run wrote the CSV it was only asked about'
     assert 'would export 2 row(s) of Bautismos 3 to' in text and 'nothing written' in text
+
+
+def test_books_json_is_one_object_per_book_with_the_same_numbers(tmp_path, capsys):
+    """A caller that reads the log should not have to parse a table: the same numbers, one object per book."""
+    log = book_log(FIRST + SECOND)
+    assert gb.main(['books', '--json', '--log', log]) == 0
+    out, _err = capsys.readouterr()
+    rows = [json.loads(line) for line in out.splitlines() if line.strip()]
+    assert [r['book'] for r in rows] == ['Bautismos 3', 'Bautismos 4']
+    assert rows[0]['landmarks'] == 3 and rows[0]['acts'] == 3 and rows[0]['first_image'] == '40'
+    assert rows[1]['landmarks'] == 1 and rows[1]['last_date'] == '1800-01-01'
+    # and the table is unchanged when the flag is not given
+    assert gb.main(['books', '--log', log]) == 0
+    table, _err = capsys.readouterr()
+    assert table.splitlines()[0].startswith('book\tlandmarks\timages\tdates')
