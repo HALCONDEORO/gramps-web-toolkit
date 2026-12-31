@@ -44,7 +44,9 @@ GRAIN_LEFT = 0.5  # a despeckle is kept when at most this share of that grain is
 COMPARE_COLUMNS = ["chosen"]  # what `--compare` adds to a row: which of the two clean-ups was kept
 INK_KEPT = (0.5, 2.0)  # the share of ink a clean-up may take the page to, against the page's own share
 PARAMETERS = {  # what a preset may set: the numbers a series learns from the pages that read well there
-    "blur": (1, 51), "k": (0.01, 1.0), "margin": (0.0, 1.0), "readable": (0.0, 1.0)}
+    "blur": (1, 51), "k": (0.01, 1.0), "margin": (0.0, 1.0), "readable": (0.0, 1.0),
+    # a series photographed through a shadow wants more tiles and a tighter clip than one flat under the camera
+    "clahe_tiles": (2, 16), "clahe_clip": (0.5, 8.0)}
 
 
 def read_presets(path: Path) -> dict:
@@ -638,7 +640,8 @@ def run(args, _client) -> int:
             keep = before < _percentile(measured, 0.95) and after <= before - 4
         elif args.mode == "clahe":  # se juzga por el contraste por tesela: el de la pagina entera no se mueve
             before = tile_contrast(measured)
-            after = tile_contrast(clahe(measured))
+            after = tile_contrast(clahe(measured, int(preset.get("clahe_tiles", CLAHE_TILES)),
+                                        float(preset.get("clahe_clip", CLAHE_CLIP))))
             keep = after >= before + CLAHE_MARGIN
         elif args.mode == "sauvola":  # se juzga por los cuartos que conservan trazos frente a un unico corte global
             before = stroke_quarters(otsu(measured))
