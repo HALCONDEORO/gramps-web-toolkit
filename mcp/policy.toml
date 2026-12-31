@@ -31,6 +31,18 @@ served = false
 target = "gwt_access:main"
 side_effect = "files"
 description = "gwt-access: a map of how each archive can be read, so a lane does not rediscover it every time."
+paths = ["map"]
+writes_with = ["map"]
+
+[command."gwt-access".coverage]
+paths = ["tsv"]
+
+[command."gwt-access".ready]
+paths = ["queue"]
+writes_with = ["queue"]
+
+[command."gwt-access".shelfmark]
+paths = ["manifest"]
 
 [command."gwt-act"]
 target = "gwt_apply.act:main"
@@ -49,15 +61,51 @@ target = "gwt_acts:main"
 side_effect = "read"
 description = "gwt-acts: check act cards offline before anything is written to the tree."
 
+[command."gwt-acts".check]
+paths = ["cards", "dump"]
+
 [command."gwt-ad37"]
 target = "gwt_ad37:main"
 side_effect = "net"
 description = "gwt-ad37: addresses and crop boxes for the public viewer of the Indre-et-Loire departmental archives."
 
+[command."gwt-ad37".gaps]
+paths = ["file"]
+
+[command."gwt-ad37".segments]
+paths = ["file"]
+
+[command."gwt-ad37".units]
+paths = ["base"]
+writes_with = ["base"]
+
+[command."gwt-ad37".vue]
+paths = ["base"]
+writes_with = ["base"]
+
 [command."gwt-ad41"]
 target = "gwt_ad41:main"
 side_effect = "net"
 description = "Read one public AD41 IIIF view, locally, without accounts or tree access."
+
+[command."gwt-ad41".ark]
+paths = ["file"]
+
+[command."gwt-ad41".halves]
+paths = ["manifest"]
+
+[command."gwt-ad41".image]
+paths = ["manifest", "recorte", "salida"]
+writes_with = ["salida"]
+
+[command."gwt-ad41".manifest]
+paths = ["manifest"]
+
+[command."gwt-ad41".view]
+paths = ["manifest"]
+
+[command."gwt-ad41".views]
+paths = ["manifest"]
 
 [command."gwt-apply"]
 target = "gwt_apply.cli:main"
@@ -83,6 +131,14 @@ target = "gwt_blog:main"
 side_effect = "files"
 description = "gwt-blog: from a find to a draft post, with its crops and citations checked."
 
+[command."gwt-blog".borrador]
+paths = ["ficha", "recortes", "salida"]
+writes_with = ["ficha", "recortes", "salida"]
+
+[command."gwt-blog".revisar]
+paths = ["ficha", "recortes"]
+writes_with = ["ficha", "recortes"]
+
 [command."gwt-book-gaps"]
 target = "gwt_book_gaps:main"
 side_effect = "read"
@@ -102,6 +158,82 @@ description = "gwt-books: find a date in a register that has no index, with as f
 paths = ["log"]
 writes_with = ["log"]
 
+[command."gwt-books".add]
+paths = ["image", "log", "recorte"]
+writes_with = ["log"]
+
+[command."gwt-books".books]
+paths = ["books", "log"]
+writes_with = ["log"]
+
+[command."gwt-books".direction]
+paths = ["log"]
+writes_with = ["log"]
+
+[command."gwt-books".dup_acts]
+paths = ["books", "log"]
+writes_with = ["log"]
+
+[command."gwt-books".export]
+paths = ["log", "out"]
+writes_with = ["log", "out"]
+
+[command."gwt-books".indices]
+paths = ["log", "map"]
+writes_with = ["log", "map"]
+
+[command."gwt-books".letter]
+paths = ["image", "log"]
+writes_with = ["log"]
+
+[command."gwt-books".merge]
+paths = ["log", "logs", "out"]
+writes_with = ["log", "logs", "out"]
+
+[command."gwt-books".missing]
+paths = ["log"]
+writes_with = ["log"]
+
+[command."gwt-books".next]
+paths = ["log"]
+writes_with = ["log"]
+
+[command."gwt-books".order_volumes]
+paths = ["log"]
+writes_with = ["log"]
+
+[command."gwt-books".read_so_far]
+paths = ["log"]
+writes_with = ["log"]
+
+[command."gwt-books".relevo]
+paths = ["books", "log"]
+writes_with = ["log"]
+
+[command."gwt-books".review_locator]
+paths = ["log", "manifest"]
+writes_with = ["log"]
+
+[command."gwt-books".review_views]
+paths = ["log", "manifest"]
+writes_with = ["log"]
+
+[command."gwt-books".show]
+paths = ["log"]
+writes_with = ["log"]
+
+[command."gwt-books".sought]
+paths = ["log", "text"]
+writes_with = ["log"]
+
+[command."gwt-books".status]
+paths = ["log"]
+writes_with = ["log"]
+
+[command."gwt-books".total]
+paths = ["log"]
+writes_with = ["log"]
+
 [command."gwt-brief"]
 target = "gwt_core.brief:main"
 side_effect = "net"
@@ -118,25 +250,111 @@ side_effect = "files"
 description = "Turn the catalogue notes the toolkit left in `catalogue.tsv` into the two things a wrong ficha needs: the correction for the Atlas (`fuentes.json`) and the notice to send to the archive that published it. Nothing here touches the network and nothing is sent: it writes drafts into `--out` and prints"
 always_writes = true
 
+[command."gwt-catalogue".drafts]
+paths = ["out", "state_dir"]
+writes_with = ["out", "state_dir"]
+
 [command."gwt-check"]
 target = "gwt_check.cli:main"
 side_effect = "net"
 description = "Read-only checks of a whole Gramps Web tree."
+
+[command."gwt-check".act]
+paths = ["tree"]
+
+[command."gwt-check".act_media]
+paths = ["tree"]
+
+[command."gwt-check".check]
+paths = ["config", "known", "tree"]
+
+[command."gwt-check".cite_gaps]
+paths = ["config", "tree"]
+
+[command."gwt-check".cites]
+paths = ["config", "tree"]
+
+[command."gwt-check".component_evidence]
+paths = ["tree"]
+
+[command."gwt-check".component_review]
+paths = ["tree"]
+
+[command."gwt-check".dump]
+paths = ["config", "input", "out"]
+writes_with = ["out"]
+
+[command."gwt-check".fill_places]
+paths = ["config", "tree"]
+
+[command."gwt-check".find]
+paths = ["config", "tree"]
+
+[command."gwt-check".insight]
+paths = ["config", "tree"]
+
+[command."gwt-check".links]
+paths = ["config", "tree"]
+
+[command."gwt-check".mark_known]
+paths = ["out", "report"]
+writes_with = ["out", "report"]
+
+[command."gwt-check".parent_note_conflicts]
+paths = ["tree"]
+
+[command."gwt-check".repos]
+paths = ["config", "tree"]
+
+[command."gwt-check".republican]
+paths = ["config", "tree"]
+
+[command."gwt-check".show]
+paths = ["config", "tree"]
+
+[command."gwt-check".tags]
+paths = ["out", "tree"]
+writes_with = ["out"]
+
+[command."gwt-check".timeline]
+paths = ["config"]
+
+[command."gwt-check".uncited]
+paths = ["tree"]
 
 [command."gwt-cite"]
 target = "gwt_cite:main"
 side_effect = "net"
 description = "gwt-cite: from a Gramps citation to a FamilySearch reference ready to cite and to open."
 
+[command."gwt-cite".fs]
+paths = ["map"]
+writes_with = ["map"]
+
 [command."gwt-clues"]
 target = "gwt_clues:main"
 side_effect = "state"
 description = "gwt-clues: a running register of clues about a person or a couple, summed over every book."
 
+[command."gwt-clues".add]
+paths = ["file", "image", "state"]
+writes_with = ["file", "image", "state"]
+
+[command."gwt-clues".list]
+paths = ["file"]
+writes_with = ["file"]
+
+[command."gwt-clues".tally]
+paths = ["file"]
+writes_with = ["file"]
+
 [command."gwt-collapse"]
 target = "gwt_collapse:main"
 side_effect = "read"
 description = "gwt-collapse: which ancestors appear more than once in a person's ancestry (pedigree collapse), with their Sosa-Stradonitz numbers and generations. Read-only over a `gwt-check dump` file; it never touches the tree."
+
+[command."gwt-collapse".ancestors]
+paths = ["dump"]
 
 [command."gwt-consulta"]
 target = "gwt_consulta:main"
@@ -153,6 +371,8 @@ paths = ["rows"]
 [command."gwt-corpus"]
 target = "gwt_corpus:main"
 side_effect = "files"
+paths = ["db", "dump", "file", "ledger", "roots"]
+writes_with = ["db", "ledger"]
 always_writes = true
 
 [command."gwt-couple"]
@@ -160,11 +380,28 @@ target = "gwt_couple:main"
 side_effect = "read"
 description = "Kinship between two people, or between the spouses of every family, offline on a gwt-check dump."
 
+[command."gwt-couple".couple]
+paths = ["dump"]
+
+[command."gwt-couple".couples]
+paths = ["dump"]
+
 [command."gwt-coverage"]
 target = "gwt_coverage:main"
 side_effect = "state"
 description = "gwt-coverage: the shared \"already seen\" log, one TSV row per book image range, written before moving on."
-always_writes = true
+
+[command."gwt-coverage".add]
+paths = ["file", "images"]
+writes_with = ["file", "images"]
+
+[command."gwt-coverage".convert]
+paths = ["from_file", "to_file"]
+writes_with = ["from_file", "to_file"]
+
+[command."gwt-coverage".seen]
+paths = ["file", "images"]
+writes_with = ["file", "images"]
 
 [command."gwt-cross"]
 target = "gwt_cross:main"
@@ -176,6 +413,30 @@ paths = ["dump"]
 target = "gwt_dates:main"
 side_effect = "read"
 description = "gwt-dates: French Republican dates and old-style month names, converted offline and by calculation."
+
+[command."gwt-dates".bef]
+paths = ["text"]
+
+[command."gwt-dates".dual_date]
+paths = ["manifest"]
+
+[command."gwt-dates".dual_year]
+paths = ["manifest"]
+
+[command."gwt-dates".header]
+paths = ["text"]
+
+[command."gwt-dates".parse]
+paths = ["text"]
+
+[command."gwt-dates".r2g]
+paths = ["text"]
+
+[command."gwt-dates".review_landmark]
+paths = ["manifest"]
+
+[command."gwt-dates".search_windows]
+paths = ["manifest"]
 
 [command."gwt-deaths"]
 target = "gwt_deaths:main"
@@ -196,6 +457,10 @@ description = "gwt-doubts: the doubtful words of each view, one reading sheet pe
 paths = ["outdir", "rows"]
 writes_with = ["outdir", "rows"]
 
+[command."gwt-doubts".resolve]
+paths = ["out", "rows"]
+writes_with = ["out", "rows"]
+
 [command."gwt-dupes"]
 target = "gwt_dupes:main"
 side_effect = "read"
@@ -207,15 +472,29 @@ target = "gwt_fan:main"
 side_effect = "files"
 description = "Fan chart of the direct ancestors of a person (SVG, offline)."
 paths = ["dump", "out"]
-writes_with = ["dump", "out"]
+writes_with = ["out"]
 
 [command."gwt-feedback"]
 target = "gwt_feedback:main"
 side_effect = "state"
 description = "Record the toolkit friction as it happens and dump the notes to the backlog without duplicating them."
 paths = ["store"]
+
+[command."gwt-feedback".add]
+paths = ["store"]
 writes_with = ["store"]
-always_writes = true
+
+[command."gwt-feedback".dump]
+paths = ["store"]
+writes_with = ["store"]
+
+[command."gwt-feedback".list]
+paths = ["store"]
+writes_with = ["store"]
+
+[command."gwt-feedback".skip]
+paths = ["store"]
+writes_with = ["store"]
 
 [command."gwt-fetch"]
 target = "gwt_fetch.cli:main"
@@ -226,13 +505,13 @@ description = "gwt-fetch: pull archive images and text without a browser."
 description = "Cut the box that decides out of saved views, at the source's own pixels: one box, a grid, a half or both halves, with the magnification printed for every piece. `frac` takes the box as fractions of the image, for a box measured on a preview. Dry run unless the server allows writes."
 side_effect = "files"
 paths = ["images", "out"]
-writes_with = ["out"]
+writes_with = ["out", "save_recipe"]
 
 [command."gwt-fetch".enhance]
 description = "Bring faded ink back with one clean-up (normalise, stretch or threshold), keeping it only when it measures better. Dry run unless the server allows writes."
 side_effect = "files"
 paths = ["folder", "out"]
-writes_with = ["apply", "folder", "out"]
+writes_with = ["apply", "out"]
 
 [command."gwt-fetch".fs_crop]
 side_effect = "files"
@@ -275,7 +554,7 @@ writes_with = ["out"]
 description = "Level a page, cut a scanner frame and split a double page at the fold. Dry run unless the server allows writes."
 side_effect = "files"
 paths = ["folder", "out"]
-writes_with = ["apply", "folder", "out"]
+writes_with = ["apply", "out"]
 
 [command."gwt-fetch".tiles]
 side_effect = "files"
@@ -296,6 +575,7 @@ paths = ["win"]
 target = "gwt_file_refs:main"
 side_effect = "read"
 description = "Trace transcribed marriage-file references, keeping certified copies apart from book entries."
+paths = ["manifest"]
 
 [command."gwt-film"]
 target = "gwt_film:main"
@@ -303,12 +583,68 @@ side_effect = "net"
 description = "gwt-film: find the image that shows a folio in a filmed register, when the offset drifts."
 paths = ["log"]
 
+[command."gwt-film".add]
+paths = ["image", "log"]
+writes_with = ["log"]
+
+[command."gwt-film".ark]
+paths = ["file", "log"]
+writes_with = ["log"]
+
+[command."gwt-film".arks]
+paths = ["image", "log", "map"]
+writes_with = ["log", "map"]
+
+[command."gwt-film".arks_js]
+paths = ["log"]
+writes_with = ["log"]
+
+[command."gwt-film".arks_save]
+paths = ["log", "map"]
+writes_with = ["log", "map"]
+
+[command."gwt-film".capture_complement]
+paths = ["log", "manifest"]
+writes_with = ["log"]
+
+[command."gwt-film".folio]
+paths = ["image", "log"]
+writes_with = ["log"]
+
+[command."gwt-film".fsview]
+paths = ["image", "log", "map"]
+writes_with = ["log", "map"]
+
+[command."gwt-film".images_check]
+paths = ["log", "out"]
+writes_with = ["log", "out"]
+
+[command."gwt-film".images_js]
+paths = ["image", "log", "map"]
+writes_with = ["log", "map"]
+
+[command."gwt-film".images_save]
+paths = ["log", "out"]
+writes_with = ["log", "out"]
+
+[command."gwt-film".locate]
+side_effect = "read"
+paths = ["log", "map"]
+writes_with = ["log", "map"]
+
+[command."gwt-film".show]
+paths = ["log"]
+writes_with = ["log"]
+
 [command."gwt-fscache"]
 target = "gwt_fscache:main"
 side_effect = "state"
 description = "gwt-fscache: a content-addressed HTTP response cache for rate-limited genealogy APIs."
 paths = ["dir"]
-writes_with = ["dir"]
+
+[command."gwt-fscache".get]
+paths = ["output"]
+writes_with = ["output"]
 
 [command."gwt-fsindex"]
 target = "gwt_fsindex:main"
@@ -320,10 +656,50 @@ target = "gwt_fsrestrict:main"
 side_effect = "state"
 description = "gwt-fsrestrict: the shared register of FamilySearch books with restricted access, and a warning when a source you need is one."
 
+[command."gwt-fsrestrict".apuntar]
+paths = ["arks", "registro"]
+writes_with = ["arks", "registro"]
+
+[command."gwt-fsrestrict".apuntar_ark]
+paths = ["arks", "registro"]
+writes_with = ["arks", "registro"]
+
+[command."gwt-fsrestrict".recheck]
+paths = ["registro"]
+writes_with = ["registro"]
+
 [command."gwt-fulltext"]
 target = "gwt_fulltext:main"
 side_effect = "net"
 description = "gwt-fulltext: query URLs for the FamilySearch full-text search, and a check of a pasted image transcript."
+
+[command."gwt-fulltext".bloqueo]
+paths = ["ledger"]
+writes_with = ["ledger"]
+
+[command."gwt-fulltext".cobertura]
+paths = ["files"]
+
+[command."gwt-fulltext".filtra]
+paths = ["file"]
+
+[command."gwt-fulltext".log]
+paths = ["image"]
+
+[command."gwt-fulltext".nombres]
+paths = ["tree"]
+
+[command."gwt-fulltext".nuevo]
+paths = ["files"]
+
+[command."gwt-fulltext".phrase]
+paths = ["file"]
+
+[command."gwt-fulltext".scan]
+paths = ["file"]
+
+[command."gwt-fulltext".url]
+paths = ["text"]
 
 [command."gwt-gaps"]
 target = "gwt_gaps:main"
@@ -337,6 +713,9 @@ side_effect = "never"
 description = "gwt-gate: one shared request pace for every process on a machine that calls a rate-limited API."
 paths = ["dir"]
 served = false
+
+[command."gwt-gate".challenge]
+paths = ["file"]
 
 [command."gwt-genae-act-link"]
 target = "gwt_genae_act_link:main"
@@ -355,9 +734,16 @@ target = "gwt_geneanet:main"
 side_effect = "net"
 description = "gwt-geneanet: read Geneanet archival-index pages (Cercles) as structured records, check them against the tree."
 
+[command."gwt-geneanet".gaps]
+paths = ["dump"]
+
+[command."gwt-geneanet".match]
+paths = ["dump"]
+
 [command."gwt-geocode"]
 target = "gwt_geocode:main"
 side_effect = "net"
+paths = ["out", "snapshot"]
 
 [command."gwt-georef"]
 target = "gwt_georef:main"
@@ -385,17 +771,21 @@ paths = ["dump"]
 [command."gwt-import-dna"]
 target = "gwt_dna:main"
 side_effect = "files"
+paths = ["files", "id_map", "out", "report", "snapshot"]
+writes_with = ["out", "report"]
 
 [command."gwt-import-excel"]
 target = "gwt_import_excel:main"
 side_effect = "files"
 description = "gwt-import-excel: turn rows of a research workbook (.xlsx) into a gwt-apply change list for review. It never writes to Gramps. It reads the workbook with the standard library only, maps columns with a JSON file, and writes a change list (JSONL) for `gwt-apply` plus a report. It does not decide who"
 paths = ["mapping", "out", "report", "tree"]
-writes_with = ["force", "mapping", "out", "report", "tree"]
+writes_with = ["out", "report"]
 
 [command."gwt-import-gedcom"]
 target = "gwt_gedcom.cli:main"
 side_effect = "files"
+paths = ["decisions", "file", "out", "report", "tree", "write_decisions"]
+writes_with = ["decisions", "out", "report", "write_decisions"]
 
 [command."gwt-independent"]
 target = "gwt_independent:main"
@@ -414,29 +804,43 @@ side_effect = "read"
 
 [command."gwt-leads"]
 target = "gwt_leads:main"
-side_effect = "files"
+side_effect = "read"
 description = "gwt-leads: turn the gaps of a tree dump into research tasks for gwt-queue."
 paths = ["books", "dump"]
-writes_with = ["books"]
 
 [command."gwt-lease"]
 target = "gwt_lease:main"
 side_effect = "state"
 description = "gwt-lease: a small local pool of browser turns, so several research agents share one browser politely."
 paths = ["dir"]
-writes_with = ["dir"]
 
 [command."gwt-ledger"]
 target = "gwt_ledger:main"
 side_effect = "state"
 description = "gwt-ledger: a shared \"already searched\" ledger for parallel research agents."
 paths = ["findings", "ledger", "ledger_dir", "registry", "requests"]
-writes_with = ["findings", "ledger", "ledger_dir", "registry", "requests"]
+
+[command."gwt-ledger".coverage]
+paths = ["dump"]
+writes_with = ["dump"]
+
+[command."gwt-ledger".import_tsv]
+paths = ["file", "map"]
+writes_with = ["file", "map"]
+
+[command."gwt-ledger".seen]
+paths = ["image"]
+writes_with = ["image"]
+
+[command."gwt-ledger".split]
+paths = ["diary", "out"]
+writes_with = ["diary", "out"]
 
 [command."gwt-levy-refs"]
 target = "gwt_levy_refs:main"
 side_effect = "read"
 description = "Trace explicit birth-record citations in conscription files, offline and ready only for a human review."
+paths = ["manifest"]
 
 [command."gwt-lint"]
 target = "gwt_lint.cli:main"
@@ -459,10 +863,19 @@ target = "gwt_mailcheck:main"
 side_effect = "net"
 description = "gwt-mailcheck: before an email goes out, was the same mail already sent? And which follow-ups are due?"
 
+[command."gwt-mailcheck".pre_send]
+paths = ["requests"]
+writes_with = ["requests"]
+
+[command."gwt-mailcheck".render]
+paths = ["requests"]
+writes_with = ["requests"]
+
 [command."gwt-marginal-refs"]
 target = "gwt_marginal_refs:main"
 side_effect = "read"
 description = "Find explicit marginal references in transcribed notes, offline and ready only for a human review."
+paths = ["manifest"]
 
 [command."gwt-mh"]
 target = "gwt_core.cli:mh"
@@ -480,10 +893,14 @@ target = "gwt_noise:main"
 side_effect = "read"
 description = "gwt-noise: which surname hits are probably noise, and which are worth a deep re-read."
 
+[command."gwt-noise".mixed]
+paths = ["text"]
+
 [command."gwt-notarial-refs"]
 target = "gwt_notarial_refs:main"
 side_effect = "read"
 description = "Find explicit testament clauses in transcribed burials, offline and ready only for a human review."
+paths = ["manifest"]
 
 [command."gwt-novelty"]
 target = "gwt_novelty:main"
@@ -495,6 +912,12 @@ paths = ["dump"]
 target = "gwt_owc:main"
 side_effect = "read"
 description = "gwt-owc: read the references a FamilySearch catalogue walk hands you, offline."
+
+[command."gwt-owc".chain]
+paths = ["text"]
+
+[command."gwt-owc".parse]
+paths = ["text"]
 
 [command."gwt-padron"]
 target = "gwt_padron:main"
@@ -511,7 +934,18 @@ target = "gwt_queue:main"
 side_effect = "state"
 description = "gwt-queue: a durable work queue so parallel research agents know what to search next."
 paths = ["queue"]
-writes_with = ["queue"]
+
+[command."gwt-queue".ready_pair]
+paths = ["snapshot"]
+writes_with = ["snapshot"]
+
+[command."gwt-queue".seed]
+paths = ["dump"]
+writes_with = ["dump"]
+
+[command."gwt-queue".seed_books]
+paths = ["log"]
+writes_with = ["log"]
 
 [command."gwt-queue-audit"]
 target = "gwt_queue_audit:main"
@@ -530,6 +964,13 @@ target = "gwt_rawstore:main"
 side_effect = "net"
 description = "gwt-rawstore: keep source images out of git, in S3-compatible storage, with a manifest in git."
 
+[command."gwt-rawstore".get]
+paths = ["output"]
+writes_with = ["output"]
+
+[command."gwt-rawstore".migrate]
+paths = ["folder"]
+
 [command."gwt-read"]
 target = "gwt_read:main"
 side_effect = "net"
@@ -539,11 +980,56 @@ description = "gwt-read: run a record search or read one record on a record site
 target = "gwt_reconstructed_refs:main"
 side_effect = "read"
 description = "Compare explicitly paired documentary witnesses of a reconstructed register, offline."
+paths = ["manifest"]
 
 [command."gwt-report"]
 target = "gwt_report:main"
 side_effect = "net"
 description = "gwt-report: how two people of a tree are related, and what is new in a tree since the last time you told someone."
+
+[command."gwt-report".citation_detail_review]
+paths = ["dump"]
+
+[command."gwt-report".daily]
+paths = ["clues", "ledger", "queue"]
+writes_with = ["ledger", "queue"]
+
+[command."gwt-report".estimated_batch]
+paths = ["dump"]
+
+[command."gwt-report".estimated_years]
+paths = ["dump"]
+
+[command."gwt-report".evidence_fan]
+paths = ["dump"]
+
+[command."gwt-report".kin]
+paths = ["dump"]
+
+[command."gwt-report".link_diagnostic]
+paths = ["dump"]
+
+[command."gwt-report".missing_acts]
+paths = ["dump"]
+
+[command."gwt-report".naming_pattern]
+paths = ["dump"]
+
+[command."gwt-report".occupation_review]
+paths = ["dump"]
+
+[command."gwt-report".occupations]
+paths = ["dump"]
+
+[command."gwt-report".pedigree_completeness]
+paths = ["dump"]
+
+[command."gwt-report".preflight]
+paths = ["dump"]
+
+[command."gwt-report".read_check]
+paths = ["dump", "rows"]
+writes_with = ["rows"]
 
 [command."gwt-request-plan"]
 target = "gwt_request_plan:main"
@@ -583,10 +1069,19 @@ target = "gwt_sosa:main"
 side_effect = "read"
 description = "gwt-sosa: checks that the Sosa numbers of a tree make sense, offline, on a gwt-check dump."
 
+[command."gwt-sosa".check]
+paths = ["dump"]
+
 [command."gwt-sponsors"]
 target = "gwt_sponsors:main"
 side_effect = "read"
 description = "gwt-sponsors: repeated sponsors and sibling groups across the acts of a book, read offline."
+
+[command."gwt-sponsors".siblings]
+paths = ["rows"]
+
+[command."gwt-sponsors".sponsors]
+paths = ["rows"]
 
 [command."gwt-surname-clusters"]
 target = "gwt_fetch.surname_clusters:main"
@@ -599,15 +1094,20 @@ target = "gwt_sweep:main"
 side_effect = "state"
 description = "gwt-sweep: walk a register image by image in small batches, with a checkpoint and a pause lock."
 paths = ["state"]
-writes_with = ["state"]
+
+[command."gwt-sweep".done]
+paths = ["images"]
+writes_with = ["images"]
+
+[command."gwt-sweep".relevo]
+paths = ["log"]
+writes_with = ["log"]
 
 [command."gwt-tablon"]
 target = "gwt_tablon:main"
 side_effect = "state"
 description = "gwt-tablon: the shared branch board, one append-only TSV, offline, standard library only."
 paths = ["base", "salida"]
-writes_with = ["base", "salida"]
-always_writes = true
 
 [command."gwt-targets"]
 target = "gwt_targets:main"
@@ -620,12 +1120,15 @@ target = "gwt_transcription_review:main"
 side_effect = "files"
 description = "Offline review of two independent OCR/HTR transcriptions of one act image."
 paths = ["input", "out"]
-writes_with = ["out", "overwrite"]
+writes_with = ["out"]
 
 [command."gwt-trees"]
 target = "gwt_trees:main"
 side_effect = "read"
 description = "gwt-trees: plan per-person searches on the big shared trees, and judge the results, offline."
+
+[command."gwt-trees".plan]
+paths = ["dump"]
 
 [command."gwt-trios"]
 target = "gwt_trios:main"
@@ -641,6 +1144,7 @@ served = false
 [command."gwt-ventanas"]
 target = "gwt_ventanas:main"
 side_effect = "read"
+paths = ["dump"]
 
 [command."gwt-viewmap"]
 target = "gwt_viewmap:main"
@@ -653,10 +1157,16 @@ side_effect = "read"
 description = "gwt-vocab: the words each book or parish uses that the others do not, from transcription rows."
 paths = ["rows"]
 
+[command."gwt-vocab".scribes]
+paths = ["rows"]
+
 [command."gwt-warn"]
 target = "gwt_warn:main"
 side_effect = "read"
 description = "gwt-warn: incoherences in a tree, offline, on a gwt-check dump. It writes nothing to Gramps."
+
+[command."gwt-warn".check]
+paths = ["dump"]
 
 [command."gwt-who"]
 target = "gwt_who:main"

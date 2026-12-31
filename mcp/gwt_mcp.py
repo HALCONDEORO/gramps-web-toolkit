@@ -157,19 +157,29 @@ def _walk(parser, path: tuple[str, ...]):
     return chain
 
 
-def _actions(chain) -> tuple[dict, dict]:
-    """The flags and the positionals a tool takes, the later parser's word winning on the same name."""
+def _actions(chain) -> tuple[dict, dict, dict, dict]:
+    """The arguments a tool takes, the parent command's kept apart from the subcommand's.
+
+    The order matters: `gwt-fetch --delay 2 quality --folder x` is accepted and `gwt-fetch quality --delay 2` is not,
+    because the parent parser has already handed the rest of the line to the subcommand. So the parent's own
+    arguments are emitted before the subcommand and the subcommand's after it."""
     flags: dict[str, argparse.Action] = {}
     positionals: dict[str, argparse.Action] = {}
-    for parser in chain:
+    own_flags: dict[str, argparse.Action] = {}
+    own_positionals: dict[str, argparse.Action] = {}
+    for index, parser in enumerate(chain):
         for action in parser._actions:
             if isinstance(action, argparse._SubParsersAction) or action.dest == "help":
                 continue
             if action.option_strings:
                 flags[action.dest] = action
+                if index == 0:
+                    own_flags[action.dest] = action
             else:
                 positionals[action.dest] = action
-    return flags, positionals
+                if index == 0:
+                    own_positionals[action.dest] = action
+    return flags, positionals, own_flags, own_positionals
 
 
 def _kind(action) -> str:
@@ -215,7 +225,7 @@ def tool_of(program: str, path: tuple[str, ...], row: dict, command_row: dict) -
     chain = _walk(parser, path)
     if chain is None:
         return None
-    flags, positionals = _actions(chain)
+    flags, positionals, own_flags, own_positionals = _actions(chain)
     schema = {name: _spec(action) for name, action in flags.items()}
     schema.update({name: _spec(action) for name, action in positionals.items()})
     side_effect = _field(row, "side_effect") or _field(command_row, "side_effect")
@@ -231,8 +241,17 @@ def tool_of(program: str, path: tuple[str, ...], row: dict, command_row: dict) -
                     + [name for name, action in positionals.items() if _required(action)],
         "flags": list(flags),
         "positionals": list(positionals),
-        "paths": list(_field(row, "paths", None) or _field(command_row, "paths", [])),
-        "writes_with": list(_field(row, "writes_with", None) or _field(command_row, "writes_with", [])),
+        "own_flags": list(own_flags),
+        "own_positionals": list(own_positionals),
+        # Only the paths the command really takes: a name it does not declare cannot be passed to it.
+        "paths": [one for one in (_field(row, "paths", None) or _field(command_row, "paths", []))
+                  if one in schema],
+        # A state command keeps a store, and its paths are that store: touching one of them is writing it. A
+        # `files` command says which of its paths it writes to, because it also reads some.
+        "writes_with": sorted(set(_field(row, "writes_with", None) or _field(command_row, "writes_with", []))
+                              | (set(_field(row, "paths", None) or _field(command_row, "paths", []))
+                                 if (_field(row, "side_effect") or _field(command_row, "side_effect")) == "state"
+                                 else set())),
         "always_writes": bool(_field(row, "always_writes", False) or _field(command_row, "always_writes", False)),
     }
     return entry
@@ -345,32 +364,42 @@ COMPOSED: dict[str, dict] = {
 # ------------------------------------------------------------------------------------------------------------------
 
 
-def build_argv(entry: dict, arguments: dict) -> list[str]:
-    """The command's words for this call: its subcommand, its flags, then its positionals."""
-    words = list(entry["command"][1:])
-    for dest in entry["flags"]:
+def _words(entry: dict, arguments: dict, dests: list[str]) -> list[str]:
+    """The flags and positionals of these names, in the order the command declared them."""
+    words = []
+    for dest in dests:
         if dest not in arguments:
             continue
         value = arguments[dest]
         action = entry["schema"][dest]
-        flag = "--" + dest.replace("_", "-")
-        if action["type"] == "boolean":
-            if value:
-                words.append(flag)
-            continue
-        words.append(flag)
-        if action["type"] == "array":
+        if dest in entry["flags"]:
+            flag = "--" + dest.replace("_", "-")
+            if action["type"] == "boolean":
+                if value:
+                    words.append(flag)
+                continue
+            words.append(flag)
+            if action["type"] == "array":
+                words.extend(str(one) for one in value)
+            else:
+                words.append(str(value))
+        elif isinstance(value, list):
             words.extend(str(one) for one in value)
         else:
             words.append(str(value))
-    for dest in entry["positionals"]:
-        if dest not in arguments:
-            continue
-        value = arguments[dest]
-        if isinstance(value, list):
-            words.extend(str(one) for one in value)
-        else:
-            words.append(str(value))
+    return words
+
+
+def build_argv(entry: dict, arguments: dict) -> list[str]:
+    """The command's words for this call, in the order the command's own parser wants them.
+
+    The parent command's arguments come first, then the subcommand, then the subcommand's own arguments: the parent
+    hands the rest of the line to the subcommand and would refuse its options if they came after it."""
+    words = _words(entry, arguments, entry.get("own_flags", []) + entry.get("own_positionals", []))
+    words += list(entry["command"][1:])
+    words += _words(entry, arguments, [dest for dest in entry["flags"] if dest not in entry.get("own_flags", [])])
+    words += _words(entry, arguments, [dest for dest in entry["positionals"]
+                                       if dest not in entry.get("own_positionals", [])])
     # A command that can be told to run dry is told so unless this call was asked to write.
     if "dry_run" in entry["schema"] and "dry_run" not in arguments and not is_write(entry, arguments):
         words.append("--dry-run")

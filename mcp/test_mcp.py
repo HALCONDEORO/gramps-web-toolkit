@@ -1,4 +1,5 @@
 """gwt-mcp: the toolkit's own commands as protocol tools, with the policy deciding what may be served."""
+import contextlib
 import io
 import json
 import re
@@ -290,6 +291,68 @@ def test_a_command_that_refuses_with_a_message_keeps_its_reason(capsys):
     assert "the box is not there" in capsys.readouterr().err
     assert gwt_mcp._exit_code(SystemExit(0)) == 0
     assert gwt_mcp._exit_code(SystemExit(3)) == 3
+
+
+def test_a_file_tool_declares_every_path_it_writes(catalogue):
+    """La ruta que una herramienta de escritura puede tocar esta declarada, y declararla la vuelve una escritura."""
+    for name, entry in catalogue.items():
+        if entry["side_effect"] not in ("files", "state") or not entry["paths"]:
+            continue
+        assert entry["writes_with"], (name, entry["paths"])
+
+
+def test_a_write_outside_the_roots_is_refused_before_anything_runs(tmp_path, catalogue):
+    name = next(n for n, e in sorted(catalogue.items())
+                if e["side_effect"] == "files" and "out" in e["paths"] and not e["required"])
+    answer = _call({"jsonrpc": "2.0", "id": 20, "method": "tools/call",
+                    "params": {"name": name, "arguments": {"out": str(tmp_path.parent / "fuera.json")}}},
+                   tmp_path, catalogue)
+    assert answer["result"]["isError"] is True
+    assert "outside the roots" in answer["result"]["content"][0]["text"]
+
+
+def _minimal(entry):
+    """Los argumentos obligatorios con un valor del tipo que la orden pide, para poder pasar su propio parser."""
+    args = {}
+    for name in entry["required"]:
+        spec = entry["schema"][name]
+        kind = spec["type"]
+        if kind == "boolean":
+            args[name] = False
+        elif kind == "integer":
+            args[name] = 1
+        elif kind == "number":
+            args[name] = 1.0
+        elif kind == "array":
+            args[name] = ["x"]
+        elif spec.get("enum"):
+            args[name] = spec["enum"][0]
+        else:
+            args[name] = "x"
+    return args
+
+
+def test_every_tool_passes_its_own_parser(catalogue):
+    """Las palabras de una llamada se leen con el parser de la orden: una opcion fuera de sitio es un fallo."""
+    broken = []
+    for name, entry in catalogue.items():
+        if entry.get("run"):
+            continue
+        parser = gwt_mcp.parser_of(entry["target"])
+        words = gwt_mcp.build_argv(entry, _minimal(entry))
+        errors = io.StringIO()
+        try:
+            with contextlib.redirect_stderr(errors), contextlib.redirect_stdout(io.StringIO()):
+                parser.parse_known_args(words)
+        except SystemExit:
+            pass
+        except Exception as exc:  # a value the command's own validator refuses is not an ordering fault
+            if "unrecognized arguments" in str(exc):
+                broken.append((name, words, str(exc)))
+            continue
+        if "unrecognized arguments" in errors.getvalue():
+            broken.append((name, words, errors.getvalue().strip().splitlines()[-1]))
+    assert broken == []
 
 
 def test_the_words_of_a_call_are_the_commands_own(catalogue):
