@@ -14,6 +14,7 @@ from fractions import Fraction
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from .iiif_manifest import ordered_canvases
+from .iiif_profile import format_for, size_param
 from .net import ArchiveRefused, ViewTooLarge, stream_to
 from .store import Store, slug
 
@@ -434,7 +435,8 @@ def _fetch_canvas(args, client, store, c, manifest_url, referer, region=None):
     if region and c.service:
         stem += "_" + slug(region)  # a cut is a different file from the whole page of the same stem
     if getattr(args, "native", False) and c.service:
-        return _fetch_native(client, store, stem, c.label, c.service, manifest_url, referer, region)
+        return _fetch_native(client, store, stem, c.label, c.service, manifest_url, referer, region,
+                             getattr(args, "format", "auto"))
     urls = candidates(c, region)
     if store.done(stem, c.label, urls[0] if urls else "", manifest_url):
         return True
@@ -538,11 +540,11 @@ def pixel_width(data: bytes) -> int | None:
 ERROR_IMAGE = (256, 256)
 
 
-NATIVE_URL = re.compile(r"/full/\d+,/0/default\.jpg$")
+NATIVE_URL = re.compile(r"/full/(\d+,|!\d+,\d+)/0/default\.(jpg|png|webp)$")
 
 
 def _fetch_native(client, store: Store, stem: str, label: str, base: str, source: str, referer: str,
-                  region: str | None = None) -> bool:
+                  region: str | None = None, want_format: str = "auto") -> bool:
     """Fetch one image at the width its info.json gives. Refuse (write nothing) a file of another width.
 
     With `region` the URL cuts it server-side and the width check is against the cut's width, not
@@ -559,7 +561,8 @@ def _fetch_native(client, store: Store, stem: str, label: str, base: str, source
     if row:
         return True
     try:
-        width = int(client.json(f"{base}/info.json", referer=referer)["width"])
+        info = client.json(f"{base}/info.json", referer=referer)
+        width = int(info["width"])
     except ArchiveRefused:
         raise
     except Exception as e:  # a missing page or a broken info.json fails this image, not the run
@@ -572,8 +575,9 @@ def _fetch_native(client, store: Store, stem: str, label: str, base: str, source
     # A region is asked at size `full`: the cut itself is the native pixels. Archives that only answer
     # `/full/` (AD41 among them) reply 404 to any other size, including the pixel width that a whole
     # image needs.
-    size = 'full' if region else f'{width},'
-    url = f"{base}/{region or 'full'}/{size}/0/default.jpg"
+    size = 'full' if region else size_param(info, width)  # the form this server's profile accepts
+    fmt = format_for(info, want_format)
+    url = f"{base}/{region or 'full'}/{size}/0/default.{fmt}"
     if store.done(stem, label, url, source):
         return True
     r = client.get(url, referer=referer)
@@ -621,14 +625,15 @@ def run_image_base(args, client) -> int:
         stem = f"{n:04d}_{slug(label, 40)}"
         if region:
             stem += "_" + slug(region)
-        ok = _fetch_native(client, store, stem, label, base, f"{base}/info.json", referer, region)
+        ok = _fetch_native(client, store, stem, label, base, f"{base}/info.json", referer, region,
+                           getattr(args, "format", "auto"))
         failed += not ok
     if store.manifest.exists():
         print(f"gwt-fetch: manifest rows in {store.manifest}", file=sys.stderr)
     return 1 if failed else 0
 
 
-NATIVE_URL = re.compile(r"/full/\d+,/0/default\.jpg$")
+NATIVE_URL = re.compile(r"/full/(\d+,|!\d+,\d+)/0/default\.(jpg|png|webp)$")
 
 
 
