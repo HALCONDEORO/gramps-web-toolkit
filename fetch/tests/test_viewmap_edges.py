@@ -190,3 +190,18 @@ def test_cli_stdout_device_failure_has_no_shutdown_trace(tmp_path):
                                 stdout=sink, stderr=subprocess.PIPE)
     assert result.returncode == 2
     assert result.stderr == b'gwt-fetch viewmap: cannot write stdout\n'
+
+
+def test_a_plain_text_refusal_is_told_apart_from_a_view(tmp_path):
+    """An archive answers with plain text and no markup at all ("403 Forbidden"), which has to be refused as
+    surely as an HTML body: the share of printable characters is the only thing that tells it from a view."""
+    refusal = tmp_path / "0000_view.jpg"
+    refusal.write_bytes(b"403 Forbidden")
+    assert viewmap._looks_like_text(refusal) is True
+    longer = tmp_path / "0001_view.jpg"
+    longer.write_bytes(b"Request forbidden by administrative rules. Please try again later.\n" * 40)
+    assert viewmap._looks_like_text(longer) is True, "a plain-text body of any length is a refusal"
+    from PIL import Image
+    real = tmp_path / "0002_view.jpg"
+    Image.new("L", (40, 30), 200).save(real)
+    assert viewmap._looks_like_text(real) is False
