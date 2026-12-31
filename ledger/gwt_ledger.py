@@ -1589,6 +1589,7 @@ def run_split(args):
         claimed, other, header = split_diary(lines, frentes, args.columna)
     except ValueError as exc:
         return fail('%s; nothing written' % exc)
+    empty = [name for name, _ in frentes if not claimed[name]]
     if args.columna and header and args.columna not in header:
         sys.stderr.write('gwt-ledger: the diary has no %r column (it has %s): the patterns match the whole line\n'
                          % (args.columna, ', '.join(header)))
@@ -1600,6 +1601,9 @@ def run_split(args):
             if _same_file(path, args.diary):
                 return fail('%s is the diary itself: a split never writes over its own input' % path)
         if getattr(args, 'dry_run', False):  # the folder and its files are made below: walk the split first
+            refused = _refuse_empty(empty)  # the real pass refuses an empty front: the walk refuses it first
+            if refused:
+                return refused
             counts = ', '.join('%s %d' % (name, len(claimed[name])) for name, _ in frentes)
             print('would write %d file(s) in %s: %s, otros %d; nothing written'
                   % (len(frentes) + 3, folder, counts, len(other)))
@@ -1639,12 +1643,19 @@ def run_split(args):
     for name, _ in frentes:
         print('frente\t%s\t%d' % (name, len(claimed[name])))
     print('otros\t%d' % len(other))
-    empty = [name for name, _ in frentes if not claimed[name]]
-    if empty:
-        fail('front(s) with no line: %s. The pattern is wrong, or the diary does not carry that front'
-             % ', '.join(empty))
-        return 1
-    return 0
+    return _refuse_empty(empty)
+
+
+def _refuse_empty(empty):
+    """The one refusal for a front with no line, so the walk and the real pass cannot say different things.
+
+    A dry run that promised a split the real pass refuses is worse than no dry run at all: the same diary, the
+    same fronts, the same answer, and nothing written either way."""
+    if not empty:
+        return 0
+    sys.stderr.write('gwt-ledger: front(s) with no line: %s. The pattern is wrong, or the diary does not carry '
+                     'that front; nothing written\n' % ', '.join(empty))
+    return 1
 
 
 def _same_file(one, other):

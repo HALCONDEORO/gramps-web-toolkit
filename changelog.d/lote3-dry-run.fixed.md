@@ -1,0 +1,2 @@
+- `gwt-ledger split --dry-run` now fails on a front with no line, as the real pass does, and says nothing was written instead of promising a split that would be refused.
+- The help of `gwt-books books --json` says what it prints: one JSON object per book, one per line (JSONL).
