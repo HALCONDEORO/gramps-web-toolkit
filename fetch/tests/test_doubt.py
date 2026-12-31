@@ -34,11 +34,30 @@ def test_a_sharp_page_of_ink_is_legible(tmp_path):
     assert answer["measurements"]["px_per_line"] > 0
 
 
-def test_a_soft_page_is_not_called_legible(tmp_path):
-    """Una pagina blanda no se llama legible: o es dudosa o es ilegible, y siempre con un motivo."""
-    answer = doubt.judge(_page(tmp_path, "soft.png", blur=10.0))
+def test_a_crop_of_two_lines_is_not_called_faint(tmp_path):
+    """Un recorte de un apellido tiene una o dos lineas: sin interlineado no hay motivo que dar, y el contraste manda."""
+    answer = doubt.judge(_page(tmp_path, "surname.png", lines=1))
+    assert answer["measurements"]["pitch_reason"] == "no_lines"
+    assert "unmeasured" in answer["reasons"]
+    assert "faint" not in answer["reasons"]
+    assert "tilt" not in answer["reasons"]
+    assert answer["state"] == doubt.LEGIBLE
+
+
+def test_a_crop_that_is_mostly_ink_still_measures_its_contrast(tmp_path):
+    """Un recorte pegado a la tinta es casi todo tinta: los percentiles de una pagina lo llamarian contraste cero."""
+    im = Image.new("L", (400, 100), 20)
+    ImageDraw.Draw(im).rectangle([0, 40, 400, 42], fill=250)
+    path = tmp_path / "ink.png"
+    im.save(path)
+    assert doubt.measure(path)["ink_contrast"] > 0.5
+    assert "faint" not in doubt.judge(path)["reasons"]
+
+
+def test_a_crop_with_no_lines_and_low_contrast_is_faint(tmp_path):
+    answer = doubt.judge(_page(tmp_path, "pale.png", ink=200, paper=235, lines=1))
+    assert "faint" in answer["reasons"]
     assert answer["state"] != doubt.LEGIBLE
-    assert answer["reasons"]
 
 
 def test_a_soft_measurement_is_named_blur_and_not_faint():
@@ -124,7 +143,8 @@ def test_the_command_answers_with_the_exit_code_of_the_verdict(tmp_path, capsys)
     assert cli.main(["doubt", str(_page(tmp_path)), "--json"]) == doubt.EXIT[doubt.LEGIBLE]
     answer = json.loads(capsys.readouterr().out)
     assert answer["state"] == doubt.LEGIBLE
-    assert set(answer["measurements"]) == {"px_per_line", "ink_contrast", "sharpness", "skew", "ink_share"}
+    assert set(answer["measurements"]) == {"px_per_line", "ink_contrast", "sharpness", "skew", "ink_share",
+                                           "pitch_reason"}
 
 
 def test_a_plate_exits_with_its_own_code(tmp_path, capsys):

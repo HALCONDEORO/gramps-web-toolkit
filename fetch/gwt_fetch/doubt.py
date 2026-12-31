@@ -31,7 +31,8 @@ STATES = (LEGIBLE, DOUBTFUL, ILLEGIBLE)
 # The reasons a crop cannot be read, and nothing outside this list: a count by reason only means something if the
 # words are fixed. `tilt` is here because a page off level does not give a line pitch to trust, and `empty` because
 # a plate the viewer served is not a page that failed.
-REASONS = ("blur", "faint", "tilt", "fold", "bleed", "crop-edge", "stain", "empty", "hand-change", "wrong-page")
+REASONS = ("blur", "faint", "tilt", "fold", "bleed", "crop-edge", "stain", "empty", "hand-change", "wrong-page",
+           "unmeasured")  # a crop of one or two lines has no line pitch, and that is not a fault
 
 # Pixels per line a script needs before a reading can be asked of it. A humanistic hand is read from wider
 # strokes than a procesal one, and a printed form has its own layout: one floor for all three would either refuse
@@ -42,10 +43,18 @@ EXIT = {LEGIBLE: 0, DOUBTFUL: 1, ILLEGIBLE: 3}
 
 
 def measure(p: Path) -> dict:
-    """What `quality` measures about this crop, taken once and carried in the verdict."""
-    return {"px_per_line": quality.px_per_line(p), "ink_contrast": round(quality.ink_contrast(p), 4),
+    """What `quality` measures about this crop, taken once and carried in the verdict.
+
+    A pitch of zero has two very different causes and the verdict must not confuse them: a crop of one or two
+    lines has no pitch to measure, and that is the normal case for a surname; a file that cannot be opened has
+    no measurement at all. `pitch_reason` says which."""
+    image = _opened(p)  # refuses a file that is not an image before anything is measured
+    pitch = quality.px_per_line(p)
+    contrast = _contrast(image)
+    return {"px_per_line": pitch, "ink_contrast": round(contrast, 4),
             "sharpness": round(quality.sharpness(p), 1), "skew": quality.skew(p),
-            "ink_share": round(quality.ink_share_of(_opened(p)), 5) if _has_pillow() else None}
+            "ink_share": round(quality.ink_share_of(image), 5),
+            "pitch_reason": "measured" if pitch else "no_lines"}
 
 
 def _has_pillow() -> bool:
@@ -66,6 +75,27 @@ def _opened(p: Path):
         raise SystemExit(f"gwt-fetch doubt: not an image this can read: {p}")
 
 
+PAPER_SHARE = 0.99  # the brightest 1% of a crop is its paper
+INK_SHARE = 0.01  # and the darkest 1% is its ink
+
+
+def _contrast(image) -> float:
+    """Paper minus ink over the full grey range, from the crop's own extremes.
+
+    `quality` measures a page with the 95th and 5th percentiles, which is right for a page: there is plenty of
+    paper and plenty of ink. A crop is not a page. A surname on white is 98% paper, and the 5th percentile is
+    still paper, so black ink on white comes out as a contrast of zero; the same crop cut to its own ink is
+    almost all ink, and the 95th percentile is ink, so it comes out at zero again. The 1% extremes survive both
+    ends, which is what a crop needs."""
+    histogram = image.histogram()
+    total = sum(histogram)
+    if not total:
+        return 0.0
+    paper = quality._percentile(histogram, total, PAPER_SHARE)
+    ink = quality._percentile(histogram, total, INK_SHARE)
+    return max(0.0, (paper - ink) / 255.0)
+
+
 def verdict(measured: dict, script: str = "humanistic", floor: float | None = None,
             declared: bool = False) -> dict:
     """The state of a crop, the reasons behind it, and the numbers it was judged on.
@@ -84,14 +114,17 @@ def verdict(measured: dict, script: str = "humanistic", floor: float | None = No
                 "floor": target, "declared": bool(declared), "measurements": measured}
     soft = sharpness < quality.BLUR_THRESHOLD
     faint = contrast < quality.CONTRAST_THRESHOLD
-    short = not pitch or pitch < target
-    tilt = abs(skew) >= quality.SKEW_PITCH_MAX
+    has_pitch = pitch > 0
+    short = has_pitch and pitch < target
+    # A tilt is read off the rows of ink: with no rows there is nothing to be off level, and a crop of one line
+    # would otherwise be called tilted on a number that means nothing.
+    tilt = has_pitch and abs(skew) >= quality.SKEW_PITCH_MAX
     reasons = [reason for reason, present in (("blur", soft), ("faint", faint), ("tilt", tilt)) if present]
-    if not pitch:
-        reasons.append("blur" if soft else "faint")
+    if not has_pitch:
+        reasons.append("unmeasured")
     if faint and quality.illegible([contrast], quality.CONTRAST_THRESHOLD):
         state = ILLEGIBLE
-    elif short and pitch and pitch < target * ILLEGIBLE_SHARE:
+    elif has_pitch and pitch < target * ILLEGIBLE_SHARE:
         state = ILLEGIBLE
     elif short or soft or faint or tilt:
         state = DOUBTFUL
