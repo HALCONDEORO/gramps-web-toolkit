@@ -644,9 +644,15 @@ def parser() -> argparse.ArgumentParser:
     s = sub.add_parser("duplicates", help="the views of a folder that repeat one already in it",
                        description="Find the views that are the same page twice, which is what a roll of film "
                                    "leaves when it photographs one leaf on two frames. A repeat is the same bytes "
-                                   "(sha256): two files that only look alike are for the reader to judge. Offline, "
-                                   "over a folder. Exit 0 no repeat, 1 some repeat, 2 error.")
+                                   "(sha256). With --near, also the pairs that only look like the same page, by a "
+                                   "64-bit dHash, reported with the bits they differ by and called probable. "
+                                   "Offline, over a folder. Exit 0 no repeat, 1 some repeat, 2 error.")
     s.add_argument("--dir", required=True, help="the folder the sweep wrote")
+    s.add_argument("--near", action="store_true",
+                   help="also report the views that look like the same page saved twice, by dHash")
+    s.add_argument("--near-bits", type=int, default=10,
+                   help="how many of the 64 bits two views may differ by and still be called probable repeats "
+                        "(default 10; the command stays silent from 25 bits on)")
     s.add_argument("--json", action="store_true")
 
     s = sub.add_parser("folder-report", help="a folder of views in five rows, before a reader reads it",

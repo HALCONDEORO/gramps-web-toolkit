@@ -10,6 +10,13 @@ of grey values does not separate two leaves of one register from one leaf photog
 share their ruling, their margins and their hand, and the drift of a second scan is as large as the difference
 between two pages. Two files with the same sha256 are the same page; two files that only look alike are for the
 reader to judge.
+
+`--near` asks the other question, the one sha256 cannot answer: is this view the same page saved twice, re-encoded
+or re-cropped? It compares a 64-bit dHash of each view, which is the algorithm of imagehash's `dHash`
+(BSD-2-Clause), written here so the toolkit needs nothing new. It reports a pair at ten bits or fewer apart and
+stays silent from twenty-five bits on, and it says "probable" because the two leaves of one register do look alike
+and a hundred and thirty views of the same hand are the worst case for any hash. The number is the evidence: a pair
+at two bits is the same page, a pair at nine is worth opening side by side.
 """
 from __future__ import annotations
 
@@ -31,6 +38,10 @@ SIGNATURE_SIDE = 128  # the square a view is measured on: its shape, its share o
 LOG_COLUMNS = ("view", "state", "detail")
 OPENED = ("si", "sí", "s", "yes", "y", "1", "abierta", "abierto", "opened")
 CLOSED = ("no", "n", "0", "cerrada", "cerrado", "closed", "saltada", "skipped")
+DHASH_SIDE = 8  # the grid a dHash is taken on: 8 by 8 comparisons, 64 bits
+NEAR_SAME = 10  # this many differing bits or fewer: probably the same page, saved twice
+NEAR_DIFFERENT = 25  # from here on the two are different pictures, and the pair is not reported at all
+NEAR_COLUMNS = ("view", "looks_like", "bits")
 SIZE_SHARE = 0.2  # a view whose sides differ from the book's median by more than this is not of the book
 INK_RATIO = 2.5  # the same, for the share of ink: a cover carries far less than a page of acts
 LINE_RATIO = 2.0  # and for the number of lines of writing
@@ -64,6 +75,54 @@ def duplicates(folder: Path):
         seen[digest] = path.name
     return found
 
+
+
+def dhash(path: Path) -> int:
+    """64 bits of the view's own layout: each bit says whether a pixel is darker than the one to its right.
+
+    The algorithm is the `dHash` of the imagehash package (BSD-2-Clause), written here in twenty lines so the
+    toolkit does not take a dependency for it. It is a comparison of one view with itself, so it does not move with
+    the brightness of the scan or the size of the file."""
+    try:
+        from PIL import Image
+    except ImportError:
+        raise Unreadable("comparing views needs Pillow: pip install 'gramps-web-toolkit[crop]'") from None
+    with Image.open(path) as im:
+        grey = im.convert("L").resize((DHASH_SIDE + 1, DHASH_SIDE), Image.LANCZOS)
+        pixels = list(grey.tobytes())
+    bits = 0
+    for row in range(DHASH_SIDE):
+        start = row * (DHASH_SIDE + 1)
+        for column in range(DHASH_SIDE):
+            bits = (bits << 1) | (1 if pixels[start + column] < pixels[start + column + 1] else 0)
+    return bits
+
+
+def apart(one: int, other: int) -> int:
+    """How many of the 64 bits two hashes disagree on."""
+    return bin(one ^ other).count("1")
+
+
+def near_duplicates(folder: Path, same: int = NEAR_SAME, different: int = NEAR_DIFFERENT):
+    """(view, looks like, bits) for each pair of views whose dHash is `same` bits apart or fewer.
+
+    A view that cannot be opened is left out here: `folder-report` already counts it as one that is not an image.
+    The comparison is every pair, which is what a folder of a few hundred views can afford and a folder of tens of
+    thousands cannot."""
+    got = views(folder)
+    hashes = []
+    for path in got:
+        try:
+            hashes.append((path.name, dhash(path)))
+        except Exception:  # a refusal body saved as .jpg: not a picture to compare
+            continue
+    found = []
+    for index, (name, bits) in enumerate(hashes):
+        for other_name, other_bits in hashes[:index]:
+            distance = apart(bits, other_bits)
+            if distance <= same and distance < different:
+                found.append((name, other_name, distance))
+    return found
 
 
 def skips(numbers):
@@ -401,18 +460,28 @@ def run_reading_log(args) -> int:
 def run(args) -> int:
     try:
         found = duplicates(Path(args.dir))
+        near = near_duplicates(Path(args.dir), args.near_bits) if getattr(args, "near", False) else []
     except (Unreadable, OSError) as e:
         print(f"gwt-fetch duplicates: {e}", file=sys.stderr)
         return 2
     if args.json:
-        print(json.dumps({"duplicates": [{"view": v, "same_as": s} for v, s in found]},
-                         ensure_ascii=False, indent=1))
+        answer = {"duplicates": [{"view": v, "same_as": s} for v, s in found]}
+        if getattr(args, "near", False):
+            answer["near_duplicates"] = [{"view": v, "looks_like": o, "bits": b} for v, o, b in near]
+        print(json.dumps(answer, ensure_ascii=False, indent=1))
     else:
         print("\t".join(("view", "same_as")))
         for view, same_as in found:
             print("\t".join((view, same_as)))
+        if getattr(args, "near", False):
+            print("\t".join(NEAR_COLUMNS))
+            for view, looks_like, bits in near:
+                print("\t".join((view, looks_like, str(bits))))
     if found:
         print(f"gwt-fetch duplicates: {len(found)} view(s) repeat one already in the folder; reading them again "
               "is reading the same page twice", file=sys.stderr)
-        return 1
-    return 0
+    if near:
+        print(f"gwt-fetch duplicates: {len(near)} pair(s) look like the same page at {args.near_bits} bits or "
+              "fewer: probable, not proved, and two leaves of one register do look alike, so open the pair before "
+              "dropping either", file=sys.stderr)
+    return 1 if (found or near) else 0
