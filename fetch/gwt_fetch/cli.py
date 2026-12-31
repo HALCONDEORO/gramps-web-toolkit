@@ -66,6 +66,16 @@ def parser() -> argparse.ArgumentParser:
         sp.add_argument("--list", action="store_true", help="print what would be fetched, download nothing")
         sp.add_argument("--rawstore", action="store_true", help=RAWSTORE_HELP)
 
+    s = sub.add_parser("ad41-iiif", help="one view of a register, read straight from the archive's public IIIF "
+                       "endpoint: no session, no challenge, and the first 403 stops the run", allow_abbrev=False)
+    s.add_argument("--cote", required=True, help="the call number the view belongs to, e.g. FRAD041_4_E_007_002")
+    s.add_argument("--commune", required=True, help="the commune as the archive writes it in the path, e.g. AUTHON")
+    s.add_argument("--page", required=True, type=int, help="the page number of the view")
+    s.add_argument("--collection", default="FRAD041_REGPAROI", help="the IIIF collection (default the parish registers)")
+    s.add_argument("--out", required=True, help="the file to write the view to")
+    s.add_argument("--strip", action="store_true", help="the left band of the sheet (region pct:0,0,11,100) instead of the whole view")
+    s.add_argument("--delay", type=float, default=3.0, help="seconds between requests to the archive (default 3)")
+    s.add_argument("--json", action="store_true", help="the row as one JSON object")
     s = sub.add_parser("ad41-registres", help="the parish and civil registers of one commune and a stretch of years",
                        allow_abbrev=False)
     s.add_argument("commune", help="the commune to ask for")
@@ -743,6 +753,9 @@ def main(argv=None, bucket=None) -> int:
     if args.cmd == "archive-meta":
         from . import public_iiif_meta
         return public_iiif_meta.run(args.manifest, args.vista)
+    if args.cmd == "ad41-iiif":
+        from . import ad41_iiif
+        return ad41_iiif.run(args)
     if args.cmd == "ad41-registres":
         from . import ad41_registres
         return ad41_registres.run(args)

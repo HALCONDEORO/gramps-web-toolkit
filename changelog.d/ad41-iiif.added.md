@@ -1,1 +1,1 @@
-Adds `gwt-ad41` to cite a public IIIF view of Loir-et-Cher and save a local JPEG or crop, with no session, no retries, no access to Gramps and no batch downloads.
+- `gwt-fetch ad41-iiif` reads one view of an AD41 register straight from the archive's public IIIF endpoint, without a browser or a session: it checks `info.json` before downloading, can ask for the left margin band (`--strip`, `region pct:0,0,11,100`) instead of the whole sheet, and the first 403 or 429 ends the run without retrying.
