@@ -435,7 +435,7 @@ gwt-fetch folder-report --dir /tmp/reg --json
 | `views` | The image files of the folder. |
 | `refusals` | Files that cannot be opened as an image, and files that are not images at all: a refusal saved as a `.jpg` or an HTML body beside the views. |
 | `holes` | The view numbers the folder skips between the first and the last it holds, as ranges. |
-| `duplicates` | The pages it repeats, by the same bytes (`duplicates`): a repeat here is a sha256. With `--near`, also the pairs that look like the same page saved twice, by dHash, printed with the bits between them and called probable. |
+| `duplicates` | The pages it repeats, by the same bytes (`duplicates`): a repeat here is a sha256, and this row counts nothing else. For the pairs that look like the same page saved twice, run `duplicates --near` on the same folder: dHash, the bits between them and a probable, never proved. |
 | `flagged` | The views too soft or too faint to read, measured by `quality` with its own thresholds. |
 
 Each row carries the names it counted, so the next step is a command and not a search. A refusal is not counted again among the flagged views: a file that cannot be opened is a refusal, not a page to fetch again. Exit 0 a clean folder, 1 something a reader would trip over, 2 error. Offline; needs Pillow.

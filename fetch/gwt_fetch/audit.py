@@ -89,7 +89,7 @@ def dhash(path: Path) -> int:
         raise Unreadable("comparing views needs Pillow: pip install 'gramps-web-toolkit[crop]'") from None
     with Image.open(path) as im:
         grey = im.convert("L").resize((DHASH_SIDE + 1, DHASH_SIDE), Image.LANCZOS)
-        pixels = list(grey.getdata())
+        pixels = list(grey.tobytes())
     bits = 0
     for row in range(DHASH_SIDE):
         start = row * (DHASH_SIDE + 1)
