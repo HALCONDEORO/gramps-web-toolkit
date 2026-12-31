@@ -1,0 +1,1 @@
+- `gwt-dates header --json` and `gwt-dates marriage --json` answer as one JSON object (the text and the header; the first child, the lag and the window) instead of a sentence, so a caller reads the date tools without parsing them.

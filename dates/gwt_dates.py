@@ -616,9 +616,11 @@ def main(argv=None):
     p.add_argument('text')
     h = sub.add_parser('header', help='the month and year written at the top of a page ("auril 1683") as YYYY-MM, or YYYY')
     h.add_argument('text')
+    h.add_argument('--json', action='store_true', help='the same answer as one JSON object')
     m = sub.add_parser('marriage', help='the years to search for a wedding, from the year of the first child')
     m.add_argument('--first-child', required=True, help='year (or YYYY-MM-DD) of the first child born or baptised')
     m.add_argument('--lag', default='0-3', help='years the first child came after the wedding, A-B (default 0-3)')
+    m.add_argument('--json', action='store_true', help='the same answer as one JSON object')
     b = sub.add_parser('bef', help='an issue date ("acte delivre le ...") as "bef YYYY-MM-DD"')
     b.add_argument('text')
     a = sub.add_parser('age', help='the birth date or range from an event date (YYYY-MM-DD) and the age in the act')
@@ -652,9 +654,13 @@ def main(argv=None):
         elif args.cmd == 'g2r':
             print(label(*to_republican(datetime.date.fromisoformat(args.date))))
         elif args.cmd == 'marriage':
-            print(marriage_window(args.first_child, args.lag))
+            window = marriage_window(args.first_child, args.lag)
+            print(json.dumps({'first_child': args.first_child, 'lag': args.lag, 'window': window},
+                             ensure_ascii=False) if getattr(args, 'json', False) else window)
         elif args.cmd == 'header':
-            print(parse_header(args.text))
+            header = parse_header(args.text)
+            print(json.dumps({'text': args.text, 'header': header}, ensure_ascii=False)
+                  if getattr(args, 'json', False) else header)
         elif args.cmd == 'review-landmark':
             with open(args.manifest, encoding='utf-8') as fh:  # skipcq: PTC-W6004
                 report = review_landmark(json.load(fh, object_pairs_hook=_landmark_json))
