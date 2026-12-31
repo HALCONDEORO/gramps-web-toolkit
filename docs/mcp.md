@@ -98,9 +98,9 @@ One call can leave three different numbers, and they answer three different ques
 | --- | --- | --- |
 | the exit code of `gwt-mcp call` | the server | 0 the tool answered, 1 the call ended in an error, 2 the call was never made |
 | `exit` in the stderr line | the command | the code the command itself would have returned; on a refusal by the server it is 2, because nothing ran |
-| `exit` inside the command's own `--json` | the command | the same code, for the commands that print one of their own (`apply`, `lint`, `check`, `run`) |
+| `exit` inside a command's own `--json` | the command | the same code, for the few commands that print one of their own: `lint` does, and `run` keeps it in its run record rather than in an answer |
 
-A lane branches on the first: it is the only one that says whether the call worked. The second says what the call was: a `refused` beside it means the server would not run the command, and the reason is in the same line, while a nonzero `exit` with no `refused` is the command's own finding, which for `lint` or `check` is a result and not a broken call. The third is there for a lane that reads the command's JSON and wants the code inside it, and it is the same number as the line, never the server's.
+A lane branches on the first: it is the only one that says whether the call worked. The second says what the call was: a `refused` beside it means the server would not run the command, and the reason is in the same line, while a nonzero `exit` with no `refused` is the command's own finding, which for `lint` or `check` is a result and not a broken call. The third is there for a lane that reads a command's JSON and wants the code inside it, and it is the same number as the line, never the server's. Most commands print no `exit` at all: their code is the line and the client's, and nothing else.
 
 ## A catalogue of hundreds is not one answer
 
