@@ -1,0 +1,3 @@
+gwt_fan.py |         if arc > WIDE_CELL * ring_w: |         if False: | a wide cell turns its label to keep the name
+gwt_fan.py |             if turned and (not lines or len(turned) > len(lines) or (len(turned) == len(lines) and tsize > size)): |             if turned and (not lines or (len(turned) == len(lines) and tsize > size)): | the turned label is taken when it keeps more of the label, not only when it is larger
+gwt_fan.py | WIDE_CELL = 1.6 | WIDE_CELL = 1e9 | the arc is compared with the ring's width
