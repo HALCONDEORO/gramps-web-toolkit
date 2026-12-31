@@ -528,6 +528,12 @@ TURN_MIN = 14  # px under which a radial label is not worth reading, so the labe
 TURN_ROOM = 0.86  # share of the cell's chord and band a turned label may use: the rest is margin, so it reads clean
 
 
+def upright(mid: float) -> float:
+    """The rotation that keeps a label on `mid` readable: a radial label on the left half of the chart is turned
+    half a turn, so it reads the same way as one on the right instead of upside down."""
+    return mid + 180 if 90 < (mid % 360) < 270 else mid
+
+
 def _split_at_space(text):
     """The text cut in two at the space nearest its middle, or None when it has none to cut at."""
     words = text.split()
@@ -822,7 +828,7 @@ def render(tree, sosa, new, root_label, rings, theme='dark', dumped='', mobile=F
         # a long name falls to two or three pixels and is dropped: then the label is turned a quarter turn and
         # laid along the arc, where the room is.
         lines, size = fit(text, arc, ring_w, minf)
-        rot = mid + 180 if 90 < (mid % 360) < 270 else mid
+        rot = upright(mid)
         if chord > WIDE_CELL * ring_w:
             # In a wide cell the radial label may keep only the sosa id and drop the name: `fit` shrinks the type
             # until it fits, and dropping a line is how it gets there. So the turned layout is taken when it keeps

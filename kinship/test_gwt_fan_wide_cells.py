@@ -77,6 +77,15 @@ class WideCells(unittest.TestCase):
             self.assertGreaterEqual(size, 12, f'a label was left at {size} px: {text}')
             self.assertFalse(90 < rot % 360 < 270, f'a label is upside down at {rot}: {text}')
 
+    def test_the_rotation_keeps_a_radial_label_upright_on_every_side(self):
+        """The radial layout's own rotation, on its own: a label on the left half is turned half a turn so it reads
+        the same way as one on the right, and no label is ever left upside down."""
+        for mid in (0, 22.5, 45, 89.9, 90.1, 112.5, 135, 157.5, 179, 180.5, 225, 269.9, 270.1, 315, 337.5):
+            want = mid + 180 if 90 < mid % 360 < 270 else mid
+            self.assertAlmostEqual(F.upright(mid), want, msg=f'mid {mid}')
+        for mid in (90.1, 100, 135, 170, 179, 200, 250, 269.9):
+            self.assertFalse(90 < F.upright(mid) % 360 < 270, f'a label at {mid} is still upside down')
+
     def test_a_deep_fan_keeps_every_name_too(self):
         """The outer rings of a deep fan are deep cells: the turned layout must not cost them a label."""
         svg = draw(4, depth=4)
