@@ -1,0 +1,2 @@
+# apply: la relectura compara los nombres por lo que significan, no por el orden ni la marca que pone el servidor
+gwt_apply/client.py |                 if key in ("alternate_names", "alt_names") and isinstance(value, list): |                 if False: | los nombres alternativos vuelven en el orden del servidor y la relectura da la escritura por fallida

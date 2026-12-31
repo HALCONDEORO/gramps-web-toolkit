@@ -1,0 +1,1 @@
+The readback after a write now compares a list of names as a set, without the server's order and without the `primary` mark, so a PUT of an alternate name that landed is no longer reported as `readback differs`.

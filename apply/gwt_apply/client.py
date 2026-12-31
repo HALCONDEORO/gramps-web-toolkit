@@ -503,9 +503,48 @@ class Client:
             if isinstance(value, list):
                 return [clean(v) for v in value]
             return value
-        return Client._dates(Client._with_ref_defaults(clean(
+        return Client._names(Client._dates(Client._with_ref_defaults(clean(
             {k: v for k, v in obj.items()
-             if k not in ("change", "_read", "_snap", "extended", "profile", "backlinks")})))
+             if k not in ("change", "_read", "_snap", "extended", "profile", "backlinks")}))))
+
+    @staticmethod
+    def _names(obj: Any) -> Any:
+        """A list of names compares as a set, and a surname list with it.
+
+        The server keeps `alt_names` in its own order and marks one name `primary`, and neither is something the
+        write asked for: `alt_names` is by definition the names that are not the primary one. Comparing the list
+        as it comes back reported a difference after a PUT that had in fact landed, which is the worst answer of
+        the three, because the caller cannot tell a saved write from a lost one."""
+        if isinstance(obj, dict):
+            out = {}
+            for key, value in obj.items():
+                if key in ("alternate_names", "alt_names") and isinstance(value, list):
+                    out[key] = sorted((Client._name_key(one) for one in value),
+                                      key=lambda one: json.dumps(one, sort_keys=True, default=str))
+                elif key in ("primary_name", "name") and isinstance(value, dict):
+                    out[key] = Client._name_key(value)
+                else:
+                    out[key] = Client._names(value)
+            return out
+        if isinstance(obj, list):
+            return [Client._names(one) for one in obj]
+        return obj
+
+    @staticmethod
+    def _name_key(name: Any) -> Any:
+        """One name with what the server decides left out: `primary`, and the order of its surnames."""
+        if not isinstance(name, dict):
+            return name
+        out = {}
+        for key, value in name.items():
+            if key == "primary":
+                continue
+            if key == "surname_list" and isinstance(value, list):
+                out[key] = sorted((Client._name_key(one) for one in value),
+                                  key=lambda one: json.dumps(one, sort_keys=True, default=str))
+                continue
+            out[key] = Client._name_key(value)
+        return out
 
     @staticmethod
     def _dates(obj: Any) -> Any:

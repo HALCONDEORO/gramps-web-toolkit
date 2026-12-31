@@ -339,6 +339,8 @@ Objects the list itself creates (`key:<key>`) are narrated with the name of the 
 
 ## Reread a slow readback
 
+What a readback compares is the meaning of the object, not its shape: the dates by what they mean, and a list of names as a set, so the order the server keeps `alt_names` in and which one it marks `primary` are not a difference. A name that is missing or was read differently still is, and the run stops on it.
+
 Some servers answer a read a moment before the write shows. With `--apply --reloop N`, an op that stopped with `readback differs` is read again, at most N times, `--reloop-wait` seconds apart (default 2). The rereads use the verify comparison and never send a write, so nothing is put twice. An op that reads as landed becomes done. An op that still differs after N reads becomes a conflict. Each read is logged as a `reloop` event with the key, the attempt, the state and a short diff. The run ends with a `VERIFY: k of N op(s) in the tree` line. `--reloop` without `--apply` is refused. Use it with a single writer only.
 
 ## Carry on past a conflict (`--continue-on-conflict`)
