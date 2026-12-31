@@ -764,17 +764,22 @@ def render(tree, sosa, new, root_label, rings, theme='dark', dumped='', mobile=F
         text = ([sosa[n]] if g <= ID_RINGS and status != 'vivo' and not LOOK['no_ids'] else []) + [x for x in parts if x]
         minf = OUTER_FONT if g > OUTER_RING else minfont
         arc = rm * math.radians(a1 - a0)
+        # the straight room a line has inside its cell. The arc is curved, so a straight line laid along it leaves
+        # the cell through one of its radial edges before it runs out of arc (the chord), and its ends rise above
+        # the ring before they reach the arc's length (the band): the shorter of the two is what the label has.
+        half = math.radians(a1 - a0) / 2
+        chord = min(2 * rm * math.sin(half), 2 * math.sqrt(max(0.0, r1 * r1 - rm * rm)))
         # radial first: the lines stack along the arc and each line runs across the ring's width, which is the
         # long side of a deep cell. In a wide one (the first rings of a deep fan) the width is the short side, so
         # a long name falls to two or three pixels and is dropped: then the label is turned a quarter turn and
         # laid along the arc, where the room is.
         lines, size = fit(text, arc, ring_w, minf)
         rot = mid + 180 if 90 < (mid % 360) < 270 else mid
-        if arc > WIDE_CELL * ring_w:
+        if chord > WIDE_CELL * ring_w:
             # In a wide cell the radial label may keep only the sosa id and drop the name: `fit` shrinks the type
             # until it fits, and dropping a line is how it gets there. So the turned layout is taken when it keeps
             # more of the label, not only when the radial one was refused outright.
-            turned, tsize = fit(text, ring_w, arc, minf)
+            turned, tsize = fit(text, ring_w, chord, minf)
             if turned and (not lines or len(turned) > len(lines) or (len(turned) == len(lines) and tsize > size)):
                 lines, size = turned, tsize
                 rot = mid + 90
