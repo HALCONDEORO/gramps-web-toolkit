@@ -243,13 +243,17 @@ def tool_of(program: str, path: tuple[str, ...], row: dict, command_row: dict) -
         "positionals": list(positionals),
         "own_flags": list(own_flags),
         "own_positionals": list(own_positionals),
-        # Only the paths the command really takes: a name it does not declare cannot be passed to it.
-        "paths": [one for one in (_field(row, "paths", None) or _field(command_row, "paths", []))
+        # A subcommand adds its paths to its command's, it does not replace them: `fscache get --dir` keeps the
+        # store the parent names. Only the names the command really takes survive: an argument it does not declare
+        # cannot be passed to it, so confining it would be a promise about nothing.
+        "paths": [one for one in dict.fromkeys(list(_field(row, "paths", []) or [])
+                                               + list(_field(command_row, "paths", []) or []))
                   if one in schema],
         # A state command keeps a store, and its paths are that store: touching one of them is writing it. A
         # `files` command says which of its paths it writes to, because it also reads some.
-        "writes_with": sorted(set(_field(row, "writes_with", None) or _field(command_row, "writes_with", []))
-                              | (set(_field(row, "paths", None) or _field(command_row, "paths", []))
+        "writes_with": sorted(set(_field(row, "writes_with", []) or [])
+                              | set(_field(command_row, "writes_with", []) or [])
+                              | (set(_field(row, "paths", []) or []) | set(_field(command_row, "paths", []) or [])
                                  if (_field(row, "side_effect") or _field(command_row, "side_effect")) == "state"
                                  else set())),
         "always_writes": bool(_field(row, "always_writes", False) or _field(command_row, "always_writes", False)),

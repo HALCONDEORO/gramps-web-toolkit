@@ -516,12 +516,18 @@ writes_with = ["out"]
 
 [command."gwt-fetch".ad37_units]
 side_effect = "net"
-paths = ["out"]
-writes_with = ["out"]
+paths = ["cookie_file", "out"]
+writes_with = ["cookie_file", "out"]
+
+[command."gwt-fetch".ad41_catalogue]
+side_effect = "net"
+paths = ["save"]
+writes_with = ["save"]
 
 [command."gwt-fetch".archive_map]
 side_effect = "net"
-paths = ["snapshot"]
+paths = ["agent_json", "snapshot"]
+writes_with = ["agent_json"]
 
 [command."gwt-fetch".archive_meta]
 side_effect = "net"

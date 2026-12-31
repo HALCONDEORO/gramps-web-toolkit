@@ -1,6 +1,6 @@
 # gwt-mcp: una escritura sin permiso no pasa, una ruta fuera de las raices no pasa, un argumento de mas no pasa,
 # y el arbol no se sirve nunca
-gwt_mcp.py | if needed and not capabilities.get(needed): | if False: | una escritura pasa sin el permiso de arranque
+gwt_mcp.py |         if not capabilities.get(needed): |         if False: | una escritura pasa sin el permiso de arranque
 gwt_mcp.py | if not any(resolved == root or root in resolved.parents for root in roots): | if False: | una ruta fuera de las raices se lee
 gwt_mcp.py | unknown = set(arguments) - set(entry["schema"]) | unknown = set() | un argumento que la herramienta no declara pasa
 gwt_mcp.py | if request_id is None:  # a notification: the protocol asks for no answer | if False:  # a notification: the protocol asks for no answer | una notificacion recibe respuesta
@@ -11,7 +11,7 @@ gwt_mcp.py | _audit_refusal(name, params.get("arguments") or {}, str(exc), catal
 gwt_mcp.py | if "dry_run" in entry["schema"] and "dry_run" not in arguments and not is_write(entry, arguments): | if False: | un recorte escribe piezas sin que se lo pidan
 gwt_mcp.py | if entry["side_effect"] == "net": | if False: | una herramienta de red corre sin --allow-network
 gwt_mcp.py | if entry["side_effect"] == "state": | if False: | una herramienta de estado corre sin --allow-state
-gwt_mcp.py | if entry["side_effect"] == "files" and is_write(entry, arguments): | if entry["side_effect"] == "files": | un simulacro de escritura pide permiso de escritura
+gwt_mcp.py |     if entry["side_effect"] in ("files", "net") and is_write(entry, arguments): |     if entry["side_effect"] in ("files", "net"): | un simulacro de escritura pide permiso de escritura
 gwt_mcp.py | if kind == "array" and (not isinstance(value, list) or not value | if kind == "array" and (not isinstance(value, list) | una lista vacia o con algo que no es texto pasa
 gwt_mcp.py | if kind == "integer" and (isinstance(value, bool) or not isinstance(value, int)): | if False: | un max con decimales pasa
 gwt_mcp.py | for arg in entry.get("paths", []): | for arg in (): | una ruta declarada no se encierra en las raices
