@@ -8,9 +8,9 @@ import sys
 from pathlib import Path
 from urllib.parse import quote, quote_plus
 
-from . import boe, cache, catalogo_fuentes, coverage, crop, digibib, doubt, enhance, europeana, folio, gazeta, geo, geo_fr, iiif, index_locator, leads, mosaic, murcia, names, notarial, ocr_screen, page_map, pxline, quality, refetch, replay, sheet, straighten, strip, tiles, touraine, unread, useful, manifest_auth, variants, viewmap
+from . import boe, cache, catalogo_fuentes, coverage, crop, digibib, doubt, enhance, europeana, folio, gazeta, geo, geo_fr, iiif, index_locator, leads, mosaic, murcia, names, notarial, ocr_screen, page_map, pxline, quality, quality_choice, refetch, replay, sheet, straighten, strip, tiles, touraine, unread, useful, manifest_auth, variants, viewmap
 
-SELF_REGISTERING = (doubt, page_map, pxline, sheet, tiles, useful, cache, manifest_auth)  # modules that add their own subparsers: a new command is a new file
+SELF_REGISTERING = (doubt, page_map, pxline, sheet, tiles, useful, cache, manifest_auth, quality_choice)  # modules that add their own subparsers: a new command is a new file
 
 
 def _max_images(text: str) -> int:
