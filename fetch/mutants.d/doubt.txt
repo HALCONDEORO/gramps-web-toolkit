@@ -1,0 +1,12 @@
+# gwt-fetch doubt: un veredicto sin sus medidas no es un veredicto
+doubt.py | if ink_share is not None and ink_share < quality.INK_SHARE_FLOOR: | if False: | una lamina sin tinta se juzga como pagina
+doubt.py | short = not pitch or pitch < target | short = not pitch | una pagina por debajo del suelo de su letra pasa por corta
+doubt.py | elif short and pitch and pitch < target * ILLEGIBLE_SHARE: | elif False: | un recorte a un cuarto del suelo se llama dudoso y no ilegible
+doubt.py | reasons = [reason for reason, present in (("blur", soft), ("faint", faint), ("tilt", tilt)) if present] | reasons = [] | el veredicto pierde sus motivos
+doubt.py | tilt = abs(skew) >= quality.SKEW_PITCH_MAX | tilt = False | una pagina girada no se marca
+doubt.py | if x < 0 or y < 0 or x + w > im.width or y + h > im.height: | if False: | una caja que no cabe se recorta igual
+doubt.py | if not Path(p).is_file(): | if False: | un fichero que no existe se juzga
+doubt.py | except UnidentifiedImageError: | except ValueError: | algo que no es imagen rompe la orden
+doubt.py | "version": VERSION, "state": state | "version": 0, "state": state | el veredicto no lleva su version
+doubt.py |     return EXIT.get(answer["state"], 2) |     return 0 | el veredicto no se lleva al codigo de salida
+doubt.py |     if not Path(p).is_file(): |     if False: | un fichero que no existe se juzga
