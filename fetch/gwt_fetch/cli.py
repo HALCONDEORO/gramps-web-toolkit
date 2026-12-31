@@ -122,6 +122,9 @@ def parser() -> argparse.ArgumentParser:
                    help="with --image-base and {unit}: which unit numbers exist (e.g. 1-40,99), with negative controls; no images")
     s.add_argument("--native", action="store_true",
                    help="fetch each canvas at the width its info.json gives, refusing a rescaled file")
+    s.add_argument("--format", choices=("auto", "jpg", "png"), default="auto",
+                   help="with --native: the extension to ask for, from what the info.json declares "
+                        "(auto: JPEG when it serves one, else its first format)")
     s.add_argument("--region", metavar="X,Y,W,H",
                    help="cut a region server-side (IIIF), e.g. pct:50,0,50,100 for the right half: "
                         "much less time and bandwidth for one column; a static image arrives whole")

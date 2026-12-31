@@ -1,0 +1,5 @@
+gwt_fetch/iiif_profile.py |     if declared >= 2: |     if False: | a level 2 server is asked with the confined box it declares
+gwt_fetch/iiif_profile.py |     return "full" |     return f"{width}," | a level 0 server is asked for full, not for a width it does not serve
+gwt_fetch/iiif_profile.py |     if want == "png": |     if False: | a PNG is asked for when the reader asks for one
+gwt_fetch/iiif_profile.py |         return "png" if "png" in declared else "jpg" |         return "png" | a PNG name is never put on a server that declares none
+gwt_fetch/iiif_profile.py |     return "jpg" if "jpg" in declared else declared[0] |     return "jpg" | a server that declares a readable format other than JPEG is asked for that one
