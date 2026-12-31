@@ -7,6 +7,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import requests
+from . import pace
 
 # Some portals (Antenati) refuse a user agent that does not start with "Mozilla/5.0";
 # the "compatible" form still names the tool honestly.
@@ -57,10 +58,10 @@ class Client:
         self._last: dict[str, float] = {}
 
     def _wait(self, url: str) -> None:
+        """The gap this client keeps, and the one the host remembers: two readers are still one address."""
         host = urlsplit(url).netloc
-        gap = time.monotonic() - self._last.get(host, 0.0)
-        if gap < self.delay:
-            time.sleep(self.delay - gap)
+        if self.delay > 0:  # one gap per host, on disk, so two readers do not add their rhythm as if they were one
+            pace.wait_for(host, self.delay, clock=time.monotonic, sleep=time.sleep)
         self._last[host] = time.monotonic()
 
     def get(self, url: str, *, referer: str | None = None, stream: bool = False, **kw) -> requests.Response:

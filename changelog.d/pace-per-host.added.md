@@ -1,0 +1,1 @@
+- The gap between requests is now kept per host on disk (`$GWT_PACE_DIR`, `~/.cache/gwt-fetch/ritmo/<host>.json`), so two readers in the same run do not add their rhythm as if they were one: the second waits what is left of the first one's gap. A record from before a reboot never makes a wait longer than the gap, and a read-only home never breaks a fetch.
