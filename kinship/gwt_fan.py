@@ -528,27 +528,49 @@ TURN_MIN = 14  # px under which a radial label is not worth reading, so the labe
 TURN_ROOM = 0.86  # share of the cell's chord and band a turned label may use: the rest is margin, so it reads clean
 
 
-def wrap(parts, width, minfont, stack=None, most=4):
-    """(lines, size) with the text re-flowed into at most `most` lines that fit `width`, the largest type first.
+def _split_at_space(text):
+    """The text cut in two at the space nearest its middle, or None when it has none to cut at."""
+    words = text.split()
+    if len(words) < 2:
+        return None
+    middle = len(text) / 2
+    cuts = [i for i, ch in enumerate(text) if ch == ' ']
+    cut = min(cuts, key=lambda i: abs(i - middle))
+    left, right = text[:cut].strip(), text[cut:].strip()
+    return (left, right) if left and right else None
 
-    A name is split at its spaces rather than shrunk: in a wide cell the room along the arc is one long line's
-    worth, and the same room in two or three lines carries a bigger type that still reads at a glance.
+
+def wrap(parts, width, minfont, stack=None, most=4):
+    """(lines, size) with each part on its own line and the longest ones cut at a space, the largest type first.
+
+    A part keeps its own line, because a part is what the label says on its own: the sosa id, the name, the
+    years. What is wrapped is a part too long for the room, cut at a space near its middle, so a long name is
+    broken instead of shrunk to two pixels.
     """
-    words = []
-    for part in parts:
-        words.extend(str(part).split())
-    if not words:
+    pieces = [str(p) for p in parts if str(p).strip()]
+    if not pieces:
         return None, 0
     best, best_size = None, 0
-    for count in range(1, most + 1):
-        if count > len(words):
-            break
-        per = math.ceil(len(words) / count)
-        lines = [' '.join(words[i:i + per]) for i in range(0, len(words), per)]
+    for extra in range(0, max(1, most - len(pieces)) + 1):
+        chunks = [[piece] for piece in pieces]
+        for _ in range(extra):
+            order = sorted(range(len(chunks)), key=lambda i: -max(len(x) for x in chunks[i]))
+            for i in order:
+                longest = max(chunks[i], key=len)
+                cut = _split_at_space(longest)
+                if cut:
+                    at = chunks[i].index(longest)
+                    chunks[i][at:at + 1] = [cut[0], cut[1]]
+                    break
+            else:
+                break
+        lines = [line for chunk in chunks for line in chunk]
+        if len(lines) > most:
+            continue
         longest = max(len(x) for x in lines)
         room = stack * 0.9 / (len(lines) * 1.15) if stack else 34  # the lines stack across the ring's width
         size = min(34, width * 0.94 / (longest * 0.56), room)
-        if size >= minfont and (size > best_size or (size == best_size and lines != best)):
+        if size >= minfont and size > best_size:
             best, best_size = lines, size
     return (best, best_size) if best else (None, 0)
 
@@ -799,11 +821,7 @@ def render(tree, sosa, new, root_label, rings, theme='dark', dumped='', mobile=F
         # long side of a deep cell. In a wide one (the first rings of a deep fan) the width is the short side, so
         # a long name falls to two or three pixels and is dropped: then the label is turned a quarter turn and
         # laid along the arc, where the room is.
-        # radial: the lines stack along the arc and each line runs across the ring's width. The name is wrapped
-        # rather than shrunk, so a long one is broken at its spaces instead of being dropped to two pixels.
-        lines, size = wrap(text, ring_w, minf, stack=arc) or fit(text, arc, ring_w, minf)
-        if not lines:
-            lines, size = fit(text, arc, ring_w, minf)
+        lines, size = fit(text, arc, ring_w, minf)
         rot = mid + 180 if 90 < (mid % 360) < 270 else mid
         if chord > WIDE_CELL * ring_w:
             # In a wide cell the radial label may keep only the sosa id and drop the name: `fit` shrinks the type
@@ -838,6 +856,11 @@ def render(tree, sosa, new, root_label, rings, theme='dark', dumped='', mobile=F
         else:
             center_lines = [sosa[1]] + [x for x in parts if x and x != sosa[1]]
             size = max(min(core * 0.2, 34), minfont)
+            room = 2 * core * 0.86  # the disc's own width, with a margin: a long root name must not leave it
+            if max(len(x) for x in center_lines) * 0.56 * size > room:
+                wrapped, wsize = wrap(center_lines, room, minfont, stack=room)
+                if wrapped and wsize:
+                    center_lines, size = wrapped, min(size, wsize)
         labels.append(f'<text text-anchor="middle" dominant-baseline="central" font-size="{size:.1f}" fill="#ffffff" '
                       f'y="{cy:.1f}">{lines_svg(center_lines, size, f"{cx:.1f}")}</text>')
     empty_guides = []
