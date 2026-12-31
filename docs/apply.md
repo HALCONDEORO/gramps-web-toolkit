@@ -418,7 +418,7 @@ Right after the summary line, and before the `NOOP:` and `VERIFY:` lines, the ru
 TALLY: create 1 Person; update 1 Person
 ```
 
-A dry run writes nothing, so its `done` only means "would write", and the tally says it: `TALLY (dry run, simulated, nothing written): would create 1 Person; update 1 Person`. The IDs of the new objects are not in it: the server assigns them. A run that wrote nothing prints `TALLY: nothing`.
+A dry run writes nothing, so nothing in it is done: the line of each op says `[planned]`, the summary counts `planned`, and the tally says it: `TALLY (dry run, simulated, nothing written): would create 1 Person; update 1 Person`. The IDs of the new objects are not in it: the server assigns them. A run that wrote nothing prints `TALLY: nothing`. `--verify` is a dry run by definition, so it opens with a line that says so, before any op line: a reader who stops at the summary of a simulated run must not read it as work done.
 
 Use `--verify --snapshot` with a fresh snapshot to verify offline ([Checking an apply quickly](#checking-an-apply-quickly)).
 
