@@ -1,0 +1,1 @@
+- `gwt-queue add` takes `--folio`, `--view` and `--resume`: the leaf or page a task is about, the view to open first, and the last view read with what a reader needs to take it over. They travel in the batch (`--jsonl`) too, and a queue written before them still reads and saves: the three columns are appended, so every column read by number keeps its place.

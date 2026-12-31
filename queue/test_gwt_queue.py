@@ -1019,11 +1019,11 @@ class SeedBooksTest(unittest.TestCase):
         self.assertFalse(seeded['token'])
         code, output, _ = run('--queue', self.q, 'claim', '--lane', 'ficticio')
         self.assertEqual(code, 0)
-        claimed_key = output.split('\t')[-1].strip()
+        claimed_key = output.split('\t')[Q.COLUMNS.index('dedupe_key')].strip()
         if claimed_key == Q.book_key('miga', [1]):
             code, output, _ = run('--queue', self.q, 'claim', '--lane', 'ficticio')
             self.assertEqual(code, 0)
-            claimed_key = output.split('\t')[-1].strip()
+            claimed_key = output.split('\t')[Q.COLUMNS.index('dedupe_key')].strip()
         self.assertEqual(claimed_key, Q.book_key('tiza', [2]))
 
     def test_seed_refuses_duplicate_ids_including_history_without_rewrite(self):
@@ -1129,3 +1129,47 @@ class NextDue(unittest.TestCase):
     def test_a_cooling_task_of_another_source_does_not_count(self):
         self.add('--next-at', self.in_minutes(30))
         self.assertEqual(self.next_line('--source', 'geneanet')[0], 'empty')
+
+
+class FolioViewResume(unittest.TestCase):
+    """A task says where it is in the book and what a reader needs to take it over: a leaf, a view, and the last
+    view read with what to do next. Invented values throughout."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.q = os.path.join(self.dir.name, 'cola.tsv')
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def test_a_task_keeps_its_folio_view_and_resume(self):
+        code, out, err = run('--queue', self.q, 'add', '--person', 'I1', '--label', 'Ana Ruiz',
+                             '--folio', '12v', '--view', '137', '--resume', 'leído hasta 137; sigue en 138')
+        self.assertEqual(code, 0, err)
+        row = Q.read_file(self.q)[0]
+        self.assertEqual((row['folio'], row['view'], row['resume']), ('12v', '137', 'leído hasta 137; sigue en 138'))
+        self.assertEqual(row['note'], '')
+
+    def test_a_batch_carries_them_too(self):
+        batch = os.path.join(self.dir.name, 'lote.jsonl')
+        Path(batch).write_text(json.dumps({'person': 'I2', 'folio': '3r', 'view': '9', 'resume': 'retomar en 10'}) + '\n')
+        code, out, err = run('--queue', self.q, 'add', '--jsonl', batch)
+        self.assertEqual(code, 0, err)
+        row = Q.read_file(self.q)[0]
+        self.assertEqual((row['folio'], row['view'], row['resume']), ('3r', '9', 'retomar en 10'))
+
+    def test_a_queue_from_before_the_columns_still_reads_and_saves(self):
+        older = Q.COLUMNS[:-3]
+        row = dict.fromkeys(older, '')
+        row.update({'id': 'q1', 'person_key': 'i1', 'person_label': 'Ana Ruiz', 'kind': 'search',
+                    'status': 'open', 'tries': '0'})
+        Path(self.q).write_text('\t'.join(older) + '\n' + '\t'.join(row[c] for c in older) + '\n')
+        code, out, err = run('--queue', self.q, 'add', '--person', 'I1', '--label', 'Ana Ruiz', '--folio', '7r')
+        self.assertEqual(code, 0, err)
+        text = Path(self.q).read_text()
+        self.assertEqual(text.splitlines()[0], '\t'.join(Q.COLUMNS))
+        rows = Q.read_file(self.q)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0]['id'], 'q1')  # the old task is still there, with the new columns empty
+        self.assertEqual((rows[0]['folio'], rows[0]['view'], rows[0]['resume']), ('', '', ''))
+        self.assertEqual(rows[1]['folio'], '7r')
