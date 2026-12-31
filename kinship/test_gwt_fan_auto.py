@@ -98,7 +98,7 @@ class Auto(unittest.TestCase):
 
     def test_nothing_is_said_on_stderr_without_the_option(self):
         self.run_fan(6)
-        self.assertEqual(self.err, '')
+        self.assertNotIn('--auto', self.err)  # the chart's own notices are not this option's business
 
     def test_an_explicit_generations_is_overridden_with_a_warning(self):
         _, svg, said = self.run_fan(16, '--auto', '--generations', '4')

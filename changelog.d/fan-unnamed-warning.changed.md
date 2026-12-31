@@ -1,0 +1,1 @@
+- `gwt-fan` says on stderr how many cells came out with no name and why (people with no events at all, which it treats as possibly living), and points at `--private` for the owner's own chart, instead of leaving an empty name column to be guessed at.
