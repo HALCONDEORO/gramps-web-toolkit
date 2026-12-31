@@ -1,0 +1,3 @@
+gwt_apply/dates.py |     if date.get("quality", QUAL_NONE) in _QUAL_WORD: |     if False: | the quality of a stored date is part of the string expect needs
+gwt_apply/dates.py |     if modifier == MOD_TEXTONLY: |     if False: | a text-only date comes back as text: and not as an empty year
+gwt_apply/ops.py |                 hint = (f"; expect.{f} would be {expect_text(obj.get(f))!r} in the change list's own grammar" |                 hint = ("" | a date conflict names the exact expect string the tree needs

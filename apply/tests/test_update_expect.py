@@ -63,6 +63,7 @@ def test_every_field_expect_names_is_compared(fake):
     op = dict(EVENT, set={"description": "new text", "date": "1891"}, expect={"description": "old text", "date": "1889"})
     res = run(fake, [op], dry_run=True)[0]
     assert res.status == "conflict" and "no longer has date '1889' (it has '1890-03-16')" in res.actions[-1], res.actions
+    assert "expect.date would be '1890-03-16'" in res.actions[-1], res.actions  # the string to write, not a riddle
 
 
 def test_expect_text_ignores_spaces_at_either_end_but_not_case(fake):
@@ -157,3 +158,14 @@ def test_expect_is_optional_and_empty_values_mean_none(fake):
     fake.store["events"]["ev"]["place"] = None
     op = dict(EVENT, set={"place": "P0002"}, expect={"place": ""})
     assert run(fake, [op], dry_run=True)[0].status == "done"
+
+
+def test_a_date_conflict_names_the_exact_expect_string_the_tree_needs(fake):
+    """A writer who has to guard a date the tree already carries should not have to guess the grammar: the
+    conflict says the string, and 'bef 1800' is not the same date as 'est bef 1800' to date_key."""
+    from gwt_apply.dates import date_key, expect_text, parse_date
+    for written in ("1800", "bef 1800", "est bef 1800", "aft 1800", "abt 1800", "1786-05-30", "bet 1700 and 1800",
+                    "from 1700 to 1800", "julian 1700-02-11", "text: antes de 1800"):
+        assert date_key(parse_date(expect_text(parse_date(written)))) == date_key(parse_date(written)), written
+    assert expect_text(parse_date("est bef 1800")) == "est bef 1800"
+    assert expect_text(None) == ""

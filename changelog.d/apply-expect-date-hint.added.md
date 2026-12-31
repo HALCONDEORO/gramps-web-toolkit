@@ -1,0 +1,1 @@
+A date conflict in `gwt apply` names the exact string `expect.date` needs, written in the change list's own grammar (`bef 1800`, `est bef 1800`, `text: ...`), instead of only saying the tree has something else.
