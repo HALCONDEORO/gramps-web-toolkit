@@ -223,7 +223,8 @@ def print_report(report: dict, limit: int) -> None:
           + (f", {n_info} for information only" if n_info else ""))
 
 
-def mark_known(report_path: str, check_name: str, keys: list[str], reason: str, out: str) -> int:
+def mark_known(report_path: str, check_name: str, keys: list[str], reason: str, out: str,
+               dry_run: bool = False) -> int:
     """Add findings of a report to a known file, each with the reason it is accepted."""
     if not reason.strip():
         raise BadInput("mark-known needs a --reason: why this is not a problem")
@@ -247,7 +248,11 @@ def mark_known(report_path: str, check_name: str, keys: list[str], reason: str, 
             raise BadInput(f"--out {out}: not a known file ({exc})") from exc
     else:
         have = set()
-    rows += [{"check": check_name, "key": k, "reason": reason.strip()} for k in keys if (check_name, k) not in have]
+    added = [{"check": check_name, "key": k, "reason": reason.strip()} for k in keys if (check_name, k) not in have]
+    rows += added
+    if dry_run:  # the report and the known file are read above: nothing is written on a walk
+        print(f"{out}: would hold {len(rows)} known finding(s), {len(added)} of them new; nothing written")
+        return 0
     with open(out, "w", encoding="utf-8") as fh:
         json.dump(rows, fh, ensure_ascii=False, indent=1)
     print(f"{out}: {len(rows)} known finding(s)")
@@ -328,7 +333,8 @@ def _command_selftest(_args):
     return selftest(verbose=True)
 
 def _command_mark_known(args):
-    return mark_known(args.report, args.check, args.key, args.reason, args.out)
+    return mark_known(args.report, args.check, args.key, args.reason, args.out,
+                      getattr(args, "dry_run", False))
 
 def _command_dump(args):
     only = parse_only(args.only) if args.only else None
@@ -511,6 +517,13 @@ def _command_tags(args):
     except (OSError, ValueError) as exc:
         raise BadInput(f"--from {args.names}: {exc}") from exc
     ops, trace = bulk.tag_changes(tree, names, args.into, args.ruling)
+    if getattr(args, "dry_run", False):  # the change list is what gwt-apply runs: walk it before it exists
+        for path in (args.out, args.trace):
+            if path and os.path.exists(path):
+                raise BadInput(f"cannot write {path}: it already exists")
+        also = f" and {len(trace)} trace row(s) to {args.trace}" if args.trace else ""
+        print(f"would write {len(ops)} operation(s) to {args.out}{also}; nothing written")
+        return 0
     if args.trace:
         _new_file(args.trace, "tag\tinto\tkind\tgramps_id\n" + "".join("\t".join(row) + "\n" for row in trace))
     _new_file(args.out, _jsonl(ops))
@@ -846,6 +859,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--key", action="append", required=True, help="the finding key (repeatable)")
     p.add_argument("--reason", required=True, help="why this is not a problem, e.g. father and son, same name")
     p.add_argument("--out", required=True, help="the known file to create or add to")
+    p.add_argument("--dry-run", action="store_true",
+                   help="say what would be added to the known file and write nothing")
     p = sub.add_parser("repos", help="find repositories by name or type; list unlinked sources and repositories")
     p.add_argument("tree", nargs="?", help="dump file; without it the live tree is read")
     p.add_argument("--name", help="part of a repository's name (compared like people's names)")
@@ -885,6 +900,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--out", help="merge and delete: the gwt-apply change list to write (new file)")
     p.add_argument("--trace", help="merge and delete: TSV of tag, new tag, kind and Gramps ID of every change (new file)")
     p.add_argument("--ruling", help="merge and delete: the decision the changes come from")
+    p.add_argument("--dry-run", action="store_true",
+                   help="merge and delete: count the changes and write neither the change list nor the trace")
 
     p = sub.add_parser("uncited", help="events with a date and no citation; optionally the change list that marks them estimated")
     p.add_argument("tree", help="dump file")

@@ -1,0 +1,1 @@
+- `gwt-check mark-known --dry-run` says what it would add to the known file and writes nothing, and `gwt-check tags merge|delete --dry-run` counts the change list and the trace it would write and writes neither.

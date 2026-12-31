@@ -2130,3 +2130,45 @@ def test_a_batch_that_leaves_an_act_marked_pending_is_a_new_loose_object():
     after["citations"][0]["page"] = "No atribuido a ninguna ficha o familia"
     got = loose.new_loose(before, after)
     assert [(f["check"], f["key"]) for f in got] == [("citation-marked-unattributed", "C0001")], got
+
+
+def test_mark_known_can_be_walked_before_it_writes(tmp_path, capsys):
+    """The known file is what stops a finding coming back: a walk says what it would add and writes nothing."""
+    planted = selftest.clean_tree()
+    selftest.p_orphan_note(planted)
+    dump = _write(tmp_path, "p.json", planted)
+    report = str(tmp_path / "r.json")
+    assert main(["check", dump, "--json", report]) == 1
+    known = tmp_path / "known.json"
+    assert main(["mark-known", report, "--check", "orphan-note", "--key", "N0099", "--reason", "kept on purpose",
+                 "--out", str(known), "--dry-run"]) == 0
+    assert not known.exists(), "the walk wrote the known file"
+    assert "would hold 1 known finding(s), 1 of them new" in capsys.readouterr().out
+    assert main(["mark-known", report, "--check", "orphan-note", "--key", "N0099", "--reason", "kept on purpose",
+                 "--out", str(known)]) == 0
+    assert json.load(open(known)) == [{"check": "orphan-note", "key": "N0099", "reason": "kept on purpose"}]
+    # a walk over an existing known file counts what is already there and adds nothing
+    assert main(["mark-known", report, "--check", "orphan-note", "--key", "N0099", "--reason", "again",
+                 "--out", str(known), "--dry-run"]) == 0
+    assert "1 known finding(s), 0 of them new" in capsys.readouterr().out
+    assert len(json.load(open(known))) == 1
+
+
+def test_tags_writes_nothing_on_a_walk(tmp_path, capsys):
+    """The change list a merge writes is what gwt-apply runs: it can be counted before it exists."""
+    tree = selftest.clean_tree()
+    tree["tags"].append(selftest._base("", handle="htag9", name="uno", color="#000000", priority=0))
+    tree["tags"].append(selftest._base("", handle="htag10", name="tres", color="#000000", priority=0))
+    tree["people"][0]["tag_list"] = ["htag9"]
+    dump = _write(tmp_path, "p.json", tree)
+    names = tmp_path / "names.txt"
+    names.write_text("uno\n", encoding="utf-8")
+    out = tmp_path / "ops.jsonl"
+    trace = tmp_path / "trace.tsv"
+    argv = ["tags", "merge", dump, "--from", str(names), "--into", "tres", "--ruling", "same family",
+            "--out", str(out), "--trace", str(trace)]
+    assert main(argv + ["--dry-run"]) == 0
+    assert not out.exists() and not trace.exists(), "the walk wrote a file"
+    assert "would write 3 operation(s)" in capsys.readouterr().out  # the tag and the records that carried it
+    assert main(argv) == 0
+    assert out.exists() and trace.exists()
