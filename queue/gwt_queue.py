@@ -134,9 +134,10 @@ def queue_save_rows(path):
         fields = line.split('\t')
         padded = any(cell.strip() for cell in fields[len(COLUMNS):])
         if not header:
-            cells = tuple(fields)
+            cells = tuple(fields)[:len(COLUMNS)]
             # a queue written before the folio columns were added has the older, shorter header: it is a prefix of
-            # this one, its rows are padded with empty cells, and saving it adds the columns rather than losing it
+            # this one, its rows are padded with empty cells, and saving it adds the columns rather than losing it.
+            # Blank cells after the header are padding, not a column, and do not refuse the save either.
             if not cells or cells != COLUMNS[:len(cells)] or padded:
                 raise QueueSaveRefused('not the declared queue header')
             header = True
