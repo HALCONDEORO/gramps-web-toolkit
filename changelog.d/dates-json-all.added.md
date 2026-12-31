@@ -1,0 +1,1 @@
+- `gwt-dates r2g`, `g2r`, `parse`, `bef`, `age` and `fits` answer `--json` as one object each: the date given and the answer, plus the flag that shaped it (`as_note`) or the verdict (`fits`). Without the flag they print exactly what they printed before.

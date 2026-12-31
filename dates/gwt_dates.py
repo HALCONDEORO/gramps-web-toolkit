@@ -610,10 +610,13 @@ def main(argv=None):
     r = sub.add_parser('r2g', help='Republican date to Gregorian')
     r.add_argument('text')
     r.add_argument('--as-note', action='store_true', help='print "14 germinal an 13 = 04/04/1805"')
+    r.add_argument('--json', action='store_true', help='the same answer as one JSON object')
     g = sub.add_parser('g2r', help='Gregorian date (YYYY-MM-DD) to Republican')
     g.add_argument('date')
+    g.add_argument('--json', action='store_true', help='the same answer as one JSON object')
     p = sub.add_parser('parse', help='a written Gregorian date ("30 7bre 1812") to YYYY-MM-DD')
     p.add_argument('text')
+    p.add_argument('--json', action='store_true', help='the same answer as one JSON object')
     h = sub.add_parser('header', help='the month and year written at the top of a page ("auril 1683") as YYYY-MM, or YYYY')
     h.add_argument('text')
     h.add_argument('--json', action='store_true', help='the same answer as one JSON object')
@@ -623,11 +626,13 @@ def main(argv=None):
     m.add_argument('--json', action='store_true', help='the same answer as one JSON object')
     b = sub.add_parser('bef', help='an issue date ("acte delivre le ...") as "bef YYYY-MM-DD"')
     b.add_argument('text')
+    b.add_argument('--json', action='store_true', help='the same answer as one JSON object')
     a = sub.add_parser('age', help='the birth date or range from an event date (YYYY-MM-DD) and the age in the act')
     a.add_argument('event')
     a.add_argument('--years', type=int, required=True)
     a.add_argument('--months', type=int)
     a.add_argument('--days', type=int)
+    a.add_argument('--json', action='store_true', help='the same answer as one JSON object')
     f = sub.add_parser('fits', help='does a baptism or birth date fit the age stated in a death or burial act? exit 1 when not')
     f.add_argument('start', help='baptism or birth date, YYYY-MM-DD')
     f.add_argument('end', help='death or burial date, YYYY-MM-DD')
@@ -636,6 +641,7 @@ def main(argv=None):
     f.add_argument('--days', type=int)
     f.add_argument('--baptism-lag', type=int, default=60, help='most days a baptism followed the birth (default 60)')
     f.add_argument('--death-lag', type=int, default=3, help='most days a burial followed the death (default 3)')
+    f.add_argument('--json', action='store_true', help='the same answer as one JSON object')
     review = sub.add_parser('review-landmark', help='compare an old-style written month with a saved landmark date')
     review.add_argument('manifest', metavar='JSON')
     dual = sub.add_parser('dual-date', help='compare two complete dates of the same written act')
@@ -650,9 +656,13 @@ def main(argv=None):
             print_search_windows(args.manifest)
         elif args.cmd == 'r2g':
             d = parse_republican(args.text)
-            print(note(d) if args.as_note else d.isoformat())
+            answer = note(d) if args.as_note else d.isoformat()
+            print(json.dumps({'text': args.text, 'date': d.isoformat(), 'as_note': bool(args.as_note),
+                              'answer': answer}, ensure_ascii=False) if getattr(args, 'json', False) else answer)
         elif args.cmd == 'g2r':
-            print(label(*to_republican(datetime.date.fromisoformat(args.date))))
+            answer = label(*to_republican(datetime.date.fromisoformat(args.date)))
+            print(json.dumps({'date': args.date, 'republican': answer}, ensure_ascii=False)
+                  if getattr(args, 'json', False) else answer)
         elif args.cmd == 'marriage':
             window = marriage_window(args.first_child, args.lag)
             print(json.dumps({'first_child': args.first_child, 'lag': args.lag, 'window': window},
@@ -674,16 +684,24 @@ def main(argv=None):
                 report = dual_year(json.load(fh, object_pairs_hook=_year_json))
             print(json.dumps(report, ensure_ascii=False))
         elif args.cmd == 'bef':
-            print(before(args.text))
+            answer = before(args.text)
+            print(json.dumps({'text': args.text, 'answer': answer}, ensure_ascii=False)
+                  if getattr(args, 'json', False) else answer)
         elif args.cmd == 'age':
-            print(birth_from_age(datetime.date.fromisoformat(args.event), args.years, args.months, args.days))
+            answer = birth_from_age(datetime.date.fromisoformat(args.event), args.years, args.months, args.days)
+            print(json.dumps({'event': args.event, 'years': args.years, 'months': args.months, 'days': args.days,
+                              'answer': answer}, ensure_ascii=False) if getattr(args, 'json', False) else answer)
         elif args.cmd == 'fits':
             ok, text = fits_age(datetime.date.fromisoformat(args.start), datetime.date.fromisoformat(args.end),
                                 args.years, args.months, args.days, args.baptism_lag, args.death_lag)
-            print(text)
+            print(json.dumps({'start': args.start, 'end': args.end, 'years': args.years, 'months': args.months,
+                              'days': args.days, 'fits': ok, 'answer': text}, ensure_ascii=False)
+                  if getattr(args, 'json', False) else text)
             return 0 if ok else 1
         else:
-            print(parse_gregorian_text(args.text).isoformat())
+            answer = parse_gregorian_text(args.text).isoformat()
+            print(json.dumps({'text': args.text, 'date': answer}, ensure_ascii=False)
+                  if getattr(args, 'json', False) else answer)
     except (OSError, ValueError) as e:
         print(f'gwt-dates: {e}', file=sys.stderr)
         return 2

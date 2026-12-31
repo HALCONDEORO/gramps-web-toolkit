@@ -321,3 +321,21 @@ def test_header_and_marriage_answer_json(capsys):
     out, _err = capsys.readouterr()
     row = json.loads(out)
     assert row['first_child'] == '1789' and row['window'] == 'between 1786 and 1789'
+
+
+def test_the_other_date_answers_are_json_too(capsys):
+    """Every date command answers one object, so a caller reads dates the same way everywhere."""
+    import json
+    for argv, keys in (
+        (['r2g', '14 germinal an 13', '--json'], ('date', 'answer')),
+        (['g2r', '1805-04-04', '--json'], ('republican',)),
+        (['parse', '30 7bre 1812', '--json'], ('date',)),
+        (['bef', '1812-09-30', '--json'], ('answer',)),
+        (['age', '1812-09-30', '--years', '40', '--json'], ('answer',)),
+        (['fits', '1812-01-01', '1812-09-30', '--years', '40', '--json'], ('fits', 'answer')),
+    ):
+        assert gd.main(argv) in (0, 1), argv
+        out, _err = capsys.readouterr()
+        row = json.loads(out)
+        for k in keys:
+            assert k in row, (argv, k, row)
