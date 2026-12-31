@@ -151,17 +151,45 @@ class Store:
                 for c in chunks:
                     f.write(c)
             check_download(part, ext, image_url)
-            with self._lock():
-                self._read_rows()  # in the lock that puts the file in place: no other run can give it a row first
-                mine = not final.exists() or not final.stat().st_size  # another run may have finished this file meanwhile: never overwrite
-                if mine:
-                    os.replace(part, final)
-                    _WRITES[self._key] = _WRITES.get(self._key, 0) + 1  # a coarse disk clock may give the folder the same stat again
-                    self._append(self._row(final, label, image_url, manifest_url))  # a new file: always its own row
+            self._publish(part, final, label, image_url, manifest_url)
         finally:
             with contextlib.suppress(FileNotFoundError):
                 os.unlink(part)
         return final
+
+    def part(self, stem: str, url: str) -> Path:
+        """The part file of one view, named for the view and the URL it comes from.
+
+        A dropped stream leaves it behind so the next run asks only for the rest, and a different URL for
+        the same view never appends to it. It starts with a dot, so it is never taken for a finished file.
+        """
+        tag = hashlib.sha256(url.encode("utf-8")).hexdigest()[:8]
+        return self.out / f".{stem}.{tag}.part"
+
+    def adopt(self, stem: str, part: Path, content_type: str, label: str, image_url: str,
+              manifest_url: str) -> Path:
+        """Publish a part that `net.Client.stream_to` already wrote: the name its type gives it, the check that
+        it holds an image and not a web page, and its manifest row, under the lock that puts it in place."""
+        ext = EXT.get((content_type or "").split(";")[0].strip().lower(), ".bin")
+        final = self.out / (stem + ext)
+        if final.exists() and final.stat().st_size:  # never overwrite; an empty file is no download
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(part)
+            with self._lock():
+                self._read_rows()  # another run put it there since done() looked: the caller sees its row
+            return final
+        check_download(part, ext, image_url)
+        self._publish(part, final, label, image_url, manifest_url)
+        return final
+
+    def _publish(self, part: Path, final: Path, label: str, image_url: str, manifest_url: str) -> None:
+        with self._lock():
+            self._read_rows()  # in the lock that puts the file in place: no other run can give it a row first
+            mine = not final.exists() or not final.stat().st_size  # another run may have finished this file meanwhile: never overwrite
+            if mine:
+                os.replace(part, final)
+                _WRITES[self._key] = _WRITES.get(self._key, 0) + 1  # a coarse disk clock may give the folder the same stat again
+                self._append(self._row(final, label, image_url, manifest_url))  # a new file: always its own row
 
     @contextlib.contextmanager
     def _lock(self):

@@ -1,0 +1,8 @@
+gwt_fetch/net.py | headers = {"Range": f"bytes={have}-"} if have else {} | headers = {} | a part that is already there is asked for by its range, not as the whole view again
+gwt_fetch/net.py | if have and r.status_code == 416: | if False: | a part that already holds the whole view is not asked for again
+gwt_fetch/net.py | if have and r.status_code == 200: | if False: | a server that ignores the range does not get the part appended
+gwt_fetch/net.py | path.unlink(missing_ok=True) | pass | the part starts again when the range was ignored
+gwt_fetch/net.py | if seen > cap: | if False: | a view over the cap stops the download instead of saving part of it
+gwt_fetch/net.py | if not r.ok or r.headers.get("Content-Type", "").startswith("text/"): | if not r.ok: | a web page is not written as a view
+gwt_fetch/store.py | tag = hashlib.sha256(url.encode("utf-8")).hexdigest()[:8] | tag = "" | the part of one URL is not the part of another
+gwt_fetch/net.py | MAX_VIEW_BYTES = 64 << 20 | MAX_VIEW_BYTES = 1 << 62 | the cap a view may take is a page, not a film
