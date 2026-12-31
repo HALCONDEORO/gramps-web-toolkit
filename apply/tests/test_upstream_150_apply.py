@@ -1118,7 +1118,7 @@ def test_snapshot_dry_run_needs_no_server_and_plans_like_the_server(fake, scan, 
     plan = list(tmp_path.glob("plan.2*.jsonl"))
     assert len(plan) == 1 and _lines(plan[0])[0]["event"] == "start"  # no server, still the log asked for
     for r in live:  # the same plan, op by op
-        assert f"[{r.status}] {r.key}" in out
+        assert f"[{'planned' if r.status == 'done' else r.status}] {r.key}" in out  # a dry run plans
         for a in r.actions:
             assert a in out
 
@@ -1273,7 +1273,7 @@ def test_preflight_read_that_times_out_is_retried(fake, tmp_path, monkeypatch, c
     p.write_text(json.dumps({"op": "add_person", "key": "p", "ruling": R, "first_name": "Rose", "surname": "Sample"}) + "\n")
     assert main([str(p), "--retry-wait", "0"]) == 0
     assert timeouts == [0]
-    assert "1 done, 0 skip, 0 conflict, 0 error" in capsys.readouterr().out
+    assert "1 planned, 0 skip, 0 conflict, 0 error" in capsys.readouterr().out
     timeouts[0] = 3
     assert main([str(p), "--retries", "3", "--retry-wait", "0"]) == 1
     assert "GET /people/: Timeout" in capsys.readouterr().err
@@ -2158,7 +2158,7 @@ def test_the_fast_redry_reports_an_object_changed_after_the_apply(fake, scan, tm
     capsys.readouterr()
     main([str(changes), "--snapshot", str(after)])
     out = capsys.readouterr().out
-    assert "[done] u-anna" in out and "[done] c-bapt" in out
+    assert "[planned] u-anna" in out and "[planned] c-bapt" in out
 
 
 def _as_check_dump(snap_path, out, drop=(), **meta):
@@ -3825,7 +3825,7 @@ def test_verify_exits_1_and_names_the_field_that_differs(fake, tmp_path, env, ca
     report = tmp_path / "verify.json"
     assert main([str(changes), "--verify", "--json", str(report)]) == 1
     out = capsys.readouterr().out
-    assert "[done] v-raise" in out and "differs: Citation C0001 confidence 1 != 3" in out
+    assert "[planned] v-raise" in out and "differs: Citation C0001 confidence 1 != 3" in out
     assert fake.writes()[before:] == []  # never writes, never takes the lock
     assert json.loads(report.read_text()) == [
         {"key": "v-note", "op": "add_note", "status": "skip", "reason": ""},
@@ -4188,7 +4188,7 @@ def test_unlink_child_dry_run_on_a_snapshot_and_verify(fake, tmp_path, env, monk
     changes = _changes(tmp_path, [_unlink()])
     assert main([str(changes), "--verify"]) == 1  # pending: a write
     out = capsys.readouterr().out
-    assert "[done] u-tom" in out and "differs: Family F0001 child_ref_list" in out and "missing: delete Note N0001" in out
+    assert "[planned] u-tom" in out and "differs: Family F0001 child_ref_list" in out and "missing: delete Note N0001" in out
     snap = tmp_path / "tree.json.gz"
     assert main(["--save-snapshot", str(snap)]) == 0
     import gwt_apply.client as clientmod

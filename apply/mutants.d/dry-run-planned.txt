@@ -1,0 +1,3 @@
+gwt_apply/cli.py |     if args.verify:  # first line, before any op line: a reader who stops at "N done" must not be misled |     if False:  # first line, before any op line: a reader who stops at "N done" must not be misled | a dry run that verifies says so before any op line
+gwt_apply/cli.py |         shown = "planned" if simulated and r.status == "done" else r.status |         shown = r.status | a dry run says planned, not done, on the line of each op
+gwt_apply/cli.py |     words = [f"{v} {'planned' if simulated and k == 'done' and v else k}" |     words = [f"{v} {k}" | the summary of a dry run counts what it planned, not what it did

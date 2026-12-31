@@ -481,6 +481,9 @@ def main(argv: list[str] | None = None) -> int:  # skipcq: PY-R1000 - one guard 
                  "snapshot gives it that tree")
     if args.verify and (args.apply or args.save_snapshot):
         ap.error("--verify is a dry run: no --apply or --save-snapshot")
+    if args.verify:  # first line, before any op line: a reader who stops at "N done" must not be misled
+        print("NOTE: --verify without --apply is a dry run: nothing is written, and every op below is planned, "
+              "not done")
     if args.reloop and not args.apply:
         ap.error("--reloop goes with --apply: it reads again what an apply could not confirm")
     if args.continue_on_conflict and not args.apply:
@@ -842,8 +845,10 @@ def _run(args, argv, client: Client, run_id: str, ops, snap, old, offline: bool,
             return 2
         print(f"overlay: the tree as this plan leaves it is in {args.save_overlay} "
               f"({sum(made.values())} objects; new ones carry stand-in IDs ending in 9nnnnn)")
+    simulated = not args.apply
     for r in results:
-        print(f"[{r.status}] {r.key} ({r.op}, ruling {r.ruling})")
+        shown = "planned" if simulated and r.status == "done" else r.status
+        print(f"[{shown}] {r.key} ({r.op}, ruling {r.ruling})")
         for a in r.actions:
             print(f"    {a}")
         if args.verify and r.status == "done":
@@ -853,7 +858,8 @@ def _run(args, argv, client: Client, run_id: str, ops, snap, old, offline: bool,
     not_run = len(ops) - len(results)
     outcome.update(counts=counts, not_run=not_run)
     lost = sum(r.answer_lost for r in results)
-    words = [f"{v} {k}" + (f" (answer lost: {lost})" if k == "done" and lost else "") for k, v in counts.items()]
+    words = [f"{v} {'planned' if simulated and k == 'done' and v else k}"
+             + (f" (answer lost: {lost})" if k == "done" and lost else "") for k, v in counts.items()]
     print(", ".join(words) + (f", {not_run} not run" if not_run else ""))
     print(_tally(results, simulated=not args.apply))
     read = [r for r in results if r.status == "skip" and not r.resumed]  # an op not read again says nothing about the tree
