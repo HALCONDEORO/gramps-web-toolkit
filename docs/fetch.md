@@ -547,7 +547,7 @@ Exit status follows the rest of `gwt-fetch`: 0 when everything asked was done, 1
 
 ## `viewmap`: which downloaded views are probably blank
 
-A sweep of a register costs one image read per view, and reading is the slow step. Blank endpapers and printed placeholder cards are much smaller files than pages with writing. `viewmap` is offline: it measures the files in a folder and never opens the network. It opens an image only to tell the server's anti-bot challenge from a real view, which is why it needs Pillow: without it the command prints how to install it and exits 2, rather than counting a challenge as a page.
+A sweep of a register costs one image read per view, and reading is the slow step. Blank endpapers and printed placeholder cards are much smaller files than pages with writing. `viewmap` is offline: it measures the files in a folder and never opens the network. It opens an image only to tell the server's anti-bot challenge from a real view, and only for a file of **64 KB or less**, because a bigger file cannot be the challenge: that is the whole point of the size check, which comes first. So the test needs Pillow only when the folder holds one of those small files. A folder of full-size views measures without Pillow; a folder with a small file in it stops with the install line and exit 2 without it, rather than counting a challenge as a page.
 
 ```
 gwt-fetch viewmap --folder /tmp/reg                 # table on stdout, count on stderr
@@ -562,7 +562,7 @@ gwt-fetch viewmap --folder /tmp/reg --threshold 0.4 --write   # also saves viewm
 
 ## `refetch`: ask again for the views a source refused
 
-A burst of downloads is answered, sooner or later, with an HTML error body or a small challenge image where a view should be. `viewmap` marks those `refused`, and they are not blank pages: the act was never seen. `refetch` goes back for them.
+A burst of downloads is answered, sooner or later, with an HTML error body or a small challenge image where a view should be. `viewmap` marks those `refused`, and they are not blank pages: the act was never seen. `refetch` goes back for them, and it decides what to ask for with `viewmap`'s own refusal test, so it inherits its one dependency: a folder that holds a file of 64 KB or less needs Pillow, and without it the command prints how to install it and exits 2.
 
 ```
 gwt-fetch refetch --folder /tmp/reg                  # dry run: says what it would ask for
