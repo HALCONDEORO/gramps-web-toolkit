@@ -43,6 +43,17 @@ def args(**kw):
 
 def test_the_ark_is_read_from_a_bare_ark_an_address_or_a_viewer_url():
     assert fs_image.ark_of(ARK) == ARK
+    # el ultimo grupo no siempre son dos caracteres: los arks reales vienen 4-4-2, 4-4-3 y 4-4-4
+    for shape in ("3:1:S3HY-DYZ9-V1B", "3:1:3QS7-89M1-2Z9X", "3:1:S3HY-DYZ9-V1"):
+        assert fs_image.ark_of(shape) == shape
+    assert fs_image.ark_of("ark:/61903/3:1:S3HY-DYZ9-V1B?i=3") == "3:1:S3HY-DYZ9-V1B"
+
+
+def test_a_longer_ark_is_refused_instead_of_cut_short():
+    # recortar un ark en silencio pide otra pagina y el 404 culpa a la direccion
+    for longer in ("3:1:S3HY-DYZ9-V1B2X", "3:1:S3HY-DYZ9-V1B-EXTRA", "3:1:S3HY-DYZ9-V1BZZ"):
+        with pytest.raises(ValueError, match="no image ark"):
+            fs_image.ark_of(longer)
     assert fs_image.ark_of(f"ark:/61903/{ARK}") == ARK
     assert fs_image.ark_of(f"https://www.familysearch.org/ark:/61903/{ARK}?i=0") == ARK
     assert fs_image.ark_of(ARK.lower()) == ARK

@@ -20,7 +20,9 @@ from pathlib import Path
 
 DEFAULT_HOST = "https://www.familysearch.org"
 FS_HOST = "familysearch.org"
-ARK = re.compile(r"(3:1:[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{2})", re.I)
+# el ultimo grupo de un ark de imagen no siempre son dos caracteres (S3HY-DYZ9-V1B es corriente), y el ark
+# no puede seguir: sin el limite, `search` recortaria un ark mas largo y pediria una pagina que no existe
+ARK = re.compile(r"(3:1:[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{2,4})(?![A-Z0-9-])", re.I)
 JPEG = b"\xff\xd8\xff"
 PNG = b"\x89PNG\r\n\x1a\n"
 LOGIN = ("sign in", "signin", "login", "iniciar sesión", "identifier", "password")
@@ -30,7 +32,8 @@ GATE = ("challenge", "captcha", "are you a robot", "unusual traffic", "verifying
 def ark_of(text: str) -> str:
     """The image ark in what the reader has: the bare ark, an `ark:/61903/` address or a viewer URL.
 
-    An image ark is `3:1:` and the group of the page, `AAAA-BBBB-CC`. Anything else is refused here, where it is
+    An image ark is `3:1:` and the group of the page, `AAAA-BBBB-CC` (the last part may be two, three or
+    four characters). Anything else is refused here, where it is
     cheap, instead of as a 404 that reads like a page the archive does not have: a film (`3:1:film`), a record
     (`1:1:...`) or a person ark is not the image of one page."""
     found = ARK.search(text or "")
