@@ -506,8 +506,12 @@ def _dumped(path: str) -> Tree:
 def _command_tags(args):
     tree = _dumped(args.tree)
     if args.action == "list":
-        for name, uses in sorted(bulk.tag_uses(tree).items()):
-            print(f"{len(uses)}\t{name}")
+        counted = [(name, len(uses)) for name, uses in sorted(bulk.tag_uses(tree).items())]
+        if getattr(args, "json", False):
+            print(json.dumps([{"tag": name, "uses": n} for name, n in counted], ensure_ascii=False))
+            return 0
+        for name, n in counted:
+            print(f"{n}\t{name}")
         return 0
     if not (args.names and args.out and args.ruling) or (args.action == "merge") != bool(args.into):
         raise BadInput("merge and delete need --from, --out and --ruling; merge also --into, delete never")
@@ -904,6 +908,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("tags", help="list tags, or write the change list that merges or deletes many; reads a dump")
     p.add_argument("action", choices=("list", "merge", "delete"))
     p.add_argument("tree", help="dump file")
+    p.add_argument("--json", action="store_true", help="list: the same counts as objects, one per tag")
     p.add_argument("--from", dest="names", metavar="FILE", help="merge and delete: tag names, one per line")
     p.add_argument("--into", help="merge: the tag that stays")
     p.add_argument("--out", help="merge and delete: the gwt-apply change list to write (new file)")

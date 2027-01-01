@@ -8,9 +8,9 @@ same archive, separated by |: the open data file names "archives departementales
 
   gwt-access --map access.tsv set "AD41" --kind departmental --viewer js --captcha no --download no --url https://...
   gwt-access --map access.tsv show AD41
-  gwt-access --map access.tsv list [--captcha no] [--viewer js]
+  gwt-access --map access.tsv list [--captcha no] [--viewer js] [--json]
   gwt-access --map access.tsv plan "AD41,AD37,Boulogne"   # which can be read now, which need a letter, which are unknown
-  gwt-access corpus ad-corpus.csv --place Orne --type "état civil" [--into]   # what a departement has put online
+  gwt-access corpus ad-corpus.csv --place Orne --type "état civil" [--into] [--json]   # what a departement has put online
 
 `corpus` reads the open data file "Principaux corpus d'archives numerises ... par les archives departementales"
 (data.gouv.fr, Licence ouverte; columns intitule, institution, id_institution, url_site, type_document, lieu,
@@ -165,8 +165,14 @@ def corpus(a):
     fold = lambda t: " ".join((t or "").lower().split())
     hits = [r for r in found if (not a.place or fold(a.place) == fold(r.get("lieu")))
             and (not a.doctype or fold(a.doctype) in fold(r.get("type_document")))]
-    for r in hits:
-        print("\t".join((r["institution"], r["lieu"], r["type_document"], r["periode"].replace("|", ", "), r["url_site"])))
+    made = [(r["institution"], r["lieu"], r["type_document"], r["periode"].replace("|", ", "), r["url_site"])
+            for r in hits]
+    if getattr(a, "json", False):
+        keys = ("institution", "lieu", "type_document", "periode", "url_site")
+        print(json.dumps([dict(zip(keys, row)) for row in made], ensure_ascii=False))
+    else:
+        for row in made:
+            print("\t".join(row))
     if not hits:
         return 1
     if a.into:
@@ -281,6 +287,7 @@ def parse_arguments(argv):
     ls = sub.add_parser("list")
     for k in ("captcha", "viewer", "download", "writes", "index"):
         ls.add_argument("--" + k, choices=CHOICES[k])
+    ls.add_argument("--json", action="store_true", help="the same rows as objects, one per archive")
     pl = sub.add_parser("plan")
     pl.add_argument("archives", help="comma-separated archive names")
     pl.add_argument("--json", action="store_true", help="one object per archive: the name and its verdict")
@@ -289,6 +296,7 @@ def parse_arguments(argv):
     co.add_argument("--place", help="departement, as the file spells it (e.g. Orne)")
     co.add_argument("--type", dest="doctype", help="document type (e.g. 'état civil', 'matricules militaires')")
     co.add_argument("--into", action="store_true", help="add a row to the map for each archive that has none")
+    co.add_argument("--json", action="store_true", help="the same matches as objects, one per row")
     cv = sub.add_parser("coverage", help="report supplied parish/year access assertions from a local TSV")
     cv.add_argument("tsv", help="explicit local coverage TSV (read only)")
     cv.add_argument("--parish", required=True, help="exact parish text")
@@ -845,10 +853,13 @@ def show_command(a, rows):
 
 
 def list_command(a, rows):
-    for k in sorted(rows):
-        r = rows[k]
-        if all(getattr(a, f) in (None, r.get(f)) for f in ("captcha", "viewer", "download", "writes", "index")):
-            print("\t".join(r.get(c, "") for c in COLS[:8]))
+    kept = [rows[k] for k in sorted(rows)
+            if all(getattr(a, f) in (None, rows[k].get(f)) for f in ("captcha", "viewer", "download", "writes", "index"))]
+    if getattr(a, "json", False):
+        print(json.dumps([{c: r.get(c, "") for c in COLS[:8]} for r in kept], ensure_ascii=False))
+        return 0
+    for r in kept:
+        print("\t".join(r.get(c, "") for c in COLS[:8]))
     return 0
 
 

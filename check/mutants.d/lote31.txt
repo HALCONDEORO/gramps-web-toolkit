@@ -1,0 +1,1 @@
+gwt_check/cli.py | print(json.dumps([{"tag": name, "uses": n} for name, n in counted], ensure_ascii=False)) | print('[]') | tags list --json prints the tags, not an empty list

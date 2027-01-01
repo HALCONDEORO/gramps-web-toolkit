@@ -1,0 +1,2 @@
+gwt_access.py | print(json.dumps([{c: r.get(c, "") for c in COLS[:8]} for r in kept], ensure_ascii=False)) | print('[]') | list --json prints the archives, not an empty list
+gwt_access.py | print(json.dumps([dict(zip(keys, row)) for row in made], ensure_ascii=False)) | print('[]') | corpus --json prints the matches, not an empty list
