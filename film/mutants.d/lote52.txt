@@ -4,4 +4,12 @@ gwt_atlas_fichas.py | if int(first) < int(desde) or int(last) > int(hasta): | if
 gwt_atlas_fichas.py | if int(first) <= int(film['hasta']) and int(film['desde']) <= int(last): | if False: | a gap over a film is not a gap of the copy
 gwt_atlas_fichas.py | if plain(nombre) in seen: | if False: | two series with the same name are refused
 gwt_atlas_fichas.py | if not self.url.startswith('https://'): | if False: | a url that is not https is refused
-gwt_atlas_fichas.py | self.archivo_estado = plain(archivo.get('estado') or 'deducido') | self.archivo_estado = 'deducido' | a confirmed archive is not written as deduced
+gwt_atlas_fichas.py | self.archivo_estado = plain(archivo.get('estado')) | self.archivo_estado = 'deducido' | a confirmed archive is not written as deduced
+gwt_atlas_fichas.py | if not causa: | if False: | a gap without a cause is refused
+gwt_atlas_fichas.py | if causa not in [plain(c) for c in CAUSAS]: | if False: | a gap with a cause it does not know is refused
+gwt_atlas_fichas.py | if self.acceso == 'Imágenes abiertas' and not self.sin_sesion: | if False: | open images without a without-a-session date are refused
+gwt_atlas_fichas.py | if not film.get('declarado'): | if False: | a count that is not declared is refused
+gwt_atlas_fichas.py | if procedencia not in [plain(p) for p in PROCEDENCIA]: | if False: | a series without provenance is refused
+gwt_atlas_fichas.py | if plain(row.get('soporte')) != plain(SIN_SOPORTE): | if False: | a series with neither support nor the words is refused
+gwt_atlas_fichas.py | hit = NOMBRE.search(texto or '') | hit = None | a person named in a note is refused
+gwt_atlas_fichas.py | if ficha['archivo_estado'] == 'deducido' and DEDUCIDO not in ficha['nota']: | if False: | a deduced archive cannot leave without saying so

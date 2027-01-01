@@ -52,6 +52,22 @@ la PR al Atlas pasa por su propia auditoría.
 }
 ```
 
+## Lo que exige el mapa, campo por campo
+
+| Campo de la serie | Qué tiene que traer |
+|---|---|
+| `serie` (o `tipo_acto`) | El tipo de acto; dos series no pueden llamarse igual |
+| `desde` / `hasta` | Años de la serie |
+| `procedencia` | `inventario de película`, `catálogo del archivo` o `acta leída`; viaja a la ficha |
+| `peliculas` | Cada una con `film` o `dgs`, sus años y, si hay recuento, `declarado: true` |
+| `soporte` | `sin soporte digital` cuando no hay película: entonces la ficha lo dice |
+| `huecos` | Cada uno con `desde`, `hasta` y `causa`: `hueco de la copia`, `hueco del archivo` o `sin comprobar` |
+| `signatura` | O `sin_cota: true` si no hay cota conocida |
+| `siguiente_paso` | El de la serie, o el del mapa |
+
+Y en el mapa: `municipio`, `ine` (cinco dígitos), `punto`, `provincia`, `codigo_territorio` (dos dígitos),
+`fecha_cotejo`, `acceso`, `archivo: {nombre, estado}` y `url` o `url_motivo`.
+
 ## Lo que rechaza (exit 2), y no escribe nada
 
 - Falta municipio, punto, provincia, código de territorio, url o acceso.
@@ -62,6 +78,14 @@ la PR al Atlas pasa por su propia auditoría.
 - Una película cuyos años se salen de su serie.
 - Un hueco que se solapa con una película: entonces no es un hueco de la copia.
 - `archivo.estado` distinto de `confirmado` o `deducido`.
+- Un recuento sin `declarado: true`: el comando no estima ni supone.
+- Un hueco sin causa, o con una causa que no es una de las tres.
+- Imágenes abiertas sin el día en que se comprobó sin sesión.
+- Un archivo titular sin estado, o con un estado que no es `confirmado` ni `deducido`.
+- Una serie sin `procedencia`, sin `siguiente_paso`, o sin soporte y sin las palabras `sin soporte digital`.
+- Un nombre de persona en cualquier nota (honorífico seguido de nombre propio: párroco, presbítero, don, doña,
+  padre, fray, obispo, sacerdote). El Atlas no lleva nombres de personas: se escribe el papel, no el nombre.
+- Un archivo deducido cuya ficha no diga que lo es: se comprueba ficha a ficha antes de escribir nada.
 - El mapa no es JSON, o no se puede leer.
 
 ## Por qué así
