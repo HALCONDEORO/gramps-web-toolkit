@@ -55,7 +55,7 @@ class Cobertura(unittest.TestCase):
             rows = json.loads(out.getvalue())
             self.assertEqual((rows['source'], rows['in_answer'], rows['total']), ('total', 2, 4))
             self.assertIsNone(rows['outside'])
-            self.assertEqual(rows['absent'], [])
+            self.assertIsNone(rows['absent'])     # with --total the group's images are not known
 
 
 if __name__ == '__main__':

@@ -773,7 +773,7 @@ def cmd_cobertura(args):
     if not 0 < args.ruido <= 1:
         raise ValueError('--ruido is a share above 0 and up to 1')
     seen = saved_texts(args.files)
-    outside, absent, source = None, [], None
+    outside, absent, source = None, None, None
     if args.arkmap:
         images = {image_id(ref): int(number) for _, number, ref in arkmap_entries(args.arkmap)
                   if ref and number.strip().isdigit()}

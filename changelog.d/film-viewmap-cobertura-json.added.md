@@ -1,1 +1,1 @@
-`gwt-viewmap mapa --json` y `gwt-fulltext cobertura --json`: las secciones con sus anclas y contradicciones, y los recuentos de la cobertura, como objetos, con el mismo codigo de salida y la misma salida de siempre sin la bandera.
+`gwt-viewmap mapa --json` y `gwt-fulltext cobertura --json`: las secciones con sus anclas y contradicciones, y los recuentos de la cobertura, como objetos, con el mismo codigo de salida y la misma salida de siempre sin la bandera. Con `--total`, `outside` y `absent` van a `null` porque las imagenes del grupo no se conocen.
