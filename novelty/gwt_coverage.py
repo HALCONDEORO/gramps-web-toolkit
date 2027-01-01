@@ -8,7 +8,7 @@
 Appends under a file lock, so parallel agents do not lose rows. An exact repeat (same book, ark, images, result)
 is not written twice. `seen` lists every row for the book whose image range overlaps the one asked for.
 """
-import argparse, csv, datetime, fcntl, os, re, sys
+import argparse, csv, datetime, fcntl, json, os, re, sys
 
 # The columns of the shared coverage log: branch, book, ark or item, image or vue, years, commune, finding or empty,
 # date, agent. English names on the command line; the file carries the log's own column names.
@@ -125,6 +125,7 @@ def main(argv=None):
     s.add_argument('--ark', default='')
     s.add_argument('--images', default='')
     s.add_argument('--readings-only', action='store_true', help='list declared readings with a known overlap; check Ledger full-page coverage before skipping images')
+    s.add_argument('--json', action='store_true', help='print the rows as JSON')
     a2 = ap.parse_args(argv)
     if a2.cmd == 'convert':
         old = ['date', 'agent', 'branch', 'book', 'ark', 'images', 'years', 'place', 'result', 'note']
@@ -153,6 +154,9 @@ def main(argv=None):
     except ValueError as e:
         print(f'gwt-coverage: {e}', file=sys.stderr)
         return 2
+    if getattr(a2, 'json', False):  # the same rows, as objects
+        print(json.dumps([{c: r[c] for c in COLS} for r in rows], ensure_ascii=False, indent=1))
+        return 0 if rows else 1
     for r in rows:
         print('\t'.join(r[c] for c in COLS))
     return 0 if rows else 1

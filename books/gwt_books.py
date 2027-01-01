@@ -971,6 +971,9 @@ def cmd_indices(args):
     if not found:
         print('nothing recorded for that parish and period: unknown, not "no index"')
         return 1
+    if getattr(args, 'json', False):  # the same rows, as objects
+        print(json.dumps([{c: row[c] or '' for c in INDEX_COLUMNS} for row in found], ensure_ascii=False, indent=1))
+        return 0
     print('\t'.join(INDEX_COLUMNS))
     for row in found:
         print('\t'.join(row[c] or '' for c in INDEX_COLUMNS))
@@ -1670,6 +1673,7 @@ def main(argv=None):
     ix.add_argument('--year', type=int)
     ix.add_argument('--tipo')
     ix.add_argument('--map', help=f'TSV ({", ".join(INDEX_COLUMNS)}; estado index or no-index); default $GWT_INDICES')
+    ix.add_argument('--json', action='store_true', help='print the indices as JSON')
 
     m = sub.add_parser('merge', help='unite two or more logs into a third, one row per book, image and date')
     m.add_argument('logs', nargs='+', metavar='TSV')
