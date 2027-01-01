@@ -67,8 +67,11 @@ def test_a_film_ark_or_a_person_ark_is_refused_where_it_is_read():
 
 
 def test_the_address_is_the_deep_zoom_one_that_serves_the_whole_page():
-    assert fs_image.address(ARK) == f"https://www.familysearch.org/dz/v1/ark:/61903/{ARK}/dist.jpg"
-    assert fs_image.address(ARK, "https://example.org/") == f"https://example.org/dz/v1/ark:/61903/{ARK}/dist.jpg"
+    # la forma real, leida de la red del visor: el servidor de imagenes no es www y el ark va sin ark:/61903/
+    assert fs_image.address(ARK) == (f"https://sg30p0.familysearch.org/service/records/storage/deepzoomcloud/dz/v1/"
+                                     f"{ARK}/dist.jpg")
+    assert fs_image.address(ARK, "https://example.org/") == (
+        f"https://example.org/service/records/storage/deepzoomcloud/dz/v1/{ARK}/dist.jpg")
 
 
 def test_an_answer_that_is_the_jpeg_is_the_page():
@@ -104,7 +107,7 @@ def test_one_image_is_saved_and_said(tmp_path, capsys):
     assert fs_image.run(args(out=str(out)), client) == 0
     assert out.read_bytes() == JPEG_BYTES
     assert not list(tmp_path.glob("*.part"))
-    assert client.asked == [f"https://www.familysearch.org/dz/v1/ark:/61903/{ARK}/dist.jpg"]
+    assert client.asked == [f"https://sg30p0.familysearch.org/service/records/storage/deepzoomcloud/dz/v1/{ARK}/dist.jpg"]
     assert "one JPEG" in capsys.readouterr().out
 
 
@@ -189,3 +192,22 @@ def test_a_host_that_is_not_https_is_refused_before_the_cookie_travels(tmp_path,
     assert client.asked == []
     assert "not an https address" in capsys.readouterr().err
     assert fs_image.host_of("example.org") == "https://example.org"      # un host a secas es https
+
+
+def test_the_command_reaches_the_request_and_says_a_403(tmp_path, monkeypatch, capsys):
+    # el cliente se construye en la rama de fs-image: antes no existia y el comando reventaba con UnboundLocalError
+    from gwt_fetch import cli, net
+
+    class Client:
+        def __init__(self, *a, **kw):
+            self.kw = kw
+
+        def get(self, url, **kw):
+            return Answer(403, b"", "text/html")
+
+    monkeypatch.setattr(net, "Client", Client)
+    out = tmp_path / "vista.jpg"
+    code = cli.main(["fs-image", "--ark", ARK, "--out", str(out)])
+    assert code == 3
+    assert not out.exists()
+    assert "session did not get through" in capsys.readouterr().err
