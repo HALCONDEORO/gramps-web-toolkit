@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import datetime
 import html
+import json
 import re
 import sys
 from urllib.parse import urljoin
@@ -122,9 +123,12 @@ def run(args, client) -> int:
         except SearchRefused as e:
             print(f"gwt-fetch: {e}", file=sys.stderr)
             return 2
-        print("\t".join(COLUMNS))
-        for r in rows:
-            print("\t".join(cell(r[c]) for c in COLUMNS))
+        if getattr(args, "json", False):  # the same rows, cell for cell, without splitting tabs
+            print(json.dumps([{c: r[c] for c in COLUMNS} for r in rows], ensure_ascii=False, indent=1))
+        else:
+            print("\t".join(COLUMNS))
+            for r in rows:
+                print("\t".join(cell(r[c]) for c in COLUMNS))
         print(f"gwt-fetch: {len(rows)} result(s)", file=sys.stderr)
         return 0
     return gazeta.run(args, client)

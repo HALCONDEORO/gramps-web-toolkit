@@ -1,0 +1,2 @@
+gwt_fetch/gazeta.py |         if getattr(args, "json", False):  # the same rows, cell for cell, without splitting tabs |         if False:  # the same rows, cell for cell, without splitting tabs | gazeta search --json prints the rows as JSON
+gwt_fetch/boe.py |         if getattr(args, "json", False):  # the same rows, cell for cell, without splitting tabs |         if False:  # the same rows, cell for cell, without splitting tabs | boe search --json prints the rows as JSON

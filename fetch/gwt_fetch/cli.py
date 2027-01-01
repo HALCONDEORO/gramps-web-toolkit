@@ -292,7 +292,8 @@ def parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("gazeta", help="search or fetch the historical Gaceta de Madrid (BOE Gazeta)")
     g = s.add_subparsers(dest="action", required=True)
-    gs = g.add_parser("search", help="search; prints TSV")
+    gs = g.add_parser("search", help="search; prints TSV, or JSON with --json")
+    gs.add_argument("--json", action="store_true", help="print the results as JSON")
     gs.add_argument("--text", help="words in the full text")
     gs.add_argument("--title", help="words in the title")
     gs.add_argument("--from", dest="date_from", help="YYYY-MM-DD")
@@ -306,7 +307,8 @@ def parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("boe", help="search or fetch the modern BOE (1960 onwards)")
     b = s.add_subparsers(dest="action", required=True)
-    bs = b.add_parser("search", help="search; prints TSV")
+    bs = b.add_parser("search", help="search; prints TSV, or JSON with --json")
+    bs.add_argument("--json", action="store_true", help="print the results as JSON")
     bs.add_argument("--text", help="words in the full text")
     bs.add_argument("--title", help="words in the title")
     bs.add_argument("--from", dest="date_from", help="YYYY-MM-DD")
