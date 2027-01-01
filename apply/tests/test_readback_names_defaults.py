@@ -87,3 +87,14 @@ def test_a_name_that_really_differs_still_differs():
     a = Client._update_state({"alternate_names": [{"first_name": "Michel", "surname_list": [{"surname": "Plantain"}]}]})
     b = Client._update_state({"alternate_names": [{"first_name": "Michel", "surname_list": [{"surname": "Otra"}]}]})
     assert a != b
+
+
+def test_a_field_the_server_would_swallow_is_not_a_default():
+    # the defaults are filled in, not ignored: a value that is not the default must still be a difference, or the
+    # comparison would bless a write that lost it
+    from gwt_apply.client import Client
+    assert Client._update_state({"alternate_names": [{"suffix": "Jr"}]}) != Client._update_state({"alternate_names": [{}]})
+    assert Client._update_state({"alternate_names": [{"private": True}]}) != Client._update_state({"alternate_names": [{}]})
+    assert Client._update_state({"alternate_names": [{"call": "Michel"}]}) != Client._update_state({"alternate_names": [{}]})
+    assert Client._update_state({"alternate_names": [{"surname_list": [{"connector": "y"}]}]}) != \
+        Client._update_state({"alternate_names": [{"surname_list": [{}]}]})

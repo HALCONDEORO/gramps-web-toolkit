@@ -567,12 +567,12 @@ class Client:
         """One name with what the server decides left out: `primary`, the order of its surnames, and every field it
         materialises with its default value.
 
-        A name written with three fields (`first_name`, `surname_list`, `type`) comes back with the other nine filled
-        in: `call`, `famnick`, `nick`, `suffix`, `title` and `group_as` as empty strings, `display_as` and `sort_as`
-        as 0, `private` as false, `citation_list` and `note_list` as empty lists, and a date of zero. So does each
-        surname, with `connector`, `origintype` and `prefix`. None of that is something the write asked for, and
-        comparing it reported a `PUT` that had landed as a lost one: a run stopped, fifteen ops were left unrun, and
-        the writer had to rebuild them by hand."""
+        A name written with three fields (`first_name`, `surname_list`, `type`) comes back with the rest filled in:
+        `call`, `famnick`, `nick`, `suffix`, `title` and `group_as` as empty strings, `display_as` and `sort_as` as 0,
+        `private` as false, `citation_list` and `note_list` as empty lists, and a date of zero. So does each surname,
+        with `connector`, `origintype` and `prefix`. None of that is something the write asked for, and comparing it
+        reported a `PUT` that had landed as a lost one: a run stopped, fifteen ops were left unrun, and the writer
+        had to rebuild them by hand."""
         if not isinstance(name, dict):
             return name
         out = {}
