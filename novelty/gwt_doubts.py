@@ -239,6 +239,9 @@ def cmd_resolve(args):
         for u in unmatched:
             print(f'  {u}', file=sys.stderr)
         return 2
+    if getattr(args, 'dry_run', False):  # the same corrections, the same counts, and no file written
+        print(f'would write {len(rows)} row(s) to {args.out} with {len(applied)} correction(s); nothing written')
+        return 0
     with open(args.out, 'w', encoding='utf-8', newline='') as f:  # skipcq: PTC-W6004 - a command line tool writes the file its user names
         w = csv.DictWriter(f, fieldnames=fieldnames, delimiter='\t', lineterminator='\n', quoting=csv.QUOTE_NONE,
                            quotechar=None)
@@ -266,6 +269,8 @@ def main(argv=None):
     r.add_argument('--fixes', required=True, help='TSV of corrections: image, word, correction')
     r.add_argument('--out', required=True, help='the new sheet; never the file --rows names')
     r.add_argument('--json', action='store_true', help='print the corrections applied as JSON')
+    r.add_argument('--dry-run', action='store_true',
+                   help='apply the corrections in memory, say how many rows it would write, and write nothing')
     args = ap.parse_args(argv)
     if args.cmd == 'resolve':
         return cmd_resolve(args)

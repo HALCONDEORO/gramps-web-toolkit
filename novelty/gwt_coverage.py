@@ -119,6 +119,8 @@ def main(argv=None):
     cv = sub.add_parser('convert', help='rewrite a log from the first column order (date, agent, branch, ...) to the shared one')
     cv.add_argument('--from-file', required=True)
     cv.add_argument('--to-file', required=True)
+    cv.add_argument('--dry-run', action='store_true',
+                    help='count the rows that can be converted and write nothing')
     s = sub.add_parser('seen')
     s.add_argument('--file', required=True)
     s.add_argument('--book', default='')
@@ -134,11 +136,11 @@ def main(argv=None):
             with open(a2.from_file, encoding='utf-8-sig', newline='') as f:
                 for r in csv.DictReader(f, delimiter='\t', quoting=csv.QUOTE_NONE):
                     if all(k in r for k in old[:9]):
-                        n += add(a2.to_file, {k: r.get(k, '') for k in COLS}, check=False)
+                        n += 1 if a2.dry_run else add(a2.to_file, {k: r.get(k, '') for k in COLS}, check=False)
         except OSError as e:
             print(f'gwt-coverage: {e}', file=sys.stderr)
             return 2
-        print(f'{n} rows written')
+        print(f'{n} row(s) can be converted; nothing written' if a2.dry_run else f'{n} rows written')
         return 0
     if a2.cmd == 'add':
         row = {c: getattr(a2, c, '') for c in COLS}

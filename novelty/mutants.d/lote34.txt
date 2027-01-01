@@ -1,0 +1,2 @@
+gwt_coverage.py | n += 1 if a2.dry_run else add(a2.to_file, {k: r.get(k, '') for k in COLS}, check=False) | n += add(a2.to_file, {k: r.get(k, '') for k in COLS}, check=False) | coverage convert --dry-run writes nothing
+gwt_doubts.py | print(f'would write {len(rows)} row(s) to {args.out} with {len(applied)} correction(s); nothing written') | print('nothing to do') | doubts resolve --dry-run says what it would write
