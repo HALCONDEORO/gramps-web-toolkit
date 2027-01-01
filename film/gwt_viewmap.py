@@ -49,6 +49,30 @@ def read_rows(path):
                     'ano': int(year), 'dudosa': dudosa})
     return out
 
+def read_hojas(path, warn=True):
+    """The views recorded as separator sheets: a TSV with libro and vue. None when it cannot be read."""
+    try:
+        with open(path, encoding='utf-8-sig') as fh:  # skipcq: PTC-W6004
+            rows = list(csv.DictReader(fh, delimiter='\t', quoting=csv.QUOTE_NONE))
+    except FileNotFoundError:
+        if warn:
+            print(f'hojas: no hay fichero en {path}; ninguna vista anotada como hoja separadora', file=sys.stderr)
+        return set()
+    except OSError:
+        print('no puedo leer ' + path, file=sys.stderr)
+        return None
+    if rows and not all(k in rows[0] for k in ('libro', 'vue')):
+        print('columnas: libro, vue', file=sys.stderr)
+        return None
+    out = set()
+    for n, row in enumerate(rows, 2):
+        if not ascii_digits((row['vue'] or '').strip()):
+            print(f'hoja {n}: vue ilegible', file=sys.stderr)
+            return None
+        out.add((row['libro'], int(row['vue'])))
+    return out
+
+
 def sections(rows):
     """One key per (libro, seccion), with its sure anchors sorted by vue."""
     out = {}
@@ -82,14 +106,29 @@ def cmd_mapa(args):
     if rows is None:
         return 2
     found = sections(rows)
+    hojas = None
+    if args.hojas:
+        hojas = read_hojas(args.hojas)
+        if hojas is None:
+            return 2
     if getattr(args, 'json', False):
-        print(json.dumps([{'book': libro, 'section': seccion, 'direction': way,
-                           'anchors': [{'view': vue, 'year': ano} for vue, ano in anchors],
-                           'contradictions': [{'view': vue, 'year': ano}
-                                              for vue, ano in contradictions(anchors, way)]}
-                          for (libro, seccion), anchors in sorted(found.items())
-                          for way in [direction(anchors)]], ensure_ascii=False))
+        sections_json = [{'book': libro, 'section': seccion, 'direction': way,
+                          'anchors': [{'view': vue, 'year': ano} for vue, ano in anchors],
+                          'contradictions': [{'view': vue, 'year': ano}
+                                             for vue, ano in contradictions(anchors, way)]}
+                         for (libro, seccion), anchors in sorted(found.items())
+                         for way in [direction(anchors)]]
+        # without --hojas the output is exactly the list main prints; the separators are a fact of the book, so
+        # they are said once per book and only when a file was read
+        if hojas is None:
+            print(json.dumps(sections_json, ensure_ascii=False))
+        else:
+            por_libro = {libro: sorted(v for book, v in hojas if book == libro)
+                         for libro, _ in sorted(found)}
+            print(json.dumps({'sections': sections_json,
+                              'separators': {k: v for k, v in por_libro.items() if v}}, ensure_ascii=False))
         return 0
+    libro_visto = None
     for (libro, seccion) in sorted(found):
         anchors = found[(libro, seccion)]
         way = direction(anchors)
@@ -97,6 +136,31 @@ def cmd_mapa(args):
               ' '.join(f'v{v}={a}' for v, a in anchors))
         for vue, ano in contradictions(anchors, way):
             print(f'\tCONTRADICCION vue {vue} ano {ano}')
+        if hojas is not None and libro != libro_visto:
+            hojas_del_libro = sorted(v for book, v in hojas if book == libro)
+            if hojas_del_libro:
+                print(f'\t{len(hojas_del_libro)} hojas separadoras (no son actas): ' +
+                      ' '.join(f'v{v}' for v in hojas_del_libro))
+        libro_visto = libro
+    return 0
+
+
+def cmd_hoja(args):
+    """Record a view that is a separator sheet: it holds no act, so it is never the answer to `siguiente`."""
+    if any(c in args.libro for c in '\t\r\n') or args.vue < 1:
+        print('hoja: un libro en una sola celda y vue desde 1', file=sys.stderr)
+        return 2
+    hojas = read_hojas(args.hojas, warn=False)
+    if hojas is None:
+        return 2
+    if (args.libro, args.vue) in hojas:
+        print(f'hoja: la vista {args.vue} de {args.libro} ya estaba anotada', file=sys.stderr)
+        return 0
+    new = not os.path.exists(args.hojas)
+    with open(args.hojas, 'a', encoding='utf-8') as fh:  # skipcq: PTC-W6004
+        if new:
+            fh.write('libro\tvue\n')
+        fh.write(f'{args.libro}\t{args.vue}\n')
     return 0
 
 def bracket(anchors, way, year):
@@ -146,8 +210,29 @@ def cmd_siguiente(args):
     if high[0] - low[0] <= 1:
         print('el ano cae entre vistas leidas', file=sys.stderr)
         return 1
-    print((low[0] + high[0]) // 2)
+    vue = (low[0] + high[0]) // 2
+    if args.hojas:
+        hojas = read_hojas(args.hojas)
+        if hojas is None:
+            return 2
+        vue = skip_hojas(vue, low[0], high[0], args.libro, hojas)
+        if vue is None:
+            print('las vistas que quedan entre las dos anclas son hojas separadoras: no hay acta que abrir',
+                  file=sys.stderr)
+            return 1
+    print(vue)
     return 0
+
+
+def skip_hojas(vue, low, high, libro, hojas):
+    """The middle of the bracket, or the nearest view inside it that is not a recorded separator sheet."""
+    if (libro, vue) not in hojas:
+        return vue
+    for step in range(1, high - low):
+        for candidate in (vue - step, vue + step):
+            if low < candidate < high and (libro, candidate) not in hojas:
+                return candidate
+    return None
 
 def cmd_alta(args):
     if args.seccion not in SECCIONES:
@@ -508,6 +593,7 @@ def main(argv=None):
     sub = ap.add_subparsers(dest='cmd', required=True)
     m = sub.add_parser('mapa', help='each section with its direction, anchors and contradictions')
     m.add_argument('--lecturas', required=True)
+    m.add_argument('--hojas', help='TSV of separator sheets (libro, vue): views that hold no act')
     m.add_argument('--json', action='store_true', help='the same sections as objects, one per book and section')
     m.set_defaults(fn=cmd_mapa)
     s = sub.add_parser('siguiente', help='the view to open next to reach a year')
@@ -515,7 +601,13 @@ def main(argv=None):
     s.add_argument('--libro', required=True)
     s.add_argument('--seccion', required=True)
     s.add_argument('--ano', type=int, required=True)
+    s.add_argument('--hojas', help='TSV of separator sheets (libro, vue): a view recorded there is never the answer')
     s.set_defaults(fn=cmd_siguiente)
+    h = sub.add_parser('hoja', help='record a view that is a separator sheet, not an act')
+    h.add_argument('--hojas', required=True)
+    h.add_argument('--libro', required=True)
+    h.add_argument('--vue', type=int, required=True)
+    h.set_defaults(fn=cmd_hoja)
     a = sub.add_parser('alta', help='add a reading to the sheet')
     a.add_argument('--lecturas', required=True)
     a.add_argument('--libro', required=True)
