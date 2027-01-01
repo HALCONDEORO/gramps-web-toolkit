@@ -1,0 +1,3 @@
+gwt_fan.py |     if not (fields.get('ambito') or fields.get('fecha de cierre')): |     if False: | a canon note is not read as a state note
+gwt_fan.py |                'agotada-limite-archivo': 'agotada', 'bloqueada-con-localizador': 'bloqueadaloc'} |                'agotada-limite-archivo': 'limite', 'bloqueada-con-localizador': 'bloqueada'} | the two states of this week keep their own key
+gwt_fan.py |               'agotada': '#f97316', 'bloqueadaloc': '#fca5a5'} |               } | both new states carry a colour

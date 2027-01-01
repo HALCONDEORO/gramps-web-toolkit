@@ -48,13 +48,15 @@ MOBILE_WIDTH, MOBILE_RINGS, MOBILE_FONT, DESKTOP_FONT, PAD = 1080, 6, 24, 9, 20
 # y el gris rayado solo el hueco; la hipotesis lleva puntos y el limite de archivo rayas negras, para no confundirlos.
 STATE_FILL = {'guardada': '#16a34a', 'pedida': '#06b6d4', 'bloqueada': '#b91c1c', 'cerrada': '#7f1d1d',
               'hipotesis': '#c026d3', 'limite': '#ffe100', 'sinacta': '#b7a184', 'leida': '#84cc16',
-              'conacta': '#7dd3fc', 'sinrevisar': '#ffffff', 'actacierra': '#a78bfa'}
-STATE_PATTERN = {'hipotesis': 'hyp-dots', 'limite': 'file-stripe'}
+              'conacta': '#7dd3fc', 'sinrevisar': '#ffffff', 'actacierra': '#a78bfa',
+              'agotada': '#f97316', 'bloqueadaloc': '#fca5a5'}
+STATE_PATTERN = {'hipotesis': 'hyp-dots', 'limite': 'file-stripe', 'agotada': 'file-stripe'}
 STATE_LABEL = {'guardada': 'Vínculo probado con acta', 'pedida': 'Falta el acta: copia pedida, en espera',
                'bloqueada': 'Falta el acta: libro bloqueado', 'cerrada': 'Falta el acta: cerrado por acceso',
                'hipotesis': 'Hipótesis', 'limite': 'Límite de archivo', 'sinacta': 'Falta su propia acta', 'leida': 'Acta propia leída',
                'conacta': 'Tiene acta; padres sin enlazar', 'sinrevisar': 'Sin revisar',
-               'actacierra': 'Cerrada por el acta (los padres no constan)'}
+               'actacierra': 'Cerrada por el acta (los padres no constan)',
+               'agotada': 'Límite de archivo agotado', 'bloqueadaloc': 'Falta el acta: bloqueada, localizador conocido'}
 STATE_ALIAS = {'guardada': 'guardada', 'pedida': 'pedida', 'bloqueada': 'bloqueada',
                'cerrada por acceso': 'cerrada', 'hipotesis': 'hipotesis', 'hipótesis': 'hipotesis',
                'limite de archivo': 'limite', 'límite de archivo': 'limite',
@@ -62,8 +64,9 @@ STATE_ALIAS = {'guardada': 'guardada', 'pedida': 'pedida', 'bloqueada': 'bloquea
                'solo indicio': 'hipotesis', 'sin evaluar': 'sinrevisar', 'enlace sin evaluar': 'sinrevisar',
                'tiene acta, padres sin enlazar': 'conacta', 'tiene acta; padres sin enlazar': 'conacta',
                'sin revisar': 'sinrevisar', 'cerrada por el acta': 'actacierra',
-               'cerrada por el acta (los padres no constan)': 'actacierra'}
-STATE_ORDER = ('guardada', 'leida', 'pedida', 'bloqueada', 'cerrada', 'actacierra', 'hipotesis', 'limite', 'conacta', 'sinrevisar', 'sinacta')   # sinacta al final: es la mayoria y no debe tapar las demas
+               'cerrada por el acta (los padres no constan)': 'actacierra',
+               'agotada-limite-archivo': 'agotada', 'bloqueada-con-localizador': 'bloqueadaloc'}
+STATE_ORDER = ('guardada', 'leida', 'pedida', 'bloqueada', 'bloqueadaloc', 'cerrada', 'actacierra', 'hipotesis', 'limite', 'agotada', 'conacta', 'sinrevisar', 'sinacta')   # sinacta al final: es la mayoria y no debe tapar las demas
 STATE_BAND = 0.035      # grosor del anillo de estado, como fraccion del radio: se ve a simple vista en la punta
 OUTER_RING, OUTER_FONT = 9, 5   # past this ring the cells are narrow: a label may be as small as OUTER_FONT px (the SVG zooms)
 LOOK = {'outer_from': None, 'no_ids': False, 'private': False, 'title': None}   # --outer-from, --no-ids, --private, and the centre label used as the legend title
@@ -333,6 +336,8 @@ def note_state(text):
     fields = note_fields(text)
     if fields.get('reapertura') and not fields.get('estado'):
         return 'reapertura', fields.get('reapertura', ''), fields.get('cierre previo', '')
+    if not (fields.get('ambito') or fields.get('fecha de cierre')):
+        return None  # a canon note carries 'Estado: Documentado' too; a state note says what it covers or when it closed
     raw = sib.fold(fields.get('estado', '')).strip()
     if not raw:
         return None
