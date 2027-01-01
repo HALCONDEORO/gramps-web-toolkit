@@ -25,6 +25,7 @@ from __future__ import annotations
 import json
 import math
 import re
+import time
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
@@ -516,6 +517,9 @@ def run(args, client) -> int:
             print(route.tile_url(route.levels if level is None else level, col, tile_row))
         except (NotImplementedError, ValueError):
             print(f"{col}_{tile_row}")
+    if getattr(args, "deepest", False) and tiles:
+        return deepest_walk(route, box, route.levels if level is None else level, client,
+                            getattr(args, "remember", None))
     if getattr(args, "probe", False) and tiles:
         level = route.levels if level is None else level
         kinds = []
@@ -552,6 +556,88 @@ def probe_verdict(kinds) -> str:
         return "black"
     return "other"
 
+
+def deepest_useful(route, box, level: int, client, floor: int = 0):
+    """The deepest level whose probe reads as an image, walking down from `level`, and what each level asked said.
+
+    The deepest levels of a film are often served as a black rectangle while the levels above still carry the page,
+    so a series read at the level the archive declares spends its first views on nothing. A challenge or an unclear
+    answer stops the walk instead of being walked past: that level is not read, and it is not written down as
+    useful either."""
+    said = {}
+    while level >= floor:
+        kinds = []
+        for col, tile_row in probe_tiles(route.grid(box, level)):
+            kind, _ = probe(client, route.tile_url(level, col, tile_row))
+            kinds.append(kind)
+        verdict = probe_verdict(kinds)
+        said[level] = verdict
+        if verdict == "image":
+            return level, said
+        if verdict == "other":
+            return None, said
+        level -= 1
+    return None, said
+
+
+def levels_path(folder) -> Path:
+    """Where the useful level of each page is written down: one small file in the folder the reader chose."""
+    return Path(folder) / "tiles-levels.json"
+
+
+def remembered_level(folder, key: str):
+    """The deepest useful level measured earlier for `key`, or None when nothing was measured or the file is
+    unreadable: a note that cannot be read is not an answer about the archive."""
+    try:
+        data = json.loads(levels_path(folder).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    entry = data.get(key) if isinstance(data, dict) else None
+    level = entry.get("level") if isinstance(entry, dict) else None
+    return level if isinstance(level, int) and level >= 0 else None
+
+
+def remember_level(folder, key: str, level: int, clock=time.time) -> Path:
+    """Write down the deepest useful level for `key`, keeping the other pages' notes: one file, replaced in one
+    piece, so a run that dies leaves no half file."""
+    path = levels_path(folder)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = None
+    if not isinstance(data, dict):
+        data = {}
+    data[key] = {"level": int(level), "measured_at": int(clock())}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_suffix(".part")
+    part.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    part.replace(path)
+    return path
+
+
+def deepest_walk(route, box, level: int, client, remember=None) -> int:
+    """Walk down to the deepest level that reads as an image, say it, and keep it for the next run.
+
+    A level measured before is where the walk starts, not an answer: the same level can come back readable on one
+    scan and black on the next, so the tile is asked again and the note is replaced with what the archive says now.
+    Returns 0 when a level with ink was found, 1 when the tiles below were black or would not be read."""
+    key = route.name
+    known = remembered_level(remember, key) if remember else None
+    if known is not None and known <= level:
+        print(f"starting at level {known}, the deepest useful level measured earlier for {key}")
+        level = known
+    found, said = deepest_useful(route, box, level, client)
+    for asked in sorted(said, reverse=True):
+        print(f"level {asked}: {said[asked]}")
+    if found is None:
+        print(f"no useful level from {level} down to 0: the tiles asked came back black, or would not be read")
+        return 1
+    print(f"deepest useful level: {found} (the page's own is {route.levels})")
+    if remember:
+        remember_level(remember, key, found)
+        print(f"remembered: {key} -> level {found} in {remember}")
+    return 0
+
 COMMANDS = ("tiles",)
 
 
@@ -562,6 +648,12 @@ def register(sub) -> tuple[str, ...]:
     s.add_argument("--box", metavar="X,Y,W,H",
                    help="a box in the page's own pixels: print the tiles that cover it, and their addresses")
     s.add_argument("--level", type=int, help="the pyramid level to plan at (default: the page's own pixels)")
+    s.add_argument("--deepest", action="store_true",
+                   help="walk down from the level asked until the tiles read as an image, and say the deepest one "
+                        "that does; a level with no ink is not read through")
+    s.add_argument("--remember", metavar="DIR",
+                   help="with --deepest: a folder to keep the useful level of each page in, so the next run starts "
+                        "there instead of asking the black levels again")
     s.add_argument("--probe", action="store_true",
                    help="ask for the first tile of the box and say whether it is the image, a challenge or a refusal")
     s.add_argument("--catalogue", metavar="DIR", help="the folder of route rows to read (default: the one shipped)")

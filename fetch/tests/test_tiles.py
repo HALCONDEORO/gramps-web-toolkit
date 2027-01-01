@@ -276,3 +276,101 @@ def test_a_challenge_on_one_tile_wins_over_a_good_tile_beside_it():
     assert tiles.probe_verdict(["image", "challenge"]) == "other"
     assert tiles.probe_verdict(["unclear", "image"]) == "other"
     assert tiles.probe_verdict(["image", "black"]) == "image"
+
+
+class LevelRoute:
+    """A route whose tiles answer by level: enough to test the walk down without an archive behind it."""
+    kind = "stub"
+    levels = 5
+
+    def __init__(self, name="demo-film"):
+        self._name = name
+
+    @property
+    def name(self):
+        return self._name
+
+    def grid(self, box, level=None):
+        return [(0, 0), (1, 1)]
+
+    def tile_url(self, level, col, tile_row, fmt="jpg"):
+        return f"https://example.org/l{level}.png"
+
+
+def level_client(per_level):
+    """A client that answers each level with the kind of tile the table says: black, ink, or a challenge page."""
+    black = png(Image.new("RGB", (300, 200), "black"))
+    ink = png(Image.effect_noise((300, 200), 60))
+    pages = {}
+    for level, kind in per_level.items():
+        url = f"https://example.org/l{level}.png"
+        if kind == "black":
+            pages[url] = Answer(200, black, "image/png")
+        elif kind == "image":
+            pages[url] = Answer(200, ink, "image/png")
+        elif kind == "challenge":
+            pages[url] = Answer(200, b"<html>entrez</html>", "text/html")
+    return Fake(pages)
+
+
+def asked_levels(client):
+    return sorted({url.rsplit("/l", 1)[1].split(".", 1)[0] for url in client.asked})
+
+
+def test_the_walk_stops_at_the_deepest_level_that_has_ink(capsys):
+    # los dos niveles mas hondos salen negros y el de debajo tiene la pagina: ahi para, y no sigue bajando
+    client = level_client({5: "black", 4: "black", 3: "image", 2: "image"})
+    assert tiles.deepest_walk(LevelRoute(), (0, 0, 300, 200), 5, client) == 0
+    assert asked_levels(client) == ["3", "4", "5"]
+    out = capsys.readouterr().out
+    assert "deepest useful level: 3" in out
+    assert "level 5: black" in out and "level 3: image" in out
+
+
+def test_a_challenge_stops_the_walk_instead_of_being_walked_past(capsys):
+    # con un reto delante no se lee mas alla: el nivel de debajo ni se pregunta, aunque tuviera tinta
+    client = level_client({5: "black", 4: "challenge", 3: "image"})
+    assert tiles.deepest_walk(LevelRoute(), (0, 0, 300, 200), 5, client) == 1
+    assert asked_levels(client) == ["4", "5"]
+    assert "no useful level" in capsys.readouterr().out
+
+
+def test_a_level_with_ink_one_step_above_the_floor_is_still_found():
+    # el nivel 0 es la pagina entera en una losa: tambien cuenta, y la vuelta no se queda a medias
+    client = level_client({1: "black", 0: "image"})
+    assert tiles.deepest_walk(LevelRoute(), (0, 0, 300, 200), 1, client) == 0
+    assert asked_levels(client) == ["0", "1"]
+
+
+def test_the_level_measured_before_is_where_the_walk_starts(tmp_path, capsys):
+    # ya medido en otra vuelta: no se vuelven a pedir los niveles negros de arriba
+    tiles.remember_level(tmp_path, "demo-film", 3)
+    client = level_client({5: "black", 4: "black", 3: "image"})
+    assert tiles.deepest_walk(LevelRoute(), (0, 0, 300, 200), 5, client, remember=tmp_path) == 0
+    assert asked_levels(client) == ["3"]
+    assert "measured earlier" in capsys.readouterr().out
+
+
+def test_a_level_measured_before_that_is_black_now_is_walked_past_and_the_note_replaced(tmp_path):
+    # una nota vieja no es una respuesta: el nivel se pregunta otra vez y lo que diga el archivo hoy manda
+    tiles.remember_level(tmp_path, "demo-film", 3)
+    client = level_client({3: "black", 2: "image"})
+    assert tiles.deepest_walk(LevelRoute(), (0, 0, 300, 200), 3, client, remember=tmp_path) == 0
+    assert asked_levels(client) == ["2", "3"]
+    assert tiles.remembered_level(tmp_path, "demo-film") == 2
+
+
+def test_a_note_that_cannot_be_read_is_not_an_answer(tmp_path):
+    assert tiles.remembered_level(tmp_path, "demo-film") is None          # no hay fichero: no hay nota
+    (tmp_path / "tiles-levels.json").write_text("{no es json", encoding="utf-8")
+    assert tiles.remembered_level(tmp_path, "demo-film") is None
+    (tmp_path / "tiles-levels.json").write_text(json.dumps({"demo-film": {"level": "3"}}), encoding="utf-8")
+    assert tiles.remembered_level(tmp_path, "demo-film") is None          # un nivel que no es un numero no vale
+
+
+def test_the_note_keeps_the_other_pages_and_is_written_in_one_piece(tmp_path):
+    tiles.remember_level(tmp_path, "otro-film", 4, clock=lambda: 0)
+    tiles.remember_level(tmp_path, "demo-film", 2, clock=lambda: 0)
+    data = json.loads((tmp_path / "tiles-levels.json").read_text(encoding="utf-8"))
+    assert data["otro-film"]["level"] == 4 and data["demo-film"]["level"] == 2
+    assert not list(tmp_path.glob("*.part"))                              # sin restos de la escritura

@@ -1,0 +1,5 @@
+gwt_fetch/tiles.py |     while level >= floor: |     while level > floor: | the walk reaches the level that is the whole page in one tile
+gwt_fetch/tiles.py |         if verdict == "image": |         if verdict == "black": | a level with ink is where the walk stops, not the black one
+gwt_fetch/tiles.py |         if verdict == "other": |         if verdict == "": | a challenge or an unclear tile stops the walk instead of being walked past
+gwt_fetch/tiles.py |     if known is not None and known <= level: |     if False: | the level measured before is where the next walk starts
+gwt_fetch/tiles.py |     data[key] = {"level": int(level), "measured_at": int(clock())} |     data[key] = {"level": int(level) + 1, "measured_at": int(clock())} | the note keeps the level that was found, not the one above it
