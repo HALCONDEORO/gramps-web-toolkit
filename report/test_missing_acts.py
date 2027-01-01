@@ -475,11 +475,26 @@ class PrivacyZeros(unittest.TestCase):
         self.assertEqual(result['ancestors_listed'], 4)
         self.assertEqual((result['excluded_links'], result['note']), ({}, ''))
 
-    def test_a_tree_that_still_lists_someone_says_nothing_about_the_links_it_dropped(self):
+    def test_a_tree_that_still_lists_someone_says_what_it_left_out(self):
+        """Rows and no word about the branch privacy dropped reads as a whole tree: it is not one."""
         result = run_report(tree(private=True))
         self.assertEqual((result['ancestors_listed'], result['excluded_links']),
                          (1, {'private-link-excluded': 1}))
-        self.assertEqual(result['note'], '')
+        self.assertIn('this list is partial', result['note'])
+        self.assertIn('1 parent link(s) are hidden by privacy', result['note'])
+        self.assertIn('--include-private-deceased', result['note'])
+        self.assertNotIn('links excluded: private-link-excluded', result['note']), 'privacy said once, not twice'
+
+    def test_a_list_with_rows_and_a_generation_limit_says_the_limit_and_not_privacy(self):
+        result = run_report(tree(), max_generation=1)
+        self.assertGreaterEqual(result['ancestors_listed'], 1)
+        self.assertIn('generation-limit', result['note'])
+        self.assertNotIn('privacy', result['note'])
+
+    def test_a_list_that_left_nothing_out_still_says_nothing(self):
+        result = run_report(tree())
+        self.assertGreaterEqual(result['ancestors_listed'], 1)
+        self.assertEqual((result['excluded_links'], result['note']), ({}, ''))
 
     def test_two_families_naming_different_fathers_are_ambiguous_and_said_so(self):
         t = tree()
@@ -488,4 +503,4 @@ class PrivacyZeros(unittest.TestCase):
         t.T['people']['r']['parent_family_list'] = ['fr', 'fr2']
         result = run_report(t)
         self.assertEqual(result['excluded_links'], {'ambiguous-parents-excluded': 1})
-        self.assertEqual(result['note'], '')
+        self.assertIn('links excluded: ambiguous-parents-excluded 1', result['note'])
