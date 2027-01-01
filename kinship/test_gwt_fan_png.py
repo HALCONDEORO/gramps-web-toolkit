@@ -148,3 +148,13 @@ class WhatCannotBeRead(unittest.TestCase):
         message = str(caught.exception)
         self.assertIn('could NOT be verified', message)
         self.assertIn('1, 2 or 4 bits', message)      # un PNG bueno en paleta pequena lee igual: se dice
+
+
+class APngThatIsNotThere(unittest.TestCase):
+    def test_a_missing_png_is_said_as_missing_not_as_unverified(self):
+        # FileNotFoundError es OSError: sin esta rama el mensaje diria que el PNG se escribio y no se pudo leer
+        with self.assertRaises(SystemExit) as caught:
+            F.check_png('/tmp/no-existe-de-verdad.png')
+        message = str(caught.exception)
+        self.assertIn('is not there', message)
+        self.assertNotIn('could NOT be verified', message)

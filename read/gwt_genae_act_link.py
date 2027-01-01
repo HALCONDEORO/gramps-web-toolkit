@@ -72,6 +72,9 @@ def ark_problem(ark):
         return None
     if FS_RECORD_ARK.match(ark):
         return 'a FamilySearch record ark (ark:/61903/1:1:...) names a record, not an image'
+    if ark.startswith('ark:/61903/3:1:'):
+        return ('a FamilySearch image ark ends in a group of two to four characters (ark:/61903/3:1:AAAA-BBBB-CC), '
+                'and this one does not')
     if '://' in ark:
         return 'a URL is not an ARK: give the ark on its own'
     if not ARK.match(ark):
