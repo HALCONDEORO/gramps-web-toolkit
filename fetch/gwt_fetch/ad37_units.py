@@ -77,9 +77,13 @@ def collect(ark, fetch, out):
     return written, total
 
 
-def session_headers(path):
+def session_headers(path, host='archives.touraine.fr'):
     """The `Cookie` header a saved viewer session gives, from a cookies file (Netscape format) or a line that
-    already reads `Cookie: a=b; c=d`. The session belongs to the person who opened the viewer; this only carries it."""
+    already reads `Cookie: a=b; c=d`. The session belongs to the person who opened the viewer; this only carries it.
+
+    A Netscape file holds the cookies of every site the browser has: only the rows whose domain is `host` are sent,
+    because a cookie for another site is not a cookie for this one. A `Cookie:` line is already one site's header
+    and is passed as it stands."""
     if path is None:
         return {}
     text = Path(path).read_text(encoding='utf-8', errors='replace')
@@ -99,7 +103,7 @@ def session_headers(path):
         elif raw.startswith('#'):
             continue
         fields = raw.split('\t')
-        if len(fields) >= 7 and fields[0].endswith('archives.touraine.fr') and fields[5]:
+        if len(fields) >= 7 and fields[0].endswith(host) and fields[5]:
             pairs.append(f'{fields[5]}={fields[6]}')
     return {'Cookie': '; '.join(pairs)} if pairs else {}
 

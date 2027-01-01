@@ -19,7 +19,8 @@ import sys
 from pathlib import Path
 
 DEFAULT_HOST = "https://www.familysearch.org"
-ARK = re.compile(r"(3:1:[A-Z0-9-]{4,})", re.I)
+FS_HOST = "familysearch.org"
+ARK = re.compile(r"(3:1:[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{2})", re.I)
 JPEG = b"\xff\xd8\xff"
 PNG = b"\x89PNG\r\n\x1a\n"
 LOGIN = ("sign in", "signin", "login", "iniciar sesión", "identifier", "password")
@@ -29,17 +30,31 @@ GATE = ("challenge", "captcha", "are you a robot", "unusual traffic", "verifying
 def ark_of(text: str) -> str:
     """The image ark in what the reader has: the bare ark, an `ark:/61903/` address or a viewer URL.
 
-    An ark that is not an image ark is refused here, where it is cheap, instead of as a 404 that reads like a page
-    the archive does not have."""
+    An image ark is `3:1:` and the group of the page, `AAAA-BBBB-CC`. Anything else is refused here, where it is
+    cheap, instead of as a 404 that reads like a page the archive does not have: a film (`3:1:film`), a record
+    (`1:1:...`) or a person ark is not the image of one page."""
     found = ARK.search(text or "")
     if not found:
-        raise ValueError(f"{text!r} carries no image ark (3:1:...); a film, a record or a person ark is not an image")
+        raise ValueError(f"{text!r} carries no image ark (3:1:AAAA-BBBB-CC); a film, a record or a person ark is "
+                         "not the image of one page")
     return found.group(1).upper()
 
 
-def address(ark: str, host: str = DEFAULT_HOST) -> str:
+def host_of(host: str | None) -> str:
+    """The https address of the host asked for. A host that is not https is refused: the session cookie travels with
+    this request, and a cookie does not go out over a plain connection."""
+    text = (host or DEFAULT_HOST).strip().rstrip("/")
+    if not text.startswith("https://"):
+        if "://" in text:
+            raise ValueError(f"{host!r} is not an https address; the session cookie travels with this request and "
+                             "does not go out over a plain connection")
+        text = "https://" + text
+    return text
+
+
+def address(ark: str, host: str | None = DEFAULT_HOST) -> str:
     """The address that serves the whole page as one JPEG, given the ark of the image."""
-    return f"{host.rstrip('/')}/dz/v1/ark:/61903/{ark_of(ark)}/dist.jpg"
+    return f"{host_of(host)}/dz/v1/ark:/61903/{ark_of(ark)}/dist.jpg"
 
 
 def _image_start(data: bytes) -> bool:
@@ -117,9 +132,14 @@ def read_image(answer) -> tuple[bytes, str]:
     raise ValueError(f"{ctype or 'no type'} instead of an image: {_words(body.decode('utf-8', 'replace'))}")
 
 
-def save(path: str | Path, data: bytes) -> Path:
-    """Write the page in one piece, so a run that dies leaves no half file, and keep what was already there."""
+def save(path: str | Path, data: bytes, force: bool = False) -> Path:
+    """Write the page in one piece, so a run that dies leaves no half file.
+
+    A page already at that address is not overwritten: a second run of the same ark would otherwise replace a file
+    a reader may already have cropped or annotated. `--force` says to replace it."""
     out = Path(path)
+    if out.exists() and not force:
+        raise ValueError(f"{out} is already there; nothing was written (pass --force to replace it)")
     out.parent.mkdir(parents=True, exist_ok=True)
     part = out.with_suffix(out.suffix + ".part")
     part.write_bytes(data)
@@ -134,15 +154,20 @@ def run(args, client) -> int:
         print(f"gwt-fetch fs-image: {exc}", file=sys.stderr)
         return 2
     headers = {"Accept": "image/jpeg, application/json;q=0.9"}
+    try:
+        host = host_of(getattr(args, "host", None))
+    except ValueError as exc:
+        print(f"gwt-fetch fs-image: {exc}", file=sys.stderr)
+        return 2
     if getattr(args, "cookie_file", None):
         from .ad37_units import session_headers
 
         try:
-            headers.update(session_headers(args.cookie_file))
+            headers.update(session_headers(args.cookie_file, FS_HOST))
         except OSError as exc:
             print(f"gwt-fetch fs-image: cannot read the cookie file: {exc}", file=sys.stderr)
             return 2
-    url = address(ark, getattr(args, "host", None) or DEFAULT_HOST)
+    url = address(ark, host)
     answer = client.get(url, referer=f"{DEFAULT_HOST}/ark:/61903/{ark}", headers=headers)
     if answer.status_code in (401, 403):
         print(f"gwt-fetch fs-image: HTTP {answer.status_code} for {ark}: the session did not get through. It may be "
@@ -161,6 +186,10 @@ def run(args, client) -> int:
     except ValueError as exc:
         print(f"gwt-fetch fs-image: {ark}: {exc}; nothing was saved", file=sys.stderr)
         return 1
-    out = save(args.out, data)
+    try:
+        out = save(args.out, data, force=getattr(args, "force", False))
+    except ValueError as exc:
+        print(f"gwt-fetch fs-image: {exc}", file=sys.stderr)
+        return 1
     print(f"{out}\t{len(data)}\t{how}")
     return 0

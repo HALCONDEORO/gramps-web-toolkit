@@ -479,6 +479,10 @@ def run(args, client) -> int:
     """`gwt-fetch tiles`: which pieces a page is served in, and what one of them answers."""
     from .tile_cache import Cache
 
+    problem = flag_problem(args)
+    if problem:
+        print(f"gwt-fetch tiles: {problem}", file=sys.stderr)
+        return 2
     rows = catalogue(getattr(args, "catalogue", None))
     row = pick(args.url, rows)
     if row is None:
@@ -519,7 +523,7 @@ def run(args, client) -> int:
             print(f"{col}_{tile_row}")
     if getattr(args, "deepest", False) and tiles:
         return deepest_walk(route, box, route.levels if level is None else level, client,
-                            getattr(args, "remember", None))
+                            getattr(args, "remember", None), getattr(args, "levels", None))
     if getattr(args, "probe", False) and tiles:
         level = route.levels if level is None else level
         kinds = []
@@ -615,7 +619,19 @@ def remember_level(folder, key: str, level: int, clock=time.time) -> Path:
     return path
 
 
-def deepest_walk(route, box, level: int, client, remember=None) -> int:
+def flag_problem(args) -> str | None:
+    """What is wrong with the flags as given, or None. A flag that depends on another is refused here instead of
+    being accepted and silently ignored, which is how a run ends up believing it did something it did not."""
+    if getattr(args, "remember", None) and not getattr(args, "deepest", False):
+        return "--remember only means something with --deepest: it keeps the level that walk found"
+    if getattr(args, "deepest", False) and getattr(args, "probe", False):
+        return "--deepest already probes every level it walks: use --deepest or --probe, not both"
+    if getattr(args, "levels", None) is not None and not getattr(args, "deepest", False):
+        return "--levels only means something with --deepest: it caps how far that walk goes"
+    return None
+
+
+def deepest_walk(route, box, level: int, client, remember=None, max_levels: int | None = None) -> int:
     """Walk down to the deepest level that reads as an image, say it, and keep it for the next run.
 
     A level measured before is where the walk starts, not an answer: the same level can come back readable on one
@@ -626,9 +642,14 @@ def deepest_walk(route, box, level: int, client, remember=None) -> int:
     if known is not None and known <= level:
         print(f"starting at level {known}, the deepest useful level measured earlier for {key}")
         level = known
-    found, said = deepest_useful(route, box, level, client)
+    floor = max(0, level - max_levels + 1) if max_levels else 0
+    found, said = deepest_useful(route, box, level, client, floor=floor)
     for asked in sorted(said, reverse=True):
         print(f"level {asked}: {said[asked]}")
+    if found is None and max_levels and said and min(said) > 0:
+        print(f"stopped after {len(said)} level(s), as --levels {max_levels} says: the walk goes no deeper here. "
+              f"Ask again with --level {min(said) - 1} to carry on")
+        return 1
     if found is None:
         print(f"no useful level from {level} down to 0: the tiles asked came back black, or would not be read")
         return 1
@@ -651,6 +672,9 @@ def register(sub) -> tuple[str, ...]:
     s.add_argument("--deepest", action="store_true",
                    help="walk down from the level asked until the tiles read as an image, and say the deepest one "
                         "that does; a level with no ink is not read through")
+    s.add_argument("--levels", type=int, metavar="N",
+                   help="with --deepest: the most levels one walk asks (default: all the way down); a film's "
+                        "archive answers a few requests a minute, and a long walk can meet a challenge halfway")
     s.add_argument("--remember", metavar="DIR",
                    help="with --deepest: a folder to keep the useful level of each page in, so the next run starts "
                         "there instead of asking the black levels again")

@@ -126,3 +126,55 @@ def test_an_ark_that_is_not_an_image_is_refused_before_any_request(tmp_path, cap
     assert fs_image.run(args(ark="004444147", out=str(tmp_path / "x.jpg")), client) == 2
     assert client.asked == []
     assert "no image ark" in capsys.readouterr().err
+
+
+NETSCAPE = """# Netscape HTTP Cookie File
+.familysearch.org\tTRUE\t/\tTRUE\t1790000000\tFS_SESSION\tinvented
+.example.org\tTRUE\t/\tFALSE\t1790000000\tOTHER\t1
+"""
+
+
+def test_a_netscape_file_of_familysearch_cookies_sends_its_cookies(tmp_path):
+    # la forma que produce cualquier extension de exportacion: sin esto la cabecera iba vacia y el lector veia login
+    cookies = tmp_path / "cookies.txt"
+    cookies.write_text(NETSCAPE, encoding="utf-8")
+    client = Fake(Answer(200, JPEG_BYTES, "image/jpeg"))
+    assert fs_image.run(args(out=str(tmp_path / "v.jpg"), cookie_file=str(cookies)), client) == 0
+    assert client.headers.get("Cookie") == "FS_SESSION=invented"
+
+
+def test_a_netscape_file_of_another_site_sends_nothing(tmp_path):
+    cookies = tmp_path / "cookies.txt"
+    cookies.write_text("archives.touraine.fr\tTRUE\t/\tTRUE\t1790000000\tAD37\tsecret\n", encoding="utf-8")
+    client = Fake(Answer(200, JPEG_BYTES, "image/jpeg"))
+    assert fs_image.run(args(out=str(tmp_path / "v.jpg"), cookie_file=str(cookies)), client) == 0
+    assert "Cookie" not in client.headers
+
+
+def test_an_image_ark_is_the_page_group_not_any_word(tmp_path, capsys):
+    for wrong in ("3:1:film", "ark:/61903/1:1:ABCD-123", "3:1:"):
+        client = Fake(Answer(200, JPEG_BYTES, "image/jpeg"))
+        assert fs_image.run(args(ark=wrong, out=str(tmp_path / "x.jpg")), client) == 2
+        assert client.asked == []
+    assert "no image ark" in capsys.readouterr().err
+
+
+def test_an_existing_file_is_kept_unless_forced(tmp_path, capsys):
+    out = tmp_path / "vista.jpg"
+    out.write_bytes(b"lo que el lector ya tenia")
+    assert fs_image.run(args(out=str(out)), Fake(Answer(200, JPEG_BYTES, "image/jpeg"))) == 1
+    assert out.read_bytes() == b"lo que el lector ya tenia"
+    assert "already there" in capsys.readouterr().err
+    forced = args(out=str(out))
+    forced.force = True
+    assert fs_image.run(forced, Fake(Answer(200, JPEG_BYTES, "image/jpeg"))) == 0
+    assert out.read_bytes() == JPEG_BYTES
+
+
+def test_a_host_that_is_not_https_is_refused_before_the_cookie_travels(tmp_path, capsys):
+    client = Fake(Answer(200, JPEG_BYTES, "image/jpeg"))
+    for bad in ("http://example.org", "ftp://example.org"):
+        assert fs_image.run(args(out=str(tmp_path / "v.jpg"), host=bad), client) == 2
+    assert client.asked == []
+    assert "not an https address" in capsys.readouterr().err
+    assert fs_image.host_of("example.org") == "https://example.org"      # un host a secas es https
