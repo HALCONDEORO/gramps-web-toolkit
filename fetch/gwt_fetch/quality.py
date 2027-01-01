@@ -750,7 +750,7 @@ def parse_guard(guard: str) -> list[str]:
     unknown = [name for name in wanted if name not in GUARD_KNOWN]
     if not wanted or unknown:
         said = f"unknown flag(s): {', '.join(unknown)}. " if unknown else "no flag named. "
-        raise ValueError(said + f"the flags a guard knows are {', '.join(GUARD_KNOWN)}")
+        raise ValueError(said + f"The flags a guard knows are {', '.join(GUARD_KNOWN)}")
     return wanted
 
 
