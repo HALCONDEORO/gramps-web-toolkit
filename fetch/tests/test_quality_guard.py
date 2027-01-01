@@ -60,6 +60,34 @@ def test_without_the_guard_the_exit_code_does_not_change(tmp_path):
     assert cli.main(["quality", "--folder", str(folder)]) == 0
 
 
+def test_a_misspelled_flag_is_refused_instead_of_guarding_nothing(tmp_path, capsys):
+    folder = _folder(tmp_path, [_page(tmp_path, "0001.jpg", lines=0)])
+    assert cli.main(["quality", "--folder", str(folder), "--guard", "blnak"]) == 2
+    err = capsys.readouterr().err
+    assert "unknown flag(s): blnak" in err
+    assert "unreadable, blank, soft, faint, illegible, changed" in err
+
+
+def test_an_empty_guard_is_refused(tmp_path, capsys):
+    folder = _folder(tmp_path, [_page(tmp_path, "0001.jpg", lines=0)])
+    assert cli.main(["quality", "--folder", str(folder), "--guard", ""]) == 2
+    assert "no flag named" in capsys.readouterr().err
+
+
+def test_a_flag_is_matched_as_a_whole_name_and_not_as_a_piece_of_one(tmp_path, capsys):
+    # 'legible' no es una bandera: la que existe es 'illegible', y una errata asi no puede colar como permisiva
+    folder = _folder(tmp_path, [_page(tmp_path, "0001.jpg", lines=0)])
+    assert cli.main(["quality", "--folder", str(folder), "--guard", "legible"]) == 2
+    assert "unknown flag(s): legible" in capsys.readouterr().err
+
+
+def test_a_soft_view_with_another_flag_is_matched_by_its_own_token(tmp_path, capsys):
+    # una vista puede traer dos banderas unidas por '+': 'soft' tiene que encontrarse como token, no como trozo
+    folder = _folder(tmp_path, [_page(tmp_path, "0001.jpg"), _page(tmp_path, "0002.jpg", blur=6.0)])
+    assert cli.main(["quality", "--folder", str(folder), "--guard", "soft"]) == 1
+    assert "(soft" in capsys.readouterr().err or "soft" in capsys.readouterr().err
+
+
 def test_the_guard_does_not_go_with_a_folder_report(tmp_path, capsys):
     folder = _folder(tmp_path, [_page(tmp_path, "0001.jpg")])
     assert cli.main(["quality", "--folder", str(folder), "--report", "--guard"]) == 2

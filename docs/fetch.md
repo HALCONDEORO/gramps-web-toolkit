@@ -713,7 +713,7 @@ Three things the numbers cannot say for themselves are named instead of being le
 
 ### `--guard`: stop the lane on a view to read again
 
-The numbers are for a person to weigh; a lane needs a yes or a no. `--guard` reads the same folder and exits 1 when any view carries a flag that means the view is not worth reading as it came, naming each one on stderr (`gwt-fetch quality: read this view again: 0002.jpg (blank)`) and counting them. The default flags are `unreadable`, `blank`, `soft` and `illegible`; `--guard blank,soft` watches only those. Without `--guard` the exit code is 0 whatever the flags say, which is what a reader measuring on purpose wants. `--guard` reads the views of one folder, so it does not go with `--report`.
+The numbers are for a person to weigh; a lane needs a yes or a no. `--guard` reads the same folder and exits 1 when any view carries a flag that means the view is not worth reading as it came, naming each one on stderr (`gwt-fetch quality: read this view again: 0002.jpg (blank)`) and counting them. The default flags are `unreadable`, `blank`, `soft` and `illegible`; `--guard blank,soft` watches only those. A name the module does not know is refused with the list of the ones it does (`unreadable`, `blank`, `soft`, `faint`, `illegible`, `changed`), and so is a guard with no name: a misspelling that passed everything in silence would be the one thing a guard must never do. Without `--guard` the exit code is 0 whatever the flags say, which is what a reader measuring on purpose wants. `--guard` reads the views of one folder, so it does not go with `--report`.
 
 ### `--report`: one row per folder
 
