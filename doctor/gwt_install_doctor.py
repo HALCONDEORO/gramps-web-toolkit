@@ -518,6 +518,47 @@ def _which_safe(name: str) -> str | None:
     return shutil.which(name)
 
 
+def check_interpreter(scripts: dict) -> dict:
+    """Do the installed console scripts still point at an interpreter that exists?
+
+    An environment rebuild replaces the Python a venv was built on, and the venv's `bin/python` keeps pointing at the
+    old one: every `gwt-*` then dies with `bad interpreter: No such file or directory`, and each reader ends up
+    rebuilding their own venv by hand. This reads the shebang of the installed scripts (files, no subprocess) and says
+    it, once per missing interpreter, with the recipe. Outside a venv there is nothing to check and it says so."""
+    base = Path(sys.prefix)
+    if sys.prefix == sys.base_prefix:
+        return {"in_venv": False, "scripts_dir": None, "checked": 0, "issues": [], "dead": {},
+                "note": "not running inside a venv: nothing to check here"}
+    bin_dir = base / ("Scripts" if sys.platform.startswith("win") else "bin")
+    issues, checked, dead = [], 0, {}
+    for name in sorted(scripts):
+        if not _which_safe_name(name):
+            continue
+        path = bin_dir / name
+        try:
+            if not path.is_file():
+                continue
+            first = path.open("r", encoding="utf-8", errors="replace").readline().strip()
+        except OSError as exc:
+            issues.append(finding("warning", "script-unreadable", f"{path} could not be read ({_text(exc)})"))
+            continue
+        if not first.startswith("#!"):
+            continue
+        checked += 1
+        target = first[2:].strip().split(" ")[0]
+        if target and not Path(target).exists():
+            dead.setdefault(target, []).append(name)
+    for target, names in sorted(dead.items()):
+        shown = ", ".join(names[:5]) + (f" and {len(names) - 5} more" if len(names) > 5 else "")
+        issues.append(finding(
+            "error", "bad-interpreter",
+            f"{len(names)} installed script(s) ({shown}) point at {target}, which no longer exists: this is what a "
+            f"rebuild of the environment leaves behind, and every gwt-* fails with 'bad interpreter'. Recreate the "
+            f"venv from the checkout: python -m venv --clear {base} && {bin_dir / 'pip'} install . (or your install "
+            f"line); --clear is what repairs the directory that is already there, and then the scripts work again"))
+    return {"in_venv": True, "scripts_dir": str(bin_dir), "checked": checked, "issues": issues, "dead": dead}
+
+
 def check_tools(scripts: dict) -> dict:
     tools = {t: {"path": shutil.which(t), "used_for": why} for t, why in OPTIONAL_TOOLS.items()}
     for t in tools.values():
@@ -563,16 +604,21 @@ def diagnose(root: Path) -> dict:
     packaging = check_shapes(data) + check_packaging(root, cfg, data)
     local = {Path(d).name for d in cfg["packages"]}
     packaging += check_unlisted_imports(project, seen, local)
-    return _assemble(root, reports, packaging, check_extras(project, seen), check_tools(scripts_cfg))
+    interpreter = check_interpreter(scripts_cfg)
+    packaging = packaging + interpreter["issues"]
+    return _assemble(root, reports, packaging, check_extras(project, seen), check_tools(scripts_cfg),
+                     interpreter)
 
 
-def _assemble(root: Path, reports: list[dict], packaging: list[dict], extras: list[dict], tools: dict) -> dict:
+def _assemble(root: Path, reports: list[dict], packaging: list[dict], extras: list[dict], tools: dict,
+              interpreter: dict | None = None) -> dict:
     all_issues = [i for r in reports for i in r["issues"]] + packaging
     count = {lvl: sum(1 for i in all_issues if i["level"] == lvl) for lvl in ("error", "warning", "unknown")}
     ok = count["error"] == 0
     status = "error" if not ok else "unknown" if count["unknown"] else "ok"
     return {"root": str(root), "ok": ok, "status": status, "scripts": reports, "packaging": packaging,
             "extras": extras, "tools": tools,
+            "interpreter": interpreter or {"in_venv": False, "issues": [], "note": "not checked"},
             "summary": {"scripts": len(reports), "errors": count["error"], "warnings": count["warning"],
                         "unknown": count["unknown"],
                         "unknown_extras": sum(1 for e in extras if e["installed"] == "unknown")}}
@@ -592,6 +638,16 @@ def render_human(rep: dict) -> str:
         lines.append(f"  [{i['level']}] packaging: {i['message']}")
     for e in rep["extras"]:
         lines.append(f"  [unknown] extra '{e['extra']}' ({', '.join(map(str, e['requirements']))}): install state not probed")
+    it = rep.get("interpreter") or {}
+    if it.get("in_venv") and not it.get("checked"):
+        lines.append(f"  [env] {it.get('scripts_dir')}: no gwt scripts installed here, nothing to check")
+    elif it.get("in_venv"):
+        dead = it.get("dead") or {}
+        what = (f"{len(dead)} missing interpreter(s), see the error above" if dead
+                else "all point at a live interpreter")
+        lines.append(f"  [env] {it.get('scripts_dir')}: {it.get('checked', 0)} script(s) checked, {what}")
+    elif it.get("note"):
+        lines.append(f"  [env] {it['note']}")
     for n, t in rep["tools"].get("optional_tools", {}).items():
         lines.append(f"  [tool] {n}: {t['path'] or 'not found'}")
     lines.append("result: " + ("OK" if rep["ok"] else "PROBLEMS FOUND"))

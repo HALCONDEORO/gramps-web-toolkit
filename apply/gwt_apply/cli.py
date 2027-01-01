@@ -851,7 +851,7 @@ def _run(args, argv, client: Client, run_id: str, ops, snap, old, offline: bool,
                 msg = f"the snapshot is of tree {snap.get('tree')!r}, the login is in {client.tree!r}"
                 client.log(event="refused", reason="snapshot-tree", problems=[msg])
                 print(msg, file=sys.stderr)
-                _write_json(args.json, ops, [], "not run: the snapshot check refused the list")
+                _write_json(args.json, ops, [], "not run: the snapshot check refused the list", verify=args.verify)
                 return 1
             refused, estimates = _retried("snapshot check", lambda: _plan_on_snapshot(ops, snap, client, tag=args.tag, landed=landed, allow_loose=args.allow_loose, estimate_root=args.estimate_directs),
                                           client, args, lock)
@@ -861,7 +861,7 @@ def _run(args, argv, client: Client, run_id: str, ops, snap, old, offline: bool,
             if refused:
                 client.log(event="refused", reason="snapshot-plan", problems=refused)
                 print("\n".join(refused) + "; nothing was written", file=sys.stderr)
-                _write_json(args.json, ops, [], "not run: the snapshot check refused the list")
+                _write_json(args.json, ops, [], "not run: the snapshot check refused the list", verify=args.verify)
                 return 1
             if args.allow_loose:
                 print(f"loose: writing although the list may leave an object attached to nothing: {args.allow_loose}")
@@ -871,7 +871,7 @@ def _run(args, argv, client: Client, run_id: str, ops, snap, old, offline: bool,
             client.log(event="refused", reason="preflight", problems=problems)
             print("\n".join(problems), file=sys.stderr)
             print(f"{len(problems)} likely duplicate(s); nothing was written", file=sys.stderr)
-            _write_json(args.json, ops, [], "not run: the list stopped on likely duplicates")
+            _write_json(args.json, ops, [], "not run: the list stopped on likely duplicates", verify=args.verify)
             return 1
         if args.preflight:
             blocked = _preflight_pass(ops, client, args, landed)
@@ -879,7 +879,7 @@ def _run(args, argv, client: Client, run_id: str, ops, snap, old, offline: bool,
                 client.log(event="refused", reason="preflight-would-not-land", problems=blocked)
                 print("\n".join(blocked), file=sys.stderr)
                 print(f"{len(blocked)} op(s) would not land; nothing was written", file=sys.stderr)
-                _write_json(args.json, ops, [], "not run: --preflight found ops that would not land")
+                _write_json(args.json, ops, [], "not run: --preflight found ops that would not land", verify=args.verify)
                 return 1
         if args.server_backup:
             refused = (_separate_server_backup(backup_conf, client, args, lock)
@@ -887,7 +887,7 @@ def _run(args, argv, client: Client, run_id: str, ops, snap, old, offline: bool,
             if refused:
                 client.log(event="refused", reason="server-backup", problems=[refused])
                 print(f"{refused}; nothing was written", file=sys.stderr)
-                _write_json(args.json, ops, [], "not run: the server backup was refused")
+                _write_json(args.json, ops, [], "not run: the server backup was refused", verify=args.verify)
                 return 1
         # --until-done: the whole pass repeats until one writes nothing. An op a pass could not confirm is not
         # written again in that pass; the next pass plans it on the live tree and only writes what is still missing.
@@ -922,7 +922,7 @@ def _run(args, argv, client: Client, run_id: str, ops, snap, old, offline: bool,
     except (LockHeld, ApiError) as exc:
         outcome["error"] = str(exc)
         print(exc, file=sys.stderr)
-        _write_json(args.json, ops, [], f"not run: {exc}")
+        _write_json(args.json, ops, [], f"not run: {exc}", verify=args.verify)
         return 1
     finally:
         if lock is not None and lock.expires:
@@ -961,7 +961,7 @@ def _run(args, argv, client: Client, run_id: str, ops, snap, old, offline: bool,
         # already had that value or tag. The line above keeps its form, so a check that reads it still works
         print(f"NOOP: {len(noop)} of {len(read)} skip(s) found the tree already as the op asks"
               + (" (" + ", ".join(f"{r.key} {r.op}" for r in noop) + ")" if noop else ""))
-    _write_json(args.json, ops, results, "not run: an earlier op stopped the list")
+    _write_json(args.json, ops, results, "not run: an earlier op stopped the list", verify=args.verify)
     if in_tree is not None:
         print(f"VERIFY: {in_tree} of {len(ops)} op(s) in the tree" + ("" if in_tree == len(ops) else
               f"; {len(ops) - in_tree} not (see the lines above)"))
@@ -1004,11 +1004,21 @@ def _reason(r) -> str:
     return ""
 
 
-def _write_json(path: str | None, ops: list[dict], results: list, not_run: str) -> None:
-    """One object per op of the list, in its order: the ops a run never reached carry status `not run`."""
+def _write_json(path: str | None, ops: list[dict], results: list, not_run: str, verify: bool = False) -> None:
+    """One object per op of the list, in its order: the ops a run never reached carry status `not run`.
+
+    With `verify`, each row also carries `in_tree`, the three answers of a verify: `true` when the op is in the tree,
+    `false` when it is not, and `null` when the tree did not answer (the op ended in error, or the run never reached
+    it). A script that reads `status` alone would count an unanswered op as a `no`."""
     if not path:
         return
     rows = [{"key": r.key, "op": r.op, "status": r.status, "reason": _reason(r), **({"noop": True} if r.noop else {})}
             for r in results]
     rows += [{"key": op["key"], "op": op["op"], "status": "not run", "reason": not_run} for op in ops[len(results):]]
+    if verify:
+        for row in rows:
+            if row["status"] in ("error", "not run"):
+                row["in_tree"] = None  # the tree did not answer: not a no
+            else:
+                row["in_tree"] = row["status"] == "skip"
     Path(path).write_text(json.dumps(rows, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")

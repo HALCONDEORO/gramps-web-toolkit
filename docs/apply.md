@@ -464,13 +464,16 @@ What it does not see:
 
 ```json
 [
- {"key": "n-census", "op": "add_note", "status": "skip", "reason": ""},
- {"key": "c-folio", "op": "add_citation", "status": "skip", "reason": ""},
- {"key": "u-raise", "op": "update_citation", "status": "done", "reason": "differs: Citation C0001 confidence 1 != 3"}
+ {"key": "n-census", "op": "add_note", "status": "skip", "reason": "", "in_tree": true},
+ {"key": "c-folio", "op": "add_citation", "status": "skip", "reason": "", "in_tree": true},
+ {"key": "u-raise", "op": "update_citation", "status": "done",
+  "reason": "differs: Citation C0001 confidence 1 != 3", "in_tree": false}
 ]
 ```
 
 `status` is `done`, `skip`, `conflict`, `error`, or `not run` for an op the run never reached (after a conflict, or when the pre-flight found likely duplicates). `reason` is the missing and differs lines joined with `; ` for `done`, the conflict or error line for those, and empty for `skip`.
+
+With `--verify`, every row also carries `in_tree`, the three answers of a verify: `true` when the op is in the tree, `false` when it is not, and `null` when the tree did not answer, which is an op that ended in `error` or that the run never reached. Read that key, not `status` alone: `"status": "error"` is not a `no`, and a script that counts it as one reports a list as missing when the tree was only busy. A run without `--verify` has no `in_tree` key at all: it does not answer whether the list is in the tree.
 
 A skip has three causes. The op may find what this list made by its key on an earlier run (a rerun). It may match an object the tree already had and reuse it (`reused ...`, `already has that child`, `already links it`). Or it may find an object the tree already had exactly as the op asks: an `update_*` with the same values, an `add_tag` whose tag is already on, a removal with `expect: "absent"` whose thing is already gone, a `set_attribute` already set. The last kind is a no-op. Its row carries `"noop": true` and the skip line as `reason`, and after the summary line the run prints, whenever there is a skip:
 

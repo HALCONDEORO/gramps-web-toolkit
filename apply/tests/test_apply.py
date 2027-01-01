@@ -4431,9 +4431,10 @@ def test_verify_exits_1_and_names_the_field_that_differs(fake, tmp_path, env, ca
     assert "[planned] v-raise" in out and "differs: Citation C0001 confidence 1 != 3" in out
     assert fake.writes()[before:] == []  # never writes, never takes the lock
     assert json.loads(report.read_text()) == [
-        {"key": "v-note", "op": "add_note", "status": "skip", "reason": ""},
-        {"key": "v-cit", "op": "add_citation", "status": "skip", "reason": ""},
-        {"key": "v-raise", "op": "update_citation", "status": "done", "reason": "differs: Citation C0001 confidence 1 != 3"},
+        {"key": "v-note", "op": "add_note", "status": "skip", "reason": "", "in_tree": True},
+        {"key": "v-cit", "op": "add_citation", "status": "skip", "reason": "", "in_tree": True},
+        {"key": "v-raise", "op": "update_citation", "status": "done",
+         "reason": "differs: Citation C0001 confidence 1 != 3", "in_tree": False},
     ]
 
 

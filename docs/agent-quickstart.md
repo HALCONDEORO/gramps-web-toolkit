@@ -16,7 +16,7 @@ python3 acts/gwt_who.py --help          # Python 3.11 or newer, standard library
 python3 kinship/gwt_consulta.py --help
 ```
 
-Each tool is one Python file that finds its neighbours by its own path, so it runs from the checkout. To get the `gwt-*` commands on your path instead, run `pipx install .` in the checkout (or `uv venv --python 3.11 && uv pip install .`). Update with `git pull` and install again.
+Each tool is one Python file that finds its neighbours by its own path, so it runs from the checkout. To get the `gwt-*` commands on your path instead, run `pipx install .` in the checkout (or `uv venv --python 3.11 && uv pip install .`). Update with `git pull` and install again. If the machine changes under a venv you made, every `gwt-*` dies with `bad interpreter: No such file or directory`: the scripts point at a Python that is no longer there. `gwt-install-doctor` names the missing interpreter and the recreate line; the fix is short, `python3 -m venv --clear .venv && .venv/bin/pip install .` (`--clear` is what repairs a venv directory that is already there), then `gwt-install-doctor` again says `[env]` with the scripts it checked.
 
 ### Tools for images: do not rebuild them
 
