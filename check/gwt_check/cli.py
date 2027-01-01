@@ -541,6 +541,8 @@ def _command_uncited(args):
         if args.mark_estimated:
             ops = bulk.estimate_changes(rows, args.note, args.ruling)
             _new_file(args.mark_estimated, _jsonl(ops))
+            print(f"{len(ops) // 2} of {len(rows)} events in {args.mark_estimated}; the rest already carry a quality "
+                  "or a date that cannot be written back", file=sys.stderr)
         return 0
     print("event\ttype\tdate\tmarkable")
     for row in rows:
