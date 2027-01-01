@@ -504,6 +504,8 @@ def _dumped(path: str) -> Tree:
 
 
 def _command_tags(args):
+    if getattr(args, "json", False) and args.action != "list":
+        raise BadInput("--json is only for `tags list`: merge and delete write the change list and answer in text")
     tree = _dumped(args.tree)
     if args.action == "list":
         counted = [(name, len(uses)) for name, uses in sorted(bulk.tag_uses(tree).items())]
@@ -908,7 +910,8 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("tags", help="list tags, or write the change list that merges or deletes many; reads a dump")
     p.add_argument("action", choices=("list", "merge", "delete"))
     p.add_argument("tree", help="dump file")
-    p.add_argument("--json", action="store_true", help="list: the same counts as objects, one per tag")
+    p.add_argument("--json", action="store_true",
+                   help="list: the same counts as objects, one per tag (merge and delete refuse it: they write a change list)")
     p.add_argument("--from", dest="names", metavar="FILE", help="merge and delete: tag names, one per line")
     p.add_argument("--into", help="merge: the tag that stays")
     p.add_argument("--out", help="merge and delete: the gwt-apply change list to write (new file)")

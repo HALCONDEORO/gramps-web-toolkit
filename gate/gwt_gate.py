@@ -20,7 +20,8 @@ As a CLI (the state lives in --dir, so every process pointed at the same dir sha
     gwt-gate wait <lane> --account A --budget 80   also count and cap A's calls in 24 hours
     gwt-gate budget --account A --status   used and left
     gwt-gate park <lane> <why>      park one lane for 24 hours after a block
-    gwt-gate status                 the pace, the pause and its reason, the last hit and the last calls
+    gwt-gate status [--json]        the pace, the pause and its reason, the last hit and the last calls;
+                                    with --json, all of it as one document
     gwt-gate human <lane> <what> --url U   a captcha only a person can solve: every lane parks until it is
                                     cleared, the gap triples, and the --notify command runs once
     gwt-gate wait-clear --probe CMD poll a control command until it passes, then end the parking; one
@@ -540,7 +541,8 @@ def main(argv=None):
     sp = sub.add_parser('block')
     sp.add_argument('hours', type=float); sp.add_argument('why', nargs='*')
     sub.add_parser('clear').add_argument('reason', nargs='+')
-    sub.add_parser('status')
+    sub.add_parser('status').add_argument('--json', action='store_true',
+                                          help='one JSON object: the status and the last calls together')
     sp = sub.add_parser('budget', help='what is left of an account\'s daily budget')
     sp.add_argument('--account', required=True); sp.add_argument('--status', action='store_true')
     sp.add_argument('--limit', type=int, default=int(os.environ.get('GWT_GATE_BUDGET') or 80))
@@ -656,7 +658,12 @@ def main(argv=None):
         e = gate.eta(a.n)
         print(json.dumps({'requests': a.n, 'eta_s': e, 'parked': e is None}))
     else:
-        print(json.dumps(gate.status()))
+        state = gate.status()
+        if getattr(a, 'json', False):
+            state['last_calls'] = [line.rstrip('\n') for line in gate.last_calls()]
+            print(json.dumps(state))
+            return 0
+        print(json.dumps(state))
         print(''.join(gate.last_calls()), end='')
     return 0
 
