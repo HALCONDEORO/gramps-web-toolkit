@@ -111,6 +111,7 @@ nav = [
       { "retry-after" = "retry-after.md" },
       { "gwt-books" = "books.md" },
       { "gwt-film" = "film.md" },
+      { "gwt-atlas-fichas" = "atlas-fichas.md" },
       { "gwt-ad37" = "ad37.md" },
       { "gwt-fulltext" = "fulltext.md" },
       { "Tours Sainte-Croix table" = "tours-sainte-croix.md" },

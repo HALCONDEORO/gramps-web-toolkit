@@ -123,6 +123,13 @@ target = "gwt_atlas:main"
 side_effect = "read"
 description = "gwt-atlas: which images of a film cover a year, from the shared film atlas, offline, stdlib only."
 
+[command."gwt-atlas-fichas"]
+target = "gwt_atlas_fichas:main"
+side_effect = "files"
+description = "gwt-atlas-fichas: write the Atlas fichas of a closed collection map, and its per-field audit, offline, stdlib only."
+paths = ["out", "auditoria"]
+writes_with = ["out", "auditoria"]
+
 [command."gwt-batch"]
 target = "gwt_batch:main"
 side_effect = "never"
@@ -988,8 +995,8 @@ writes_with = ["out", "report"]
 [command."gwt-import-gedcom"]
 target = "gwt_gedcom.cli:main"
 side_effect = "files"
-paths = ["decisions", "file", "out", "report", "tree", "write_decisions"]
-writes_with = ["decisions", "file", "out", "report", "write_decisions"]
+paths = ["decisions", "file", "out", "out_dir", "report", "tree", "write_decisions"]
+writes_with = ["decisions", "file", "out", "out_dir", "report", "write_decisions"]
 
 [command."gwt-independent"]
 target = "gwt_independent:main"
