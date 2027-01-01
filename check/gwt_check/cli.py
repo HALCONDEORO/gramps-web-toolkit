@@ -535,6 +535,15 @@ def _command_uncited(args):
     if args.mark_estimated and not (args.note and args.ruling):
         raise BadInput("--mark-estimated needs --note and --ruling")
     rows = bulk.uncited(_dumped(args.tree))
+    if args.json:
+        print(json.dumps({"rows": rows, "markable": sum(1 for row in rows if row["markable"])}, ensure_ascii=False,
+                         indent=1))
+        if args.mark_estimated:
+            ops = bulk.estimate_changes(rows, args.note, args.ruling)
+            _new_file(args.mark_estimated, _jsonl(ops))
+            print(f"{len(ops) // 2} of {len(rows)} events in {args.mark_estimated}; the rest already carry a quality "
+                  "or a date that cannot be written back", file=sys.stderr)
+        return 0
     print("event\ttype\tdate\tmarkable")
     for row in rows:
         print(f"{row['event']}\t{row['type']}\t{row['date']}\t{'yes' if row['markable'] else 'no'}")
@@ -905,6 +914,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("uncited", help="events with a date and no citation; optionally the change list that marks them estimated")
     p.add_argument("tree", help="dump file")
+    p.add_argument("--json", action="store_true", help="print the rows as JSON, with how many of them can be marked")
     p.add_argument("--mark-estimated", metavar="OUT", help="write the gwt-apply change list (new file); applies nothing")
     p.add_argument("--note", help="with --mark-estimated: the note that says where the dates come from")
     p.add_argument("--ruling", help="with --mark-estimated: the decision the changes come from")
@@ -955,6 +965,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("evidence-conflicts", help="compare read evidence from a local JSON packet")
     p.add_argument("packet", help="local version-1 evidence packet; no live reads")
+    p.add_argument("--json", action="store_true", help="print the verdict and the rows as JSON")
     p.add_argument("--private-report", metavar="FILE", help="write details to a new private file (mode 0600)")
 
     p = sub.add_parser("cite-gaps", help="events with no citation whose owner has a citation that writes their date; proposals only")
