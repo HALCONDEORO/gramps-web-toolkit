@@ -1,0 +1,3 @@
+# Guards of the name readback: the fields the server fills in are not a difference, and a zero date is no date.
+gwt_apply/client.py | for key in [k for k, v in out.items() if _name_default(k, v)]: | for key in []: | un nombre que vuelve con los campos por defecto se compara como distinto
+gwt_apply/client.py | if key == "date":  # a date of zero says the same as no date; it compares as the same tuple, list or not | if False:  # a date of zero says the same as no date; it compares as the same tuple, list or not | una fecha de cero cuenta como distinta de no tener fecha

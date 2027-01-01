@@ -686,13 +686,16 @@ def _undo_stuck(client: Client, results: list) -> None:
         for cls, handle in r.wrote_handles:
             before = client.preimages.get((cls, handle))
             intended = client.intended.get((cls, handle))
+            # the copy read before the write carries the Gramps ID too, so even an object that cannot be read or
+            # is gone is named the way a reader can look it up
+            named = (before or {}).get("gramps_id") or handle
             try:
                 now = client.get_live(cls, handle)
             except ApiError as exc:
-                r.actions.append(f"undo: {cls} {handle} could not be read to undo it ({exc}); check it by hand")
+                r.actions.append(f"undo: {cls} {named} could not be read to undo it ({exc}); check it by hand")
                 continue
             if now is None:
-                r.actions.append(f"undo: {cls} {handle} is gone; nothing to put back")
+                r.actions.append(f"undo: {cls} {named} is gone; nothing to put back")
                 continue
             # what a reader can match to a person: the Gramps ID, not the handle the tree keeps internally
             label = now.get("gramps_id") or handle
