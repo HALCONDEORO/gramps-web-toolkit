@@ -7,7 +7,7 @@ task, then `done` or `fail` it. Every claim carries a lease; a claim whose lease
 reopens on its own, and counts as a failed attempt.
 
   gwt-queue add --person KEY --label "..." --kind sweep --source SRC --query "..." --priority 100
-  gwt-queue add --jsonl - [--dedupe]                     many tasks, one per JSON line, under one lock and one write
+  gwt-queue add --jsonl - [--dedupe] [--json]            many tasks, one per JSON line, under one lock and one write
   gwt-queue claim --lane LANE [--kind K] [--source S] [--json]   exit 0 and print the task (column 17 = its token, or the token key with --json), 1 if none is due
   gwt-queue renew --id ID --token T                      push the lease out again during a long task
   gwt-queue done --id ID --token T --result hit [--evidence F]
@@ -1041,6 +1041,8 @@ def run(argv=None):  # skipcq: PY-R1000 - a dispatch table: its complexity is th
                    help='match duplicates on this key instead of person+kind+source+query')
     a.add_argument('--jsonl', metavar='FILE',
                    help='read tasks as JSON lines from FILE (- for stdin) and add them under one lock')
+    a.add_argument('--json', action='store_true',
+                   help='each added task as one JSON object per line, the shape --jsonl reads back')
     a.add_argument('--dedupe', action='store_true',
                    help='skip a task already queued, running or done (same dedupe key, else same '
                         'person+kind+source+query); an open match gets the new label, query, note and priority')
@@ -1145,7 +1147,10 @@ def run(argv=None):  # skipcq: PY-R1000 - a dispatch table: its complexity is th
             except ValueError as e:
                 return refuse(rows, str(e))
             for row in add_rows(rows, wanted, args.dedupe, args.retry_failed, keep_existing=args.keep_existing):
-                print_row(row)
+                if as_json:
+                    print(json.dumps(row_object(row), ensure_ascii=False))
+                else:
+                    print_row(row)
             return rows, 0
         return with_queue(args.queue, add_fn)
 

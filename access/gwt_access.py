@@ -6,7 +6,7 @@ index-only, none), captcha (yes, no, unknown), download (yes, no, unknown), inde
 unknown), writes (they answer a letter or mail: yes, no, unknown), url, checked (date), note, alias (other names for the
 same archive, separated by |: the open data file names "archives departementales de X", a lane says "AD41").
 
-  gwt-access --map access.tsv set "AD41" --kind departmental --viewer js --captcha no --download no --url https://...
+  gwt-access --map access.tsv set "AD41" --kind departmental --viewer js --captcha no --download no [--json]
   gwt-access --map access.tsv show AD41
   gwt-access --map access.tsv list [--captcha no] [--viewer js] [--json]
   gwt-access --map access.tsv plan "AD41,AD37,Boulogne"   # which can be read now, which need a letter, which are unknown
@@ -281,6 +281,7 @@ def parse_arguments(argv):
     s.add_argument("--note", default=None)
     s.add_argument("--alias", default=None, help="another name for the same archive; several with |")
     s.add_argument("--max-px", type=int, help="widest image the viewer serves, checked with a well-formed request")
+    s.add_argument("--json", action="store_true", help="the row it wrote, as one JSON object")
     sh = sub.add_parser("show")
     sh.add_argument("archive")
     sh.add_argument("--json", action="store_true", help="the row as one JSON object, keys and values")
@@ -834,6 +835,9 @@ def set_command(p, a, rows):
             r[k] = " ".join(str(getattr(a, k)).split())  # no tabs or newlines in a TSV cell
     r["checked"] = datetime.date.today().isoformat()
     save(a.map, rows)
+    if getattr(a, "json", False):
+        print(json.dumps({c: r.get(c, "") for c in COLS}, ensure_ascii=False))
+        return 0
     print("\t".join(r.get(c, "") for c in COLS))
     return 0
 
