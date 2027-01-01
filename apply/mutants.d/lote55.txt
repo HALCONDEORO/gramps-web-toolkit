@@ -1,4 +1,4 @@
 # Guards of --preflight: the whole list in dry run before anything is written.
-gwt_apply/cli.py | if r.status in ("conflict", "error"): | if False: | un op que chocaria deja de parar la lista
+gwt_apply/cli.py | for r in results if r.status in ("conflict", "error")] | for r in results if False] | un op que chocaria deja de parar la lista
 gwt_apply/cli.py | if args.preflight and not args.apply: | if False: | --preflight deja de exigir --apply
 gwt_apply/cli.py |             if blocked: |             if False: | una lista con un choque se escribe igual
