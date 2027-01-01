@@ -1441,6 +1441,10 @@ def run_reading(p, args):
             path = lane_path(p, args, args.reader, '--reader needs a lane name after normalising')
             row = {c: getattr(args, c) for c in ('ark', 'image_from', 'image_to', 'reader', 'date', 'result', 'ref')}
             row['scope'] = scope_value(args.scope)
+            if getattr(args, 'dry_run', False):  # the same checks, and not a row written
+                print('would mark %s images %s-%s as %s by %s in %s; nothing written' % (
+                    row['ark'], row['image_from'], row['image_to'], row['result'], row['reader'], path))
+                return 0
             add_row(path, row)
         else:
             rows = [r for path in ledger_paths(args.ledger, args.ledger_dir) for r in read_rows(path)]
@@ -1770,6 +1774,7 @@ def main(argv=None):
     v.add_argument('--label', default='', help='the void row\'s person_label; default, the first retracted row\'s')
     agent_and_date(v)
     v.add_argument('--new-source', action='store_true', help=argparse.SUPPRESS)
+    v.add_argument('--dry-run', action='store_true', help='print the rows it would void and write nothing')
     d = sub.add_parser('due', help='rows whose next_date is on or before a day (default today)')
     d.add_argument('--on', default='', type=iso_date)
     d.add_argument('--json', action='store_true', help='print the due rows as JSON, in the order they are printed')
@@ -1866,6 +1871,7 @@ def main(argv=None):
     m.add_argument('--result', required=True, choices=READING_RESULTS)
     m.add_argument('--ref', required=True, help='local evidence reference, stored without opening it')
     m.add_argument('--scope', default='full', help='full (default), crop (fragment), transcription (text only), or targeted:NAME')
+    m.add_argument('--dry-run', action='store_true', help='run every check and write no row')
     q = sub.add_parser('query', help='offline JSON: covered, unread, distinct-reader double_read ranges and rows')
     q.add_argument('--ark', required=True, help='exact source identifier')
     q.add_argument('--name', default='',
@@ -2083,6 +2089,10 @@ def main(argv=None):
                 key(args.person), source, normalize(args.query),
                 '; already voided by %s' % ' '.join(r['id'] for _, r in done) if done else ''))
         print_rows([(1.0, r) for r in targets])
+        if getattr(args, 'dry_run', False):  # the rows it would void are printed; nothing is written
+            print('would void %d row(s) %s in %s; nothing written' % (
+                len(targets), ' '.join(r['id'] for r in targets), path))
+            return 0
         label = args.label or targets[0]['person_label']  # an empty middle cell shifts tab-split readers
         add_row(path, {'person_key': key(args.person), 'person_label': label, 'source': source,
                        'query': normalize(args.query), 'date': args.date, 'result': VOID,
