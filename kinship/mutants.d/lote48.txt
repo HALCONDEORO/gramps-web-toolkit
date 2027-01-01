@@ -1,0 +1,2 @@
+gwt_fan.py |     except (ValueError, OSError) as exc: |     except ValueError as exc: | a PNG the reader chokes on is reported as unverified, not as a traceback
+gwt_fan.py |     return f' (the note also carried: {shown})' if shown else ' (the note carried nothing else)' |     return '' | an unknown estado says what else the note carried

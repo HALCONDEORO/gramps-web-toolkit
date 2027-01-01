@@ -327,6 +327,15 @@ def note_fields(text):
     return out
 
 
+def _note_where(fields):
+    """What a note carried, so a value the map does not know can be looked up instead of guessed at.
+
+    A canon note carries `Estado: Documentado` too, and that is not a tip state: the fields say which kind of note
+    it is, and a state note names what it covers or when it closed."""
+    shown = ', '.join(f'{name}: {value}' for name, value in sorted(fields.items()) if name != 'estado')
+    return f' (the note also carried: {shown})' if shown else ' (the note carried nothing else)'
+
+
 def note_state(text):
     """(state key, closure date, previous note id) of one private note, or None when it carries no state.
 
@@ -343,7 +352,8 @@ def note_state(text):
         return None
     known = STATE_ALIAS.get(raw)
     if known is None:
-        raise SystemExit(f'private note: unknown estado {raw!r}; known: ' + ', '.join(sorted(STATE_ALIAS)))
+        raise SystemExit(f'private note: unknown estado {raw!r}; known: ' + ', '.join(sorted(STATE_ALIAS))
+                         + _note_where(fields))
     key = known
     closed = fields.get('fecha de cierre') or fields.get('reapertura') or ''
     return key, closed, fields.get('cierre previo', '')
@@ -1204,8 +1214,9 @@ def check_png(path, min_saturated=MIN_SATURATED, min_colours=MIN_COLOURS):
     colour one."""
     try:
         share, colours = png_colour_stats(path)
-    except ValueError as exc:
+    except (ValueError, OSError) as exc:
         raise SystemExit(f'gwt-fan: the PNG {path} was written but its colour could NOT be verified: {exc}. '
+                         'A PNG in a palette of 1, 2 or 4 bits, or of 16 bits, reads like this too, and can be fine. '
                          'Check the fills by eye, or rasterise it where Pillow is installed.')
     if share < min_saturated or colours < min_colours:
         raise SystemExit(

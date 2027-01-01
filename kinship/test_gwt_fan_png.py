@@ -133,3 +133,18 @@ class TheSize(unittest.TestCase):
             with self.assertRaises(SystemExit) as caught:
                 F.check_size(svg, png)
         self.assertIn('cropped or shrunk', str(caught.exception))
+
+
+class WhatCannotBeRead(unittest.TestCase):
+    def test_an_oserror_from_the_reader_is_unverified_not_a_traceback(self):
+        # con Pillow instalado, un PNG de 16 bits o corrupto lanza OSError: tiene que salir el aviso, no el error
+        original = F.png_colour_stats
+        F.png_colour_stats = lambda path: (_ for _ in ()).throw(OSError('unrecognized data stream contents'))
+        try:
+            with self.assertRaises(SystemExit) as caught:
+                F.check_png('/tmp/inventado.png')
+        finally:
+            F.png_colour_stats = original
+        message = str(caught.exception)
+        self.assertIn('could NOT be verified', message)
+        self.assertIn('1, 2 or 4 bits', message)      # un PNG bueno en paleta pequena lee igual: se dice

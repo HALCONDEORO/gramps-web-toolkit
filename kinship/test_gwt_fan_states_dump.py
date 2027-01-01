@@ -207,3 +207,17 @@ class CommandTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TheUnknownStateSaysWhere(unittest.TestCase):
+    """El aviso de un estado que el mapa no conoce dice que mas traia la nota, para no adivinar."""
+
+    def test_a_canon_note_is_named_with_its_fields(self):
+        note = 'Ambito: acta | Estado: Documentado | Fecha de cierre: 01/12/2026'
+        with self.assertRaises(SystemExit) as caught:
+            F.note_state(note)
+        message = str(caught.exception)
+        self.assertIn("'documentado'", message)
+        self.assertIn('ambito: acta', message)                 # los campos que traia, para poder mirarla
+        self.assertIn('fecha de cierre: 01/12/2026', message)
+        self.assertNotIn('estado:', message.split('the note also carried:')[1])   # el propio estado, no hace falta repetirlo
