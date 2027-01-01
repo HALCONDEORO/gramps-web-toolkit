@@ -50,7 +50,7 @@ def test_a_read_that_fails_says_the_tree_did_not_answer(fake, tmp_path, capsys):
     code = main([change_list(tmp_path), "--verify", "--retry-wait", "0"])
     out = capsys.readouterr().out
     assert code == 1, out
-    assert "could not be read at all" in out
+    assert "ended in error, so the tree did not answer" in out
     assert "the answer is unknown rather than no" in out
 
 
@@ -61,4 +61,4 @@ def test_an_op_in_the_tree_still_reads_as_in_the_tree(fake, tmp_path, capsys):
     out = capsys.readouterr().out
     assert code == 0, out
     assert "VERIFY: 1 of 1 op(s) in the tree" in out
-    assert "could not be read" not in out
+    assert "ended in error" not in out

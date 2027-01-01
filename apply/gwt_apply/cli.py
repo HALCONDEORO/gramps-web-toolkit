@@ -442,6 +442,9 @@ def main(argv: list[str] | None = None) -> int:  # skipcq: PY-R1000 - one guard 
     ap.add_argument("--continue-on-conflict", action="store_true",
                     help="with --apply: a conflict or an error no longer ends the run; only the ops that name a failed "
                          "op by key: are held back (reported as errors, not run), every other op goes on")
+    ap.add_argument("--continue-on-error", action="store_true",
+                    help="with --apply: an error no longer ends the run (a conflict still does); the op that failed "
+                         "stays an error, the ops that name it by key: are held back, and every other op goes on")
     ap.add_argument("--server-backup", action="store_true",
                     help="with --apply: ask the server to store a backup of the tree before the first write, and write "
                     "nothing if it refuses (never restores one)")
@@ -500,6 +503,14 @@ def main(argv: list[str] | None = None) -> int:  # skipcq: PY-R1000 - one guard 
         ap.error("--reloop goes with --apply: it reads again what an apply could not confirm")
     if args.continue_on_conflict and not args.apply:
         ap.error("--continue-on-conflict goes with --apply: a dry run already plans every op")
+    if args.continue_on_error and not args.apply:
+        ap.error("--continue-on-error goes with --apply: a dry run already plans every op")
+    if args.continue_on_error and args.continue_on_conflict:
+        ap.error("--continue-on-error and --continue-on-conflict do not mix: --continue-on-conflict already carries "
+                 "the errors")
+    if args.continue_on_error and args.until_done:
+        ap.error("--continue-on-error and --until-done do not mix: a pass resumes from a confirmed prefix, and an "
+                 "op that ended in error is not one")
     if args.continue_on_conflict and args.until_done:
         ap.error("--continue-on-conflict and --until-done do not mix: a pass resumes from a confirmed prefix")
     if args.until_done and not args.apply:
@@ -884,6 +895,7 @@ def _run(args, argv, client: Client, run_id: str, ops, snap, old, offline: bool,
                               verify=args.verify, private_new=args.private_new, landed=landed, keymap=keymap)
             applier.progress = _progress
             applier.continue_on_conflict = args.continue_on_conflict
+            applier.continue_on_error = args.continue_on_error
             results = applier.run(ops, resume=resume)
             if args.reloop:
                 in_tree = _reloop(args, client, ops, results, lock, landed, verify=not args.until_done)
@@ -955,8 +967,8 @@ def _run(args, argv, client: Client, run_id: str, ops, snap, old, offline: bool,
         tail = "" if landed == len(ops) else \
             f"; {len(ops) - landed} not (see the missing, differs, conflict and error lines above)"
         if unread and landed != len(ops):
-            tail += (f"; of those, {len(unread)} could not be read at all, so the tree did not answer and the answer "
-                     "is unknown rather than no")
+            tail += (f"; of those, {len(unread)} ended in error, so the tree did not answer and the answer is "
+                     "unknown rather than no")
         print(f"VERIFY: {landed} of {len(ops)} op(s) in the tree" + tail)
         return 0 if landed == len(ops) else 1
     return 0 if not (counts["conflict"] or counts["error"]) else 1

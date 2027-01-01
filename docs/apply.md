@@ -31,7 +31,7 @@ On a multi-tree server, the tree comes from the user: the login (`POST /api/toke
 
 Every request carries the User-Agent `gramps-web-toolkit/<version> (gwt-apply; +https://github.com/GeiserX/gramps-web-toolkit)`, so a server admin can tell the toolkit apart in the logs.
 
-Other flags: `--verify` and `--json FILE` ([Prove a list landed](#prove-a-list-landed)), `--log PATH`, `--retries N` (default 5, at least 1), `--retry-wait SECONDS` (default 30), `--snapshot FILE`, `--save-snapshot FILE` and `--since OLD` ([Snapshots](#snapshots)), `--tag NAME` ([Tags](#tags)), `--server-backup` ([A backup stored by the server](#a-backup-stored-by-the-server-server-backup)), `--preflight` ([Nothing written when any op would fail](#nothing-written-when-any-op-would-fail-preflight)), `--private-new` ([Private by default](#private-by-default)), `--reloop N` and `--reloop-wait SECONDS` ([Reread a slow readback](#reread-a-slow-readback)), `--continue-on-conflict` ([Carry on past a conflict](#carry-on-past-a-conflict-continue-on-conflict)), `--until-done` and `--until-done-max N` ([Repeat until nothing is left](#repeat-until-nothing-is-left-until-done)), `--wait-lock SECONDS` ([Wait for another apply](#wait-for-another-apply-wait-lock)), `--estimate-directs ROOT` (with `--apply` and `--snapshot`: write the estimated birth and death of every direct ancestor of ROOT that the list loads and leaves without an act of their own), `--break-lock` (below).
+Other flags: `--verify` and `--json FILE` ([Prove a list landed](#prove-a-list-landed)), `--log PATH`, `--retries N` (default 5, at least 1), `--retry-wait SECONDS` (default 30), `--snapshot FILE`, `--save-snapshot FILE` and `--since OLD` ([Snapshots](#snapshots)), `--tag NAME` ([Tags](#tags)), `--server-backup` ([A backup stored by the server](#a-backup-stored-by-the-server-server-backup)), `--preflight` ([Nothing written when any op would fail](#nothing-written-when-any-op-would-fail-preflight)), `--private-new` ([Private by default](#private-by-default)), `--reloop N` and `--reloop-wait SECONDS` ([Reread a slow readback](#reread-a-slow-readback)), `--continue-on-conflict` ([Carry on past a conflict](#carry-on-past-a-conflict-continue-on-conflict)), `--continue-on-error` ([Carry on past an error](#carry-on-past-an-error-continue-on-error)), `--until-done` and `--until-done-max N` ([Repeat until nothing is left](#repeat-until-nothing-is-left-until-done)), `--wait-lock SECONDS` ([Wait for another apply](#wait-for-another-apply-wait-lock)), `--estimate-directs ROOT` (with `--apply` and `--snapshot`: write the estimated birth and death of every direct ancestor of ROOT that the list loads and leaves without an act of their own), `--break-lock` (below).
 
 Every run gets a run id, `<date>-<time>-<6 hex>`. The first line of output names it and the log, before the login, so a run whose login fails still says which run it was. The log path carries `(created once logged in)`: the file appears only after the login. See [The log](#the-log).
 
@@ -373,6 +373,23 @@ By default the first conflict or error ends the run: every later op is "not run"
 
 Limits to know. The hold-back follows `key:` references only: a later op that touches the same object by its Gramps ID or handle after a failure is not held back and goes on, so check the order of the list. `key:` is looked for in every field of an op, at any depth, so a free-text field that starts with `key:` would hold its op back by mistake. A held association whose final combined write fails turns into an error when it is flushed, but its key is not yet counted as failed for the ops that name it; that has no visible effect today and is a known weakness.
 
+## Carry on past an error (`--continue-on-error`)
+
+By default the first error ends the run too. A readback that never confirms, a server that refuses one object: the run
+stops and every later op is `not run`, including the ones that had nothing to do with the failure. That is how fifteen
+ops were left unrun behind one `add_alternate_name`.
+
+With `--apply --continue-on-error`, an **error** no longer ends the run; a **conflict** still does, because a conflict
+is the list disagreeing with the tree and that is a decision for a person. The op that failed keeps its `error` status
+with its reason, the run goes on with the rest, and the closing tally counts it. The exit code is still non-zero.
+
+No op is written blind: an op that names a failed op by `key:` (in any field, at any depth) is held back and reported
+as `error` with `not run: needs key:NAME, which did not land`, exactly as `--continue-on-conflict` does. And a write
+that landed and could not be confirmed is still put back at the end, as it is without the flag.
+
+`--continue-on-error` without `--apply`, with `--until-done` (a pass resumes from a confirmed prefix, and an op that
+ended in error is not one) or together with `--continue-on-conflict` (which already carries the errors) is refused.
+
 ## Wait for another apply (`--wait-lock`)
 
 By default an `--apply` that finds another apply's live lock stops at once (see [Safety rules](#safety-rules)). With `--apply --wait-lock SECONDS` it waits up to that long instead, reading the lock every 10 seconds and saying on stderr who holds it and how long its lease has left. When the holder lets go, or its lease ends, the run takes the lock and goes on. Waiting writes nothing: the lock is still taken by the same test-and-set as before, so two runs that wait together cannot both get it. If the time is up with the lock still held, the run stops as it always did and writes nothing. The wait never lasts past the end of the holder's lease (15 minutes without a refresh), so a holder that died needs no `--break-lock`. Known limit: when the lease of a holder has expired, taking the lock is a delete of the old note and then a create, which is not one atomic step, so two runs that wake at the very moment a lease ends could step on each other. The lock is exact for a live holder; for a lease that ran out, run one waiter at a time. `--wait-lock` is refused without `--apply`, with `--break-lock` and with `--revert`.
@@ -407,6 +424,10 @@ halfway.
 ## Prove a list landed
 
 `--verify` answers "is this list in the tree?". It is a dry run: it writes nothing and takes no lock. It exits `0` when every op comes out `skip`, and `1` when any op would write, conflicts or errs. Under each op that would write, it says why:
+
+- `missing: <class> key <key>`: the object the op makes does not exist. A merge that has not happened reads `missing: merge Person I0002 into I0001`, an association `missing: Person I0001 DNA association with I0007`.
+- `differs: <class> <ID> <field> <in the tree> != <the list>`: the object is there, and a field the op sets has another value.
+
 There are three answers, not two. `in the tree` and `not in the tree` are the two, and the third is that the tree did
 not answer: a read that fails leaves the op in `error`, and the closing line says so (`of those, 1 could not be read at
 all, so the tree did not answer and the answer is unknown rather than no`). A failed read is not a "no": the list may
@@ -415,10 +436,6 @@ list again.
 
 `--verify` with `--snapshot` answers about the file, not about the server, because a dry run with a snapshot reads only
 it. It says so in a `NOTE:` line at the top: leave `--snapshot` out to ask the tree.
-
-
-- `missing: <class> key <key>`: the object the op makes does not exist. A merge that has not happened reads `missing: merge Person I0002 into I0001`, an association `missing: Person I0001 DNA association with I0007`.
-- `differs: <class> <ID> <field> <in the tree> != <the list>`: the object is there, and a field the op sets has another value.
 
 ```
 $ gwt-apply changes.jsonl --verify
