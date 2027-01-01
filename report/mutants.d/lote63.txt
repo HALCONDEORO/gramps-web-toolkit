@@ -1,4 +1,4 @@
 # Guards of the partial-list note: a list with rows says what it left out.
 gwt_missing_acts.py |     if listed: |     if False: | una lista con filas tambien dice lo que dejo fuera
-gwt_missing_acts.py |         return ('this list is partial: ' + '; '.join(parts)) if parts else '' |         return '' | el aviso de lista parcial se devuelve
+gwt_missing_acts.py |         return 'this list is partial: ' + '; '.join(parts) |         return '' | el aviso de lista parcial se devuelve
 gwt_missing_acts.py |         rest = {reason: n for reason, n in counts.items() if reason != 'private-link-excluded'} |         rest = counts | la privacidad no se cuenta dos veces en la misma linea

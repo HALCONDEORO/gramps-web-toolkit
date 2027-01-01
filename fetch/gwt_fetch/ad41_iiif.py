@@ -105,12 +105,11 @@ def run(args, client=None) -> int:
         print(f'gwt-fetch ad41-iiif: HTTP {answer.status_code} on {url}. Nothing written: the archive refused, and '
               f'this command does not go round it', file=__import__('sys').stderr)
         return 2
-    size = jpeg_size(out) if out.exists() else None
-    if size is None:  # nothing arrived, or what arrived is not a JPEG: an HTML error page served with a 200
+    size = jpeg_size(out) if out.exists() else None  # None: nothing arrived, or what arrived is not a JPEG
+    if size is None or size == ERROR_IMAGE:
         out.unlink(missing_ok=True)
-        return _not_a_view(f'{url} answered with no JPEG (Content-Type {answer.headers.get("Content-Type") or "none"})')
-    if size == ERROR_IMAGE:
-        out.unlink(missing_ok=True)
+        if size is None:
+            return _not_a_view(f'{url} answered with no JPEG (Content-Type {answer.headers.get("Content-Type") or "none"})')
         return _refused(f'the body of {url} is {ERROR_IMAGE[0]}x{ERROR_IMAGE[1]}')
     row = {'view': f'{args.cote}_{int(args.page):04d}', 'service': service_id, 'url': url,
            'region': region, 'width': width, 'file': str(out), 'bytes': out.stat().st_size if out.exists() else 0}
