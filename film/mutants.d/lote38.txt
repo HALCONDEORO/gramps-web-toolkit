@@ -1,0 +1,3 @@
+gwt_film.py | 'offset': offset, 'drift': drift, | 'offset': 0, 'drift': drift, | show --json gives the real offset of each anchor
+gwt_film.py | 'drift_since': fmt(prev[0], prev[1]) if drift is not None else None | 'drift_since': None | show --json names the anchor the offset moved since
+gwt_film.py | 'images': [{'image': image, 'reference': refs.get(image)} for image, _ in found] | 'images': [{'image': image, 'reference': None} for image, _ in found] | locate --json carries the reference from the map

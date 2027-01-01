@@ -297,6 +297,11 @@ def cmd_locate(args):
                   file=sys.stderr)
         return 1
     refs = read_map(args.map) if args.map else {}
+    if getattr(args, 'json', False):
+        print(json.dumps({'folio': number, 'side': side, 'why': found[0][1],
+                          'images': [{'image': image, 'reference': refs.get(image)} for image, _ in found]},
+                         ensure_ascii=False))
+        return 0
     print(f'{fmt(number, side)}: {found[0][1]}')
     for image, _ in found:
         ref = f'\t{refs[image]}' if image in refs else ''
@@ -320,20 +325,34 @@ def locate_one_per_folio(args, number):
 def cmd_show(args):
     marks = anchors(read_log(log_path(args)), args.film)
     if not marks:
-        print(f'{args.film}: no anchors yet')
+        if getattr(args, 'json', False):
+            print(json.dumps({'film': args.film, 'anchors': [], 'warning': None}, ensure_ascii=False))
+        else:
+            print(f'{args.film}: no anchors yet')
         return 0
-    print(f'{args.film}: {len(marks)} anchors (folio order)')
-    prev = None
+    rows, prev = [], None
     for n, s, image in marks:
         offset = image - n
-        drift = ''
+        drift = None
         if prev is not None:
             delta = offset - (prev[2] - prev[0])
             if delta:
-                drift = f'  <- offset moved {delta:+d} since {fmt(prev[0], prev[1])}: the film drifts here'
-        print(f'{fmt(n, s)}\timage {image}\toffset {offset:+d}{drift}')
+                drift = delta
+        rows.append({'folio': n, 'side': s, 'image': image, 'offset': offset, 'drift': drift,
+                     'drift_since': fmt(prev[0], prev[1]) if drift is not None else None})
         prev = (n, s, image)
-    if warning := foliation_warning(marks):
+    warning = foliation_warning(marks)
+    if getattr(args, 'json', False):
+        print(json.dumps({'film': args.film, 'anchors': rows, 'warning': warning}, ensure_ascii=False))
+        return 0
+    print(f'{args.film}: {len(marks)} anchors (folio order)')
+    for row in rows:
+        drift = ''
+        if row['drift'] is not None:
+            drift = (f"  <- offset moved {row['drift']:+d} since {row['drift_since']}: "
+                     'the film drifts here')
+        print(f"{fmt(row['folio'], row['side'])}\timage {row['image']}\toffset {row['offset']:+d}{drift}")
+    if warning:
         print(warning)
     return 0
 
@@ -1046,9 +1065,11 @@ def main(argv=None):
     l.add_argument('--one-per-folio', action='store_true',
                    help='the book shows one folio per image: answer one image, only if every anchor agrees')
     l.add_argument('--map', help='arkmap TSV: image and per-image reference')
+    l.add_argument('--json', action='store_true', help='the same images as objects, best first')
     l.set_defaults(fn=cmd_locate)
     s = sub.add_parser('show', help='anchors, offsets and drift')
     s.add_argument('--film', required=True)
+    s.add_argument('--json', action='store_true', help='the same anchors as objects, with the offset and the drift')
     s.set_defaults(fn=cmd_show)
     k = sub.add_parser('arks', help='the map reference of each image')
     k.add_argument('--film', required=True)
