@@ -229,3 +229,50 @@ def test_the_error_image_is_a_challenge_not_a_tile():
     error = png(Image.new("RGB", (256, 256), "white"))
     client = Fake({"https://example.org/e.png": Answer(200, error, "image/png")})
     assert tiles.probe(client, "https://example.org/e.png")[0] == "challenge"
+
+
+def test_a_level_that_comes_back_black_is_said_as_black_and_not_as_a_tile():
+    # el nivel 12 de un film sale negro: la direccion contesta 200 con una imagen valida y no hay nada que leer
+    black = png(Image.new("RGB", (300, 200), "black"))     # 256x256 es la imagen de error, no una losa negra
+    client = Fake({"https://example.org/black.png": Answer(200, black, "image/png")})
+    kind, says = tiles.probe(client, "https://example.org/black.png")
+    assert kind == "black"
+    assert "almost all black" in says and "a level shallower" in says
+    assert "negative" in says          # una losa negra tambien puede ser un negativo: se dice, no se decide
+
+
+def test_a_page_tile_with_ink_is_still_an_image():
+    page = png(Image.effect_noise((300, 200), 60))          # 256x256 es la imagen de error del servidor
+    client = Fake({"https://example.org/page.png": Answer(200, page, "image/png")})
+    assert tiles.probe(client, "https://example.org/page.png")[0] == "image"
+
+
+def test_the_black_verdict_needs_the_pixels_and_says_nothing_without_them(monkeypatch):
+    # sin Pillow no se puede medir: el veredicto se queda en "image" en vez de inventarse un negro
+    black = png(Image.new("RGB", (300, 200), "black"))
+    client = Fake({"https://example.org/black.png": Answer(200, black, "image/png")})
+    monkeypatch.setattr(tiles, "mean_grey", lambda data: None)
+    assert tiles.probe(client, "https://example.org/black.png")[0] == "image"
+
+
+def test_the_probe_asks_the_first_tile_and_the_middle_one():
+    box = [(c, r) for r in range(3) for c in range(4)]
+    # el margen negro del fotograma cae en la primera losa; la del centro dice si la pagina tiene tinta
+    assert tiles.probe_tiles(box) == [box[0], box[6]]
+    assert tiles.probe_tiles([(0, 0)]) == [(0, 0)]
+
+
+def test_black_is_only_said_when_every_tile_asked_is_black():
+    assert tiles.probe_verdict(["black", "black"]) == "black"
+    assert tiles.probe_verdict(["black", "image"]) == "image"    # una pagina legible con margen negro no es un nivel negro
+    assert tiles.probe_verdict(["image", "black"]) == "image"
+    assert tiles.probe_verdict(["black", "challenge"]) == "other"
+    assert tiles.probe_verdict([]) == "other"
+
+
+def test_a_challenge_on_one_tile_wins_over_a_good_tile_beside_it():
+    # antes un reto salia 1 aunque la otra losa fuera una imagen: el reto manda, no se lee mas alla
+    assert tiles.probe_verdict(["challenge", "image"]) == "other"
+    assert tiles.probe_verdict(["image", "challenge"]) == "other"
+    assert tiles.probe_verdict(["unclear", "image"]) == "other"
+    assert tiles.probe_verdict(["image", "black"]) == "image"

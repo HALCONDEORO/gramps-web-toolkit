@@ -419,6 +419,27 @@ def route_for(url: str, client, rows: list[dict] | None = None, cache=None) -> T
     raise ValueError(f"{row['name']}: kind {kind!r} is not one of {', '.join(KINDS)}")
 
 
+BLACK_MEAN = 12.0  # mean grey below which a tile the server did serve carries no ink at all
+
+
+def mean_grey(data: bytes):
+    """The mean grey of a served tile, or None when the pixels cannot be measured here (no Pillow, not an image).
+
+    A level that comes back black is served as a perfectly good image, so the address answers 200 and the tile is
+    a tile: only the pixels say there is nothing to read on it."""
+    try:
+        import io
+
+        from PIL import Image, ImageStat
+    except ImportError:
+        return None
+    try:
+        with Image.open(io.BytesIO(data)) as im:
+            return float(ImageStat.Stat(im.convert("L")).mean[0])
+    except (OSError, ValueError):
+        return None
+
+
 def probe(client, url: str) -> tuple[str, str]:
     """What one tile address answers, and in a word: the image, a challenge page, a refusal, nothing there.
 
@@ -445,6 +466,11 @@ def probe(client, url: str) -> tuple[str, str]:
         return "unclear", f"HTTP 200 with {ctype} that is not an image this tool reads"
     if size == ERROR_IMAGE:
         return "challenge", f"HTTP 200 with the archive's {size[0]}x{size[1]} error image, not the tile"
+    mean = mean_grey(answer.content)
+    if mean is not None and mean < BLACK_MEAN:
+        return "black", (f"a {size[0]}x{size[1]} tile that is almost all black (mean grey {mean:.0f}): either this "
+                         "level has no ink here or the scan is a negative, so open one tile before going a level "
+                         "shallower")
     return "image", f"HTTP 200, {size[0]}x{size[1]} px, {len(answer.content)} bytes"
 
 
@@ -492,11 +518,39 @@ def run(args, client) -> int:
             print(f"{col}_{tile_row}")
     if getattr(args, "probe", False) and tiles:
         level = route.levels if level is None else level
-        col, tile_row = tiles[0]
-        kind, says = probe(client, route.tile_url(level, col, tile_row))
-        print(f"probe {kind}: {says}")
-        return 0 if kind == "image" else 1
+        kinds = []
+        for col, tile_row in probe_tiles(tiles):
+            kind, says = probe(client, route.tile_url(level, col, tile_row))
+            kinds.append(kind)
+            print(f"probe {kind}: {says}")
+        verdict = probe_verdict(kinds)
+        if verdict == "black":
+            print(f"probe black: every tile asked came back black at level {level}: the deepest useful level is one "
+                  "shallower")
+        return 0 if verdict == "image" else 1
     return 0
+
+
+def probe_tiles(tiles) -> list:
+    """The tiles worth asking about: the first and the middle of the box. The first is where a scan's margin and
+    black border fall, so a readable page can come back black there and the middle says whether the page has ink."""
+    if not tiles:
+        return []
+    first, middle = tiles[0], tiles[len(tiles) // 2]
+    return [first] if first == middle else [first, middle]
+
+
+def probe_verdict(kinds) -> str:
+    """A tile that is neither an image nor a black one decides the answer: a challenge or an unclear answer is not
+    read past, so it wins over a tile that did come back. Then image when any tile had ink, black only when every
+    tile asked was black."""
+    if not kinds or any(kind not in ("image", "black") for kind in kinds):
+        return "other"
+    if "image" in kinds:
+        return "image"
+    if all(kind == "black" for kind in kinds):
+        return "black"
+    return "other"
 
 COMMANDS = ("tiles",)
 
