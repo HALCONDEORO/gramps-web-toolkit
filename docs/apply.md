@@ -372,8 +372,8 @@ writes before it stayed.
 
 `--apply --preflight` runs the whole list first in a dry run against the real tree, and only then starts the real
 one. If any op would end in a conflict or an error, **nothing is written** and each of them is named with its reason.
-An op the tree already has (an `absent` one, which is how the tool says a removal already happened) is listed apart
-and does not stop the run, so a list that is half landed can still be finished.
+An op the tree already has does not stop the run: it comes out in the per-op list as a `skip` with its reason, so a
+list that is half landed can still be finished.
 
 ```
 gwt-apply lista.jsonl --apply --preflight

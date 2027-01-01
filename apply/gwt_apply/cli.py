@@ -727,24 +727,18 @@ def _reloop(args, client: Client, ops: list[dict], results: list, lock, landed, 
     return sum(c.status == "skip" for c in checked)
 
 
-def _preflight_pass(ops, client: Client, args, landed) -> tuple[list[str], list[str]]:
-    """Run the whole list in a dry run on the same tree: (ops that would not land, ops the tree already has).
+def _preflight_pass(ops, client: Client, args, landed) -> list[str]:
+    """Run the whole list in a dry run on the same tree, and name every op that would not land.
 
-    The point is the list, not the op: a conflict in the last op must not leave the first ones written. `absent` is
-    how the tool says an object is already gone, so it is listed apart and does not stop the run."""
+    The point is the list, not the op: a conflict in the last op must not leave the first ones written. An op the
+    tree already has is a `skip` with its reason, not a blocker: a list half landed can still be finished."""
     twin = client.dry_twin()
     twin.login()
     applier = Applier(twin, retries=args.retries, retry_wait=args.retry_wait, tag=args.tag,
                       private_new=args.private_new, landed=landed)
     results = applier.run([copy.deepcopy(op) for op in ops])
-    blocked, already = [], []
-    for r in results:
-        why = (r.actions or [""])[-1]
-        if r.status in ("conflict", "error"):
-            blocked.append(f"{r.key} ({r.op}): {r.status}: {why}")
-        elif r.status == "absent":
-            already.append(f"{r.key} ({r.op}): already gone")
-    return blocked, already
+    return [f"{r.key} ({r.op}): {r.status}: {(r.actions or [''])[-1]}"
+            for r in results if r.status in ("conflict", "error")]
 
 
 def _run(args, argv, client: Client, run_id: str, ops, snap, old, offline: bool, outcome: dict,
@@ -822,9 +816,7 @@ def _run(args, argv, client: Client, run_id: str, ops, snap, old, offline: bool,
             _write_json(args.json, ops, [], "not run: the list stopped on likely duplicates")
             return 1
         if args.preflight:
-            blocked, already = _preflight_pass(ops, client, args, landed)
-            for line in already:
-                print(f"preflight: {line}")
+            blocked = _preflight_pass(ops, client, args, landed)
             if blocked:
                 client.log(event="refused", reason="preflight-would-not-land", problems=blocked)
                 print("\n".join(blocked), file=sys.stderr)
