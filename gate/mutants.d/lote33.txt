@@ -1,0 +1,1 @@
+gwt_gate.py | answer = json.dumps({'vendor': vendor or None}) if getattr(a, 'json', False) else (vendor or 'none') | answer = vendor or 'none' | challenge --json names the vendor as an object, not as the bare word

@@ -7,7 +7,7 @@ task, then `done` or `fail` it. Every claim carries a lease; a claim whose lease
 reopens on its own, and counts as a failed attempt.
 
   gwt-queue add --person KEY --label "..." --kind sweep --source SRC --query "..." --priority 100
-  gwt-queue add --jsonl - [--dedupe]                     many tasks, one per JSON line, under one lock and one write
+  gwt-queue add --jsonl - [--dedupe] [--json]            many tasks, one per JSON line, under one lock and one write
   gwt-queue claim --lane LANE [--kind K] [--source S] [--json]   exit 0 and print the task (column 17 = its token, or the token key with --json), 1 if none is due
   gwt-queue renew --id ID --token T                      push the lease out again during a long task
   gwt-queue done --id ID --token T --result hit [--evidence F]
@@ -482,7 +482,8 @@ def add_rows(rows, wanted, dedupe, retry_failed, *, keep_existing=False):  # ski
 
 def read_jsonl(stream, rows):
     """Rows from JSON lines: {"person", "label", "kind", "source", "query", "priority", "note", "next_at",
-    "dedupe_key", "folio", "view", "resume"}; only person is required. A bad line stops the whole batch before
+    "dedupe_key", "folio", "view", "resume"}; only person is required. A row `add --json` printed goes back in as
+    it is: its person_key counts as person and its person_label as label. A bad line stops the whole batch before
     anything is written."""
     out, task_id = [], None
     for n, line in enumerate(stream, 1):
@@ -490,9 +491,10 @@ def read_jsonl(stream, rows):
             continue
         try:
             obj = json.loads(line)
-            if not isinstance(obj, dict) or not str(obj.get('person') or '').strip():
+            person = obj.get('person') or obj.get('person_key') if isinstance(obj, dict) else None
+            if not isinstance(obj, dict) or not str(person or '').strip():
                 raise ValueError('needs an object with a "person"')
-            out.append(new_row(rows, obj['person'], obj.get('label', ''), obj.get('kind', 'search'),
+            out.append(new_row(rows, person, obj.get('label', obj.get('person_label', '')), obj.get('kind', 'search'),
                                obj.get('source', ''), obj.get('query', ''), obj.get('priority'),
                                obj.get('note', ''), obj.get('next_at', ''), obj.get('dedupe_key', ''),
                                task_id, obj.get('folio', ''), obj.get('view', ''), obj.get('resume', '')))
@@ -1041,6 +1043,8 @@ def run(argv=None):  # skipcq: PY-R1000 - a dispatch table: its complexity is th
                    help='match duplicates on this key instead of person+kind+source+query')
     a.add_argument('--jsonl', metavar='FILE',
                    help='read tasks as JSON lines from FILE (- for stdin) and add them under one lock')
+    a.add_argument('--json', action='store_true',
+                   help='each added task as one JSON object per line, the shape --jsonl reads back')
     a.add_argument('--dedupe', action='store_true',
                    help='skip a task already queued, running or done (same dedupe key, else same '
                         'person+kind+source+query); an open match gets the new label, query, note and priority')
@@ -1145,7 +1149,10 @@ def run(argv=None):  # skipcq: PY-R1000 - a dispatch table: its complexity is th
             except ValueError as e:
                 return refuse(rows, str(e))
             for row in add_rows(rows, wanted, args.dedupe, args.retry_failed, keep_existing=args.keep_existing):
-                print_row(row)
+                if as_json:
+                    print(json.dumps(row_object(row), ensure_ascii=False))
+                else:
+                    print_row(row)
             return rows, 0
         return with_queue(args.queue, add_fn)
 

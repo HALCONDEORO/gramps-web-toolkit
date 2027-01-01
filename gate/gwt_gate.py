@@ -559,6 +559,8 @@ def main(argv=None):
                                                                  help='the session or token file a sign-in rewrites')
     sub.add_parser('eta').add_argument('n', type=int, help='how many requests are still to make')
     sub.add_parser('challenge').add_argument('file', nargs='?', default='-', help='a saved answer; - for stdin')
+    sub.choices['challenge'].add_argument('--json', action='store_true',
+                                         help='the vendor it found as one object, null when there is no wall')
     a = p.parse_args(argv)
     fields = dict.fromkeys(('site', 'lane', 'url', 'what'), '')
     try:  # a template that cannot be filled fails now, not silently at the first captcha
@@ -577,7 +579,8 @@ def main(argv=None):
             print(f'gwt-gate: {exc}', file=sys.stderr)
             return 2
         vendor = challenge(body)
-        print(vendor or 'none')
+        answer = json.dumps({'vendor': vendor or None}) if getattr(a, 'json', False) else (vendor or 'none')
+        print(answer)
         return 0 if vendor else 1
     limits = {'per_hour': None, 'burst': None, 'cooldown_s': 0.0}
     if a.profile:

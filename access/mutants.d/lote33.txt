@@ -1,0 +1,1 @@
+gwt_access.py | print(json.dumps({c: r.get(c, "") for c in COLS}, ensure_ascii=False)) | print('{}') | set --json prints the row it wrote, not an empty object
