@@ -24,6 +24,11 @@ Not from this page and not from a list kept by hand. Two things decide it:
 
 A command with subcommands becomes one tool per subcommand, named after both: `gwt-fetch quality` is `fetch_quality`, `gwt-fetch crop` is `fetch_crop`, `gwt-check act` is `check_act`.
 
+Una fila puede nombrar también una ruta que no está en su propio nivel pero sí en un subcomando de debajo: `gwt-read`
+guarda `--out` en `search`, `record`, `collections` y `ledger`, así que su fila lo declara y el servidor lo lleva aparte,
+en `nested_paths`, en vez de tirar la herramienta. La ruta sigue vigilada donde de verdad se escribe, y el nivel de
+arriba no finge un argumento que no tiene.
+
 ## The four things a command may touch
 
 The policy gives every command the furthest it can reach, and the server asks for the matching flag **when it starts**, never as an argument of the call:

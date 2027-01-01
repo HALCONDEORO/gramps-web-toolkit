@@ -311,6 +311,20 @@ def test_a_file_tool_declares_every_path_it_writes(catalogue):
         assert entry["writes_with"], (name, entry["paths"])
 
 
+def test_a_row_may_name_a_path_that_lives_in_a_subcommand(catalogue):
+    """gwt-read guarda --out en search/record/collections: la fila lo dice, el nivel de arriba no lo finge, y la
+    herramienta sigue servida en vez de desaparecer."""
+    entry = catalogue["read_familysearch"]
+    assert entry["side_effect"] == "net"
+    assert "out" in entry["nested_paths"], entry.get("nested_paths")
+    assert "out" not in entry["paths"], entry["paths"]
+    assert "out" in entry["writes_with"], entry["writes_with"]
+
+
+def test_nested_paths_is_empty_when_the_row_names_nothing_below(catalogue):
+    assert catalogue["fetch_crop"]["nested_paths"] == []
+
+
 def test_a_path_is_always_text(catalogue):
     """Un flag booleano no es una ruta: declararlo como tal reventaba una llamada legitima con `true`."""
     for name, entry in catalogue.items():

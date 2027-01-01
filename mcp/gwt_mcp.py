@@ -211,6 +211,19 @@ def _required(action) -> bool:
     return action.nargs not in ("?", "*") and action.default is None
 
 
+def _below(parser) -> set[str]:
+    """Every argument name a parser's subcommands take, however deep: what a row may name below its own level."""
+    names: set[str] = set()
+    subs = _subparsers(parser)
+    if subs is None:
+        return names
+    for choice in subs.choices.values():
+        flags, positionals, _, _ = _actions([choice])
+        names |= set(flags) | set(positionals)
+        names |= _below(choice)
+    return names
+
+
 def tool_of(program: str, path: tuple[str, ...], row: dict, command_row: dict) -> dict | None:
     """One tool: the command's own words, its arguments as the command declares them, and its policy row."""
     target = _field(command_row, "target")
@@ -231,6 +244,12 @@ def tool_of(program: str, path: tuple[str, ...], row: dict, command_row: dict) -
     side_effect = _field(row, "side_effect") or _field(command_row, "side_effect")
     if side_effect not in SERVED:
         return None
+    declared = list(dict.fromkeys(list(_field(row, "paths", []) or [])
+                                  + list(_field(command_row, "paths", []) or [])))
+    # A path named below this level is not a mistake: gwt-read keeps --out on search/record/collections, so its row
+    # can say so and the tool keeps being served. The names travel apart so the policy stays honest about it.
+    below = _below(chain[-1])
+    nested = [one for one in declared if one not in schema and one in below]
     entry = {
         "command": [program, *path],
         "target": target,
@@ -249,6 +268,10 @@ def tool_of(program: str, path: tuple[str, ...], row: dict, command_row: dict) -
         "paths": [one for one in dict.fromkeys(list(_field(row, "paths", []) or [])
                                                + list(_field(command_row, "paths", []) or []))
                   if one in schema and schema[one]["type"] in ("string", "array")],
+        # A row may also name a path its own level does not take but a subcommand below it does (gwt-read keeps
+        # --out on search/record/collections). That is not a typo and it must not cost the tool: the names travel
+        # apart, so the policy stays honest about where the file lives. A name that appears nowhere is refused.
+        "nested_paths": nested,
         # A state command keeps a store, and its paths are that store: touching one of them is writing it. A
         # `files` command says which of its paths it writes to, because it also reads some.
         "writes_with": sorted(set(_field(row, "writes_with", []) or [])
