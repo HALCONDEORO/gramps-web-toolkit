@@ -85,6 +85,21 @@ REF_DEFAULTS = {
     "media_list": {"attribute_list": [], "citation_list": [], "note_list": [], "private": False, "rect": []},
 }
 
+# What the server materialises in a name it stores, so that a name written with three fields and the same name
+# read back compare the same. See Client._name_key.
+_NAME_DEFAULTS = {"call": "", "famnick": "", "nick": "", "suffix": "", "title": "", "group_as": "",
+                  "first_name": "", "surname": "", "type": "", "connector": "", "origintype": "", "prefix": "",
+                  "display_as": 0, "sort_as": 0, "private": False, "citation_list": [], "note_list": [],
+                  "attribute_list": [], "media_list": [], "urls": []}
+
+
+def _name_default(key: str, value: Any) -> bool:
+    """Whether a name field carries only the value the server fills in when the write leaves it out."""
+    if key == "date":  # a date of zero says the same as no date; it compares as the same tuple, list or not
+        return isinstance(value, dict) and json.dumps(value.get("_date")) == json.dumps(date_key(None))
+    return key in _NAME_DEFAULTS and value == _NAME_DEFAULTS[key]
+
+
 class Client:
     """One tree, one login. In dry-run every write lands in `self.pending` instead."""
 
@@ -549,7 +564,15 @@ class Client:
 
     @staticmethod
     def _name_key(name: Any) -> Any:
-        """One name with what the server decides left out: `primary`, and the order of its surnames."""
+        """One name with what the server decides left out: `primary`, the order of its surnames, and every field it
+        materialises with its default value.
+
+        A name written with three fields (`first_name`, `surname_list`, `type`) comes back with the other nine filled
+        in: `call`, `famnick`, `nick`, `suffix`, `title` and `group_as` as empty strings, `display_as` and `sort_as`
+        as 0, `private` as false, `citation_list` and `note_list` as empty lists, and a date of zero. So does each
+        surname, with `connector`, `origintype` and `prefix`. None of that is something the write asked for, and
+        comparing it reported a `PUT` that had landed as a lost one: a run stopped, fifteen ops were left unrun, and
+        the writer had to rebuild them by hand."""
         if not isinstance(name, dict):
             return name
         out = {}
@@ -561,6 +584,8 @@ class Client:
                                   key=lambda one: json.dumps(one, sort_keys=True, default=str))
                 continue
             out[key] = Client._name_key(value)
+        for key in [k for k, v in out.items() if _name_default(k, v)]:
+            del out[key]
         return out
 
     @staticmethod
