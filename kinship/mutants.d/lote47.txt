@@ -2,4 +2,4 @@ gwt_fan.py |             _width, _height, rows = png_rows(fh.read()) |          
 gwt_fan.py |     if depth != 8 or interlace != 0 or channels is None: |     if channels is None: | a PNG this reader cannot decode is said, not guessed
 gwt_fan.py |             elif kind == 4: |             elif kind == 0: | the Paeth filter is undone, not read as a raw line
 gwt_fan.py |             if max(r, g, b) - min(r, g, b) > 40: |             if max(r, g, b) - min(r, g, b) > 400: | colour is counted where a channel differs from the others
-gwt_fan.py |     except ValueError as exc: |     except ZeroDivisionError as exc: | a PNG that cannot be decoded is reported as unverified
+gwt_fan.py |     except (ValueError, OSError) as exc: |     except ZeroDivisionError as exc: | a PNG that cannot be decoded is reported as unverified
