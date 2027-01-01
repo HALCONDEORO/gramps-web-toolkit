@@ -1,0 +1,1 @@
+`gwt-ad41 halves --tamano WxH` y `gwt-ad41 image --recorte ... --tamano WxH`: los recortes de una doble pagina se calculan y se piden sobre el tamano medido en la imagen descargada, no sobre el del manifest, y el JSON de halves dice con cual se calculo (`dimensiones_usadas`). Aviso por stderr cuando los dos tamanos no coinciden.
