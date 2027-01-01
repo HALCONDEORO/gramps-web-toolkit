@@ -372,9 +372,12 @@ def cmd_arks(args):
         print('arks needs --image or --range', file=sys.stderr)
         return 2
     missing = [n for n in wanted if n not in refs]
-    for n in wanted:
-        if n in refs:
-            print(f'image {n}\t{refs[n]}')
+    if getattr(args, 'json', False):
+        print(json.dumps([{'image': n, 'reference': refs[n]} for n in wanted if n in refs], ensure_ascii=False))
+    else:
+        for n in wanted:
+            if n in refs:
+                print(f'image {n}\t{refs[n]}')
     if args.range:
         if missing:
             print(f'{args.film}: {len(missing)} image(s) not in {args.map}: {", ".join(as_ranges(missing))}', file=sys.stderr)
@@ -726,9 +729,13 @@ def cmd_images_check(args):
     if not os.path.isdir(args.out):
         raise ValueError(args.out + ': not a folder')
     rows = hash_rows(args.out, film)
-    print('image\tsha256\tduplicate_of\tstate')
-    for r in rows:
-        print('\t'.join(str(c) for c in r))
+    if getattr(args, 'json', False):
+        print(json.dumps([dict(zip(('image', 'sha256', 'duplicate_of', 'state'), r)) for r in rows],
+                         ensure_ascii=False))
+    else:
+        print('image\tsha256\tduplicate_of\tstate')
+        for r in rows:
+            print('\t'.join(str(c) for c in r))
     dup = [r for r in rows if r[2] != '']
     for r in dup:
         print(f'duplicate: image {r[0]} is the same file as image {r[2]}', file=sys.stderr)
@@ -1048,6 +1055,7 @@ def main(argv=None):
     k.add_argument('--map', required=True)
     k.add_argument('--image', type=parse_image, nargs='+')
     k.add_argument('--range', help='images A-B, both included; the images the map lacks are named as ranges')
+    k.add_argument('--json', action='store_true', help='the image and its reference as objects, one per image found')
     k.set_defaults(fn=cmd_arks)
     w = sub.add_parser('arks-js', help='print a script for a signed-in tab that walks a paged image list slowly, page by page')
     w.add_argument('--url-template', required=True, help='https address with {offset} where the page offset goes; you own the host and path')
@@ -1080,6 +1088,7 @@ def main(argv=None):
     c = sub.add_parser('images-check', help='list the sha256 of the saved images of a film and the pages that are a copy of another')
     c.add_argument('--film', required=True)
     c.add_argument('--out', required=True, help='the folder images-save wrote to')
+    c.add_argument('--json', action='store_true', help='the same four columns as objects, one per image')
     c.set_defaults(fn=cmd_images_check)
     comp = sub.add_parser('capture-complement', help='find a checked alternate image of the same act for a reread')
     comp.add_argument('manifest', metavar='JSON')
