@@ -773,19 +773,18 @@ def cmd_cobertura(args):
     if not 0 < args.ruido <= 1:
         raise ValueError('--ruido is a share above 0 and up to 1')
     seen = saved_texts(args.files)
+    outside, absent, source = None, [], None
     if args.arkmap:
         images = {image_id(ref): int(number) for _, number, ref in arkmap_entries(args.arkmap)
                   if ref and number.strip().isdigit()}
         here = {images[i] for i in seen if i in images}
         total, outside = len(set(images.values())), len(set(seen) - set(images))
         absent = sorted(set(images.values()) - here)
-        print(f'cobertura: {len(here)} of {total} images of the arkmap appear in the answer; {outside} ids are not in it')
-        if absent:
-            print(f'not in the answer: {len(absent)} images, not searched as far as this answer shows')
+        source = 'arkmap'
     elif args.total:
         if args.total < len(seen):
             raise ValueError(f'--total {args.total} is below the {len(seen)} images in the answer')
-        print(f'cobertura: {len(seen)} of {args.total} images appear in the answer')
+        here, total, source = set(seen), args.total, 'total'
     else:
         raise ValueError('cobertura needs --total or --arkmap')
     counts = {}
@@ -793,6 +792,16 @@ def cmd_cobertura(args):
         for word in words:
             counts[word] = counts.get(word, 0) + 1
     noisy = sorted(w for w, n in counts.items() if n >= args.ruido * len(seen)) if len(seen) >= 3 else []
+    if getattr(args, 'json', False):
+        print(json.dumps({'source': source, 'in_answer': len(here), 'total': total,
+                          'outside': outside, 'absent': absent, 'noisy': noisy}, ensure_ascii=False))
+        return 0
+    if source == 'arkmap':
+        print(f'cobertura: {len(here)} of {total} images of the arkmap appear in the answer; {outside} ids are not in it')
+        if absent:
+            print(f'not in the answer: {len(absent)} images, not searched as far as this answer shows')
+    else:
+        print(f'cobertura: {len(seen)} of {args.total} images appear in the answer')
     print('ruido: ' + (', '.join(noisy) if noisy else 'none') +
           (' (in almost every image: a hit on these alone says nothing)' if noisy else ''))
     return 0
@@ -1374,6 +1383,7 @@ def main(argv=None):
     co.add_argument('--total', type=int, help='images in the group')
     co.add_argument('--arkmap', help='arkmap of the group (image, reference), in place of --total')
     co.add_argument('--ruido', type=float, default=0.8, help='share of images from which a word is noise (default 0.8)')
+    co.add_argument('--json', action='store_true', help='the same counts as one object, for a script')
     co.set_defaults(fn=cmd_cobertura)
     pa = sub.add_parser('parecido', help='compare two readings of the same act word by word; only the differences')
     pa.add_argument('first')

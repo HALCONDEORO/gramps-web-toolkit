@@ -251,7 +251,7 @@ Each output line is the image ARK, the date range, the act type and the place, o
 
 ## How far a negative reaches (`cobertura`)
 
-`gwt-fulltext cobertura RESULTS.json [...] --total N` (or `--arkmap FILE`) reads saved results answers or sweep results and says how many images of the group appear in them, and `ruido`: the words present in at least 80 % of those images (`--ruido` changes the share; at least 3 images), such as the priest's surname. An image that is not in the answer has not been shown to lack the name.
+`gwt-fulltext cobertura RESULTS.json [...] --total N` (or `--arkmap FILE`) reads saved results answers or sweep results and says how many images of the group appear in them, and `ruido`: the words present in at least 80 % of those images (`--ruido` changes the share; at least 3 images), such as the priest's surname. An image that is not in the answer has not been shown to lack the name. With `--json` the same counts come as one object (`source`, `in_answer`, `total`, `outside`, `absent`, `noisy`), for a script that has to weigh the negative.
 
 ## `gwt-fulltext parecido`
 

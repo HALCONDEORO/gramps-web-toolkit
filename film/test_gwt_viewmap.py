@@ -1,4 +1,4 @@
-import io, os, tempfile, unittest
+import io, json, os, tempfile, unittest
 from contextlib import redirect_stderr, redirect_stdout
 from gwt_viewmap import main, direction, contradictions, year_in
 import gwt_viewmap as vm
@@ -41,6 +41,40 @@ class Viewmap(unittest.TestCase):
         self.assertIn('LIBRO-INVENTADO\tbautismos\tdirecto\t4 anclas', out)
         self.assertIn('LIBRO-INVENTADO\tmatrimonios\tinverso\t4 anclas', out)
         self.assertIn('OTRO-LIBRO\tentierros\tsin direccion\t1 anclas', out)
+    def test_mapa_json_gives_each_section_with_its_anchors(self):
+        code, out = run(['mapa', '--lecturas', self.tmp.name, '--json'])
+        self.assertEqual(code, 0)
+        rows = json.loads(out)
+        self.assertEqual([(r['book'], r['section'], r['direction']) for r in rows],
+                         [('LIBRO-INVENTADO', 'bautismos', 'directo'),
+                          ('LIBRO-INVENTADO', 'matrimonios', 'inverso'),
+                          ('OTRO-LIBRO', 'entierros', None)])
+        self.assertEqual(rows[0]['anchors'], [{'view': 21, 'year': 1646}, {'view': 81, 'year': 1650},
+                                              {'view': 161, 'year': 1655}, {'view': 261, 'year': 1663}])
+        self.assertEqual(rows[1]['anchors'][0], {'view': 285, 'year': 1663})
+        self.assertEqual([r['contradictions'] for r in rows], [[], [], []])
+
+    def test_mapa_json_and_the_lines_agree_on_the_anchors(self):
+        _, plain = run(['mapa', '--lecturas', self.tmp.name])
+        _, out = run(['mapa', '--lecturas', self.tmp.name, '--json'])
+        for row in json.loads(out):
+            line = [l for l in plain.splitlines()
+                    if l.startswith(f"{row['book']}\t{row['section']}\t")][0]
+            self.assertIn(f"{len(row['anchors'])} anclas", line)
+            for anchor in row['anchors']:
+                self.assertIn(f"v{anchor['view']}={anchor['year']}", line)
+
+    def test_mapa_json_names_a_contradiction_as_a_row(self):
+        with open(self.tmp.name, 'a') as fh:
+            fh.write('LIBRO-INVENTADO\tbautismos\t100\t1700\n')
+        _, plain = run(['mapa', '--lecturas', self.tmp.name])
+        _, out = run(['mapa', '--lecturas', self.tmp.name, '--json'])
+        rows = json.loads(out)
+        self.assertIn({'view': 100, 'year': 1700}, rows[0]['contradictions'])
+        self.assertIn('CONTRADICCION vue 100 ano 1700', plain)
+        # the row keeps every reading of the section, as the line does, so the two can be compared
+        self.assertIn({'view': 100, 'year': 1700}, rows[0]['anchors'])
+
     def test_doubtful_is_no_anchor(self):
         _, out = run(['mapa', '--lecturas', self.tmp.name])
         self.assertNotIn('v100=', out)
