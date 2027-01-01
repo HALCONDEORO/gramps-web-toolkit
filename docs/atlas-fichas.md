@@ -1,3 +1,8 @@
+---
+title: "Las fichas del Atlas desde un mapa cerrado: gwt-atlas-fichas"
+description: "Escribe las fichas de una colección cerrada en el esquema del Atlas, con la auditoría por campo ya rellena y los rechazos que impiden publicar una ficha deshonesta."
+---
+
 # gwt-atlas-fichas: las fichas del Atlas desde un mapa cerrado
 
 Cuando una colección se cierra, el trabajo que queda es siempre el mismo: una ficha por serie en el esquema de
