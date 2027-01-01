@@ -147,11 +147,14 @@ A viewer book can hold sections that run in different directions: the baptisms f
 gwt-viewmap mapa --lecturas lecturas.tsv [--json]
 gwt-viewmap siguiente --lecturas lecturas.tsv --libro LIBRO-INVENTADO --seccion bautismos --ano 1655
 gwt-viewmap alta --lecturas lecturas.tsv --libro LIBRO-INVENTADO --seccion matrimonios --vue 303 --ano 1658 --dudosa
+gwt-viewmap hoja --hojas hojas.tsv --libro LIBRO-INVENTADO --vue 41
 ```
 
 (invented book and views). The next view is the middle of the anchor gap that encloses the year, with the comparison inverted in an inverse section. seccion is bautismos, matrimonios or entierros. Offline. `mapa --json` gives the same sections as objects (`book`, `section`, `direction`, `anchors`, `contradictions`), one per section, with every reading the section holds so a script can compare it with the line.
 
 Limits: `siguiente` skips an anchor that `mapa` marks CONTRADICCION (with a warning on stderr), so a misread view cannot pull the search away. A year outside the years read, or with a single anchor of another year, exits 1 and says "extrapola desde vue X": it never hands back a view already read. `alta` refuses a view below 1 or a year outside 1400-1950, and warns when the new reading contradicts its section; the row is still saved, so repeat the reading or mark it `--dudosa`.
+
+A book also holds views that are not acts: the blank separator sheets between sections. They take a view and they break the run of dates, so `hoja --hojas hojas.tsv --libro L --vue N` records one in its own TSV (`libro`, `vue`). With `--hojas`, `siguiente` never answers with a view recorded there: it takes the nearest view inside the same gap that is not a separator, and when every view of the gap is one it says so and exits 1. `mapa --hojas` counts them per book (`N hojas separadoras (no son actas)`, and `separators` in `--json`). A view already recorded is not written twice.
 
 `lee` fills the sheet from saved transcripts, so the readings need no hand typing. Save the transcript of each view you read as `N.txt`, N being the view number, then:
 

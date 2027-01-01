@@ -1,4 +1,4 @@
-import io, json, os, tempfile, unittest
+import io, json, os, shutil, tempfile, unittest
 from contextlib import redirect_stderr, redirect_stdout
 from gwt_viewmap import main, direction, contradictions, year_in
 import gwt_viewmap as vm
@@ -32,8 +32,10 @@ class Viewmap(unittest.TestCase):
         self.tmp = tempfile.NamedTemporaryFile(suffix='.tsv', delete=False, mode='w')
         self.tmp.write(SHEET)
         self.tmp.close()
+        self.dir = tempfile.mkdtemp()          # per test: a separator sheet left by another test is not seen here
     def tearDown(self):
         os.unlink(self.tmp.name)
+        shutil.rmtree(self.dir, ignore_errors=True)
 
     def test_mapa_directions(self):
         code, out = run(['mapa', '--lecturas', self.tmp.name])
@@ -41,6 +43,57 @@ class Viewmap(unittest.TestCase):
         self.assertIn('LIBRO-INVENTADO\tbautismos\tdirecto\t4 anclas', out)
         self.assertIn('LIBRO-INVENTADO\tmatrimonios\tinverso\t4 anclas', out)
         self.assertIn('OTRO-LIBRO\tentierros\tsin direccion\t1 anclas', out)
+    def _dos_anclas(self, path):
+        with open(path, 'w') as fh:
+            fh.write('libro\tseccion\tvue\tano\n')
+            fh.write('LIBRO-INVENTADO\tbautismos\t21\t1646\n')
+            fh.write('LIBRO-INVENTADO\tbautismos\t61\t1655\n')
+
+    def test_a_separator_sheet_is_never_the_answer_of_siguiente(self):
+        # entre las dos anclas la vista del medio es la 41; si es una hoja en blanco, se abre la de al lado
+        self._dos_anclas(self.tmp.name)
+        hojas = os.path.join(self.dir, 'hojas.tsv')
+        with open(hojas, 'w') as fh:
+            fh.write('libro\tvue\nLIBRO-INVENTADO\t41\n')
+        _, out = run(['siguiente', '--lecturas', self.tmp.name, '--libro', 'LIBRO-INVENTADO',
+                      '--seccion', 'bautismos', '--ano', '1650'])
+        self.assertEqual(out.strip(), '41')          # sin hojas, el medio del hueco
+        code, out = run(['siguiente', '--lecturas', self.tmp.name, '--libro', 'LIBRO-INVENTADO',
+                         '--seccion', 'bautismos', '--ano', '1650', '--hojas', hojas])
+        self.assertEqual(code, 0)
+        self.assertEqual(out.strip(), '40')
+
+    def test_siguiente_says_so_when_only_separators_are_left(self):
+        self._dos_anclas(self.tmp.name)
+        hojas = os.path.join(self.dir, 'hojas.tsv')
+        with open(hojas, 'w') as fh:
+            fh.write('libro\tvue\n' + ''.join(f'LIBRO-INVENTADO\t{v}\n' for v in range(22, 61)))
+        code, out, err = run_err(['siguiente', '--lecturas', self.tmp.name, '--libro', 'LIBRO-INVENTADO',
+                                  '--seccion', 'bautismos', '--ano', '1650', '--hojas', hojas])
+        self.assertEqual(code, 1)
+        self.assertEqual(out.strip(), '')
+        self.assertIn('hojas separadoras', err)
+
+    def test_hoja_records_once_and_mapa_counts_them(self):
+        hojas = os.path.join(self.dir, 'hojas.tsv')
+        code, out = run(['hoja', '--hojas', hojas, '--libro', 'LIBRO-INVENTADO', '--vue', '41'])
+        self.assertEqual((code, out.strip()), (0, ''))
+        code, out, err = run_err(['hoja', '--hojas', hojas, '--libro', 'LIBRO-INVENTADO', '--vue', '41'])
+        self.assertEqual(code, 0)
+        self.assertIn('ya estaba', err)
+        with open(hojas, encoding='utf-8') as fh:
+            self.assertEqual(fh.read(), 'libro\tvue\nLIBRO-INVENTADO\t41\n')
+        _, out = run(['mapa', '--lecturas', self.tmp.name, '--hojas', hojas])
+        self.assertIn('1 hojas separadoras (no son actas): v41', out)
+        _, out = run(['mapa', '--lecturas', self.tmp.name, '--hojas', hojas, '--json'])
+        self.assertEqual(json.loads(out)[0]['separators'], [41])
+
+    def test_hoja_refuses_a_view_below_one(self):
+        hojas = os.path.join(self.dir, 'hojas.tsv')
+        code, _, err = run_err(['hoja', '--hojas', hojas, '--libro', 'LIBRO-INVENTADO', '--vue', '0'])
+        self.assertEqual(code, 2)
+        self.assertIn('vue desde 1', err)
+
     def test_mapa_json_gives_each_section_with_its_anchors(self):
         code, out = run(['mapa', '--lecturas', self.tmp.name, '--json'])
         self.assertEqual(code, 0)

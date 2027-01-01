@@ -1,0 +1,4 @@
+gwt_viewmap.py | if (libro, vue) not in hojas: | if True: | the middle of the bracket is skipped when it is a separator sheet
+gwt_viewmap.py | if low < candidate < high and (libro, candidate) not in hojas: | if low < candidate < high: | the view beside a separator is only taken when it is not a separator too
+gwt_viewmap.py | if (args.libro, args.vue) in hojas: | if False: | a separator sheet already recorded is not written twice
+gwt_viewmap.py | new = not os.path.exists(args.hojas) | new = False | the separator sheet file gets its header the first time
