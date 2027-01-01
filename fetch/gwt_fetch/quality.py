@@ -31,6 +31,7 @@ from pathlib import Path
 from .locate import Unreadable
 
 MISSING_PILLOW = "measuring a page needs Pillow: pip install 'gramps-web-toolkit[crop]'"
+GUARD_FLAGS = "unreadable,blank,soft,illegible"   # what makes a view worth reading again, not just a low number
 
 
 def _pillow():
@@ -695,6 +696,9 @@ def run(args, _client) -> int:
             print(f"gwt-fetch quality: not a folder: {name}", file=sys.stderr)
             return 2
     if getattr(args, "report", False):
+        if getattr(args, "guard", None):
+            print("gwt-fetch quality: --guard reads the views of one folder, not a folder report", file=sys.stderr)
+            return 2
         return _run_report(args, folders)
     if len(folders) > 1:
         print("gwt-fetch quality: one folder at a time, or --report for one row per folder", file=sys.stderr)
@@ -716,7 +720,22 @@ def run(args, _client) -> int:
     if sha:
         changed = sum(1 for row in data if "changed" in row["flag"])
         print(f"gwt-fetch quality: {changed} view(s) whose bytes no longer match the manifest", file=sys.stderr)
+    guard = getattr(args, "guard", None)
+    if guard:
+        to_read = guard_rows(data, guard)
+        if to_read:
+            for row in to_read:
+                print(f"gwt-fetch quality: read this view again: {row['file']} ({row['flag']})", file=sys.stderr)
+            print(f"gwt-fetch quality: {len(to_read)} view(s) to read again before trusting the folder",
+                  file=sys.stderr)
+            return 1
     return 0
+
+
+def guard_rows(data: list[dict], guard: str) -> list[dict]:
+    """The views whose flag names one of the states a lane should not move past: blank, soft, faint, illegible."""
+    wanted = [name.strip() for name in guard.split(",") if name.strip()]
+    return [row for row in data if any(name in row["flag"] for name in wanted)]
 
 
 def _write(out: str, text: str) -> bool:

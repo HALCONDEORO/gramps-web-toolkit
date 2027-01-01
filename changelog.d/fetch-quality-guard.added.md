@@ -1,0 +1,1 @@
+`gwt-fetch quality --guard [FLAGS]`: sale 1 cuando alguna vista trae una bandera de las que piden releerla (por defecto unreadable, blank, soft, illegible), las nombra por stderr y las cuenta, para que un carril no siga adelante con una pagina en blanco o blanda. Sin la bandera, el codigo de salida no cambia.

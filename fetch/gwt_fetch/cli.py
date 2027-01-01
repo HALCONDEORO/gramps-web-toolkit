@@ -175,6 +175,9 @@ def parser() -> argparse.ArgumentParser:
                    help="measure each quarter of the page too and name the one a reader should fetch again")
     s.add_argument("--out", help="write the TSV here instead of stdout")
     s.add_argument("--json", action="store_true", help="one JSON array on stdout")
+    s.add_argument("--guard", nargs="?", const=quality.GUARD_FLAGS, metavar="FLAGS",
+                   help="exit 1 when a view carries one of these flags, so a lane rereads it instead of moving on "
+                        f"(default: {quality.GUARD_FLAGS}); the files are named on stderr")
 
     s = sub.add_parser("refetch", help="ask again for the views a source refused, with a cap, a wait and rounds")
     s.add_argument("--folder", default=".", help="folder with manifest.tsv and the downloaded views")

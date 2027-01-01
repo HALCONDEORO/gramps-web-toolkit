@@ -693,6 +693,8 @@ gwt-fetch quality --folder /tmp/reg
 gwt-fetch quality --folder /tmp/reg --json
 gwt-fetch quality --folder /tmp/reg --out quality.tsv
 gwt-fetch quality --report --folder /tmp/reg-1835 --folder /tmp/reg-1840 --folder /tmp/reg-1844
+gwt-fetch quality --folder /tmp/reg --guard
+gwt-fetch quality --folder /tmp/reg --guard blank,soft
 ```
 
 | Column | What it is |
@@ -708,6 +710,10 @@ Softness is asked twice, against `--blur-threshold` (default 120) and against ha
 Three things the numbers cannot say for themselves are named instead of being left to the reader. A view with almost no ink is `blank`: the plate a viewer serves between two registers is not a page, it is not called soft for having no edges, and it stays out of the folder's medians. A page whose ink is a title or a stamp is measured on that ink and not on the white around it, so a crisp cover is not soft for being almost empty. And `pitch?` marks a line pitch that is not a measurement to use: a page a degree or more off level smears its rows of ink and reads a pitch larger than it has, and a page whose rows did not group into two lines has none, so both are said rather than published as a number. `--report` counts them: `blank` and `pitch_unreliable`, and its `px_per_line` is the median of the pages that can support one. Two more marks say when a number is the edge of what was searched rather than a reading. `skew at limit` means the page is at or past two degrees off level, the far end of the half-degree search, so the `skew` column is the last step it took and the page is more tilted than the number says; the summary counts those pages instead of folding them into the worst skew. `exif turned` means the file carries an EXIF orientation and a viewer would turn it, so the page was measured the way it is seen: a photograph saved on its side is described as the upright page it looks like, not as a sideways one. On a printed form the pitch measures the form's layout, not the size of the type.
 
 `faint` is refined by the page's own quarters: a page whose ink is low in the whole view but still stands out in one quarter is `faint`, and a page where no quarter reaches the threshold is `illegible`. The difference is the decision a reader has to make: `faint` is read, carefully, and `illegible` is fetched again, because there is nothing anywhere to read harder.
+
+### `--guard`: stop the lane on a view to read again
+
+The numbers are for a person to weigh; a lane needs a yes or a no. `--guard` reads the same folder and exits 1 when any view carries a flag that means the view is not worth reading as it came, naming each one on stderr (`gwt-fetch quality: read this view again: 0002.jpg (blank)`) and counting them. The default flags are `unreadable`, `blank`, `soft` and `illegible`; `--guard blank,soft` watches only those. Without `--guard` the exit code is 0 whatever the flags say, which is what a reader measuring on purpose wants. `--guard` reads the views of one folder, so it does not go with `--report`.
 
 ### `--report`: one row per folder
 
