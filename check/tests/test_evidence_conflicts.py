@@ -169,3 +169,19 @@ def test_cli_reports_ambiguity_and_separate_difference_without_values(tmp_path, 
     p.write_text(json.dumps(data))
     assert cli.main(["evidence-conflicts", str(p)]) == 4
     assert capsys.readouterr().out == "ambiguous occurrence attribution and a separate difference; review required\n"
+
+
+def test_cli_json_carries_the_verdict_and_the_rows(tmp_path, capsys):
+    """--json says the same verdict the plain line says, with the rows behind it, and keeps the exit code."""
+    p = tmp_path / "packet.json"
+    p.write_text(json.dumps(packet(reading("marriage", "Zorvalo", source="index"),
+                                   reading("death", "Quirell", doc=2))), encoding="utf-8")
+    assert cli.main(["evidence-conflicts", str(p), "--json"]) == 1
+    data = json.loads(capsys.readouterr().out)
+    assert data["verdict"] == "difference for review"
+    assert data["report"][0]["readings_disagree"] is True
+    assert "Quirell" not in json.dumps(data)
+    p.write_text(json.dumps(packet(reading("marriage", "Zorvalo"), reading("death", "Zorvalo", doc=2))),
+                 encoding="utf-8")
+    assert cli.main(["evidence-conflicts", str(p), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["verdict"] == "no detected difference; not proof"

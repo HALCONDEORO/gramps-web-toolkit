@@ -170,16 +170,23 @@ def command(args):
         reason = str(exc) if isinstance(exc, PacketError) else "cannot read packet or create private report"
         print(f"gwt-check evidence-conflicts: {reason}", file=sys.stderr)
         return 2
+    def verdict(text: str) -> None:
+        """The one line the command says, or the same thing as JSON when --json was asked for."""
+        if getattr(args, "json", False):
+            print(json.dumps({"verdict": text, "report": report}, ensure_ascii=False, indent=1))
+        else:
+            print(text)
+
     difference = any(row["readings_disagree"] or row["counts"]["contradiction"] for row in report)
     if any(row["counts"]["ambiguous_attribution"] for row in report):
-        print("ambiguous occurrence attribution and a separate difference; review required" if difference
-              else "ambiguous occurrence attribution; review required")
+        verdict("ambiguous occurrence attribution and a separate difference; review required" if difference
+                else "ambiguous occurrence attribution; review required")
         return 4
     if difference:
-        print("difference for review")
+        verdict("difference for review")
         return 1
     if not report or any(not row["counts"]["agreement"] for row in report):
-        print("insufficient comparable evidence")
+        verdict("insufficient comparable evidence")
         return 3
-    print("no detected difference; not proof")
+    verdict("no detected difference; not proof")
     return 0
