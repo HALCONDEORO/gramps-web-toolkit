@@ -114,6 +114,13 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--out", required=True, help="folder for base.json and the range files gwt-ad37 units reads")
     s.add_argument("--cookie-file", help="cookies of the viewer session (Netscape file, or a line `Cookie: a=b; c=d`); the view list answers 403 without it")
 
+    s = sub.add_parser("fs-image", help="the native JPEG of one FamilySearch image by its ark, over HTTP with the "
+                       "session you already have; one image per command", allow_abbrev=False)
+    s.add_argument("--ark", required=True, help="the image ark (3:1:...), or an address or viewer URL carrying it")
+    s.add_argument("--out", required=True, help="where the JPEG is written")
+    s.add_argument("--cookie-file", help="cookies of your signed-in session (Netscape file, or a line `Cookie: a=b; c=d`); without it the address answers a login page")
+    s.add_argument("--host", help="the https host that serves the deep-zoom address (default www.familysearch.org)")
+    s.add_argument("--force", action="store_true", help="replace a file already at --out; without it an existing file is kept and the run says so")
     s = sub.add_parser("ad37-js", help="print the snippet that enumerates an AD37 unit inside the viewer page",
                        allow_abbrev=False)
     s.add_argument("ark", help="the 12 letters and digits of the unit's ark")
@@ -783,6 +790,9 @@ def main(argv=None, bucket=None) -> int:
     if args.cmd == "ad37-units":
         from . import ad37_units
         return ad37_units.run(args.ark, args.out, cookie_file=args.cookie_file)
+    if args.cmd == "fs-image":
+        from . import fs_image
+        return fs_image.run(args, client)
     if args.cmd == "ad37-js":
         from . import ad37_js
         return ad37_js.run(args.ark, args.out)

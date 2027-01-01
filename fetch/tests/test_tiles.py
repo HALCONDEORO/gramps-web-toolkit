@@ -374,3 +374,26 @@ def test_the_note_keeps_the_other_pages_and_is_written_in_one_piece(tmp_path):
     data = json.loads((tmp_path / "tiles-levels.json").read_text(encoding="utf-8"))
     assert data["otro-film"]["level"] == 4 and data["demo-film"]["level"] == 2
     assert not list(tmp_path.glob("*.part"))                              # sin restos de la escritura
+
+
+def test_a_flag_that_depends_on_another_is_refused_not_ignored():
+    # una bandera aceptada y no usada deja creer que hizo algo: se rechaza con 2, como las demas del repo
+    def flags(**kw):
+        base = {"remember": None, "deepest": False, "probe": False, "levels": None}
+        base.update(kw)
+        return type("A", (), base)()
+
+    assert tiles.flag_problem(flags()) is None
+    assert "--remember" in tiles.flag_problem(flags(remember="/tmp/x"))
+    assert "--probe" in tiles.flag_problem(flags(deepest=True, probe=True))
+    assert "--levels" in tiles.flag_problem(flags(levels=3))
+    assert tiles.flag_problem(flags(deepest=True, remember="/tmp/x", levels=3)) is None
+
+
+def test_the_walk_stops_at_the_cap_and_says_where_to_carry_on(capsys):
+    # el archivo contesta unas pocas peticiones por minuto: una vuelta honda sin tope se come un reto a mitad
+    client = level_client({5: "black", 4: "black", 3: "image"})
+    assert tiles.deepest_walk(LevelRoute(), (0, 0, 300, 200), 5, client, max_levels=2) == 1
+    assert asked_levels(client) == ["4", "5"]
+    out = capsys.readouterr().out
+    assert "stopped after 2 level(s)" in out and "--level 3" in out

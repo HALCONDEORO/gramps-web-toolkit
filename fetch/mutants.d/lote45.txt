@@ -1,0 +1,10 @@
+gwt_fetch/fs_image.py |     if _image_start(body): |     if False: | an answer that is already the JPEG is the page, without decoding anything
+gwt_fetch/fs_image.py |     if any(marker in low for marker in GATE): |     if False: | a challenge is named as a challenge, not as a login page
+gwt_fetch/fs_image.py |         return b"".join(pieces) |         return b"" | the pieces of the page are joined into one image, not dropped
+gwt_fetch/ad37_units.py |         if len(fields) >= 7 and fields[0].endswith(host) and fields[5]: |         if len(fields) >= 7 and fields[0].endswith('archives.touraine.fr') and fields[5]: | a Netscape file sends the cookies of the host asked, not one archive's
+gwt_fetch/fs_image.py |     if out.exists() and not force: |     if False: | a page already at that address is not overwritten
+gwt_fetch/fs_image.py |     if not text.startswith("https://"): |     if False: | the cookie only goes out over https
+gwt_fetch/tiles.py |     if getattr(args, "remember", None) and not getattr(args, "deepest", False): |     if False: | a flag that depends on another is refused, not ignored
+gwt_fetch/tiles.py |     floor = max(0, level - max_levels + 1) if max_levels else 0 |     floor = 0 | the walk stops at the cap the reader asked for
+gwt_fetch/fs_image.py |     return found.group(1).upper() |     return found.group(1) | the ark is normalised, so a lower-case link is the same ark
+gwt_fetch/fs_image.py | ARK = re.compile(r"(3:1:[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{2,4})(?![A-Z0-9-])", re.I) | ARK = re.compile(r"(3:1:[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{2})", re.I) | an ark is taken whole, not cut to the length of one shape
