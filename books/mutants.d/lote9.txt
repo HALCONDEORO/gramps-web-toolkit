@@ -1,0 +1,2 @@
+gwt_books.py | if getattr(args, 'dry_run', False):  # say what would be recorded, and leave the file alone | if False:  # say what would be recorded, and leave the file alone | total --dry-run says what it would record and writes nothing
+gwt_books.py | 'to_image': hi[0] if hi else None} | 'to_image': None} | show --json carries the upper image of the window
