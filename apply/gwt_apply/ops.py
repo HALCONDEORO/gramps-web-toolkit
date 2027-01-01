@@ -828,6 +828,7 @@ class Result:
     noop: bool = False  # a skip because the object the tree has is already as the op asks (an update, a tag)
     resumed: bool = False  # --until-done: not read in this pass, an earlier one confirmed it
     wrote_handles: list[tuple[str, str]] = field(default_factory=list)  # the objects this op's own write landed on
+    wrote_epoch: dict[tuple[str, str], int] = field(default_factory=dict)  # how many writes each had after this op
 
 
 
@@ -885,6 +886,9 @@ class Applier:
         # --continue-on-conflict: a conflict or error no longer ends the run; only the ops that name a failed op by
         # "key:" are held back, the rest go on (set by the caller, like progress)
         self.continue_on_conflict = False
+        # --continue-on-error: an error no longer ends the run; a conflict still does, and the ops that name the
+        # failed op by "key:" are held back rather than written blind
+        self.continue_on_error = False
         self._failed: set[str] = set()
         # op keys an earlier --apply of this same list logged as done: a removal of theirs that finds nothing has landed
         self.landed = landed
@@ -1266,7 +1270,7 @@ class Applier:
                 results.append(Result(op["key"], op["op"], op["ruling"], "skip",
                                       ["not read again: an earlier pass confirmed it"], resumed=True))
                 continue
-            needs = _failed_needs(op, self._failed) if self.continue_on_conflict else None
+            needs = _failed_needs(op, self._failed) if (self.continue_on_conflict or self.continue_on_error) else None
             if needs:
                 held_back = Result(op["key"], op["op"], op["ruling"], "error",
                                    [f"not run: needs key:{needs}, which did not land"])
@@ -1349,6 +1353,7 @@ class Applier:
                     break
             res.actions, res.reasons = self.actions, self.reasons
             res.wrote_handles = [k for k in self.c.intended if k not in intended_before]
+            res.wrote_epoch = {k: self.c.writes.get(k, 0) for k in res.wrote_handles}
             results.append(res)
             if self.progress is not None:
                 self.progress(index + 1, len(ops), res, bool(self._holding))
@@ -1357,7 +1362,7 @@ class Applier:
                 continue
             self.c.log(event="op", status=res.status, actions=res.actions)
             if res.status in ("conflict", "error"):
-                if self.continue_on_conflict:
+                if self.continue_on_conflict or (self.continue_on_error and res.status == "error"):
                     self._failed.add(op["key"])
                     continue
                 break

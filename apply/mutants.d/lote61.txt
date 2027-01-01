@@ -1,0 +1,4 @@
+# Guards of --continue-on-error: the flag lets the run go on, and a dependent op is never written blind.
+gwt_apply/ops.py | if self.continue_on_conflict or (self.continue_on_error and res.status == "error"): | if self.continue_on_conflict: | el flag deja de dejar seguir la corrida
+gwt_apply/ops.py | needs = _failed_needs(op, self._failed) if (self.continue_on_conflict or self.continue_on_error) else None | needs = _failed_needs(op, self._failed) if self.continue_on_conflict else None | un op que depende del fallido se escribe a ciegas
+gwt_apply/cli.py | if r.wrote_epoch.get((cls, handle)) not in (None, client.writes.get((cls, handle), 0)): | if False: | el undo revierte un op posterior que estaba confirmado
