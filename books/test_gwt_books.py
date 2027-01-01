@@ -881,3 +881,35 @@ def test_refs_says_nothing_when_no_reference_is_shared(tmp_path, capsys):
                    "uno\t1\t1800-01-01\tbodas\tsí\t1\nuno\t2\t1800-01-02\tbodas\tsí\t2\n", encoding="utf-8")
     assert gb.main(["refs", "--log", str(log)]) == 0
     assert "no reference is shared" in capsys.readouterr().out
+
+
+def test_show_json_carries_the_views_and_the_window(tmp_path, capsys):
+    """--json gives the views and the window a caller can read, and the table of the plain command stays."""
+    log = str(tmp_path / 'b.tsv')
+    for img, d in ((100, '1900'), (200, '1910')):
+        gb.main(['--log', log, 'add', '--book', 'B', '--image', str(img), '--date', d])
+    capsys.readouterr()
+    assert gb.main(['--log', log, 'show', '--book', 'B', '--target', '1905', '--json']) == 0
+    answer = json.loads(capsys.readouterr().out)
+    assert answer['book'] == 'B'
+    assert [v['image'] for v in answer['views']] == [100, 200]
+    assert answer['views'][0]['date'] == '1900-01-01'
+    assert (answer['target']['from_image'], answer['target']['to_image']) == (100, 200)
+    assert answer['target']['date'] == '1905-01-01'
+    assert gb.main(['--log', log, 'show', '--book', 'B']) == 0
+    assert capsys.readouterr().out.startswith('   100  1900-01-01')
+
+
+def test_total_dry_run_says_what_it_would_record_and_writes_nothing(tmp_path, capsys):
+    log = str(tmp_path / 'b.tsv')
+    gb.main(['--log', log, 'add', '--book', 'B', '--image', '5', '--date', '1900'])
+    capsys.readouterr()
+    assert gb.main(['--log', log, 'total', '--book', 'B', '--total', '300', '--dry-run']) == 0
+    out = capsys.readouterr().out
+    assert 'would record 300 images' in out and 'nothing recorded yet' in out
+    assert gb.read_totals(log) == {}  # nothing written
+    assert gb.main(['--log', log, 'total', '--book', 'B', '--total', '300']) == 0
+    assert gb.read_totals(log) == {'B': 300}
+    capsys.readouterr()
+    assert gb.main(['--log', log, 'total', '--book', 'B', '--total', '300', '--dry-run']) == 0
+    assert '300 recorded' in capsys.readouterr().out
