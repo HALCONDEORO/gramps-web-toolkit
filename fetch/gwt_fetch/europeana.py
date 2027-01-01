@@ -5,6 +5,7 @@ that manifest points at Europeana's thumbnail proxy; `gwt-fetch iiif` swaps it f
 """
 from __future__ import annotations
 
+import json
 import os
 import sys
 
@@ -71,6 +72,9 @@ def run(args, client) -> int:
         start += len(items)
         if not items or start > int(d.get("totalResults") or 0):
             break
+    if getattr(args, "json", False):  # the same items, cell for cell, without splitting tabs
+        print(json.dumps(out, ensure_ascii=False, indent=1))
+        return 0
     print("\t".join(COLUMNS))
     for r in out[: args.rows]:
         print("\t".join(r[c] for c in COLUMNS))
