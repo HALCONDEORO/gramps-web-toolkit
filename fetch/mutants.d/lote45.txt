@@ -1,0 +1,4 @@
+gwt_fetch/fs_image.py |     return found.group(1).upper() |     return found.group(1) | the ark is normalized, so a lower-case ark is the same ark
+gwt_fetch/fs_image.py |     if _image_start(body): |     if False: | an answer that is already the JPEG is the page, without decoding anything
+gwt_fetch/fs_image.py |     if any(marker in low for marker in GATE): |     if False: | a challenge is named as a challenge, not as a login page
+gwt_fetch/fs_image.py |         return b"".join(pieces) |         return b"" | the pieces of the page are joined into one image, not dropped

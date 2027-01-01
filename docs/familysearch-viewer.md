@@ -198,3 +198,11 @@ viewer before relying on it; the same access and pacing rules above apply.
 ## The whole image at full resolution (user-reported)
 
 An agent reported that opening the deepzoom address `/dz/v1/<ARK>/dist.jpg` in the signed-in tab itself (typed as a navigation, not fetched from a script) renders the whole page as one full-resolution JPEG, and that from that same tab origin the image bytes can be read once, for the record the agent is already looking at. This avoids the pan-and-screenshot loop when a whole index page must be read. The same rules as above apply: the user's own signed-in session, one image at a time, no batch pulls of a film, and stop on any challenge. A navigation is not a scripted request. Treat the address shape as unverified until it loads, and prefer the viewer's own download control when it offers one.
+
+### The same page over HTTP, without a browser
+
+`gwt-fetch fs-image --ark 3:1:... --out vista.jpg --cookie-file cookies.txt` asks that same deep-zoom address from the command line, with the cookie of your own signed-in session, and writes the page as one full-resolution JPEG. The ark can be the bare `3:1:...`, an `ark:/61903/...` address or a viewer URL that carries it. Nothing is guessed: the answer is read before anything is saved, so a login page, a challenge or a refusal is reported as what it is and no file is written; a JSON answer that carries the page in base64 pieces is joined in order.
+
+Getting `cookies.txt` without the cookie travelling anywhere: export the cookies of your own signed-in `familysearch.org` tab on your own machine, in Netscape format or as one line `Cookie: a=b; c=d`, and save the file locally, beside the images. It is a credential: it is not pasted into a message, a ticket, a shared note or a repository, and it is not committed. When it stops working, sign in again in the browser and export a fresh one. The address shape was reported by a reader and is unverified until it loads: a 404 here means either the ark is not one this archive serves or the shape is not the one this command knows, and the run says which address it asked.
+
+The limits of the reader channel still apply: one image per command, your own session, no batch pull of a film, and stop on any challenge.
