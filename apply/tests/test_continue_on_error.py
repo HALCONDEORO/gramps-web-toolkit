@@ -111,3 +111,28 @@ def test_the_flag_needs_apply_and_does_not_mix_with_the_wider_one(fake, tmp_path
         with pytest.raises(SystemExit) as out:
             main(argv)
         assert out.value.code == 2
+
+
+def test_the_undo_never_reverts_a_later_op_that_was_confirmed(fake, tmp_path, capsys):
+    # op1 fails on a readback that never confirms, op2 writes the same object and is confirmed, and the object
+    # changes afterwards: the copy op1 would put back is the one read before op2's write, so undoing it would revert
+    # a confirmed op while it still says done. The failed op says it is left alone instead.
+    state = stale_after_put(fake, 1000)
+    second = {"op": "update_person", "key": "segundo", "ruling": R, "person": "I0001", "set": {"private": True}}
+    real = fake.request
+
+    def request(method, url, **kw):
+        out = real(method, url, **kw)
+        if method == "PUT" and url.endswith("/api/people/anna") and fake.store["people"]["anna"].get("private") is True:
+            # the server keeps something of its own after the confirmed write: a third state, which is what would
+            # tempt the undo into putting the copy back
+            fake.store["people"]["anna"]["primary_name"]["suffix"] = "the server's own"
+        return out
+    fake.request = request
+    code = main([change_list(tmp_path, [FAILING, second]), "--apply", "--retry-wait", "0",
+                 "--continue-on-error"])
+    out = capsys.readouterr().out
+    assert code == 1, out
+    assert "is left as it is: a later op wrote it and was confirmed" in out
+    assert fake.store["people"]["anna"].get("private") is True  # the confirmed op survives
+    assert state["stale"] >= 0

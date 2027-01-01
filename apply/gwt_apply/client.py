@@ -138,6 +138,9 @@ class Client:
         # write.
         self.preimages: dict[tuple[str, str], dict] = {}
         self.intended: dict[tuple[str, str], dict] = {}
+        # how many times this run has written each object: a copy is only good to put back while no later write
+        # has touched it, and this is what tells the two apart
+        self.writes: dict[tuple[str, str], int] = {}
         self.unsure: set[tuple[str, str]] = set()  # creates with no answer: the server may have them
         # "METHOD path" of each write with no clear answer (timeout, dropped connection, 5xx, "database is
         # locked"): the server may have done it. The applier empties it before every try of an op.
@@ -646,6 +649,7 @@ class Client:
         before = {k: v for k, v in fresh.items() if k != "_read"}
         self.preimages[(cls, obj["handle"])] = copy.deepcopy(before)
         self.intended[(cls, obj["handle"])] = copy.deepcopy(body)
+        self.writes[(cls, obj["handle"])] = self.writes.get((cls, obj["handle"]), 0) + 1
         self.log(event="update-preimage", path=path, before=before, intended=body,
                  before_sha256=hashlib.sha256(json.dumps(before, sort_keys=True).encode()).hexdigest())
         self._wrote(cls, body)

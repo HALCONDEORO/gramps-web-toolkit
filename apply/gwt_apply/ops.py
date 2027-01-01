@@ -828,6 +828,7 @@ class Result:
     noop: bool = False  # a skip because the object the tree has is already as the op asks (an update, a tag)
     resumed: bool = False  # --until-done: not read in this pass, an earlier one confirmed it
     wrote_handles: list[tuple[str, str]] = field(default_factory=list)  # the objects this op's own write landed on
+    wrote_epoch: dict[tuple[str, str], int] = field(default_factory=dict)  # how many writes each had after this op
 
 
 
@@ -1352,6 +1353,7 @@ class Applier:
                     break
             res.actions, res.reasons = self.actions, self.reasons
             res.wrote_handles = [k for k in self.c.intended if k not in intended_before]
+            res.wrote_epoch = {k: self.c.writes.get(k, 0) for k in res.wrote_handles}
             results.append(res)
             if self.progress is not None:
                 self.progress(index + 1, len(ops), res, bool(self._holding))

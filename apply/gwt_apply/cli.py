@@ -703,6 +703,11 @@ def _undo_stuck(client: Client, results: list) -> None:
             # the copy read before the write carries the Gramps ID too, so even an object that cannot be read or
             # is gone is named the way a reader can look it up
             named = (before or {}).get("gramps_id") or handle
+            if r.wrote_epoch.get((cls, handle)) not in (None, client.writes.get((cls, handle), 0)):
+                # a later op wrote this object and was confirmed: putting the copy back would undo that op, which
+                # still says done. The copy is the one read before the last write, not the one this op found.
+                r.actions.append(f"undo: {cls} {named} is left as it is: a later op wrote it and was confirmed")
+                continue
             try:
                 now = client.get_live(cls, handle)
             except ApiError as exc:
