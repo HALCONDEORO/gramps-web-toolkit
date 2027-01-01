@@ -1,1 +1,1 @@
-gwt_books.py |         if name != 'dup-acts': |         if False: | --log is accepted after the command
+gwt_books.py |         if name not in ('dup-acts', 'refs'): |         if False: | --log is accepted after the command
