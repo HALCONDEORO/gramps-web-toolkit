@@ -67,8 +67,11 @@ def test_a_film_ark_or_a_person_ark_is_refused_where_it_is_read():
 
 
 def test_the_address_is_the_deep_zoom_one_that_serves_the_whole_page():
-    assert fs_image.address(ARK) == f"https://www.familysearch.org/dz/v1/ark:/61903/{ARK}/dist.jpg"
-    assert fs_image.address(ARK, "https://example.org/") == f"https://example.org/dz/v1/ark:/61903/{ARK}/dist.jpg"
+    # la forma real, leida de la red del visor: el servidor de imagenes no es www y el ark va sin ark:/61903/
+    assert fs_image.address(ARK) == (f"https://sg30p0.familysearch.org/service/records/storage/deepzoomcloud/dz/v1/"
+                                     f"{ARK}/dist.jpg")
+    assert fs_image.address(ARK, "https://example.org/") == (
+        f"https://example.org/service/records/storage/deepzoomcloud/dz/v1/{ARK}/dist.jpg")
 
 
 def test_an_answer_that_is_the_jpeg_is_the_page():
@@ -104,7 +107,7 @@ def test_one_image_is_saved_and_said(tmp_path, capsys):
     assert fs_image.run(args(out=str(out)), client) == 0
     assert out.read_bytes() == JPEG_BYTES
     assert not list(tmp_path.glob("*.part"))
-    assert client.asked == [f"https://www.familysearch.org/dz/v1/ark:/61903/{ARK}/dist.jpg"]
+    assert client.asked == [f"https://sg30p0.familysearch.org/service/records/storage/deepzoomcloud/dz/v1/{ARK}/dist.jpg"]
     assert "one JPEG" in capsys.readouterr().out
 
 

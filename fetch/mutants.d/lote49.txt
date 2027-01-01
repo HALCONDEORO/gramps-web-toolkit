@@ -1,0 +1,2 @@
+gwt_fetch/fs_image.py | STORAGE = "/service/records/storage/deepzoomcloud/dz/v1" | STORAGE = "/dz/v1" | the address is the one the viewer itself asks, not a shorter guess
+gwt_fetch/fs_image.py | DEFAULT_HOST = "https://sg30p0.familysearch.org" | DEFAULT_HOST = "https://www.familysearch.org" | the image server is not the viewer host

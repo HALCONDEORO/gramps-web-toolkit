@@ -18,7 +18,12 @@ import re
 import sys
 from pathlib import Path
 
-DEFAULT_HOST = "https://www.familysearch.org"
+# la direccion real, leida de la red del visor: el servidor de imagenes no es www, y el ark va sin el prefijo
+# ark:/61903/. Comprobado en vivo el 01/01 con una imagen abierta: sin sesion contesta 401 (anonymous session),
+# y la forma que se usaba antes (www.../dz/v1/ark:/61903/<ark>/dist.jpg) contesta 404 con cuerpo vacio.
+DEFAULT_HOST = "https://sg30p0.familysearch.org"
+VIEWER_HOST = "https://www.familysearch.org"
+STORAGE = "/service/records/storage/deepzoomcloud/dz/v1"
 FS_HOST = "familysearch.org"
 # el ultimo grupo de un ark de imagen no siempre son dos caracteres (S3HY-DYZ9-V1B es corriente), y el ark
 # no puede seguir: sin el limite, `search` recortaria un ark mas largo y pediria una pagina que no existe
@@ -57,7 +62,7 @@ def host_of(host: str | None) -> str:
 
 def address(ark: str, host: str | None = DEFAULT_HOST) -> str:
     """The address that serves the whole page as one JPEG, given the ark of the image."""
-    return f"{host_of(host)}/dz/v1/ark:/61903/{ark_of(ark)}/dist.jpg"
+    return f"{host_of(host)}{STORAGE}/{ark_of(ark)}/dist.jpg"
 
 
 def _image_start(data: bytes) -> bool:
@@ -171,7 +176,7 @@ def run(args, client) -> int:
             print(f"gwt-fetch fs-image: cannot read the cookie file: {exc}", file=sys.stderr)
             return 2
     url = address(ark, host)
-    answer = client.get(url, referer=f"{DEFAULT_HOST}/ark:/61903/{ark}", headers=headers)
+    answer = client.get(url, referer=f"{VIEWER_HOST}/ark:/61903/{ark}", headers=headers)
     if answer.status_code in (401, 403):
         print(f"gwt-fetch fs-image: HTTP {answer.status_code} for {ark}: the session did not get through. It may be "
               "signed out or expired, or this image may be restricted; this command neither renews a session nor "
