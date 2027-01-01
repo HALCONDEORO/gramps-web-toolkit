@@ -1,0 +1,6 @@
+# Guards of the third answer of --verify in --json: an unanswered read is null, never a no.
+gwt_apply/cli.py | if row["status"] in ("error", "not run"): | if row["status"] == "error": | un op al que la corrida no llego tampoco tiene respuesta
+gwt_apply/cli.py | row["in_tree"] = None  # the tree did not answer: not a no | row["in_tree"] = False  # the tree did not answer: not a no | una lectura fallida no se escribe como un no
+gwt_apply/cli.py | row["in_tree"] = row["status"] == "skip" | row["in_tree"] = row["status"] == "done" | un skip es un op que esta en el arbol
+gwt_apply/cli.py | if verify: | if True: | una corrida sin --verify no responde si la lista esta en el arbol
+gwt_apply/cli.py | _write_json(args.json, ops, results, "not run: an earlier op stopped the list", verify=args.verify) | _write_json(args.json, ops, results, "not run: an earlier op stopped the list", verify=False) | el informe de una verificacion lleva la respuesta

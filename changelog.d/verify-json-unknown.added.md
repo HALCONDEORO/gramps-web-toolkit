@@ -1,0 +1,1 @@
+- `gwt-apply --verify --json` añade `in_tree` a cada op: `true` si esta en el arbol, `false` si no, y `null` cuando el arbol no contesto (un op en `error` o uno al que la corrida no llego). Antes solo estaba `status`, y leer `error` como un `no` da por no escrita una lista que si puede estar.

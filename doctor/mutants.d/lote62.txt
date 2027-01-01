@@ -1,0 +1,8 @@
+# Guards of the interpreter check: a venv whose Python is gone is named, with the recipe.
+gwt_install_doctor.py | if sys.prefix == sys.base_prefix: | if False: | fuera de un venv no se revisa nada
+gwt_install_doctor.py | if target and not Path(target).exists(): | if target and Path(target).exists(): | un interprete vivo no es un problema
+gwt_install_doctor.py | if not first.startswith("#!"): | if False: | un script sin shebang no se lee como si lo tuviera
+gwt_install_doctor.py | checked += 1 | checked += 2 | se cuenta un script revisado por cada script
+gwt_install_doctor.py | packaging = packaging + interpreter["issues"] | packaging = packaging | el problema del interprete llega al informe
+gwt_install_doctor.py | dead.setdefault(target, []).append(name) | dead.setdefault(target, []) | el script que apunta al interprete muerto queda nombrado
+gwt_install_doctor.py | else "all point at a live interpreter") | else "all point at a dead interpreter") | la linea [env] dice si los scripts apuntan a un interprete vivo
