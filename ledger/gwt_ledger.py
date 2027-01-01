@@ -1976,8 +1976,17 @@ def main(argv=None):
                'result': result, 'evidence': args.evidence, 'agent': args.agent,
                'next_date': args.next_date, 'control': clean(args.control_ok)}
         if getattr(args, 'dry_run', False):  # the same checks, the same warnings, and not a row written
-            print('would log: %s\t%s\t%s\t%s in %s; nothing written' % (
-                row['person_key'], row['source'], row['query'], row['result'], path))
+            # the twin check log_search does only reads, so the rehearsal can say what the real run would say
+            mine = same_search(row, reg)
+            twins = [r['id'] for r in live([r for lp in ledger_paths(args.ledger, args.ledger_dir)
+                                           for r in read_rows(lp)])
+                     if key(r['person_key']) == mine[0] and same_search(r, reg) == mine]
+            if twins:
+                print('would not add: the same search (person, source, query, date and result) is already logged as '
+                      '%s in %s; nothing written' % (' '.join(twins), path))
+            else:
+                print('would log: %s\t%s\t%s\t%s in %s; nothing written' % (
+                    row['person_key'], row['source'], row['query'], row['result'], path))
             return 0
         try:
             log_search(path, row, reg, ledger_paths(args.ledger, args.ledger_dir))

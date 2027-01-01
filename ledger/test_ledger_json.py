@@ -150,3 +150,15 @@ class AddDryRun(unittest.TestCase):
         self.assertIn('stored as unproven', err)
         self.assertIn('unproven', out)
         self.assertFalse(os.path.exists(self.path))
+
+    def test_add_dry_run_says_when_the_real_run_would_refuse_a_twin(self):
+        """The rehearsal runs the twin check too: a search already logged is reported as such, not promised again."""
+        args = ('--person', 'Ana Zorvalo', '--label', 'Ana Zorvalo', '--source', 'FamilySearch',
+                '--query', 'Ana Zorvalo bautismo', '--result', 'hit', '--agent', 'lane-1')
+        self.assertEqual(run('--ledger', self.path, 'add', *args)[0], 0)
+        code, out, _ = run('--ledger', self.path, 'add', *args, '--dry-run')
+        self.assertEqual(code, 0)
+        self.assertIn('would not add: the same search', out)
+        self.assertIn('already logged as', out)
+        self.assertNotIn('would log:', out)
+        self.assertEqual(sum(1 for _ in open(self.path, encoding='utf-8')), 2)  # header and the one row
