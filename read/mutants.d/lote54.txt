@@ -1,0 +1,2 @@
+# Guards of the pagination audit's own parser, which is what makes it readable by the MCP catalogue.
+gwt_pagination_audit.py | argument_parser.add_argument('manifest', help='the manifest JSON to audit') | argument_parser.add_argument('--manifest', help='the manifest JSON to audit') | el parser declara el manifest como argumento posicional

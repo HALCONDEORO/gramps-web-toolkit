@@ -1139,6 +1139,7 @@ paths = ["cards", "hojas"]
 [command."gwt-pagination-audit"]
 target = "gwt_pagination_audit:main"
 side_effect = "read"
+paths = ["manifest"]
 
 [command."gwt-queue"]
 target = "gwt_queue:main"
