@@ -482,7 +482,8 @@ def add_rows(rows, wanted, dedupe, retry_failed, *, keep_existing=False):  # ski
 
 def read_jsonl(stream, rows):
     """Rows from JSON lines: {"person", "label", "kind", "source", "query", "priority", "note", "next_at",
-    "dedupe_key", "folio", "view", "resume"}; only person is required. A bad line stops the whole batch before
+    "dedupe_key", "folio", "view", "resume"}; only person is required. A row `add --json` printed goes back in as
+    it is: its person_key counts as person and its person_label as label. A bad line stops the whole batch before
     anything is written."""
     out, task_id = [], None
     for n, line in enumerate(stream, 1):
@@ -490,9 +491,10 @@ def read_jsonl(stream, rows):
             continue
         try:
             obj = json.loads(line)
-            if not isinstance(obj, dict) or not str(obj.get('person') or '').strip():
+            person = obj.get('person') or obj.get('person_key') if isinstance(obj, dict) else None
+            if not isinstance(obj, dict) or not str(person or '').strip():
                 raise ValueError('needs an object with a "person"')
-            out.append(new_row(rows, obj['person'], obj.get('label', ''), obj.get('kind', 'search'),
+            out.append(new_row(rows, person, obj.get('label', obj.get('person_label', '')), obj.get('kind', 'search'),
                                obj.get('source', ''), obj.get('query', ''), obj.get('priority'),
                                obj.get('note', ''), obj.get('next_at', ''), obj.get('dedupe_key', ''),
                                task_id, obj.get('folio', ''), obj.get('view', ''), obj.get('resume', '')))

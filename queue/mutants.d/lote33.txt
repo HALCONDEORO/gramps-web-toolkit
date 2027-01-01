@@ -1,1 +1,2 @@
 gwt_queue.py | print(json.dumps(row_object(row), ensure_ascii=False)) | print('{}') | add --json prints the task it wrote, not an empty object
+gwt_queue.py | person = obj.get('person') or obj.get('person_key') if isinstance(obj, dict) else None | person = obj.get('person') if isinstance(obj, dict) else None | a row add --json printed goes back in through --jsonl

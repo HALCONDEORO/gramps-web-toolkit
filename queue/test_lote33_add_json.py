@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -42,6 +43,20 @@ class AddJson(unittest.TestCase):
         self.assertEqual(row['id'], 'q2')
         self.assertEqual(row['person_key'], 'jose-dorvay')
         self.assertEqual(len(out.rstrip('\n').splitlines()), 1)  # one object per line, as --jsonl reads it
+
+    def test_the_row_add_json_prints_goes_back_in_through_jsonl(self):
+        code, out, _ = run('--queue', self.path, 'add', '--person', 'Ana Velande Almarzo',
+                           '--label', 'Ana Velande Almarzo', '--kind', 'sweep', '--source', 'familysearch',
+                           '--query', 'ana velande 1850', '--priority', '100', '--json')
+        self.assertEqual(code, 0)
+        other = os.path.join(self.dir.name, 'otra.tsv')
+        with mock.patch('sys.stdin', io.StringIO(out)):  # the line add printed, straight back in
+            code, again, err = run('--queue', other, 'add', '--jsonl', '-', '--json')
+        self.assertEqual(code, 0, err)
+        first, second = json.loads(out), json.loads(again)
+        for field in ('person_key', 'person_label', 'kind', 'source', 'query', 'priority'):
+            self.assertEqual(second[field], first[field])
+        self.assertEqual(second['id'], 'q1')  # a new queue, so the same first id
 
     def test_add_json_writes_one_line_per_task_of_a_jsonl_batch(self):
         batch = os.path.join(self.dir.name, 'lote.jsonl')
