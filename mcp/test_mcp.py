@@ -325,6 +325,14 @@ def test_nested_paths_is_empty_when_the_row_names_nothing_below(catalogue):
     assert catalogue["fetch_crop"]["nested_paths"] == []
 
 
+def test_la_auditoria_de_paginacion_se_sirve_con_su_manifest_dentro_de_las_raices(catalogue):
+    """Era la unica orden que el catalogo no sabia leer: ahora declara su parser y su manifest se vigila."""
+    entry = catalogue["pagination_audit"]
+    assert entry["side_effect"] == "read"
+    assert entry["paths"] == ["manifest"], entry["paths"]
+    assert entry["required"] == ["manifest"], entry["required"]
+
+
 def test_a_path_is_always_text(catalogue):
     """Un flag booleano no es una ruta: declararlo como tal reventaba una llamada legitima con `true`."""
     for name, entry in catalogue.items():

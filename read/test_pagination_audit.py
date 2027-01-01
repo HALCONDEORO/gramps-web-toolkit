@@ -481,5 +481,15 @@ class MutantFocusTests(unittest.TestCase):
         self.assertIn("OVERSIZE", codes(m))
 
 
+
+class ParserTest(unittest.TestCase):
+    def test_el_parser_declara_el_manifest_como_argumento(self):
+        args = A.parser().parse_args(['manifest.json'])
+        self.assertEqual(args.manifest, 'manifest.json')
+
+    def test_una_llamada_sin_manifest_sigue_saliendo_1(self):
+        self.assertEqual(A.main([]), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

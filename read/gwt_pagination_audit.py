@@ -16,6 +16,7 @@ Verdicts: ``complete`` or ``STOP``. Incomplete data is never reported as
 and a declared total of 0 agree. Repeated ids always STOP.
 """
 from pathlib import Path
+import argparse
 import json
 import sys
 import unicodedata
@@ -384,17 +385,28 @@ def load_manifest(path):
         return json.load(fh, object_pairs_hook=_no_dup_keys)
 
 
+def parser():
+    """The command's own parser, so a caller (the MCP server, a test) can read what it takes without running it."""
+    argument_parser = argparse.ArgumentParser(
+        prog='gwt-pagination-audit', add_help=False,
+        description='Offline manifest completeness audit. No live validation or network.')
+    argument_parser.add_argument('manifest', help='the manifest JSON to audit')
+    return argument_parser
+
+
 def main(argv=None):
     args = sys.argv[1:] if argv is None else argv
     if args in (['-h'], ['--help']):
         print('usage: gwt-pagination-audit MANIFEST.json')
         print('Offline manifest completeness audit. No live validation or network.')
         return EXIT_COMPLETE
-    if len(args) != 1:
+    try:
+        parsed = parser().parse_args(args)
+    except SystemExit:
         print("usage: gwt-pagination-audit MANIFEST.json", file=sys.stderr)
         return EXIT_BAD_INPUT
     try:
-        manifest = load_manifest(args[0])
+        manifest = load_manifest(parsed.manifest)
     except (OSError, ValueError, RecursionError) as exc:
         print(f"cannot read manifest: {exc}", file=sys.stderr)
         return EXIT_BAD_INPUT
