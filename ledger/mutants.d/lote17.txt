@@ -1,0 +1,2 @@
+gwt_ledger.py |                                        'result': r.get('result', ''), 'scope': r.get('scope') or 'full', |                                        'result': r.get('result', ''), 'scope': r.get('scope', ''), | seen --json says full where the warning says full
+gwt_ledger.py |                 print(json.dumps([{'reader': reader, 'ranges': [[a, b] for a, b in ranges]} for reader, ranges in split], |                 print(json.dumps([{'reader': reader, 'ranges': []} for reader, ranges in split], | reparto --json carries the image ranges

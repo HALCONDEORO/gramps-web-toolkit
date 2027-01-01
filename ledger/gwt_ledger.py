@@ -1434,8 +1434,10 @@ def run_reading(p, args):
             if args.cmd == 'seen':
                 found = recent_readings(rows, args.ark, args.image, args.image, args.reader, args.date, args.days)
                 if getattr(args, 'json', False):  # the same readings, as objects, without parsing the warnings
-                    print(json.dumps([{k: r.get(k, '') for k in ('reader', 'image_from', 'image_to', 'date', 'result',
-                                                                 'scope', 'ref')} for r in found],
+                    print(json.dumps([{'reader': r.get('reader', ''), 'image_from': r.get('image_from', ''),
+                                       'image_to': r.get('image_to', ''), 'date': r.get('date', ''),
+                                       'result': r.get('result', ''), 'scope': r.get('scope') or 'full',
+                                       'ref': r.get('ref', '')} for r in found],
                                      ensure_ascii=False, indent=1))
                     return 0 if found else 1
                 for r in found:
@@ -1446,7 +1448,12 @@ def run_reading(p, args):
             if not readers or len({key(r) for r in readers}) != len(readers):
                 p.error('--readers needs distinct lane names separated by commas')
             unread = reading_coverage(rows, args.ark, args.total)['unread']
-            for reader, ranges in split_pending(unread, readers):
+            split = split_pending(unread, readers)
+            if getattr(args, 'json', False):  # the same split, with the ranges as pairs a caller can read
+                print(json.dumps([{'reader': reader, 'ranges': [[a, b] for a, b in ranges]} for reader, ranges in split],
+                                 ensure_ascii=False, indent=1))
+                return 0 if unread else 1
+            for reader, ranges in split:
                 print(f'{reader}: ' + (', '.join(f'{a}-{b}' for a, b in ranges) or 'nothing'))
                 for a, b in ranges:
                     print(f'  report: gwt-ledger mark --ark {shlex.quote(args.ark)} --image-from {a} --image-to {b} '
@@ -1909,6 +1916,7 @@ def main(argv=None):
     rp.add_argument('--ark', required=True, help='exact source identifier')
     rp.add_argument('--total', required=True, type=positive_image, help='images in the book')
     rp.add_argument('--readers', required=True, help='lane names separated by commas')
+    rp.add_argument('--json', action='store_true', help='print the split as JSON: reader and image ranges')
     args = p.parse_args(argv)
     if args.cmd == 'assess':
         return run_assess(p, args)
