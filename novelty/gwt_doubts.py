@@ -244,6 +244,10 @@ def cmd_resolve(args):
                            quotechar=None)
         w.writeheader()
         w.writerows(rows)
+    if getattr(args, 'json', False):  # the corrections applied, as objects
+        print(json.dumps([{'image': image, 'word': word, 'correction': correction, 'occurrences': hits}
+                          for image, word, correction, hits in applied], ensure_ascii=False, indent=1))
+        return 0
     print('image\tword\tcorrection\toccurrences')
     for image, word, correction, hits in applied:
         print(f'{image}\t{word}\t{correction}\t{hits}')
@@ -261,6 +265,7 @@ def main(argv=None):
     r.add_argument('--rows', required=True)
     r.add_argument('--fixes', required=True, help='TSV of corrections: image, word, correction')
     r.add_argument('--out', required=True, help='the new sheet; never the file --rows names')
+    r.add_argument('--json', action='store_true', help='print the corrections applied as JSON')
     args = ap.parse_args(argv)
     if args.cmd == 'resolve':
         return cmd_resolve(args)

@@ -969,7 +969,12 @@ def cmd_indices(args):
                 (args.year is None or int(row['first_year']) <= args.year <= int(row['last_year'])):
             found.append(row)
     if not found:
-        print('nothing recorded for that parish and period: unknown, not "no index"')
+        message = 'nothing recorded for that parish and period: unknown, not "no index"'
+        if getattr(args, 'json', False):  # a caller that asked for JSON gets JSON, and the note on stderr
+            print(message, file=sys.stderr)
+            print('[]')
+            return 1
+        print(message)
         return 1
     if getattr(args, 'json', False):  # the same rows, as objects
         print(json.dumps([{c: row[c] or '' for c in INDEX_COLUMNS} for row in found], ensure_ascii=False, indent=1))

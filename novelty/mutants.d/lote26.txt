@@ -1,0 +1,2 @@
+gwt_doubts.py |     if getattr(args, 'json', False):  # the corrections applied, as objects |     if False:  # the corrections applied, as objects | gwt-doubts resolve --json prints the corrections
+gwt_doubts.py |                           for image, word, correction, hits in applied], ensure_ascii=False, indent=1)) |                           for image, word, correction, hits in applied[:1]], ensure_ascii=False, indent=1)) | gwt-doubts resolve --json keeps every correction
