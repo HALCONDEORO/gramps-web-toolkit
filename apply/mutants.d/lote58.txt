@@ -1,0 +1,3 @@
+# Guards of the undo's own readback and of the label a reader can match to a person.
+gwt_apply/client.py | if self._update_state(after) != self._update_state(before): | if False: | un undo que contesta 200 se da por bueno sin releer
+gwt_apply/cli.py | label = now.get("gramps_id") or handle | label = handle | el undo vuelve a sacar el handle crudo

@@ -694,19 +694,21 @@ def _undo_stuck(client: Client, results: list) -> None:
             if now is None:
                 r.actions.append(f"undo: {cls} {handle} is gone; nothing to put back")
                 continue
+            # what a reader can match to a person: the Gramps ID, not the handle the tree keeps internally
+            label = now.get("gramps_id") or handle
             state = Client._update_state(now)
             if intended is not None and state == Client._update_state(intended):
-                r.actions.append(f"undo: {cls} {handle} holds the change after all; nothing undone")
+                r.actions.append(f"undo: {cls} {label} holds the change after all; nothing undone")
                 continue
             if before is not None and state == Client._update_state(before):
-                r.actions.append(f"undo: {cls} {handle} is still as it was; nothing to undo")
+                r.actions.append(f"undo: {cls} {label} is still as it was; nothing to undo")
                 continue
             try:
                 done, why = client.rollback(cls, handle)
             except ApiError as exc:  # the restoring PUT itself failed: the object stays as the run left it
                 done, why = False, str(exc)
-            r.actions.append(f"undo: {cls} {handle} put back as it was" if done else
-                             f"undo: {cls} {handle} could NOT be put back ({why}); check it by hand")
+            r.actions.append(f"undo: {cls} {label} put back as it was" if done else
+                             f"undo: {cls} {label} could NOT be put back ({why}); check it by hand")
 
 
 def _confirmed_prefix(results: list) -> int:
