@@ -129,33 +129,39 @@ def _slugs(proposals):
     return out
 
 
-def drafts(state, out, today):
-    """Write the drafts under `out` and return (proposals, refusals, unreadable, written paths)."""
+def _emit(path, text, dry_run):
+    """Write `text` to `path`, or write nothing at all in a dry run: the caller still gets the path."""
+    if dry_run:
+        return
+    with open(path, 'w', encoding='utf-8') as fh:
+        fh.write(text)
+
+
+def drafts(state, out, today, dry_run=False):
+    """Write the drafts under `out` and return (proposals, refusals, unreadable, written paths). In a dry run
+    nothing is written and `written` names the files the real run would write."""
     rows, unreadable = read_notes(os.path.join(state, CATALOGUE))
     proposals, refusals = corrections(rows, today)
     lacunae = [r for r in rows if r['kind'] == NOT_A_CORRECTION]
     written = []
-    if proposals or lacunae:
+    if (proposals or lacunae) and not dry_run:
         os.makedirs(out, exist_ok=True)
     if proposals:
         path = os.path.join(out, 'atlas-fuentes-propuesta.json')
-        with open(path, 'w', encoding='utf-8') as fh:
-            json.dump(proposals, fh, ensure_ascii=False, indent=2)
-            fh.write('\n')
+        _emit(path, json.dumps(proposals, ensure_ascii=False, indent=2) + '\n', dry_run)
         written.append(path)
     slugs = _slugs(proposals)
     for prop in proposals:
         path = os.path.join(out, f"aviso-{slugs[(prop['signatura'], prop['url'])]}.md")
-        with open(path, 'w', encoding='utf-8') as fh:
-            fh.write(notice(prop))
+        _emit(path, notice(prop), dry_run)
         written.append(path)
     if lacunae:
         path = os.path.join(out, 'lacunas.md')
-        with open(path, 'w', encoding='utf-8') as fh:
-            fh.write('# Lagunas que otra copia cubre: no son correcciones\n\n')
-            for row in lacunae:
-                fh.write(f"- {row['book']}: la ficha declara {row['declared']}, las lecturas dan "
-                         f"{row['seen']}. Lo cubre otra copia: no se avisa a la web de origen.\n")
+        lacunas = ['# Lagunas que otra copia cubre: no son correcciones', '']
+        for row in lacunae:
+            lacunas.append(f"- {row['book']}: la ficha declara {row['declared']}, las lecturas dan "
+                           f"{row['seen']}. Lo cubre otra copia: no se avisa a la web de origen.")
+        _emit(path, '\n'.join(lacunas) + '\n', dry_run)
         written.append(path)
     return proposals, refusals, unreadable, written
 
@@ -170,13 +176,18 @@ def main(argv=None):
     d.add_argument('--out', required=True, help='folder for the drafts')
     d.add_argument('--today', help='date to stamp as fecha_cotejo (default: today)')
     d.add_argument('--json', action='store_true', help='print the drafts as JSON')
+    d.add_argument('--dry-run', action='store_true',
+                   help='say what it would write, file by file, and write nothing')
     a = p.parse_args(argv)
 
     today = a.today or datetime.date.today().isoformat()
     if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', today):
         print(f"gwt-catalogue: --today wants a date as yyyy-mm-dd, not «{today}»", file=sys.stderr)
         return 2
-    proposals, refusals, unreadable, written = drafts(a.state_dir or state_dir(), a.out, today)
+    proposals, refusals, unreadable, written = drafts(a.state_dir or state_dir(), a.out, today,
+                                                      dry_run=a.dry_run)
+    if a.dry_run:
+        print(f"gwt-catalogue: dry run, {len(written)} draft(s) not written", file=sys.stderr)
     if a.json:
         print(json.dumps({'proposals': proposals, 'refusals': refusals, 'unreadable': unreadable,
                           'written': written}, ensure_ascii=False, indent=1))

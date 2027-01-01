@@ -1,0 +1,2 @@
+gwt_catalogue.py | if (proposals or lacunae) and not dry_run: | if proposals and not dry_run: | a folder is made for the lacuna note too
+gwt_catalogue.py |     if dry_run: |     if False: | catalogue drafts --dry-run writes nothing
