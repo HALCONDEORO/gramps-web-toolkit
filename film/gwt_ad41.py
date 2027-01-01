@@ -373,6 +373,17 @@ def ark_command(a):
         return 2
 
 
+def measured_dimensions(tamano, manifest_dimensions):
+    """The size to work on: the one the reader measured when they give it, with both sizes said when they differ."""
+    if not tamano:
+        return tuple(manifest_dimensions)
+    measured = parse_size(tamano)
+    if list(measured) != list(manifest_dimensions):
+        print(f'gwt-ad41: warning: the manifest gives {manifest_dimensions[0]}x{manifest_dimensions[1]} and --tamano '
+              f'says {measured[0]}x{measured[1]}: the measured size is the one used', file=sys.stderr)
+    return measured
+
+
 def parse_size(text):
     """WIDTHxHEIGHT as the reader measured it on the image they downloaded."""
     left, sep, right = (text or '').strip().lower().partition('x')
@@ -580,7 +591,7 @@ def main(argv=None, *, opener=None, gate=None):
         q.add_argument('manifest', help='HTTPS /manifest URL of the official AD41 viewer')
         if name not in ('manifest', 'views'):
             q.add_argument('--vista', type=int, required=True)
-        if name == 'halves':
+        if name in ('halves', 'image'):
             q.add_argument('--tamano', help='WIDTHxHEIGHT measured on the downloaded image, in place of the size '
                                             'the manifest gives')
         if name == 'image':
@@ -650,18 +661,15 @@ def main(argv=None, *, opener=None, gate=None):
             result = {'archivo': ARCHIVE, 'manifiesto': a.manifest, 'vistas': view_list(pages, a.manifest)}
         else:
             result, service = view(pages, a.manifest, a.vista)
+        if a.cmd in ('halves', 'image'):
+            dimensions = measured_dimensions(a.tamano, result['dimensiones_imagen'])
         if a.cmd == 'halves':
-            dimensions = result['dimensiones_imagen']
-            if a.tamano:
-                measured = parse_size(a.tamano)
-                if list(measured) != list(dimensions):
-                    print(f'gwt-ad41: warning: the manifest gives {dimensions[0]}x{dimensions[1]} and --tamano says '
-                          f'{measured[0]}x{measured[1]}: the boxes are worked out on the measured size',
-                          file=sys.stderr)
-                dimensions = measured
             result['recortes'] = halves(dimensions)
+            if a.tamano:
+                # the manifest size stays as it came; this is the one the boxes were worked out on
+                result['dimensiones_usadas'] = list(dimensions)
         if a.cmd == 'image':
-            image_url, expected = image_request(service, result['dimensiones_imagen'], a.recorte)
+            image_url, expected = image_request(service, dimensions, a.recorte)
             data = _read(opener, gate, image_url, 'image/jpeg', IMAGE_LIMIT)
             w, h = decode(data)
             if (w, h) == ERROR_IMAGE:
