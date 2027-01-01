@@ -1,0 +1,4 @@
+gwt_queue.py | print(json.dumps([row_object(r) for r in kept], ensure_ascii=False, indent=1)) | print('[]') | list --json prints the rows, not an empty list
+gwt_queue.py | 'waiting': len(later), 'failed': len(failed)} | 'waiting': 0, 'failed': 0} | report --json counts the waiting and the failed rows, not zeros
+gwt_queue.py | state, at, seconds = 'wait', utc_iso(when), max(0, int((when - now).total_seconds())) | state, at, seconds = 'wait', utc_iso(when), 0 | next --json says how long to wait, not zero seconds
+gwt_queue.py | as_objects = {col: dict(n) for col, n in counts.items()} | as_objects = {} | stats --json counts by column, not an empty object
