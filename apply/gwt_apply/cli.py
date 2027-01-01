@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import hashlib
 import json
 import os
@@ -394,6 +395,10 @@ def main(argv: list[str] | None = None) -> int:  # skipcq: PY-R1000 - one guard 
     ap.add_argument("--apply", action="store_true", help="write; without it nothing is written")
     ap.add_argument("--verify", action="store_true",
                     help="prove the list landed: a dry run that exits 1 if any op is not in the tree, and says why")
+    ap.add_argument("--preflight", action="store_true",
+                    help="with --apply: run the whole list in dry run against the real tree first, and write nothing "
+                         "if any op would conflict or fail")
+
     ap.add_argument("--json", metavar="FILE", help="write one result per op (key, op, status, reason) to FILE")
     ap.add_argument("--config", help="KEY=VALUE file with GWT_URL, GWT_USERNAME and GWT_PASSWORD (or GWT_TOKEN), GWT_TREE")
     ap.add_argument("--log", help="JSONL log of every API call; the run id is added to the name (default: a real run "
@@ -479,6 +484,10 @@ def main(argv: list[str] | None = None) -> int:  # skipcq: PY-R1000 - one guard 
     if args.allow_loose and not args.snapshot:
         ap.error("--allow-loose needs --snapshot: the check reads the tree as the list would leave it, and only a "
                  "snapshot gives it that tree")
+    if args.preflight and not args.apply:
+        print("--preflight goes with --apply: it is the dry run that decides whether the real one starts",
+              file=sys.stderr)
+        return 2
     if args.verify and (args.apply or args.save_snapshot):
         ap.error("--verify is a dry run: no --apply or --save-snapshot")
     if args.verify:  # first line, before any op line: a reader who stops at "N done" must not be misled
@@ -718,6 +727,26 @@ def _reloop(args, client: Client, ops: list[dict], results: list, lock, landed, 
     return sum(c.status == "skip" for c in checked)
 
 
+def _preflight_pass(ops, client: Client, args, landed) -> tuple[list[str], list[str]]:
+    """Run the whole list in a dry run on the same tree: (ops that would not land, ops the tree already has).
+
+    The point is the list, not the op: a conflict in the last op must not leave the first ones written. `absent` is
+    how the tool says an object is already gone, so it is listed apart and does not stop the run."""
+    twin = client.dry_twin()
+    twin.login()
+    applier = Applier(twin, retries=args.retries, retry_wait=args.retry_wait, tag=args.tag,
+                      private_new=args.private_new, landed=landed)
+    results = applier.run([copy.deepcopy(op) for op in ops])
+    blocked, already = [], []
+    for r in results:
+        why = (r.actions or [""])[-1]
+        if r.status in ("conflict", "error"):
+            blocked.append(f"{r.key} ({r.op}): {r.status}: {why}")
+        elif r.status == "absent":
+            already.append(f"{r.key} ({r.op}): already gone")
+    return blocked, already
+
+
 def _run(args, argv, client: Client, run_id: str, ops, snap, old, offline: bool, outcome: dict,
          landed: frozenset = frozenset(), backup_conf: dict | None = None) -> int:
     client.run_info = {"run": run_id, "version": version(), "argv": argv, "list": args.change_list,
@@ -792,6 +821,16 @@ def _run(args, argv, client: Client, run_id: str, ops, snap, old, offline: bool,
             print(f"{len(problems)} likely duplicate(s); nothing was written", file=sys.stderr)
             _write_json(args.json, ops, [], "not run: the list stopped on likely duplicates")
             return 1
+        if args.preflight:
+            blocked, already = _preflight_pass(ops, client, args, landed)
+            for line in already:
+                print(f"preflight: {line}")
+            if blocked:
+                client.log(event="refused", reason="preflight-would-not-land", problems=blocked)
+                print("\n".join(blocked), file=sys.stderr)
+                print(f"{len(blocked)} op(s) would not land; nothing was written", file=sys.stderr)
+                _write_json(args.json, ops, [], "not run: --preflight found ops that would not land")
+                return 1
         if args.server_backup:
             refused = (_separate_server_backup(backup_conf, client, args, lock)
                        if backup_conf else _server_backup(client, args, lock))

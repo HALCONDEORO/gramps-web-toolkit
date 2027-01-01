@@ -31,7 +31,7 @@ On a multi-tree server, the tree comes from the user: the login (`POST /api/toke
 
 Every request carries the User-Agent `gramps-web-toolkit/<version> (gwt-apply; +https://github.com/GeiserX/gramps-web-toolkit)`, so a server admin can tell the toolkit apart in the logs.
 
-Other flags: `--verify` and `--json FILE` ([Prove a list landed](#prove-a-list-landed)), `--log PATH`, `--retries N` (default 5, at least 1), `--retry-wait SECONDS` (default 30), `--snapshot FILE`, `--save-snapshot FILE` and `--since OLD` ([Snapshots](#snapshots)), `--tag NAME` ([Tags](#tags)), `--server-backup` ([A backup stored by the server](#a-backup-stored-by-the-server-server-backup)), `--private-new` ([Private by default](#private-by-default)), `--reloop N` and `--reloop-wait SECONDS` ([Reread a slow readback](#reread-a-slow-readback)), `--continue-on-conflict` ([Carry on past a conflict](#carry-on-past-a-conflict-continue-on-conflict)), `--until-done` and `--until-done-max N` ([Repeat until nothing is left](#repeat-until-nothing-is-left-until-done)), `--wait-lock SECONDS` ([Wait for another apply](#wait-for-another-apply-wait-lock)), `--estimate-directs ROOT` (with `--apply` and `--snapshot`: write the estimated birth and death of every direct ancestor of ROOT that the list loads and leaves without an act of their own), `--break-lock` (below).
+Other flags: `--verify` and `--json FILE` ([Prove a list landed](#prove-a-list-landed)), `--log PATH`, `--retries N` (default 5, at least 1), `--retry-wait SECONDS` (default 30), `--snapshot FILE`, `--save-snapshot FILE` and `--since OLD` ([Snapshots](#snapshots)), `--tag NAME` ([Tags](#tags)), `--server-backup` ([A backup stored by the server](#a-backup-stored-by-the-server-server-backup)), `--preflight` ([Nothing written when any op would fail](#nothing-written-when-any-op-would-fail-preflight)), `--private-new` ([Private by default](#private-by-default)), `--reloop N` and `--reloop-wait SECONDS` ([Reread a slow readback](#reread-a-slow-readback)), `--continue-on-conflict` ([Carry on past a conflict](#carry-on-past-a-conflict-continue-on-conflict)), `--until-done` and `--until-done-max N` ([Repeat until nothing is left](#repeat-until-nothing-is-left-until-done)), `--wait-lock SECONDS` ([Wait for another apply](#wait-for-another-apply-wait-lock)), `--estimate-directs ROOT` (with `--apply` and `--snapshot`: write the estimated birth and death of every direct ancestor of ROOT that the list loads and leaves without an act of their own), `--break-lock` (below).
 
 Every run gets a run id, `<date>-<time>-<6 hex>`. The first line of output names it and the log, before the login, so a run whose login fails still says which run it was. The log path carries `(created once logged in)`: the file appears only after the login. See [The log](#the-log).
 
@@ -363,6 +363,24 @@ The per-op list (`[done] key ...`) and the totals are printed when the run ends,
 ## Repeat until nothing is left (`--until-done`)
 
 A slow tree can land one op per pass: the write goes through, the readback still shows the old object, and the op is only confirmed on a later read. With `--apply --until-done`, the whole pass repeats on the live tree until one pass writes nothing (`0 done`), at most `--until-done-max` times (default 30). What a pass wrote reads as `skip` in the next one, so nothing is put twice. A pass that stops on an op (a slow readback, an error) does not make the next pass read the whole list again: the next pass starts at the op that stopped it, and the ops before it, which the pass confirmed as `done` or `skip`, are not read again (they print as `skip`, `not read again: an earlier pass confirmed it`). The key map of a pass carries over, so a later op that names an earlier one by key still finds the object it ended up as. Without this, a list that lands one op per pass read the first n ops again on pass n, so the reads grew with the square of the list. A list with a merge op keeps whole passes (an op before a landed merge skips on state the add built while it was read), and a `skip` that carries a reason is read again, never counted as confirmed. The `NOOP:` line counts only the ops the last pass read: the ones it did not read again are left out of both numbers (so the line can read `NOOP: 0 of 0`). The final `VERIFY` still reads every op once; an op whose readback failed is not written again in the same pass — `--reloop N` reads it again, and only a later pass that finds the tree still without it writes it again. The batch ends with one `VERIFY: k of N op(s) in the tree` line over the whole list. A pass cap that is reached while writes still land says so, and the same command can simply be run again. `--until-done` without `--apply` or with `--snapshot` is refused: every pass plans on the live tree. Use it with a single writer only.
+
+## Nothing written when any op would fail (`--preflight`)
+
+A list is a plan, not a set of independent commands: the ops run in order and each one writes as it goes. A conflict
+in the last op used to leave the first ones written, which is how a family lost its father: the run stopped, but the
+writes before it stayed.
+
+`--apply --preflight` runs the whole list first in a dry run against the real tree, and only then starts the real
+one. If any op would end in a conflict or an error, **nothing is written** and each of them is named with its reason.
+An op the tree already has (an `absent` one, which is how the tool says a removal already happened) is listed apart
+and does not stop the run, so a list that is half landed can still be finished.
+
+```
+gwt-apply lista.jsonl --apply --preflight
+```
+
+The dry run costs one more read of the tree, and it is the difference between a run that fails and a run that fails
+halfway.
 
 ## Prove a list landed
 
