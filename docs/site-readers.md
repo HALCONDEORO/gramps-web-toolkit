@@ -82,6 +82,9 @@ The frame does not invent a format: it fixes the one that exists and writes it d
   chain.
 - Says when a block filled its first page, so the search may hold more, and repeats the site's own notice when a
   block has no indexed books.
+- A row that already carries the image it was read from keeps that FamilySearch ark: it comes out normalised in its
+  own `ark` column (and in the `--json` candidates), so the link gets it from the index instead of someone retyping
+  it. A row without one has an empty ark; nothing is built from a film number or a guess.
 - Tests: `read/test_genae_page.py` over `read/fixtures/genae-{bautismos,casados,casadas,defunciones,buscar}.html`,
   plus a page that is not Genae, an empty page and the chain reading the `--json` output.
 - Docs: `docs/genae-act-link.md` for the bridge, and this page for the frame.

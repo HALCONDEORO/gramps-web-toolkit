@@ -27,8 +27,8 @@ import gwt_genae
 
 INDEX_HOSTS = ('genae.org', 'www.genae.org')
 PROVENANCE = 'indexed-lead'   # an index row is a lead for the search, never the act
-COLUMNS = ('block', 'kind', 'candidate_id', 'year', 'phonetic', 'name', 'spouse', 'date', 'locality', 'url',
-           'provenance')
+COLUMNS = ('block', 'kind', 'candidate_id', 'year', 'phonetic', 'name', 'spouse', 'date', 'locality', 'ark',
+           'url', 'provenance')
 EVENTS = ('baptism', 'marriage', 'death')
 
 
@@ -129,7 +129,7 @@ def _tsv(cands, block):
         row = {'block': block, 'kind': c.get('role', ''), 'candidate_id': c.get('id', ''),
                'year': _year_of(c), 'phonetic': c.get('phonetic', ''), 'name': c.get('name', ''),
                'spouse': _spouse_of(c), 'date': c.get('date', ''), 'locality': c.get('locality', ''),
-               'url': c.get('url', ''), 'provenance': c.get('provenance', '')}
+               'ark': c.get('ark') or '', 'url': c.get('url', ''), 'provenance': c.get('provenance', '')}
         lines.append('\t'.join(cell(row[k]) for k in COLUMNS))
     return '\n'.join(lines) + '\n'
 

@@ -190,3 +190,51 @@ class Cells(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+PAGE_WITH_ARK = """<section id="bloque-bautismos" class="bloque-categoria" data-categoria="bautismos" data-pagina="1">
+<table><tbody>
+<tr class="" data-registro-tipo="bautismos" data-registro-id="9000201" data-registro-ano="1858" tabindex="0">
+<td data-col="Fecha" >02-05-1858</td><td data-col="Nombre" >Elvira</td><td data-col="1º Apellido" >Zorvalo</td>
+<td data-col="Localidad" >Villazul</td>
+<td data-col="Imagen" ><a href="https://www.familysearch.org/ark:/61903/3:1:939k-gg99-l7?i=12">ver imagen</a></td></tr>
+<tr class="" data-registro-tipo="bautismos" data-registro-id="9000202" data-registro-ano="1859" tabindex="0">
+<td data-col="Fecha" >03-06-1859</td><td data-col="Nombre" >Elvira</td><td data-col="1º Apellido" >Quirell</td>
+<td data-col="Localidad" >Villazul</td></tr>
+</tbody></table></section>"""
+
+
+class TheArk(unittest.TestCase):
+    """La fila que ya trae la imagen de FamilySearch no obliga a teclearla otra vez en el enlace."""
+
+    def test_the_ark_a_row_carries_travels_with_it_normalised(self):
+        arks = P.gwt_genae.row_arks(PAGE_WITH_ARK)
+        self.assertEqual(arks, {'9000201': 'ark:/61903/3:1:939K-GG99-L7'})     # en minusculas en el enlace, en mayusculas aqui
+
+    def test_the_tsv_says_the_ark_or_leaves_it_empty(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            page = os.path.join(tmp, 'pagina.html')
+            with open(page, 'w', encoding='utf-8') as fh:
+                fh.write(PAGE_WITH_ARK)
+            code, out, err = run([page])
+        self.assertEqual(code, 0, err)
+        lines = out.strip().splitlines()
+        head = lines[0].split('\t')
+        self.assertIn('ark', head)
+        rows = [dict(zip(head, line.split('\t'))) for line in lines[1:]]
+        self.assertEqual(rows[0]['ark'], 'ark:/61903/3:1:939K-GG99-L7')
+        self.assertEqual(rows[1]['ark'], '')                                  # sin imagen en la fila, sin ark inventado
+        self.assertTrue(all(r['provenance'] == 'indexed-lead' for r in rows))
+
+    def test_the_json_carries_the_ark_too(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            page = os.path.join(tmp, 'pagina.html')
+            with open(page, 'w', encoding='utf-8') as fh:
+                fh.write(PAGE_WITH_ARK)
+            rows_path = os.path.join(tmp, 'filas.json')
+            code, out, err = run([page, '--json', rows_path])
+            self.assertEqual(code, 0, err)
+            with open(rows_path, encoding='utf-8') as fh:
+                rows = json.load(fh)
+        self.assertEqual(rows[0]['ark'], 'ark:/61903/3:1:939K-GG99-L7')
+        self.assertIsNone(rows[1].get('ark'))

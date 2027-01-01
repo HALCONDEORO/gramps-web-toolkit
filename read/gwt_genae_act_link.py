@@ -22,6 +22,8 @@ TEXT_KEYS = LOCATORS + ('date_iso', 'filiation')
 READ_FIELDS = ('given', 'surname', 'date_iso')
 INDEX_HOSTS = ('genae.org', 'www.genae.org')
 ARK = re.compile(r'^ark:/\d{5,9}/[A-Za-z0-9]+(?:/[A-Za-z0-9._-]+)*$')
+FS_IMAGE_ARK = re.compile(r'^ark:/61903/3:1:[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{2,4}$')
+FS_RECORD_ARK = re.compile(r'^ark:/61903/1:1:')
 ISO = re.compile(r'^\d{4}-\d{2}-\d{2}$')
 EVIDENCE_KEYS = LOCATORS + ('date_iso', 'filiation', 'readings')
 COLUMNS = ('link_id', 'candidate_id', 'stage', 'index_url', 'name_in_index', 'date_in_index', 'locality', 'parish', 'book', 'page', 'cote', 'ark',
@@ -62,8 +64,17 @@ def url_problem(url, hosts=None):
 
 
 def ark_problem(ark):
-    """None for a bare `ark:/NAAN/name[/qualifier]`; else the reason. A URL is not an ARK."""
-    if not isinstance(ark, str) or not ARK.match(ark):
+    """None for a bare `ark:/NAAN/name[/qualifier]`, or a FamilySearch image ark (`ark:/61903/3:1:AAAA-BBBB-CC`);
+    else the reason. A URL is not an ARK, and a FamilySearch record ark names a record, not the image of one."""
+    if not isinstance(ark, str):
+        return 'ark must look like ark:/NAAN/name'
+    if FS_IMAGE_ARK.match(ark):
+        return None
+    if FS_RECORD_ARK.match(ark):
+        return 'a FamilySearch record ark (ark:/61903/1:1:...) names a record, not an image'
+    if '://' in ark:
+        return 'a URL is not an ARK: give the ark on its own'
+    if not ARK.match(ark):
         return 'ark must look like ark:/NAAN/name'
     return None
 
