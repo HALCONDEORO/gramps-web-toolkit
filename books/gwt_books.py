@@ -392,8 +392,10 @@ def cmd_add(args):
               f'--recorte PATH, or say --sin-recorte if the reading was made without one: a word read without the '
               f'crop again is the reading that goes wrong', file=sys.stderr)
         return 2
+    dry_run = getattr(args, 'dry_run', False)
     if recorte:
-        note_crop(path, book, args.image, recorte)
+        if not dry_run:  # a dry run writes no crop note either
+            note_crop(path, book, args.image, recorte)
     elif facts:
         print(f'gwt-books: {book} image {args.image} decides {", ".join(facts)} with no crop recorded', file=sys.stderr)
     if os.path.exists(path):  # the same image read twice with two dates: one of the readings is wrong
@@ -403,6 +405,10 @@ def cmd_add(args):
                 print(f'gwt-books: {book} image {args.image} was recorded as {row["date"]}; this reading says '
                       f'{args.date}: one of the two is wrong, look at the image again', file=sys.stderr)
                 break
+    if dry_run:  # the same checks and warnings, and not a line written
+        print(f'would note: {book} image {args.image} = {args.date} in {path}'
+              + (f' with a crop note for {recorte}' if recorte else '') + '; nothing written')
+        return 0
     new = not os.path.exists(path) or os.path.getsize(path) == 0
     with open(path, 'a', encoding='utf-8') as fh:
         if new:
@@ -707,6 +713,10 @@ def cmd_total(args):
 
 
 def cmd_direction(args):
+    if getattr(args, 'dry_run', False):
+        print(f'{args.book}: would note that dates run {args.way} with the image number, in '
+              f'{notes_path(log_path(args))}; nothing written')
+        return 0
     add_note(log_path(args), args.book, 'direction', args.way)
     print(f'{args.book}: dates run {args.way} with the image number')
     return 0
@@ -714,13 +724,20 @@ def cmd_direction(args):
 
 def cmd_missing(args):
     year_ranges(args.years)
+    if getattr(args, 'dry_run', False):
+        print(f'{args.book}: would declare {args.years} missing, in {notes_path(log_path(args))}; nothing written')
+        return 0
     add_note(log_path(args), args.book, 'missing', args.years.replace(' ', ''))
     print(f'{args.book}: {args.years} declared missing')
     return 0
 
 
 def cmd_sought(args):
-    add_note(log_path(args), args.book, 'sought', clean(args.text, 'the text'))
+    text = clean(args.text, 'the text')
+    if getattr(args, 'dry_run', False):
+        print(f'{args.book}: would note what is sought, in {notes_path(log_path(args))}; nothing written')
+        return 0
+    add_note(log_path(args), args.book, 'sought', text)
     print(f'{args.book}: noted what is sought')
     return 0
 
@@ -1575,6 +1592,7 @@ def main(argv=None):
                                      'month is not saved without one')
     a.add_argument('--sin-recorte', action='store_true', dest='sin_recorte',
                    help='save the reading knowing it has no crop: it is then counted on stderr')
+    a.add_argument('--dry-run', action='store_true', help='run every check and warning, and write nothing')
     n = sub.add_parser('next')
     n.add_argument('--book', type=book_name, required=True)
     n.add_argument('--target', required=True)
@@ -1618,12 +1636,15 @@ def main(argv=None):
     w = sub.add_parser('direction', help='record that a book runs backwards, so next and status follow it')
     w.add_argument('--book', type=book_name, required=True)
     w.add_argument('way', choices=('ascending', 'descending'))
+    w.add_argument('--dry-run', action='store_true', help='say what would be noted and write nothing')
     mi = sub.add_parser('missing', help='declare years the collection does not have: next, status and read-so-far warn')
     mi.add_argument('--book', type=book_name, required=True)
     mi.add_argument('--years', required=True, help='1759 or 1759,1762-1763')
+    mi.add_argument('--dry-run', action='store_true', help='say what would be noted and write nothing')
     so = sub.add_parser('sought', help='note what is being looked for in a book, for the relevo page')
     so.add_argument('--book', type=book_name, required=True)
     so.add_argument('text')
+    so.add_argument('--dry-run', action='store_true', help='say what would be noted and write nothing')
     le = sub.add_parser('letter', help="marriage indices by the groom's given name: where each initial starts")
     le.add_argument('--book', type=book_name, required=True)
     le.add_argument('--letter', required=True)

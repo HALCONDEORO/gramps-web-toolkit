@@ -1,0 +1,5 @@
+gwt_books.py |     if dry_run:  # the same checks and warnings, and not a line written |     if False:  # the same checks and warnings, and not a line written | add --dry-run writes no line
+gwt_books.py |         if not dry_run:  # a dry run writes no crop note either |         if True:  # a dry run writes no crop note either | add --dry-run writes no crop note
+gwt_books.py |               f'{notes_path(log_path(args))}; nothing written') |               f'{notes_path(log_path(args))}') | direction --dry-run says it wrote nothing
+gwt_books.py | print(f'{args.book}: would declare {args.years} missing, in {notes_path(log_path(args))}; nothing written') | print(f'{args.book}: would declare {args.years} missing, in {notes_path(log_path(args))}') | missing --dry-run says it wrote nothing
+gwt_books.py | print(f'{args.book}: would note what is sought, in {notes_path(log_path(args))}; nothing written') | print(f'{args.book}: would note what is sought, in {notes_path(log_path(args))}') | sought --dry-run says it wrote nothing

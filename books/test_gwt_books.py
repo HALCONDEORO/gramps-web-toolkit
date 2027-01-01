@@ -913,3 +913,50 @@ def test_total_dry_run_says_what_it_would_record_and_writes_nothing(tmp_path, ca
     capsys.readouterr()
     assert gb.main(['--log', log, 'total', '--book', 'B', '--total', '300', '--dry-run']) == 0
     assert '300 recorded' in capsys.readouterr().out
+
+
+def test_add_dry_run_runs_the_checks_and_writes_no_line(tmp_path, capsys):
+    """--dry-run on add: the duplicate-image warning still fires, and the log is not touched."""
+    log = str(tmp_path / 'b.tsv')
+    gb.main(['--log', log, 'add', '--book', 'B', '--image', '7', '--date', '1900'])
+    capsys.readouterr()
+    before = open(log, encoding='utf-8').read()
+    assert gb.main(['--log', log, 'add', '--book', 'B', '--image', '7', '--date', '1901', '--dry-run']) == 0
+    captured = capsys.readouterr()
+    assert 'would note: B image 7 = 1901' in captured.out and 'nothing written' in captured.out
+    assert 'one of the two is wrong' in captured.err  # the warning the real run gives still fires
+    assert open(log, encoding='utf-8').read() == before
+
+
+def test_notes_dry_run_writes_nothing(tmp_path, capsys):
+    """direction, missing and sought: --dry-run says what would be noted and leaves the notes file alone."""
+    log = str(tmp_path / 'b.tsv')
+    gb.main(['--log', log, 'add', '--book', 'B', '--image', '1', '--date', '1900'])
+    capsys.readouterr()
+    assert gb.main(['--log', log, 'direction', '--book', 'B', 'descending', '--dry-run']) == 0
+    assert gb.main(['--log', log, 'missing', '--book', 'B', '--years', '1759', '--dry-run']) == 0
+    assert gb.main(['--log', log, 'sought', '--book', 'B', 'una boda de 1750', '--dry-run']) == 0
+    out = capsys.readouterr().out
+    assert out.count('nothing written') == 3
+    assert not gb.read_notes(log, 'B', 'direction')
+    assert not gb.read_notes(log, 'B', 'missing')
+    assert not gb.read_notes(log, 'B', 'sought')
+    assert gb.main(['--log', log, 'direction', '--book', 'B', 'descending']) == 0
+    assert gb.read_notes(log, 'B', 'direction') == ['descending']
+
+
+def test_add_dry_run_with_a_crop_writes_neither_the_log_nor_the_crop_note(tmp_path, capsys):
+    """A dry run that is given a crop says it would note it, and writes neither the row nor the crop note."""
+    log = str(tmp_path / 'b.tsv')
+    crop = tmp_path / 'vista.png'
+    crop.write_bytes(b'\x89PNG\r\n\x1a\n')
+    assert gb.main(['--log', log, 'add', '--book', 'B', '--image', '9', '--date', '1900-03-04',
+                    '--note', 'casado', '--recorte', str(crop), '--dry-run']) == 0
+    out = capsys.readouterr().out
+    assert 'would note: B image 9 = 1900-03-04' in out
+    assert f'with a crop note for {crop}' in out and 'nothing written' in out
+    assert not os.path.exists(log)                       # no row
+    assert not os.path.exists(str(tmp_path / 'recortes.tsv'))  # no crop note
+    assert gb.main(['--log', log, 'add', '--book', 'B', '--image', '9', '--date', '1900-03-04',
+                    '--note', 'casado', '--recorte', str(crop)]) == 0
+    assert os.path.exists(log) and os.path.exists(str(tmp_path / 'recortes.tsv'))  # the real run does both
