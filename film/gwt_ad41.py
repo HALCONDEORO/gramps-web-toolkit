@@ -373,6 +373,15 @@ def ark_command(a):
         return 2
 
 
+def parse_size(text):
+    """WIDTHxHEIGHT as the reader measured it on the image they downloaded."""
+    left, sep, right = (text or '').strip().lower().partition('x')
+    if not sep or not left.isdigit() or not right.isdigit() or not (1 <= int(left) <= 30000) \
+            or not (1 <= int(right) <= 30000):
+        raise Invalid('--tamano is WIDTHxHEIGHT in pixels, 1 to 30000 each, for example 3070x2200')
+    return int(left), int(right)
+
+
 def halves(dimensions):
     """The --recorte boxes of each page of a double page, at native size. A page over the pixel limit of one request
     is cut into horizontal strips, top to bottom."""
@@ -571,6 +580,9 @@ def main(argv=None, *, opener=None, gate=None):
         q.add_argument('manifest', help='HTTPS /manifest URL of the official AD41 viewer')
         if name not in ('manifest', 'views'):
             q.add_argument('--vista', type=int, required=True)
+        if name == 'halves':
+            q.add_argument('--tamano', help='WIDTHxHEIGHT measured on the downloaded image, in place of the size '
+                                            'the manifest gives')
         if name == 'image':
             q.add_argument('--salida', type=Path, required=True, help='a new .jpg file, never overwritten')
             q.add_argument('--recorte', help='x,y,width,height in the pixels of the resource, not of the canvas')
@@ -639,7 +651,15 @@ def main(argv=None, *, opener=None, gate=None):
         else:
             result, service = view(pages, a.manifest, a.vista)
         if a.cmd == 'halves':
-            result['recortes'] = halves(result['dimensiones_imagen'])
+            dimensions = result['dimensiones_imagen']
+            if a.tamano:
+                measured = parse_size(a.tamano)
+                if list(measured) != list(dimensions):
+                    print(f'gwt-ad41: warning: the manifest gives {dimensions[0]}x{dimensions[1]} and --tamano says '
+                          f'{measured[0]}x{measured[1]}: the boxes are worked out on the measured size',
+                          file=sys.stderr)
+                dimensions = measured
+            result['recortes'] = halves(dimensions)
         if a.cmd == 'image':
             image_url, expected = image_request(service, result['dimensiones_imagen'], a.recorte)
             data = _read(opener, gate, image_url, 'image/jpeg', IMAGE_LIMIT)
@@ -651,7 +671,10 @@ def main(argv=None, *, opener=None, gate=None):
                 raise Unavailable('JPEG dimensions differ from the ones asked for')
             _save_new(a.salida, data)
             result.update(bytes=len(data), sha256=hashlib.sha256(data).hexdigest(), salida=str(a.salida))
-    except (Invalid, ValueError, UnicodeError, RecursionError):
+    except Invalid as exc:
+        print(f'gwt-ad41: {exc}', file=sys.stderr)
+        return 2
+    except (ValueError, UnicodeError, RecursionError):
         print('gwt-ad41: input or manifest not accepted', file=sys.stderr)
         return 2
     except (Unavailable, Paused) as exc:

@@ -1,0 +1,4 @@
+gwt_viewmap.py | print(json.dumps(sections_json, ensure_ascii=False)) | print(json.dumps({'sections': sections_json}, ensure_ascii=False)) | mapa --json without --hojas is the plain list main prints, with no separators key
+gwt_ad41.py | if a.tamano: | if False: | the boxes are worked out on the size the reader measured
+gwt_ad41.py | if list(measured) != list(dimensions): | if False: | a measured size that differs from the manifest is said out loud
+gwt_ad41.py | or not (1 <= int(right) <= 30000): | or False: | a height outside 1-30000 is refused
