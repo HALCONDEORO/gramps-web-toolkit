@@ -37,10 +37,14 @@ def redact(text: str) -> str:
 RAWSTORE_HELP = "move each downloaded binary to the gwt-rawstore bucket once it confirms it, and delete the local copy"
 
 
-AD41_NOTE = """AD41 (archives41.fr), checked: with this tool's own descriptive User-Agent and the viewer as
-Referer the answer is 200; with curl's default User-Agent it is 403. gwt-fetch sends both by
-itself, so run it as it is. A browser also gets in, but it is not used and the User-Agent is
-never faked. To read one view use gwt-ad41. A 403 with this format means stop."""
+AD41_NOTE = """AD41 (archives41.fr), checked: with the form "Mozilla/5.0 (compatible; gwt-fetch/...)" as User-Agent
+and the viewer as Referer the answer is 200; with curl's default User-Agent it is 403. That check is
+recorded here so nobody probes the archive again: no cookie, no session and no solved challenge is
+involved, and a 403 or the archive's 256x256 error JPEG is a refusal that gwt-fetch stops at. The
+AD41 IIIF lane (gwt-fetch ad41-iiif) sends the plain "gwt-fetch/..." User-Agent, without the Mozilla
+form, so whatever the archive answers there it answers to a tool that says it is a tool, and the lane
+stops on the error image instead of saving it as a view. To read one view use gwt-ad41. A 403 with
+this format means stop."""
 
 SITE_NOTES = AD41_NOTE + """
 AD37 (archives.touraine.fr): its IIIF images come from the Image API at /iiif/ark:/37621/<doc>/manifest.json

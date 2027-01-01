@@ -61,6 +61,84 @@ def test_a_refusal_stops_the_run_and_writes_nothing(tmp_path, capsys):
     assert 'refused' in err and 'does not go round it' in err
 
 
+def _error_jpeg():
+    """A JPEG whose start-of-frame marker says 256x256: the archive's error picture, header only."""
+    return b'\xff\xd8\xff\xc0\x00\x11\x08\x01\x00\x01\x00\x03\x01\x11\x00\x02\x11\x01\x03\x11\x01\xff\xd9'
+
+
+def test_an_info_json_that_reports_the_error_size_is_a_refusal(tmp_path, capsys):
+    out = tmp_path / 'vista.jpg'
+    c = FakeClient({SERVICE + '/info.json': Resp(json.dumps({'width': 256, 'height': 256}), 'application/json')})
+    assert ad41_iiif.run(args(out=str(out)), c) == 2
+    assert not out.exists()
+    err = capsys.readouterr().err
+    assert '256x256 error image' in err and 'does not go round it' in err
+
+
+def test_an_error_image_as_the_body_is_a_refusal_and_leaves_no_file(tmp_path, capsys):
+    out = tmp_path / 'vista.jpg'
+    r = routes()
+    r[SERVICE + '/full/max/0/default.jpg'] = Resp(_error_jpeg(), 'image/jpeg')
+    assert ad41_iiif.run(args(out=str(out)), FakeClient(r)) == 2
+    assert not out.exists(), 'the error picture was left under the view\'s name'
+    assert '256x256 error image' in capsys.readouterr().err
+
+
+def test_a_real_view_of_another_size_is_still_written(tmp_path, capsys):
+    out = tmp_path / 'vista.jpg'
+    body = b'\xff\xd8\xff\xc0\x00\x11\x08\x0e\xc5\x13\x41\x03' + b'\x00' * 12 + b'\xff\xd9'  # 4929x3781
+    r = routes()
+    r[SERVICE + '/full/max/0/default.jpg'] = Resp(body, 'image/jpeg')
+    assert ad41_iiif.run(args(out=str(out)), FakeClient(r)) == 0
+    assert out.read_bytes() == body
+
+
+def test_the_lane_names_the_tool_and_not_a_browser(tmp_path):
+    """Whatever the archive answers, it answers to a tool that says it is a tool: no Mozilla form here."""
+    assert 'Mozilla' not in ad41_iiif.HONEST_AGENT and 'gramps-web-toolkit' in ad41_iiif.HONEST_AGENT
+    made = {}
+
+    class Spy(Client):
+        def __init__(self, **kw):
+            made.update(kw)
+            super().__init__(**kw)
+
+    Spy(delay=0.0, stop_on_refusal=True, agent=ad41_iiif.HONEST_AGENT)
+    assert made['agent'] == ad41_iiif.HONEST_AGENT
+
+
+def test_run_builds_its_client_with_the_lane_agent(monkeypatch, tmp_path):
+    """The lane's own agent has to be the one the built client carries: a comment is not a User-Agent."""
+    made = {}
+
+    class Spy:
+        def __init__(self, **kw):
+            made.update(kw)
+            self.retries = 0
+
+        def json(self, url, **kw):
+            raise ArchiveRefused('HTTP 403; stopped without retry', response=Resp(b'', status=403))
+
+        def get(self, url, **kw):
+            raise ArchiveRefused('HTTP 403; stopped without retry', response=Resp(b'', status=403))
+
+    monkeypatch.setattr(ad41_iiif, 'Client', Spy)
+    assert ad41_iiif.run(args(out=str(tmp_path / 'v.jpg'))) == 2
+    assert made.get('agent') == ad41_iiif.HONEST_AGENT
+    assert made.get('stop_on_refusal') is True
+
+
+def test_a_client_can_say_who_it_is_per_lane():
+    class Session:
+        def __init__(self):
+            self.headers = {}
+
+    c = Client(delay=0.0, session=Session(), agent='gwt-fetch/0.1 (+https://example.invalid/toolkit)')
+    assert c.session.headers['User-Agent'] == 'gwt-fetch/0.1 (+https://example.invalid/toolkit)'
+    d = Client(delay=0.0, session=Session())
+    assert d.session.headers['User-Agent'].startswith('Mozilla/5.0 (compatible; gwt-fetch/')
+
+
 def test_the_client_is_built_to_stop_on_a_refusal():
     """The run builds its own client, and that client must not retry a 403: the reader's address pays for it."""
     made = {}
@@ -70,9 +148,10 @@ def test_the_client_is_built_to_stop_on_a_refusal():
             made.update(kw)
             super().__init__(**kw)
 
-    client = Spy(delay=0.0, stop_on_refusal=True)
+    client = Spy(delay=0.0, stop_on_refusal=True, agent=ad41_iiif.HONEST_AGENT)
     assert client.stop_on_refusal is True
     assert made['stop_on_refusal'] is True
+    assert made['agent'] == ad41_iiif.HONEST_AGENT, 'the lane must build its client with its own agent'
 
 
 def test_a_client_that_raises_the_refusal_also_stops(tmp_path, capsys):

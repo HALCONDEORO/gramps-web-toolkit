@@ -236,7 +236,7 @@ gwt-fetch iiif --image-base "https://img.example.org/iiif/X_{unit:03}/X_{unit:03
 
 ### AD41: User-Agent and Referer
 
-Checked on archives41.fr: with the toolkit's own descriptive User-Agent and the viewer as Referer the answer is 200; with curl's default User-Agent it is 403. `gwt-fetch` sends both by itself. A browser also gets in, but it is not used and the User-Agent is never faked. A 403 with this format means stop.
+Checked on archives41.fr: with `Mozilla/5.0 (compatible; gwt-fetch/...)` as User-Agent and the viewer as Referer the answer is 200; with curl's default User-Agent it is 403. That check is recorded so nobody probes the archive again. No browser is used, and no cookie, session or challenge is involved. The `Mozilla/5.0` form is what the portals that refuse a plain tool agent have documented, and it still names the tool and its URL; the AD41 IIIF lane is the one place that does not use it: `gwt-fetch ad41-iiif` sends the plain `gwt-fetch/...` agent, so whatever the archive answers there, it answers to a tool that says it is a tool. A 403, or the archive's 256x256 error JPEG, is a refusal: the run stops and says so.
 
 When `info.json` answers 404 the message says that the server has no IIIF Image API endpoint for that unit (AD41 E-dépôt 259 is one): take the image from the archive's viewer instead, for AD41 with `gwt-ad41`.
 
@@ -1605,7 +1605,9 @@ gwt-fetch ad41-iiif --commune AUTHON --cote FRAD041_4_E_007_002 --page 160 --str
 | `width` | El ancho que declara el `info.json`, leído antes de bajar nada: una vista que no existe se sabe sin bajarla. |
 | `file`, `bytes` | El fichero escrito y lo que ocupa. |
 
-No hay sesión, ni cookie, ni desafío resuelto: el cliente se construye con la parada ante negativa, así que el primer 403 o 429 termina la corrida, dice qué se pidió y que no se ha escrito nada, y no reintenta ni rodea el bloqueo. `--delay` marca el hueco entre peticiones (tres segundos por defecto, el que aguanta el archivo). Exit 0 la vista escrita, 2 error o negativa. Necesita red; las pruebas van con un cliente falso.
+No hay sesión, ni cookie, ni desafío resuelto, ni Referer: el cliente se construye con la parada ante negativa, así que el primer 403 o 429 termina la corrida, dice qué se pidió y que no se ha escrito nada, y no reintenta ni rodea el bloqueo. Esta ruta se nombra a sí misma en el `User-Agent` (`gwt-fetch/0.1 (+https://github.com/GeiserX/gramps-web-toolkit)`, sin la forma `Mozilla/5.0` que usan las demás): lo que el archivo conteste aquí, lo contesta a una herramienta que dice que es una herramienta. `--delay` marca el hueco entre peticiones (tres segundos por defecto, el que aguanta el archivo). Exit 0 la vista escrita, 2 error o negativa. Necesita red; las pruebas van con un cliente falso.
+
+El archivo contesta algunas peticiones con su JPEG de error de 256x256, el mismo que su visor sirve para un 404. Esa imagen es una negativa, no una vista: si el `info.json` declara 256x256, o si el cuerpo que llega mide 256x256, la corrida termina con código 2, no publica nada (y borra el fichero a medias si lo había) y dice que el archivo contestó con su imagen de error. Un marcador guardado con el nombre de la página es peor que un fichero que falta.
 
 ## `unread`: what a sweep left unread and why
 
