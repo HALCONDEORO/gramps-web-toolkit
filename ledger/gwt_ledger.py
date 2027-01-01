@@ -1807,10 +1807,12 @@ def main(argv=None):
     l.add_argument('--person', required=True); l.add_argument('--source')
     l.add_argument('--json', action='store_true', help='print the rows, with their id and whether they are voided, as JSON')
     vs.add_argument('--name', required=True, help='the name whose rows are grouped by query variant')
+    vs.add_argument('--json', action='store_true', help='print the variants, with their hit and search counts, as JSON')
     st = sub.add_parser('stats', help='counts by result, source and agent')
     st.add_argument('--by', choices=('source',), help='hit, partial and blocked rates per canonical source')
     st.add_argument('--json', action='store_true', help='print the counts and rates as JSON')
     so = sub.add_parser('sources', help='the source registry')
+    so.add_argument('--json', action='store_true', help='print the registry rows as JSON')
     spl = sub.add_parser('split', help='split a diary by front: one file per front, an index and a state sheet per front; the diary is never touched')
     spl.add_argument('diary', help='the diary: a ledger TSV (header row) or any tab-separated text')
     spl.add_argument('--frente', action='append', default=[],
@@ -1967,10 +1969,14 @@ def main(argv=None):
     today = datetime.date.today().isoformat()
 
     if args.cmd == 'sources':
+        picked = [row for row in reg.sources.values()
+                  if not args.country or row['country'].upper() == args.country.upper()]
+        if getattr(args, 'json', False):  # the same registry rows, column for column, as objects
+            print(json.dumps([{c: row[c] for c in REGISTRY_COLUMNS} for row in picked], ensure_ascii=False, indent=1))
+            return 0
         sys.stdout.write('\t'.join(REGISTRY_COLUMNS) + '\n')
-        for row in reg.sources.values():
-            if not args.country or row['country'].upper() == args.country.upper():
-                sys.stdout.write('\t'.join(row[c] for c in REGISTRY_COLUMNS) + '\n')
+        for row in picked:
+            sys.stdout.write('\t'.join(row[c] for c in REGISTRY_COLUMNS) + '\n')
         return 0
     def lane_path():
         if not args.ledger_dir:
@@ -2210,8 +2216,13 @@ def main(argv=None):
             cell = counts.setdefault(r['query'], [0, 0])
             cell[0] += 1
             cell[1] += r['result'] == 'hit'
+        ordered = sorted(counts.items(), key=lambda kv: (-kv[1][1], -kv[1][0], kv[0]))
+        if getattr(args, 'json', False):  # the same variants, in the same order, as numbers
+            print(json.dumps([{'variant': q, 'hits': hits, 'searches': searches}
+                              for q, (searches, hits) in ordered], ensure_ascii=False, indent=1))
+            return 0
         print('variant\thits\tsearches')
-        for query, (searches, hits) in sorted(counts.items(), key=lambda kv: (-kv[1][1], -kv[1][0], kv[0])):
+        for query, (searches, hits) in ordered:
             print('%s\t%d\t%d' % (query, hits, searches))
         return 0
     if args.cmd == 'coverage':
