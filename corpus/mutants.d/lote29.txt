@@ -1,0 +1,2 @@
+gwt_corpus.py |     if getattr(a, 'json', False):  # the same ten columns, as objects, once the ledger is written |     if False:  # the same ten columns, as objects, once the ledger is written | sweep --json prints the hits
+gwt_corpus.py |                     print('\t'.join(made)) |                     pass | sweep --json does not also print the table

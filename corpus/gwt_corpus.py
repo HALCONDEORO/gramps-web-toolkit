@@ -578,7 +578,9 @@ def cmd_sweep(a):
 
     if not controls('before'):
         return EXIT_VOID
-    print('\t'.join(('key', 'label', 'match', 'phrase', 'source', 'date', 'where', 'page', 'sha256', 'snippet')))
+    found_rows = []
+    if not getattr(a, 'json', False):
+        print('\t'.join(('key', 'label', 'match', 'phrase', 'source', 'date', 'where', 'page', 'sha256', 'snippet')))
     today = time.strftime('%Y-%m-%d')
     run_id = 'corpus-sweep-%s-%d-controls-ok' % (time.strftime('%Y%m%dT%H%M%S'), len(a.control))
     ledger_rows, hits, common = [], 0, 0
@@ -590,8 +592,11 @@ def cmd_sweep(a):
                 common += 1  # a given name and one surname, or a bare pair, on many pages: no lead
                 continue
             for source, date, url, path, page, sha, snip in found[:a.limit]:
-                print('\t'.join((p['key'], p['label'], kind, phrase, source, date or '', url or path,
-                                 str(page or ''), sha, ' '.join(snip.split()))))
+                made = (p['key'], p['label'], kind, phrase, source, date or '', url or path,
+                        str(page or ''), sha, ' '.join(snip.split()))
+                found_rows.append(made)
+                if not getattr(a, 'json', False):
+                    print('\t'.join(made))
             hits += bool(found)
             first = found[0] if found else None
             # a match is a lead to read (partial); a miss only says the corpus has no copy yet, so it is due again
@@ -615,6 +620,9 @@ def cmd_sweep(a):
         if new:
             led.add_rows(a.ledger, new)
         written = len(new)
+    if getattr(a, 'json', False):  # the same ten columns, as objects, once the ledger is written
+        keys = ('key', 'label', 'match', 'phrase', 'source', 'date', 'where', 'page', 'sha256', 'snippet')
+        print(json.dumps([dict(zip(keys, row)) for row in found_rows], ensure_ascii=False, indent=1))
     print('%d of %d phrases found%s; %s' % (
         hits, len(ledger_rows), ', %d too common to be leads (on more than %d pages)' % (common, a.max_pages)
         if common else '', '%d ledger rows written to %s' % (written, a.ledger) if a.ledger
@@ -809,6 +817,7 @@ def main(argv=None):
     w.add_argument('--ledger', help='append one gwt-ledger row per person and phrase')
     w.add_argument('--agent', default='corpus-sweep', help='the ledger rows\' agent')
     w.add_argument('--limit', type=positive, default=20, help='hits listed per phrase')
+    w.add_argument('--json', action='store_true', help='print the hits as JSON')
     w.add_argument('--max-pages', type=int, default=6, help='a two-word phrase (given name and one surname, or a '
                                                             'surname pair) on more pages is too common to be a lead')
     x = sub.add_parser('xref', help='a book or gazette against a dump, as gwt-rank candidates')
