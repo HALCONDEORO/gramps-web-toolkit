@@ -316,6 +316,10 @@ def locate_one_per_folio(args, number):
         print(f'{args.film}: {why}', file=sys.stderr)
         return 1
     refs = read_map(args.map) if args.map else {}
+    if getattr(args, 'json', False):
+        print(json.dumps({'folio': number, 'why': why, 'image': image, 'reference': refs.get(image)},
+                         ensure_ascii=False))
+        return 0
     ref = f'\t{refs[image]}' if image in refs else ''
     print(f'f.{number}: {why}')
     print(f'open image {image}{ref}')

@@ -42,7 +42,7 @@ gwt-film arks   --film B --map bautismos-arkmap.tsv --range 684-899
   `--side` is not needed with it. Add two anchors far apart first, so a drift cannot hide.
 - `show` lists the anchors in folio order with their offsets and flags where the offset moves: that is where
   the film drifts.
-- `show` and `locate` also take `--json`: `show` gives `film`, `anchors` (each with `folio`, `side`, `image`, `offset`, `drift` and the `drift_since` anchor) and the foliation `warning`, empty list when there are no anchors; `locate` gives `folio`, `side`, `why` (the same reason the line prints) and `images` best first, each with its `reference` or `null` when the map does not have that image. Exit codes and stderr are the ones above, unchanged.
+- `show` and `locate` also take `--json`: `show` gives `film`, `anchors` (each with `folio`, `side`, `image`, `offset`, `drift` and the `drift_since` anchor) and the foliation `warning`, empty list when there are no anchors; `locate` gives `folio`, `side`, `why` (the same reason the line prints) and `images` best first, each with its `reference` or `null` when the map does not have that image; with `--one-per-folio` the object is `folio`, `why`, `image` and `reference`, one image or nothing. Exit codes and stderr are the ones above, unchanged.
 - `arks` prints the map reference of each image and exits 1 if any image is missing from the map. With
   `--range A-B` (both ends included) it prints every image of the range that the map has, and on stderr names
   the images it lacks as ranges ("3 image(s) not in map.tsv: 709-711"). Run it over a whole book once after
