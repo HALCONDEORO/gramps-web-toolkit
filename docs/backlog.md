@@ -5,7 +5,7 @@ description: "Las cosas que hoy fallan o faltan en gramps-web-toolkit, cada una 
 
 # Backlog
 
-Ciento setenta y dos entradas sobre fallos, huecos y mejoras del toolkit, compilados el 27, el 28, el 29 y el 31 de diciembre de 2026 a partir de lo que
+Ciento noventa y seis entradas sobre fallos, huecos y mejoras del toolkit, compilados el 27, el 28, el 29 y el 31 de diciembre de 2026 y el 1 de enero de 2027 a partir de lo que
 reportaron el coordinador, el escritor de Gramps y los lectores esa tarde. Incluye la tanda de Villazul. Cada uno lleva el caso que lo motiva, como comprobarlo y
 un coste estimado (S, M, L). No es una promesa de fechas: es la lista de la que sale el trabajo, en el orden
 que decida quien lo lleva.
@@ -38,6 +38,15 @@ es de la CLI del agente que usan los carriles, y se anota aqui para no perderla.
 y salio la manana del 31, al quedarse 42 eventos sin dueno que no hay forma de adoptar (ya resuelto con
 `adopt_event`). La 172 es del mismo escritor y de la misma manana: una nota sin Gramps ID no se puede borrar
 despues.
+
+Las entradas 173 a 196 son la ronda de friccion de la noche del 31 de diciembre al 1 de enero, ya deduplicada:
+trece notas de los dos lectores de esa noche (FamilySearch en Murcia y Esparragal, y AD37 en Chancay), cinco de la
+tienda de notas que la pagina todavia no tenia (del 28 de diciembre), cinco del lector de AD41 en Villexanton y una
+del entorno (el venv que un rebuild deja muerto). El punto del mapa folio-imagen del lector de Villexanton no suma
+entrada propia: es el mismo hueco que ya piden los lectores de FamilySearch y queda dicho como pariente. Las nuevas
+llevan la plantilla que emite `gwt-feedback dump` (`What happens`, `How to check it`, `Cost`, `Source`) y su marcador
+`feedback:<id>`, que es lo que impide que un volcado posterior repita la entrada; unificar plantilla e idioma con las
+anteriores es mejora del programa, no de esta pagina.
 
 Tres entradas que estaban en la lista ya estan cerradas o en curso y no figuran: `missing-acts` ya dice cuantos
 enlaces excluye y por que, un enlace oculto por privacidad ya no se llama "padres ambiguos" (#838), y el abanico
@@ -2180,3 +2189,14 @@ y para que nadie las busque en el codigo del toolkit.
 **Cost.** M
 
 **Source.** Note from lector-ad41-villexanton, 2027-01-01 (mejora).
+
+## 196. venv del toolkit tras un rebuild del entorno: que un rebuild no deje muertos los .venv del toolkit y que recrearlos sea una receta corta
+<!-- feedback:849c8a0cd86c -->
+
+**What happens.** el .venv/bin/python apuntaba a un cpython-3.15 que ya no existe y todos los gwt-* fallan con bad interpreter; cada lector se recrea su venv local
+
+**How to check it.** `venv del toolkit tras un rebuild del entorno`
+
+**Cost.** S
+
+**Source.** Note from entorno, 2027-01-01 (hueco).
