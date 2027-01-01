@@ -1,0 +1,1 @@
+gwt_books.py |         if getattr(args, 'json', False):  # a caller that asked for JSON gets JSON, and the note on stderr |         if False:  # a caller that asked for JSON gets JSON, and the note on stderr | gwt-books indices --json still answers JSON when there is nothing

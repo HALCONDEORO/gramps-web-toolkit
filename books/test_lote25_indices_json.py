@@ -46,9 +46,8 @@ class IndicesJson(unittest.TestCase):
         self.assertEqual(got[1]['ref'], '')
         self.assertEqual(got[1]['estado'], 'no-index')
 
-    def test_indices_json_without_a_match_keeps_the_plain_answer(self):
+    def test_indices_json_without_a_match_is_still_json(self):
         code, out, err = run(['indices', '--parish', 'Nadie', '--map', self.map, '--json'])
         self.assertEqual(code, 1)
-        self.assertIn('nothing recorded for that parish', out + err)  # the same line the table path prints
-        with self.assertRaises(ValueError):
-            json.loads(out)
+        self.assertEqual(json.loads(out), [])  # a caller that asked for JSON can always parse the answer
+        self.assertIn('nothing recorded for that parish', err)  # the note moves to stderr, not lost
