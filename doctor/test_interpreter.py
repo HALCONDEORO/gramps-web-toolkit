@@ -32,7 +32,8 @@ def test_a_script_whose_interpreter_is_gone_is_an_error_with_the_recipe(tmp_path
     issue = rep["issues"][0]
     assert issue["level"] == "error" and issue["code"] == "bad-interpreter"
     assert "/old/cpython-3.15/bin/python" in issue["message"]
-    assert "bad interpreter" in issue["message"] and "python -m venv" in issue["message"]
+    assert "bad interpreter" in issue["message"]
+    assert "python -m venv --clear" in issue["message"]  # plain `venv` does not repair a directory that is there
 
 
 def test_many_scripts_on_one_missing_interpreter_are_one_line(tmp_path, monkeypatch):
@@ -64,6 +65,22 @@ def test_a_script_without_a_shebang_is_skipped(tmp_path, monkeypatch):
     base, bin_dir = venv(tmp_path, monkeypatch, "not a python script\n")
     rep = d.check_interpreter({"gwt-check": "gwt_check.cli:main"})
     assert rep["checked"] == 0 and rep["issues"] == []
+
+
+def test_a_venv_with_no_scripts_says_there_is_nothing_to_check(tmp_path, monkeypatch):
+    base = tmp_path / "venv"
+    (base / "bin").mkdir(parents=True)
+    monkeypatch.setattr(sys, "prefix", str(base))
+    monkeypatch.setattr(sys, "base_prefix", str(tmp_path / "system"))
+    monkeypatch.setattr(sys, "platform", "linux")
+    root = tmp_path / "root"
+    root.mkdir()
+    (root / "pyproject.toml").write_text(
+        '[project]\nname = "x"\nversion = "1"\n[project.scripts]\ngwt-check = "gwt_check.cli:main"\n',
+        encoding="utf-8")
+    out = d.render_human(d.diagnose(root))
+    assert "no gwt scripts installed here, nothing to check" in out
+    assert "all point at a live interpreter" not in out
 
 
 def test_the_human_line_says_whether_the_scripts_point_at_a_live_interpreter(tmp_path, monkeypatch):

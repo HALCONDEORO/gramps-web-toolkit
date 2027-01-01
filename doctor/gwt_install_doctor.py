@@ -554,8 +554,8 @@ def check_interpreter(scripts: dict) -> dict:
             "error", "bad-interpreter",
             f"{len(names)} installed script(s) ({shown}) point at {target}, which no longer exists: this is what a "
             f"rebuild of the environment leaves behind, and every gwt-* fails with 'bad interpreter'. Recreate the "
-            f"venv from the checkout: python -m venv {base} && {bin_dir / 'pip'} install . (or your install line), "
-            f"and the scripts work again"))
+            f"venv from the checkout: python -m venv --clear {base} && {bin_dir / 'pip'} install . (or your install "
+            f"line); --clear is what repairs the directory that is already there, and then the scripts work again"))
     return {"in_venv": True, "scripts_dir": str(bin_dir), "checked": checked, "issues": issues, "dead": dead}
 
 
@@ -639,7 +639,9 @@ def render_human(rep: dict) -> str:
     for e in rep["extras"]:
         lines.append(f"  [unknown] extra '{e['extra']}' ({', '.join(map(str, e['requirements']))}): install state not probed")
     it = rep.get("interpreter") or {}
-    if it.get("in_venv"):
+    if it.get("in_venv") and not it.get("checked"):
+        lines.append(f"  [env] {it.get('scripts_dir')}: no gwt scripts installed here, nothing to check")
+    elif it.get("in_venv"):
         dead = it.get("dead") or {}
         what = (f"{len(dead)} missing interpreter(s), see the error above" if dead
                 else "all point at a live interpreter")

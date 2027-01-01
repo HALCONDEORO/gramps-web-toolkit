@@ -6,3 +6,5 @@ gwt_install_doctor.py | checked += 1 | checked += 2 | se cuenta un script revisa
 gwt_install_doctor.py | packaging = packaging + interpreter["issues"] | packaging = packaging | el problema del interprete llega al informe
 gwt_install_doctor.py | dead.setdefault(target, []).append(name) | dead.setdefault(target, []) | el script que apunta al interprete muerto queda nombrado
 gwt_install_doctor.py | else "all point at a live interpreter") | else "all point at a dead interpreter") | la linea [env] dice si los scripts apuntan a un interprete vivo
+gwt_install_doctor.py | python -m venv --clear {base} | python -m venv {base} | la receta limpia el venv que ya esta, no solo crea uno
+gwt_install_doctor.py | if it.get("in_venv") and not it.get("checked"): | if False: | un venv sin scripts dice que no hay nada que revisar
