@@ -1,0 +1,4 @@
+gwt_ledger.py |         if getattr(args, 'json', False):  # the same registry rows, column for column, as objects |         if False:  # the same registry rows, column for column, as objects | sources --json prints the registry
+gwt_ledger.py |                   if not args.country or row['country'].upper() == args.country.upper()] |                   if True] | sources --json still honours --country
+gwt_ledger.py |         if getattr(args, 'json', False):  # the same variants, in the same order, as numbers |         if False:  # the same variants, in the same order, as numbers | variantes --json prints the variants
+gwt_ledger.py |         ordered = sorted(counts.items(), key=lambda kv: (-kv[1][1], -kv[1][0], kv[0])) |         ordered = sorted(counts.items(), key=lambda kv: (-kv[1][1], -kv[1][0], kv[0]), reverse=True) | variantes --json keeps the table's order
