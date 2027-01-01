@@ -1,0 +1,6 @@
+# Guards of the undo: a write that landed and ended unconfirmed goes back to its preimage, but only when a fresh
+# read shows the object in a third state (a stale read is not a divergence, and undoing it loses a good write).
+gwt_apply/ops.py | res.wrote_handles = [k for k in self.c.intended if k not in intended_before] | res.wrote_handles = [] | un op que escribe ya no dice que objeto dejo escrito
+gwt_apply/cli.py | if args.apply:  # a write that landed and ended unconfirmed goes back to what it was before this run | if False:  # a write that landed and ended unconfirmed goes back to what it was before this run | la vuelta atras no se llama nunca
+gwt_apply/cli.py | if before is not None and state == Client._update_state(before): | if False: | una lectura atrasada se deshace como si fuera una divergencia
+gwt_apply/cli.py | done, why = client.rollback(cls, handle) | done, why = True, "" | se dice deshecho sin escribir el PUT de vuelta

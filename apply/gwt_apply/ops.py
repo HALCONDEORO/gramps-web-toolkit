@@ -827,6 +827,7 @@ class Result:
     reasons: list[str] = field(default_factory=list)  # why a `done` op is not in the tree yet: missing / differs
     noop: bool = False  # a skip because the object the tree has is already as the op asks (an update, a tag)
     resumed: bool = False  # --until-done: not read in this pass, an earlier one confirmed it
+    wrote_handles: list[tuple[str, str]] = field(default_factory=list)  # the objects this op's own write landed on
 
 
 
@@ -1290,6 +1291,7 @@ class Applier:
                 self.c.log(event="op", status=gone.status, actions=gone.actions)
                 continue
             res = Result(op["key"], op["op"], op["ruling"])
+            intended_before = set(self.c.intended)  # an update of this op is what it may have to put back
             self._op_tags = list(dict.fromkeys(t for t in [self.run_tag, *_tag_names(op.get("tag"))] if t))
             self.c.context = {"key": op["key"], "op": op["op"], "ruling": op["ruling"]}
             lost: list[str] = []  # "answer lost on try N: METHOD path", across every try of this op
@@ -1346,6 +1348,7 @@ class Applier:
                     self.actions.append(f"error: {type(exc).__name__}: {exc}")
                     break
             res.actions, res.reasons = self.actions, self.reasons
+            res.wrote_handles = [k for k in self.c.intended if k not in intended_before]
             results.append(res)
             if self.progress is not None:
                 self.progress(index + 1, len(ops), res, bool(self._holding))

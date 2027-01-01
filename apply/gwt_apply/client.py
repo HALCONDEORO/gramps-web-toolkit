@@ -117,6 +117,12 @@ class Client:
         self._handles: dict[str, set[str]] = {}  # class -> every handle
         self._lists: dict[tuple[str, tuple], list[dict]] = {}  # (class, keys) -> rows from the server
         self.written: dict[tuple[str, str], dict] = {}  # what this run created or changed, for the indexes
+        # An update's preimage (the object as this run read it) and the body it meant to write. An op that writes and
+        # then cannot confirm the write is put back to the preimage, but only when a fresh read shows the object in a
+        # third state: a read that still shows the preimage may simply be stale, and undoing that would lose a good
+        # write.
+        self.preimages: dict[tuple[str, str], dict] = {}
+        self.intended: dict[tuple[str, str], dict] = {}
         self.unsure: set[tuple[str, str]] = set()  # creates with no answer: the server may have them
         # "METHOD path" of each write with no clear answer (timeout, dropped connection, 5xx, "database is
         # locked"): the server may have done it. The applier empties it before every try of an op.
@@ -613,6 +619,8 @@ class Client:
         if "_read" in obj and self._update_state(fresh) != self._update_state(json.loads(obj["_read"])):
             raise Retryable(f"update {cls} {obj['handle']}: changed since read")
         before = {k: v for k, v in fresh.items() if k != "_read"}
+        self.preimages[(cls, obj["handle"])] = copy.deepcopy(before)
+        self.intended[(cls, obj["handle"])] = copy.deepcopy(body)
         self.log(event="update-preimage", path=path, before=before, intended=body,
                  before_sha256=hashlib.sha256(json.dumps(before, sort_keys=True).encode()).hexdigest())
         self._wrote(cls, body)
@@ -642,6 +650,23 @@ class Client:
             raise ApiError("PUT succeeded but readback differs from intended object; no automatic retry")
         self.log(event="update-readback", path=path, state="verified", after=after)
         self.written[(cls, obj["handle"])] = copy.deepcopy(body)
+
+    def rollback(self, cls: str, handle: str) -> tuple[bool, str]:
+        """Put an object back as this run found it, after a write that landed but ended unconfirmed. Returns
+        (done, why not). The preimage is the object read just before the PUT, so this restores the state the run
+        started from rather than guessing one."""
+        before = self.preimages.get((cls, handle))
+        if before is None:
+            return False, "no copy of the object from before the write"
+        path = f"/{NAMESPACE[cls]}/{handle}"
+        body = {k: v for k, v in before.items() if k not in ("_read", "_snap", "extended", "profile", "backlinks")}
+        r = self._request("PUT", path, write=True, json=body)
+        if r.status_code != 200:
+            self.log(event="update-rollback", path=path, state="failed", status=r.status_code)
+            return False, f"HTTP {r.status_code} putting it back"
+        self.written.pop((cls, handle), None)
+        self.log(event="update-rollback", path=path, state="restored", after=body)
+        return True, ""
 
     def delete(self, cls: str, handle: str, record: dict | None = None) -> None:
         """DELETE one object: the lock note, and what `remove` deletes. `record` (the whole object) goes in the log
