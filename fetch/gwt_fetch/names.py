@@ -8,6 +8,7 @@ Use it only for people confirmed dead: the gazettes print living people's names 
 """
 from __future__ import annotations
 
+import json
 import re
 import sys
 import unicodedata
@@ -154,8 +155,11 @@ def run(args, client) -> int:
             ctx = context(text, full, given) if path else ""
             rows.append({"person": spec, "ref": ref, "date": r["date"], "source": name, "query": q,
                          "context": ctx or ("(surname not in the OCR text: open the PDF)" if path else "(no text: open the PDF)")})
-    print("\t".join(COLUMNS))
-    for r in rows:
-        print("\t".join(boe.cell(r[c]) for c in COLUMNS))
+    if getattr(args, "json", False):  # the same items, cell for cell, without splitting tabs
+        print(json.dumps([{c: r[c] for c in COLUMNS} for r in rows], ensure_ascii=False, indent=1))
+    else:
+        print("\t".join(COLUMNS))
+        for r in rows:
+            print("\t".join(boe.cell(r[c]) for c in COLUMNS))
     print(f"gwt-fetch: {len(rows)} item(s). A hit is the same name, not proof of kinship.", file=sys.stderr)
     return 1 if failed else 0

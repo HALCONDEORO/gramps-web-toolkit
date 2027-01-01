@@ -326,6 +326,7 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--to", dest="date_to", help="YYYY-MM-DD")
     s.add_argument("--limit", type=int, default=50, help="hits per query and source")
     s.add_argument("--out", default=".", help="where the PDFs and text are saved")
+    s.add_argument("--json", action="store_true", help="print the items as JSON")
 
     s = sub.add_parser("europeana", help="search Europeana (needs EUROPEANA_KEY); prints TSV with manifests")
     s.add_argument("query")
@@ -336,6 +337,7 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--year-to")
     s.add_argument("--iiif-only", action="store_true", help="only records whose provider serves IIIF")
     s.add_argument("--rows", type=int, default=20)
+    s.add_argument("--json", action="store_true", help="print the items as JSON")
 
     s = sub.add_parser("square", help="square a photo of a page to the rectangle the page is (needs Pillow)")
     s.add_argument("image", help="the photo, with the page somewhere inside it")

@@ -1,0 +1,2 @@
+gwt_fetch/names.py |     if getattr(args, "json", False):  # the same items, cell for cell, without splitting tabs |     if False:  # the same items, cell for cell, without splitting tabs | names --json prints the items as JSON
+gwt_fetch/europeana.py |     if getattr(args, "json", False):  # the same items, cell for cell, without splitting tabs |     if False:  # the same items, cell for cell, without splitting tabs | europeana --json prints the items as JSON
