@@ -464,21 +464,38 @@ def cmd_next(args):
 
 def cmd_show(args):
     vrows = views(read_log(log_path(args)), args.book)
-    for r in vrows:
-        extra = '  '.join(x for x in (r['note'], f"acts: {r['acts']}" if r['acts'] else '',
-                                      f"priest: {r['priest']}" if r['priest'] else '') if x)
-        print(f"{int(r['image']):6d}  {parse_date(r['date'])}" + (f'  {extra}' if extra else ''))
+    as_json = getattr(args, 'json', False)  # the same views and the same window a caller can read without a table
+    answer = {'book': args.book, 'views': [{'image': int(r['image']), 'date': str(parse_date(r['date'])),
+                                            'note': r['note'], 'acts': r['acts'], 'priest': r['priest']}
+                                           for r in vrows]}
+    if not as_json:
+        for r in vrows:
+            extra = '  '.join(x for x in (r['note'], f"acts: {r['acts']}" if r['acts'] else '',
+                                          f"priest: {r['priest']}" if r['priest'] else '') if x)
+            print(f"{int(r['image']):6d}  {parse_date(r['date'])}" + (f'  {extra}' if extra else ''))
     marks = [(int(r['image']), parse_date(r['date']), r['note']) for r in vrows]
     if args.target:
         target = parse_date(args.target)
         desc = descending(log_path(args), args.book)
         if gone := missing_years(log_path(args), args.book, target.year, target.year):
-            print(missing_warning(log_path(args), args.book, gone))
+            warning = missing_warning(log_path(args), args.book, gone)
+            answer.setdefault('warnings', []).append(warning)
+            if not as_json:
+                print(warning)
         if bracket_warning := chronology_issue(marks, desc):
-            print(bracket_warning)
+            answer.setdefault('warnings', []).append(bracket_warning)
+            if as_json:
+                print(json.dumps(answer, ensure_ascii=False, indent=1))
+            else:
+                print(bracket_warning)
             return 0  # the recorded landmarks were shown, but no reliable bracket can be calculated
         lo, hi = window(marks, target, desc)
-        print(f"target {args.target}: from image {lo[0] if lo else '?'} to image {hi[0] if hi else '?'}")
+        answer['target'] = {'date': str(target), 'from_image': lo[0] if lo else None,
+                            'to_image': hi[0] if hi else None}
+        if not as_json:
+            print(f"target {args.target}: from image {lo[0] if lo else '?'} to image {hi[0] if hi else '?'}")
+    if as_json:
+        print(json.dumps(answer, ensure_ascii=False, indent=1))
     return 0
 
 
@@ -676,6 +693,10 @@ def cmd_total(args):
     if args.book in rows and rows[args.book] != args.total:  # a book has one size: one of the two counts is wrong
         print(f'gwt-books: {args.book} was recorded as {rows[args.book]} images; this says {args.total}: one of the '
               'two is wrong, count the images again', file=sys.stderr)
+    if getattr(args, 'dry_run', False):  # say what would be recorded, and leave the file alone
+        before = f'{rows[args.book]} recorded' if args.book in rows else 'nothing recorded yet'
+        print(f'{args.book}: would record {args.total} images in {path} ({before}); nothing written')
+        return 0
     rows[args.book] = args.total
     os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
     with open(path, 'w', encoding='utf-8') as fh:
@@ -1461,8 +1482,7 @@ def read_coverage(path):
 
 def year_of(text):
     """The four-digit year a date starts with, or None: a log date may be a year, a month or a whole day."""
-    import re as _re
-    m = _re.match(r'\s*(\d{4})', text or '')
+    m = re.match(r'\s*(\d{4})', text or '')
     return int(m.group(1)) if m else None
 
 
@@ -1562,6 +1582,7 @@ def main(argv=None):
     s = sub.add_parser('show')
     s.add_argument('--book', type=book_name, required=True)
     s.add_argument('--target')
+    s.add_argument('--json', action='store_true', help='print the views and the window as JSON')
     t = sub.add_parser('status', help='landmarks, dates covered and the zone left for a target')
     t.add_argument('--book', type=book_name, required=True)
     t.add_argument('--target')
@@ -1592,6 +1613,7 @@ def main(argv=None):
     tot = sub.add_parser('total', help='record how many images a book has, once, so next and status need no --total')
     tot.add_argument('--book', type=book_name, required=True)
     tot.add_argument('--total', type=positive, required=True)
+    tot.add_argument('--dry-run', action='store_true', help='say what would be recorded and write nothing')
 
     w = sub.add_parser('direction', help='record that a book runs backwards, so next and status follow it')
     w.add_argument('--book', type=book_name, required=True)
