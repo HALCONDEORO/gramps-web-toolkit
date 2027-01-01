@@ -652,9 +652,10 @@ class Client:
         self.written[(cls, obj["handle"])] = copy.deepcopy(body)
 
     def rollback(self, cls: str, handle: str) -> tuple[bool, str]:
-        """Put an object back as this run found it, after a write that landed but ended unconfirmed. Returns
-        (done, why not). The preimage is the object read just before the PUT, so this restores the state the run
-        started from rather than guessing one."""
+        """Put an object back as the run last read it before its own PUT, after a write that landed but ended
+        unconfirmed. Returns (done, why not). With two PUTs to the same object the copy is the one read before the
+        last of them, which is the state that PUT found. A 200 is not taken as proof: the object is read back and
+        compared with that copy, the same way an ordinary write is."""
         before = self.preimages.get((cls, handle))
         if before is None:
             return False, "no copy of the object from before the write"
@@ -664,6 +665,17 @@ class Client:
         if r.status_code != 200:
             self.log(event="update-rollback", path=path, state="failed", status=r.status_code)
             return False, f"HTTP {r.status_code} putting it back"
+        try:
+            after = self.get_live(cls, handle)
+        except ApiError as exc:
+            self.log(event="update-rollback", path=path, state="unverified", error=str(exc))
+            return False, f"put back, but it could not be read again to check it ({exc})"
+        if after is None:
+            self.log(event="update-rollback", path=path, state="gone")
+            return False, "put back, but the object is not there any more"
+        if self._update_state(after) != self._update_state(before):
+            self.log(event="update-rollback", path=path, state="differs", after=after)
+            return False, "put back, but a fresh read differs from the copy taken before the write"
         self.written.pop((cls, handle), None)
         self.log(event="update-rollback", path=path, state="restored", after=body)
         return True, ""

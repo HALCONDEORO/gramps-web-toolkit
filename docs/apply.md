@@ -352,8 +352,9 @@ that is neither what the run wrote nor what it read. Left there, the tree keeps 
 a family lost its father while the op said `error`.
 
 So a run that ends with such an op puts the object back to the copy it read before its `PUT` (the `update-preimage`
-line in the log), and says so under the op: `undo: Family gwt… put back as it was`. The restoring `PUT` is logged as an
-`update-rollback` event, with `state: restored`, or `failed` and the reason. An undo that cannot be made says so in the
+line in the log), and says so under the op: `undo: Family F0311 put back as it was`, naming the Gramps ID a reader can look up. The restoring `PUT` is logged as an
+`update-rollback` event, with `state: restored`, or `failed` and the reason. A 200 is not taken as proof: the object
+is read back and compared with the copy, so an undo that was accepted and did not restore says `differs` instead. An undo that cannot be made says so in the
 op's own line, `could NOT be put back (…); check it by hand`, so a half change is never silent.
 
 It does not undo a read that is merely late. The run reads the object once more before deciding, and only an object a

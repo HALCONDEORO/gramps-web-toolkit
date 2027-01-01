@@ -35,7 +35,7 @@ def quiet(monkeypatch, fake, tmp_path):
         monkeypatch.setenv(k, v)
 
 
-def diverge_after_put(fake, refuse_undo=False):
+def diverge_after_put(fake, refuse_undo=False, undo_lies=False):
     """The PUT lands, but the server keeps a third state (something of its own, which the run never wrote), so the
     readback differs from both the preimage and the intended body. `refuse_undo` makes the restoring PUT fail."""
     real, state = fake.request, {"puts": 0}
@@ -45,6 +45,8 @@ def diverge_after_put(fake, refuse_undo=False):
             state["puts"] += 1
             if state["puts"] > 1 and refuse_undo:
                 return Resp(500, {"error": "no"})
+            if state["puts"] > 1 and undo_lies:  # the restoring PUT is accepted, and the object is left as it was
+                return Resp(200, {"ok": True})
             out = real(method, url, **kw)
             if state["puts"] == 1:
                 fake.store["people"]["anna"]["primary_name"]["suffix"] = "the server's own"
@@ -84,7 +86,7 @@ def test_a_write_that_lands_and_diverges_puts_the_object_back(fake, tmp_path, ca
     code = main([change_list(tmp_path), "--apply", "--retry-wait", "0"])
     out = capsys.readouterr().out
     assert code == 1, out
-    assert "undo: Person anna put back as it was" in out
+    assert "undo: Person I0001 put back as it was" in out
     assert state["puts"] == 2  # the write, and the PUT that puts it back
     assert fake.store["people"]["anna"]["primary_name"]["first_name"] == "Anna"
     assert "suffix" not in fake.store["people"]["anna"]["primary_name"]
@@ -96,7 +98,7 @@ def test_a_readback_that_still_shows_the_preimage_is_not_undone(fake, tmp_path, 
     code = main([change_list(tmp_path), "--apply", "--retry-wait", "0"])
     out = capsys.readouterr().out
     assert code == 1, out
-    assert "undo: Person anna is still as it was; nothing to undo" in out
+    assert "undo: Person I0001 is still as it was; nothing to undo" in out
     assert state["puts"] == 1
 
 
@@ -106,4 +108,28 @@ def test_an_undo_that_fails_says_so_instead_of_going_quiet(fake, tmp_path, capsy
     out = capsys.readouterr().out
     assert code == 1, out
     assert "could NOT be put back" in out and "check it by hand" in out
+    assert state["puts"] == 2
+
+
+def test_until_done_undoes_once_at_the_end_and_not_between_passes(fake, tmp_path, capsys):
+    # a later pass can still confirm the op, so nothing is put back between passes: one undo, after the last one
+    state = diverge_after_put(fake)
+    code = main([change_list(tmp_path), "--apply", "--retry-wait", "0", "--until-done", "--until-done-max", "2"])
+    out = capsys.readouterr().out
+    assert code == 1, out
+    assert out.count("undo: Person I0001") == 1, out
+    logs = list((tmp_path / "state").glob("gwt-apply/*/*.jsonl"))
+    assert len(logs) == 1
+    events = [json.loads(line) for line in logs[0].read_text().splitlines()]
+    assert sum(1 for e in events if e.get("event") == "update-rollback") == 1
+    assert fake.store["people"]["anna"]["primary_name"]["first_name"] == "Anna"
+
+
+def test_an_undo_that_answers_200_but_does_not_restore_is_not_believed(fake, tmp_path, capsys):
+    # a 200 is not proof: the object is read back and compared with the copy, the same way an ordinary write is
+    state = diverge_after_put(fake, undo_lies=True)
+    code = main([change_list(tmp_path), "--apply", "--retry-wait", "0"])
+    out = capsys.readouterr().out
+    assert code == 1, out
+    assert "could NOT be put back (put back, but a fresh read differs" in out
     assert state["puts"] == 2
