@@ -72,8 +72,10 @@ def run(args, client) -> int:
         start += len(items)
         if not items or start > int(d.get("totalResults") or 0):
             break
-    if getattr(args, "json", False):  # the same items, cell for cell, without splitting tabs
-        print(json.dumps(out, ensure_ascii=False, indent=1))
+    shown = out[: args.rows]
+    if getattr(args, "json", False):  # the same items, the same --rows cut and the same count line as the table
+        print(json.dumps(shown, ensure_ascii=False, indent=1))
+        print(f"gwt-fetch: {len(shown)} record(s)", file=sys.stderr)
         return 0
     print("\t".join(COLUMNS))
     for r in out[: args.rows]:

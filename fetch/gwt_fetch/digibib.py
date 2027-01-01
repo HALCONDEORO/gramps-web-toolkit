@@ -7,6 +7,7 @@ with `&formato=jpg` returns the full JPEG.
 from __future__ import annotations
 
 import html
+import json
 import re
 import sys
 from urllib.parse import parse_qs, urljoin, urlsplit
@@ -36,7 +37,10 @@ def run(args, client) -> int:
     ctype = r.headers.get("Content-Type", "")
     if not ctype.startswith("text/"):  # a one-file object: the viewer URL serves the file itself (often a PDF)
         if args.list:
-            print(f"1\tdocument\t{r.url}")
+            if getattr(args, "json", False):  # the same listing, as objects
+                print(json.dumps([{"page": 1, "label": "document", "image": r.url}], ensure_ascii=False, indent=1))
+            else:
+                print(f"1\tdocument\t{r.url}")
         else:
             store = Store(args.out)
             if not store.done("0001_document", path, r.url, args.url):
@@ -50,7 +54,7 @@ def run(args, client) -> int:
     pages = select([Canvas(i, f"p. {i}", "", False, "") for i in range(1, total + 1)], args.pages, None)
     print(f"gwt-fetch: {title}: {total} page(s), {len(pages)} selected", file=sys.stderr)
     store = None if args.list else Store(args.out)
-    failed = 0
+    listed, failed = [], 0
     for pg in pages:
         view = f"{base}?path={path}&presentacion=pagina&posicion={pg.index}&registrardownload=0"
         stem = f"{pg.index:04d}_p-{pg.index}"
@@ -63,7 +67,10 @@ def run(args, client) -> int:
             continue
         img = urljoin(view, f"imagen_id.do?idImagen={m.group(1)}&formato=jpg&registrardownload=0")
         if args.list:
-            print(f"{pg.index}\t{pg.label}\t{img}")
+            if getattr(args, "json", False):  # collected and printed once, so the JSON is one document
+                listed.append({"page": pg.index, "label": pg.label, "image": img})
+            else:
+                print(f"{pg.index}\t{pg.label}\t{img}")
             continue
         r = client.get(img, referer=view, stream=True)
         ctype = r.headers.get("Content-Type", "")
@@ -73,4 +80,6 @@ def run(args, client) -> int:
             r.close()
             continue
         print(store.write(stem, r.iter_content(1 << 16), ctype, f"{title} {pg.label}", img, view), file=sys.stderr)
+    if args.list and getattr(args, "json", False):
+        print(json.dumps(listed, ensure_ascii=False, indent=1))
     return 1 if failed else 0
