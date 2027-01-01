@@ -894,8 +894,9 @@ def test_show_json_carries_the_views_and_the_window(tmp_path, capsys):
     assert answer['book'] == 'B'
     assert [v['image'] for v in answer['views']] == [100, 200]
     assert answer['views'][0]['date'] == '1900-01-01'
-    assert (answer['target']['from_image'], answer['target']['to_image']) == (100, 200)
-    assert answer['target']['date'] == '1905-01-01'
+    assert (answer['bracket']['from_image'], answer['bracket']['to_image']) == (100, 200)
+    assert answer['bracket']['date'] == '1905-01-01'
+    assert 'target' not in answer  # the same name status --json uses for a date, not for an object
     assert gb.main(['--log', log, 'show', '--book', 'B']) == 0
     assert capsys.readouterr().out.startswith('   100  1900-01-01')
 
@@ -960,3 +961,16 @@ def test_add_dry_run_with_a_crop_writes_neither_the_log_nor_the_crop_note(tmp_pa
     assert gb.main(['--log', log, 'add', '--book', 'B', '--image', '9', '--date', '1900-03-04',
                     '--note', 'casado', '--recorte', str(crop)]) == 0
     assert os.path.exists(log) and os.path.exists(str(tmp_path / 'recortes.tsv'))  # the real run does both
+
+
+def test_letter_dry_run_says_what_it_would_note_and_writes_nothing(tmp_path, capsys):
+    """`letter --dry-run` keeps the two-readings warning and leaves the notes file alone."""
+    log = str(tmp_path / 'b.tsv')
+    gb.main(['--log', log, 'add', '--book', 'B', '--image', '1', '--date', '1900'])
+    gb.main(['--log', log, 'letter', '--book', 'B', '--letter', 'M', '--image', '120'])
+    capsys.readouterr()
+    assert gb.main(['--log', log, 'letter', '--book', 'B', '--letter', 'M', '--image', '140', '--dry-run']) == 0
+    out = capsys.readouterr()
+    assert 'would note that letter M starts at image 140' in out.out and 'nothing written' in out.out
+    assert 'one of the two is wrong' in out.err  # the warning the real run gives still fires
+    assert gb.read_notes(log, 'B', 'letter') == ['M 120']
