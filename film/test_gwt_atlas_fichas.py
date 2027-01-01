@@ -136,6 +136,22 @@ class Fichas(unittest.TestCase):
             af.Mapa(data).fichas()
         self.assertIn('names a person (párroco Juan)', str(caught.exception))
 
+    def test_an_honorific_in_capitals_is_caught_too(self):
+        for nota in ('Párroco Juan de Dios, según el acta de 1836.', 'El Párroco Juan firmó el acta.',
+                     'Don José comparece como testigo.'):
+            data = mapa()
+            data['fondo']['nota'] = nota
+            with self.assertRaises(ValueError, msg=nota):
+                af.Mapa(data).fichas()
+
+    def test_a_role_without_a_name_still_passes(self):
+        for nota in ('El padre de la parroquia firmó el acta.', 'El párroco de la parroquia, según el acta.'):
+            data = mapa()
+            data['fondo']['nota'] = nota
+            fichas = af.Mapa(data).fichas()
+            self.assertIn('padre de la parroquia', fichas[0]['nota']) if 'padre' in nota else None
+            self.assertEqual(len(fichas), 3)
+
     def test_a_note_that_names_a_place_is_fine(self):
         data = mapa()
         data['series'][0]['nota'] = 'La parroquia de San Telmo y la de Santa María del Valle.'

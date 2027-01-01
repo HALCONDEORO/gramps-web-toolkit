@@ -55,7 +55,7 @@ FONDO_SERIE = 'Registros sacramentales'
 ANIO = re.compile(r'^\d{3,4}$')
 
 # An honorific followed by a capitalised word is a person's name, and the Atlas does not carry names of people.
-NOMBRE = re.compile(r'\b(p[áa]rroco|presb[íi]tero|don|do[ñn]a|padre|fray|obispo|sacerdote)\s+'
+NOMBRE = re.compile(r'\b(?i:p[áa]rroco|presb[íi]tero|don|do[ñn]a|padre|fray|obispo|sacerdote)\s+'
                     r'([A-ZÁÉÍÓÚÑ][a-záéíóúñ]+)')
 
 DEDUCIDO = 'Archivo titular deducido' 
@@ -96,8 +96,8 @@ def sin_nombres(texto, donde):
     """The text, refused when it names a person: the Atlas carries no names of people."""
     hit = NOMBRE.search(texto or '')
     if hit:
-        raise ValueError(f'{donde} names a person ({hit.group(1)} {hit.group(2)}): the Atlas carries no names '
-                         'of people, so write the role and leave the name out')
+        raise ValueError(f'{donde} names a person ({hit.group(0)}): the Atlas carries no names of people, '
+                         'so write the role and leave the name out')
     return texto
 
 
@@ -512,8 +512,9 @@ class Mapa:
             '## Lo que NO va al Atlas',
             '',
             '- El inventario de películas: queda en el mapa, no en las fichas.',
-            '- Nombres de personas: el comando se niega a escribir una ficha que los lleve, así que si esta '
-            'auditoría existe es que no hay ninguno en las notas.',
+            '- Nombres de personas: el comando se niega a escribir una ficha cuando un tratamiento (párroco, '
+            'presbítero, don, doña, padre, fray, obispo, sacerdote) va seguido de un nombre propio. Si la nota '
+            'nombra a alguien de otra forma, esta auditoría no lo garantiza: la revisión antes de publicar lo mira.',
             '- Referencias de actas concretas: si el mapa las trae en `identidad` o `nota`, viajan tal cual. No es '
             'este comando quien las quita: el mapa es el que falla, y la revisión antes de publicar lo mira.',
             '',

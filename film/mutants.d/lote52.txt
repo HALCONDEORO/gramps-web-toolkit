@@ -13,3 +13,4 @@ gwt_atlas_fichas.py | if procedencia not in [plain(p) for p in PROCEDENCIA]: | i
 gwt_atlas_fichas.py | if plain(row.get('soporte')) != plain(SIN_SOPORTE): | if False: | a series with neither support nor the words is refused
 gwt_atlas_fichas.py | hit = NOMBRE.search(texto or '') | hit = None | a person named in a note is refused
 gwt_atlas_fichas.py | if ficha['archivo_estado'] == 'deducido' and DEDUCIDO not in ficha['nota']: | if False: | a deduced archive cannot leave without saying so
+gwt_atlas_fichas.py | r'\b(?i:p[áa]rroco|presb[íi]tero|don|do[ñn]a|padre|fray|obispo|sacerdote)\s+' | r'\b(p[áa]rroco|presb[íi]tero|don|do[ñn]a|padre|fray|obispo|sacerdote)\s+' | an honorific in capitals is caught too
