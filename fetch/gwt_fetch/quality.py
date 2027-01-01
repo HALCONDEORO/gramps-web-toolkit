@@ -31,6 +31,8 @@ from pathlib import Path
 from .locate import Unreadable
 
 MISSING_PILLOW = "measuring a page needs Pillow: pip install 'gramps-web-toolkit[crop]'"
+GUARD_FLAGS = "unreadable,blank,soft,illegible"   # what makes a view worth reading again, not just a low number
+GUARD_KNOWN = ("unreadable", "blank", "soft", "faint", "illegible", "changed")   # every flag a guard may name
 
 
 def _pillow():
@@ -695,6 +697,9 @@ def run(args, _client) -> int:
             print(f"gwt-fetch quality: not a folder: {name}", file=sys.stderr)
             return 2
     if getattr(args, "report", False):
+        if getattr(args, "guard", None) is not None:
+            print("gwt-fetch quality: --guard reads the views of one folder, not a folder report", file=sys.stderr)
+            return 2
         return _run_report(args, folders)
     if len(folders) > 1:
         print("gwt-fetch quality: one folder at a time, or --report for one row per folder", file=sys.stderr)
@@ -716,7 +721,37 @@ def run(args, _client) -> int:
     if sha:
         changed = sum(1 for row in data if "changed" in row["flag"])
         print(f"gwt-fetch quality: {changed} view(s) whose bytes no longer match the manifest", file=sys.stderr)
+    guard = getattr(args, "guard", None)
+    if guard is not None:
+        try:
+            to_read = guard_rows(data, guard)
+        except ValueError as exc:
+            print(f"gwt-fetch quality: {exc}", file=sys.stderr)
+            return 2
+        if to_read:
+            for row in to_read:
+                print(f"gwt-fetch quality: read this view again: {row['file']} ({row['flag']})", file=sys.stderr)
+            print(f"gwt-fetch quality: {len(to_read)} view(s) to read again before trusting the folder",
+                  file=sys.stderr)
+            return 1
     return 0
+
+
+def guard_rows(data: list[dict], guard: str) -> list[dict]:
+    """The views whose flag names one of the states a lane should not move past: blank, soft, faint, illegible."""
+    wanted = parse_guard(guard)
+    return [row for row in data if any(name in row["flag"].split("+") for name in wanted)]
+
+
+def parse_guard(guard: str) -> list[str]:
+    """The flags a guard watches. A name the module does not know is refused: a misspelling would make the guard
+    pass everything in silence, which is the one thing it must never do."""
+    wanted = [name.strip() for name in (guard or "").split(",") if name.strip()]
+    unknown = [name for name in wanted if name not in GUARD_KNOWN]
+    if not wanted or unknown:
+        said = f"unknown flag(s): {', '.join(unknown)}. " if unknown else "no flag named. "
+        raise ValueError(said + f"the flags a guard knows are {', '.join(GUARD_KNOWN)}")
+    return wanted
 
 
 def _write(out: str, text: str) -> bool:
