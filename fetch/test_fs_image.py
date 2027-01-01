@@ -192,3 +192,22 @@ def test_a_host_that_is_not_https_is_refused_before_the_cookie_travels(tmp_path,
     assert client.asked == []
     assert "not an https address" in capsys.readouterr().err
     assert fs_image.host_of("example.org") == "https://example.org"      # un host a secas es https
+
+
+def test_the_command_reaches_the_request_and_says_a_403(tmp_path, monkeypatch, capsys):
+    # el cliente se construye en la rama de fs-image: antes no existia y el comando reventaba con UnboundLocalError
+    from gwt_fetch import cli, net
+
+    class Client:
+        def __init__(self, *a, **kw):
+            self.kw = kw
+
+        def get(self, url, **kw):
+            return Answer(403, b"", "text/html")
+
+    monkeypatch.setattr(net, "Client", Client)
+    out = tmp_path / "vista.jpg"
+    code = cli.main(["fs-image", "--ark", ARK, "--out", str(out)])
+    assert code == 3
+    assert not out.exists()
+    assert "session did not get through" in capsys.readouterr().err

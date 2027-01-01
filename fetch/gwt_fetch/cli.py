@@ -792,7 +792,9 @@ def main(argv=None, bucket=None) -> int:
         return ad37_units.run(args.ark, args.out, cookie_file=args.cookie_file)
     if args.cmd == "fs-image":
         from . import fs_image
-        return fs_image.run(args, client)
+        from .net import Client
+        # this branch returns before the shared client is built below: without its own, `client` is unbound here
+        return fs_image.run(args, Client(delay=args.delay))
     if args.cmd == "ad37-js":
         from . import ad37_js
         return ad37_js.run(args.ark, args.out)
