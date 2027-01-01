@@ -199,12 +199,14 @@ Each line goes through the same code as a single `check`, so a batch never answe
 
 ## Stats by source
 
-`stats --by source` gives, per canonical source, how many rows the ledger holds and how often each answered, from your own history: where searches pay off and which sites block.
+`stats --by source` gives, per canonical source, how many rows the ledger holds and how often each answered, from your own history: where searches pay off and which sites block. `hit`, `partial`, `none`, `unproven`
+and `blocked` add up to `rows`; an `unproven` row is a `none` with no proof the source could answer, so it does
+not count as a search done. `--json` gives the same figures as numbers.
 
 ```text
-source	rows	hit	partial	none	blocked	hit_rate	partial_rate	blocked_rate
-familysearch	3	1	1	0	1	0.33	0.33	0.33
-boe	1	0	0	1	0	0.00	0.00	0.00
+source	rows	hit	partial	none	unproven	blocked	hit_rate	partial_rate	blocked_rate
+familysearch	3	1	1	0	0	1	0.33	0.33	0.33
+boe	1	0	0	0	1	0	0.00	0.00	0.00
 ```
 
 ## Variant hits

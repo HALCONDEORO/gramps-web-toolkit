@@ -1,0 +1,3 @@
+gwt_ledger.py | src, total, n['hit'], n['partial'], n['none'], n['unproven'], n['blocked'], | src, total, n['hit'], n['partial'], n['none'], 0, n['blocked'], | the stats table counts the unproven rows
+gwt_ledger.py |         if getattr(args, 'dry_run', False):  # the same checks, the same warnings, and not a row written |         if False:  # the same checks, the same warnings, and not a row written | add --dry-run writes no row
+gwt_ledger.py |             if twins: |             if False: | the rehearsal reports a twin search the real run would refuse
