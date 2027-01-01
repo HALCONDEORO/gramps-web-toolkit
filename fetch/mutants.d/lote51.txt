@@ -1,0 +1,2 @@
+gwt_fetch/fs_image.py |     if not _image_start(data): |     if False: | the bytes a browser hands over are checked like any other answer
+gwt_fetch/fs_image.py |     text = "".join(part.strip() for part in raw.splitlines() if part.strip()) |     text = raw.strip() | the pieces of a browser hand over are joined, not read as one line

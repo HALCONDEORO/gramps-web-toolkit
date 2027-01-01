@@ -207,4 +207,14 @@ Getting `cookies.txt` without the cookie travelling anywhere: export the cookies
 
 A file already at `--out` is kept, not replaced, and the run says so: a second pass would overwrite a page you may already have cropped or annotated. `--force` replaces it. `--host` is https only, because the session cookie travels with the request.
 
+### When the session cannot leave the browser
+
+Some sessions are `httpOnly` and no export reaches them, and the image server wants a session even for a page that reads as open. The browser is then where the bytes can be had, and the command still writes the file:
+
+```
+gwt-fetch fs-image --ark 3:1:... --from-b64 handed-over.txt --out vista.jpg
+```
+
+`handed-over.txt` is the image as base64, one blob or its pieces one per line, as the browser fetched it from the deep-zoom address. No request is made: the bytes are checked like any other answer (they have to start like a JPEG or a PNG) and a file already at `--out` is still kept unless `--force`. The same limits apply: your own session, one image at a time.
+
 The limits of the reader channel still apply: one image per command, your own session, no batch pull of a film, and stop on any challenge.

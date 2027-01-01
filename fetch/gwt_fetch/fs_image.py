@@ -140,6 +140,26 @@ def read_image(answer) -> tuple[bytes, str]:
     raise ValueError(f"{ctype or 'no type'} instead of an image: {_words(body.decode('utf-8', 'replace'))}")
 
 
+
+def from_b64(path: str | Path) -> bytes:
+    """The image a browser handed over as base64: one blob, or the pieces of it one after another.
+
+    A session that lives in a browser cannot be exported, and the image server wants a session even for a page
+    that reads as open. So the browser fetches the bytes where the session is, and this turns what it hands over
+    into the file. The bytes are checked like any other answer: they have to start like a JPEG or a PNG."""
+    try:
+        raw = Path(path).read_text(encoding="utf-8", errors="replace")
+    except OSError as exc:
+        raise ValueError(f"cannot read {path}: {exc}")
+    text = "".join(part.strip() for part in raw.splitlines() if part.strip())
+    try:
+        data = base64.b64decode(text, validate=True)
+    except (ValueError, TypeError) as exc:
+        raise ValueError(f"{path} is not base64: {exc}")
+    if not _image_start(data):
+        raise ValueError(f"{path} does not start like a JPEG or a PNG: {data[:4].hex()}")
+    return data
+
 def save(path: str | Path, data: bytes, force: bool = False) -> Path:
     """Write the page in one piece, so a run that dies leaves no half file.
 
@@ -161,6 +181,19 @@ def run(args, client) -> int:
     except ValueError as exc:
         print(f"gwt-fetch fs-image: {exc}", file=sys.stderr)
         return 2
+    if getattr(args, "from_b64", None):
+        try:
+            data = from_b64(args.from_b64)
+        except ValueError as exc:
+            print(f"gwt-fetch fs-image: {exc}; nothing was saved", file=sys.stderr)
+            return 1
+        try:
+            out = save(args.out, data, force=getattr(args, "force", False))
+        except ValueError as exc:
+            print(f"gwt-fetch fs-image: {exc}", file=sys.stderr)
+            return 1
+        print(f"{out}\t{len(data)}\tfrom the browser's bytes")
+        return 0
     headers = {"Accept": "image/jpeg, application/json;q=0.9"}
     try:
         host = host_of(getattr(args, "host", None))

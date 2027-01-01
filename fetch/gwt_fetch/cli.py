@@ -121,6 +121,9 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--cookie-file", help="cookies of your signed-in session (Netscape file, or a line `Cookie: a=b; c=d`); without it the address answers a login page")
     s.add_argument("--host", help="the https host that serves the deep-zoom address (default www.familysearch.org)")
     s.add_argument("--force", action="store_true", help="replace a file already at --out; without it an existing file is kept and the run says so")
+    s.add_argument("--from-b64", metavar="FILE",
+                   help="the image a browser handed over as base64 (one blob or its pieces, one per line), for a "
+                        "session that cannot leave the browser: no request is made and the bytes are checked as usual")
     s = sub.add_parser("ad37-js", help="print the snippet that enumerates an AD37 unit inside the viewer page",
                        allow_abbrev=False)
     s.add_argument("ark", help="the 12 letters and digits of the unit's ark")

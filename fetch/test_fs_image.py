@@ -36,7 +36,7 @@ ARK = "3:1:939K-GG99-L7"
 
 
 def args(**kw):
-    base = {"ark": ARK, "out": None, "cookie_file": None, "host": None}
+    base = {"ark": ARK, "out": None, "cookie_file": None, "host": None, "from_b64": None}
     base.update(kw)
     return types.SimpleNamespace(**base)
 
@@ -211,3 +211,36 @@ def test_the_command_reaches_the_request_and_says_a_403(tmp_path, monkeypatch, c
     assert code == 3
     assert not out.exists()
     assert "session did not get through" in capsys.readouterr().err
+
+
+def test_the_bytes_a_browser_hands_over_become_the_file(tmp_path, capsys):
+    # la sesion no sale del navegador: el navegador trae los bytes y el comando hace el fichero
+    blob = base64.b64encode(JPEG_BYTES).decode()
+    handed = tmp_path / "b64.txt"
+    handed.write_text(blob, encoding="utf-8")
+    client = Fake(Answer(403, b"", "text/html"))
+    out = tmp_path / "vista.jpg"
+    assert fs_image.run(args(out=str(out), from_b64=str(handed)), client) == 0
+    assert out.read_bytes() == JPEG_BYTES
+    assert client.asked == []                                  # no se pide nada: los bytes ya estan
+    assert "from the browser's bytes" in capsys.readouterr().out
+
+
+def test_the_pieces_of_a_browser_hand_over_are_joined(tmp_path):
+    blob = base64.b64encode(JPEG_BYTES).decode()
+    handed = tmp_path / "pieces.txt"
+    handed.write_text("\n".join(blob[i:i + 100] for i in range(0, len(blob), 100)), encoding="utf-8")
+    out = tmp_path / "vista.jpg"
+    assert fs_image.run(args(out=str(out), from_b64=str(handed)), Fake(Answer(403))) == 0
+    assert out.read_bytes() == JPEG_BYTES
+
+
+def test_what_a_browser_hands_over_is_checked_like_any_other_answer(tmp_path, capsys):
+    for wrong, why in ((b"this is not base64 at all", "not base64"),
+                       (base64.b64encode(b"plain text, no image"), "does not start like")):
+        handed = tmp_path / "b64.txt"
+        handed.write_bytes(wrong)
+        out = tmp_path / "vista.jpg"
+        assert fs_image.run(args(out=str(out), from_b64=str(handed)), Fake(Answer(200, JPEG_BYTES))) == 1
+        assert not out.exists()
+        assert why in capsys.readouterr().err
