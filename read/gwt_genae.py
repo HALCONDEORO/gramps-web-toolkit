@@ -234,7 +234,9 @@ def is_cut(n):
     return n >= PAGE_SIZE
 
 
-FS_IMAGE_ARK = re.compile(r'ark:/61903/3:1:([A-Za-z0-9]{4}-[A-Za-z0-9]{4}-[A-Za-z0-9]{2})')
+# el ultimo grupo de un ark de imagen no siempre son dos caracteres, y el ark no puede seguir: sin el
+# limite, `search` recortaria uno mas largo y el ark recortado pasaria por bueno
+FS_IMAGE_ARK = re.compile(r'ark:/61903/3:1:([A-Za-z0-9]{4}-[A-Za-z0-9]{4}-[A-Za-z0-9]{2,4})(?![A-Za-z0-9-])')
 
 
 def row_arks(page):

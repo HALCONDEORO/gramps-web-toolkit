@@ -211,6 +211,15 @@ class TheArk(unittest.TestCase):
         arks = P.gwt_genae.row_arks(PAGE_WITH_ARK)
         self.assertEqual(arks, {'9000201': 'ark:/61903/3:1:939K-GG99-L7'})     # en minusculas en el enlace, en mayusculas aqui
 
+    def test_the_last_group_may_be_two_three_or_four_and_the_ark_is_never_cut(self):
+        for shape in ('3:1:939K-GG99-L7', '3:1:S3HY-DYZ9-V1B', '3:1:3QS7-89M1-2Z9X'):
+            page = PAGE_WITH_ARK.replace('3:1:939k-gg99-l7', shape.lower())
+            self.assertEqual(P.gwt_genae.row_arks(page), {'9000201': 'ark:/61903/' + shape}, shape)
+        # un ark mas largo no se recorta a una forma que quepa: esa fila se queda sin ark
+        for longer in ('3:1:S3HY-DYZ9-V1B2X', '3:1:S3HY-DYZ9-V1B-EXTRA', '3:1:S3HY-DYZ9-V1BZZ'):
+            page = PAGE_WITH_ARK.replace('3:1:939k-gg99-l7', longer.lower())
+            self.assertEqual(P.gwt_genae.row_arks(page), {}, longer)
+
     def test_the_tsv_says_the_ark_or_leaves_it_empty(self):
         with tempfile.TemporaryDirectory() as tmp:
             page = os.path.join(tmp, 'pagina.html')
