@@ -118,6 +118,7 @@ def main(argv=None):
     c.add_argument('--in', dest='infile')
     c.add_argument('--surname')
     c.add_argument('--context', default='')
+    c.add_argument('--json', action='store_true', help='print the verdicts as JSON')
     m = sub.add_parser('mixed')
     m.add_argument('--rules', required=True)
     m.add_argument('text')
@@ -156,9 +157,15 @@ def _cmd_classify(a, rules):
     except (OSError, ValueError) as e:
         print(f'gwt-noise: {e}', file=sys.stderr)
         return 2
+    answered = []
     for r in rows:
         verdict, why = classify(rules, r.get('surname', ''), r.get('context', ''))
-        print('\t'.join(x.replace('\t', ' ').replace('\n', ' ') for x in (r.get('surname', ''), verdict, why)))
+        answered.append((r.get('surname', ''), verdict, why))
+    if getattr(a, 'json', False):  # the same three columns, as objects
+        print(json.dumps([{'surname': s, 'verdict': v, 'why': w} for s, v, w in answered], ensure_ascii=False, indent=1))
+        return 0
+    for s, v, w in answered:
+        print('\t'.join(x.replace('\t', ' ').replace('\n', ' ') for x in (s, v, w)))
     return 0
 
 

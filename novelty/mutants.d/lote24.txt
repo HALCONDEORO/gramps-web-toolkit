@@ -1,0 +1,4 @@
+gwt_noise.py |     if getattr(a, 'json', False):  # the same three columns, as objects |     if False:  # the same three columns, as objects | gwt-noise classify --json prints the verdicts
+gwt_noise.py |         print(json.dumps([{'surname': s, 'verdict': v, 'why': w} for s, v, w in answered], ensure_ascii=False, indent=1)) |         print(json.dumps([{'surname': s, 'verdict': v, 'why': w} for s, v, w in answered[:1]], ensure_ascii=False, indent=1)) | gwt-noise classify --json keeps every row
+gwt_doubts.py |     if getattr(args, 'json', False):  # the same four columns, as objects |     if False:  # the same four columns, as objects | gwt-doubts --json prints the per-image report
+gwt_doubts.py |         print(json.dumps([{'image': i, 'acts': a, 'doubts': d, 'file': f} for i, a, d, f in reported], |         print(json.dumps([{'image': i, 'acts': a, 'doubts': d, 'file': f} for i, a, d, f in reported[:0]], | gwt-doubts --json keeps every image

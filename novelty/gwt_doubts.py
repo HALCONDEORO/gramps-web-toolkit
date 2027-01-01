@@ -35,6 +35,7 @@ stdout as TSV; resolve prints one line per correction (image, word, correction, 
 """
 import argparse
 import csv
+import json
 import os
 import re
 import sys
@@ -254,6 +255,7 @@ def main(argv=None):
     ap.add_argument('--rows', help='TSV of acts: image, text, optional date and book')
     ap.add_argument('--outdir', help='directory the per-image sheets are written to')
     ap.add_argument('--context', type=int, default=5, help='words kept on each side of a doubt (default 5)')
+    ap.add_argument('--json', action='store_true', help='print the per-image report as JSON')
     sub = ap.add_subparsers(dest='cmd')
     r = sub.add_parser('resolve', help='write reviewed corrections back, into a new sheet')
     r.add_argument('--rows', required=True)
@@ -277,8 +279,7 @@ def main(argv=None):
     images = read_rows(args.rows, cols)
     outdir = Path(args.outdir)
     outdir.mkdir(parents=True, exist_ok=True)
-    print('image\tacts\tdoubts\tfile')
-    found, sheets = 0, 0
+    found, sheets, reported = 0, 0, []
     used = set()
     for image in sorted(images):
         entry = images[image]
@@ -289,9 +290,16 @@ def main(argv=None):
             continue
         name = safe_name(image, used) + '.txt'
         write_sheet(outdir / name, image, entry, marks)
-        print(f'{image}\t{len(entry["acts"])}\t{len(marks)}\t{name}')
+        reported.append((image, len(entry['acts']), len(marks), name))
         found += len(marks)
         sheets += 1
+    if getattr(args, 'json', False):  # the same four columns, as objects
+        print(json.dumps([{'image': i, 'acts': a, 'doubts': d, 'file': f} for i, a, d, f in reported],
+                         ensure_ascii=False, indent=1))
+    else:
+        print('image\tacts\tdoubts\tfile')
+        for image, acts, doubts, name in reported:
+            print(f'{image}\t{acts}\t{doubts}\t{name}')
     if not found:
         return 1
     print(f'{found} doubtful word(s) in {sheets} image(s)', file=sys.stderr)
