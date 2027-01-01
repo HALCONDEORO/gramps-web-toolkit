@@ -1186,6 +1186,8 @@ paths = ["folder"]
 target = "gwt_read:main"
 side_effect = "net"
 description = "gwt-read: run a record search or read one record on a record site, slowly, cached, and stopping on any block."
+paths = ["out"]
+writes_with = ["out"]
 
 [command."gwt-reconstructed-refs"]
 target = "gwt_reconstructed_refs:main"
