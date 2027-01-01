@@ -5702,3 +5702,24 @@ def test_preflight_necesita_apply(fake, tmp_path, env, capsys):
                              "set": {"private": True}}) + "\n")
     assert main([str(p), "--preflight"]) == 2
     assert "--preflight goes with --apply" in capsys.readouterr().err
+def test_un_handle_que_se_limpia_vuelve_como_cadena_vacia_y_eso_no_es_un_fallo(fake, tmp_path, env, capsys):
+    """El servidor guarda `father_handle: null` como «», y el readback los daba por distintos: un PUT que habia
+    aterrizado se informaba como error. Es el caso que dejo una familia sin padre."""
+    from gwt_apply.client import Client
+    assert Client._update_state({"father_handle": ""}) == Client._update_state({"father_handle": None})
+    assert Client._update_state({"type": ""}) != Client._update_state({"type": None})  # solo los handles
+
+    class FamiliaVacia(FakeGrampsWeb):
+        def put(self, path, body):
+            if path.startswith("/families/") and isinstance(body, dict) and body.get("father_handle") is None:
+                body = {**body, "father_handle": ""}
+            return super().put(path, body)
+
+    fake.__class__ = FamiliaVacia
+    fake.add("people", {"handle": "guy", "gender": 1,
+                        "primary_name": {"first_name": "Guy", "surname_list": [{"surname": "Example", "primary": True}]}})
+    fake.add("families", {"handle": "fam", "father_handle": "guy", "mother_handle": "anna", "type": "Unknown",
+                          "child_ref_list": []})
+    ops = [{"op": "unlink_spouse", "key": "u", "ruling": R, "family": "F0001", "spouse": "I0002", "reason": "prueba"}]
+    res = run(fake, ops)[0]
+    assert res.status == "done", (res.status, res.actions)

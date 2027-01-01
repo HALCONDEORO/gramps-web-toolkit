@@ -1,0 +1,2 @@
+# Guards of the readback: a cleared handle comes back as an empty string, and that is not a lost write.
+gwt_apply/client.py | if value == "" and isinstance(key, str) and key.endswith("_handle"): | if False: | un handle limpiado se compara como distinto de null
