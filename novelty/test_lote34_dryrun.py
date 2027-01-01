@@ -37,9 +37,20 @@ class CoverageConvertDryRun(unittest.TestCase):
     def test_dry_run_counts_the_rows_and_writes_nothing(self):
         code, out, _ = run(C, 'convert', '--from-file', self.src, '--to-file', self.dst, '--dry-run')
         self.assertEqual(code, 0)
-        self.assertIn('1 row(s) can be converted', out)
+        self.assertIn('1 row(s) would be written', out)
         self.assertIn('nothing written', out)
         self.assertFalse(os.path.exists(self.dst))  # no file, not even an empty one
+
+    def test_the_dry_run_counts_exactly_what_the_real_run_writes(self):
+        run(C, 'convert', '--from-file', self.src, '--to-file', self.dst)  # the row is in the target now
+        code, out, _ = run(C, 'convert', '--from-file', self.src, '--to-file', self.dst, '--dry-run')
+        self.assertEqual(code, 0)
+        self.assertIn('0 row(s) would be written', out)  # the same rule as the real run: an exact repeat is skipped
+        before = open(self.dst, encoding='utf-8').read()
+        code, out, _ = run(C, 'convert', '--from-file', self.src, '--to-file', self.dst)
+        self.assertEqual(code, 0)
+        self.assertIn('0 rows written', out)
+        self.assertEqual(open(self.dst, encoding='utf-8').read(), before)  # the sheet did not grow
 
     def test_the_real_run_still_writes_the_rows(self):
         code, out, _ = run(C, 'convert', '--from-file', self.src, '--to-file', self.dst)

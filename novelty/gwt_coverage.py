@@ -8,7 +8,7 @@
 Appends under a file lock, so parallel agents do not lose rows. An exact repeat (same book, ark, images, result)
 is not written twice. `seen` lists every row for the book whose image range overlaps the one asked for.
 """
-import argparse, csv, datetime, fcntl, json, os, re, sys
+import argparse, csv, datetime, fcntl, json, os, re, shutil, sys, tempfile
 
 # The columns of the shared coverage log: branch, book, ark or item, image or vue, years, commune, finding or empty,
 # date, agent. English names on the command line; the file carries the log's own column names.
@@ -120,7 +120,8 @@ def main(argv=None):
     cv.add_argument('--from-file', required=True)
     cv.add_argument('--to-file', required=True)
     cv.add_argument('--dry-run', action='store_true',
-                    help='count the rows that can be converted and write nothing')
+                    help='count the rows the real run would write, deduplicating against the target as it does, '
+                         'and write nothing')
     s = sub.add_parser('seen')
     s.add_argument('--file', required=True)
     s.add_argument('--book', default='')
@@ -131,16 +132,25 @@ def main(argv=None):
     a2 = ap.parse_args(argv)
     if a2.cmd == 'convert':
         old = ['date', 'agent', 'branch', 'book', 'ark', 'images', 'years', 'place', 'result', 'note']
-        n = 0
+        n, scratch = 0, None
+        target = a2.to_file
         try:
+            if a2.dry_run:  # the same add() on a throwaway copy: the count is what the real run would write
+                scratch = tempfile.mkdtemp()
+                target = os.path.join(scratch, 'ensayo.tsv')
+                if os.path.exists(a2.to_file):
+                    shutil.copyfile(a2.to_file, target)
             with open(a2.from_file, encoding='utf-8-sig', newline='') as f:
                 for r in csv.DictReader(f, delimiter='\t', quoting=csv.QUOTE_NONE):
                     if all(k in r for k in old[:9]):
-                        n += 1 if a2.dry_run else add(a2.to_file, {k: r.get(k, '') for k in COLS}, check=False)
+                        n += add(target, {k: r.get(k, '') for k in COLS}, check=False)
         except OSError as e:
             print(f'gwt-coverage: {e}', file=sys.stderr)
             return 2
-        print(f'{n} row(s) can be converted; nothing written' if a2.dry_run else f'{n} rows written')
+        finally:
+            if scratch:
+                shutil.rmtree(scratch, ignore_errors=True)
+        print(f'{n} row(s) would be written; nothing written' if a2.dry_run else f'{n} rows written')
         return 0
     if a2.cmd == 'add':
         row = {c: getattr(a2, c, '') for c in COLS}
