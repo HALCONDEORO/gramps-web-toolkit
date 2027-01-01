@@ -496,8 +496,8 @@ def cmd_show(args):
                 print(bracket_warning)
             return 0  # the recorded landmarks were shown, but no reliable bracket can be calculated
         lo, hi = window(marks, target, desc)
-        answer['target'] = {'date': str(target), 'from_image': lo[0] if lo else None,
-                            'to_image': hi[0] if hi else None}
+        answer['bracket'] = {'date': str(target), 'from_image': lo[0] if lo else None,
+                             'to_image': hi[0] if hi else None}
         if not as_json:
             print(f"target {args.target}: from image {lo[0] if lo else '?'} to image {hi[0] if hi else '?'}")
     if as_json:
@@ -758,6 +758,10 @@ def cmd_letter(args):
         if letter in known and known[letter] != args.image:  # an index starts where it starts: one reading is wrong
             print(f'gwt-books: {args.book} letter {letter} was recorded at image {known[letter]}; this says '
                   f'{args.image}: one of the two is wrong, look at the index again', file=sys.stderr)
+        if getattr(args, 'dry_run', False):
+            print(f'{args.book}: would note that letter {letter} starts at image {args.image}, in '
+                  f'{notes_path(log)}; nothing written')
+            return 0
         add_note(log, args.book, 'letter', f'{letter} {args.image}')
         print(f'{args.book}: letter {letter} starts at image {args.image}')
         return 0
@@ -1646,6 +1650,7 @@ def main(argv=None):
     so.add_argument('text')
     so.add_argument('--dry-run', action='store_true', help='say what would be noted and write nothing')
     le = sub.add_parser('letter', help="marriage indices by the groom's given name: where each initial starts")
+    le.add_argument('--dry-run', action='store_true', help='say what would be noted and write nothing')
     le.add_argument('--book', type=book_name, required=True)
     le.add_argument('--letter', required=True)
     le.add_argument('--image', type=positive, help='record that the block of this letter starts here')

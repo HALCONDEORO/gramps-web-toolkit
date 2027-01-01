@@ -1,0 +1,2 @@
+gwt_books.py |         answer['bracket'] = {'date': str(target), 'from_image': lo[0] if lo else None, |         answer['target'] = {'date': str(target), 'from_image': lo[0] if lo else None, | show --json names the window bracket, not target
+gwt_books.py |                   f'{notes_path(log)}; nothing written') |                   f'{notes_path(log)}') | letter --dry-run says it wrote nothing
