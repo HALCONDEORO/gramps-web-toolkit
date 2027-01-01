@@ -1,0 +1,1 @@
+gwt_gate.py | state['last_calls'] = [line.rstrip('\n') for line in gate.last_calls()] | state['last_calls'] = [] | status --json carries the last calls, not an empty list

@@ -8,7 +8,7 @@ reopens on its own, and counts as a failed attempt.
 
   gwt-queue add --person KEY --label "..." --kind sweep --source SRC --query "..." --priority 100
   gwt-queue add --jsonl - [--dedupe]                     many tasks, one per JSON line, under one lock and one write
-  gwt-queue claim --lane LANE [--kind K] [--source S]   exit 0 and print the task (column 17 = its token), 1 if none is due
+  gwt-queue claim --lane LANE [--kind K] [--source S] [--json]   exit 0 and print the task (column 17 = its token, or the token key with --json), 1 if none is due
   gwt-queue renew --id ID --token T                      push the lease out again during a long task
   gwt-queue done --id ID --token T --result hit [--evidence F]
   gwt-queue fail --id ID --token T [--note why]          back off, or park the task after --max-tries attempts
@@ -1064,6 +1064,7 @@ def run(argv=None):  # skipcq: PY-R1000 - a dispatch table: its complexity is th
     c.add_argument('--reconcile-reservation', action='store_true', help='read back a matching live reservation')
     c.add_argument('--lease-minutes', type=at_least_one, default=DEFAULT_LEASE_MINUTES,
                    help='the claim reopens if neither renewed nor finished by then (default %(default)s)')
+    c.add_argument('--json', action='store_true', help='the task as one object, the token under its own key')
 
     n = sub.add_parser('renew', help='push the lease of a claimed task out again')
     n.add_argument('--id', required=True); n.add_argument('--token', required=True, help=token_help)
@@ -1106,6 +1107,7 @@ def run(argv=None):  # skipcq: PY-R1000 - a dispatch table: its complexity is th
     pair.add_argument('--parallel', type=int, choices=range(1, 6), metavar='N',
                       help='suggest up to N compatible tasks (1 to 5) instead of a primary and backup')
     args = p.parse_args(argv)
+    as_json = bool(getattr(args, 'json', False))
     parsing = False
     if args.cmd == 'ready-pair':
         return run_ready_pair(args.snapshot, parallel=args.parallel)
@@ -1206,7 +1208,10 @@ def run(argv=None):  # skipcq: PY-R1000 - a dispatch table: its complexity is th
             r['lease_until'] = utc_iso(now + datetime.timedelta(minutes=args.lease_minutes))
             r['token'] = uuid.uuid4().hex[:12]
             r['tries'] = str(as_int(r['tries']) + 1)
-            print_row(r)
+            if as_json:
+                print(json.dumps(row_object(r), ensure_ascii=False))
+            else:
+                print_row(r)
             return rows, 0
         return with_queue(args.queue, lambda rows: guard_unscoped_claim(rows, claim_fn))
 
@@ -1281,7 +1286,6 @@ def run(argv=None):  # skipcq: PY-R1000 - a dispatch table: its complexity is th
     if os.path.exists(args.queue):
         with_queue(args.queue, read_only, write=args.cmd in ('report', 'stats', 'next'))
     rows = holder['rows']
-    as_json = bool(getattr(args, 'json', False))
 
     if args.cmd == 'list':
         kept = [r for r in rows
