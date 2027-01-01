@@ -48,13 +48,16 @@ def is_ad37_refusal(url: str, status: int) -> bool:
 
 
 class Client:
-    def __init__(self, delay: float = 1.0, retries: int = 4, timeout: float = 60.0, session=None, *, stop_on_refusal: bool = False):
+    def __init__(self, delay: float = 1.0, retries: int = 4, timeout: float = 60.0, session=None, *,
+                 stop_on_refusal: bool = False, agent: str | None = None):
         self.delay = delay
         self.retries = retries
         self.timeout = timeout
         self.stop_on_refusal = stop_on_refusal
         self.session = session or requests.Session()
-        self.session.headers["User-Agent"] = USER_AGENT
+        # a lane whose archive serves tools and browsers differently says so with its own agent, and the default
+        # keeps the "Mozilla/5.0 (compatible; ...)" form that the portals needing it have documented
+        self.session.headers["User-Agent"] = agent or USER_AGENT
 
     def _wait(self, url: str) -> None:
         """The gap this client keeps, and the one the host remembers: two readers are still one address."""
