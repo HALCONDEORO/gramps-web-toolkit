@@ -325,6 +325,7 @@ def main(argv=None):
     ap.add_argument('--candidates', help='JSON Lines, one candidate per line')
     ap.add_argument('--persons', help='a persons.tsv written by gwt-read: one answer per person, as a TSV')
     ap.add_argument('--only-new', action='store_true', help='print only the candidates verdict new')
+    ap.add_argument('--json', action='store_true', help='with --persons, print the answers as JSON')
     a = ap.parse_args(argv)
     ld = lambda p: load(p) if p else []
     if a.dump:
@@ -341,6 +342,9 @@ def main(argv=None):
             rows = [r for r in rows if r['answer'] == 'new']
         print(f'gwt-novelty: {len(tree.people)} people seen in the dump, {tree.private} private-flagged among them; '
               'a new answer is about the dump, not the writer tree', file=sys.stderr)
+        if a.json:  # the same columns write_persons puts in the TSV, as objects
+            print(json.dumps([{c: r.get(c, '') for c in PERSON_COLUMNS} for r in rows], ensure_ascii=False, indent=1))
+            return 0
         write_persons(rows, sys.stdout)
         return 0
     cands = [json.loads(l) for l in open(a.candidates, encoding='utf-8') if l.strip()]

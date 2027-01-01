@@ -1,0 +1,2 @@
+gwt_novelty.py |         if a.json:  # the same columns write_persons puts in the TSV, as objects |         if False:  # the same columns write_persons puts in the TSV, as objects | gwt-novelty --persons --json prints the answers
+gwt_novelty.py |             print(json.dumps([{c: r.get(c, '') for c in PERSON_COLUMNS} for r in rows], ensure_ascii=False, indent=1)) |             print(json.dumps([{c: r.get(c, '') for c in PERSON_COLUMNS} for r in rows[:1]], ensure_ascii=False, indent=1)) | gwt-novelty --persons --json keeps every person

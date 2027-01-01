@@ -728,11 +728,20 @@ def cmd_filtra(args):
             if args.desde and high < args.desde:
                 continue
         kept.append(row)
-    for row in kept:
-        line = '\t'.join([row['id'], row['date'], row['type'], row['place']])
-        if args.detalle:
-            line += '\t' + row['text'][:160]
-        print(line)
+    if args.json:  # the same rows, as objects; the transcript only when --detalle asks for it
+        out = []
+        for row in kept:
+            made = {'id': row['id'], 'date': row['date'], 'type': row['type'], 'place': row['place']}
+            if args.detalle:
+                made['text'] = row['text'][:160]
+            out.append(made)
+        print(json.dumps(out, ensure_ascii=False, indent=1))
+    else:
+        for row in kept:
+            line = '\t'.join([row['id'], row['date'], row['type'], row['place']])
+            if args.detalle:
+                line += '\t' + row['text'][:160]
+            print(line)
     print(f'gwt-fulltext: {len(kept)} of {len(entries)} entries kept', file=sys.stderr)
     return 0 if kept else 1
 
@@ -1309,6 +1318,7 @@ def main(argv=None):
     f.add_argument('--hasta', type=int, default=0, help='drop entries whose date range starts after this year')
     f.add_argument('--ark-prefix', dest='ark_prefix', default='', help='keep entries whose image ARK starts with this prefix')
     f.add_argument('--detalle', action='store_true', help='add the first 160 characters of the transcript to each row')
+    f.add_argument('--json', action='store_true', help='print the kept entries as JSON')
     f.set_defaults(fn=cmd_filtra)
     g = sub.add_parser('log', help='add a hit you have seen to a CSV, skipping one already there')
     g.add_argument('csv')
