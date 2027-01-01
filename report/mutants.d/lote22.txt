@@ -1,0 +1,2 @@
+gwt_read_check.py |     if getattr(args, 'json', False):  # the same cells, without the spreadsheet guard the TSV needs |     if False:  # the same cells, without the spreadsheet guard the TSV needs | read-check --json prints the answers
+gwt_read_check.py |             print('\t'.join("'" + c if c[:1] in ('=', '+', '-', '@') else c for c in cells)) |             print('\t'.join(c for c in cells)) | the TSV keeps its spreadsheet guard
