@@ -1132,6 +1132,16 @@ def import_tsv(args, reg, err):
         if not key(args.agent):
             return err('import-tsv with --ledger-dir needs --agent: rows go to <ledger-dir>/<agent>.tsv')
         path = os.path.join(args.ledger_dir, key(args.agent) + '.tsv')
+    if getattr(args, 'dry_run', False):  # every check ran; nothing is written
+        print('would import\t%d' % len(out))
+        print('skipped\t%d' % skipped)
+        print('unproven\t%d' % unproven)
+        for m, n in sorted(mapped.items()):
+            print('synonym\t%s\t%d' % (m, n))
+        for s, n in sorted(unregistered.items()):
+            print('not-in-registry\t%s\t%d' % (s, n))
+        print('nothing written')
+        return 0
     if out:
         add_rows(path, out)
     print('imported\t%d' % len(out))
@@ -1423,6 +1433,11 @@ def run_reading(p, args):
             rows = [r for path in ledger_paths(args.ledger, args.ledger_dir) for r in read_rows(path)]
             if args.cmd == 'seen':
                 found = recent_readings(rows, args.ark, args.image, args.image, args.reader, args.date, args.days)
+                if getattr(args, 'json', False):  # the same readings, as objects, without parsing the warnings
+                    print(json.dumps([{k: r.get(k, '') for k in ('reader', 'image_from', 'image_to', 'date', 'result',
+                                                                 'scope', 'ref')} for r in found],
+                                     ensure_ascii=False, indent=1))
+                    return 0 if found else 1
                 for r in found:
                     sys.stderr.write(f"gwt-ledger: warning: {r['reader']} read images {r['image_from']}-{r['image_to']} "
                                      f"on {r['date']} ({r['result']}, {r.get('scope') or 'full'}, {r['ref']})\n")
@@ -1812,6 +1827,7 @@ def main(argv=None):
     im.add_argument('--control-ok', default='', metavar='RUN',
                     help='the control run that vouches for every none of the file with no control of its own; '
                          'without it those rows are stored as unproven')
+    im.add_argument('--dry-run', action='store_true', help='check the whole file and write nothing')
     rq = sub.add_parser('request', help='letters, emails and forms sent to archives, with due dates and costs')
     rsub = rq.add_subparsers(dest='rcmd', required=True)
     for name in ('add', 'update'):
@@ -1888,6 +1904,7 @@ def main(argv=None):
     se.add_argument('--reader', required=True, help='your lane: its own readings are not reported')
     se.add_argument('--days', type=int, default=7, help='how far back (default 7)')
     se.add_argument('--date', default=datetime.date.today().isoformat(), type=iso_date, help='the day to count back from')
+    se.add_argument('--json', action='store_true', help='print the readings as JSON instead of warnings')
     rp = sub.add_parser('reparto', help='share the unread images of a book among lanes, each with its report command')
     rp.add_argument('--ark', required=True, help='exact source identifier')
     rp.add_argument('--total', required=True, type=positive_image, help='images in the book')

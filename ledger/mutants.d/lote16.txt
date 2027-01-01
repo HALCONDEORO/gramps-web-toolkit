@@ -1,0 +1,2 @@
+gwt_ledger.py |     if getattr(args, 'dry_run', False):  # every check ran; nothing is written |     if False:  # every check ran; nothing is written | import-tsv --dry-run writes no row
+gwt_ledger.py |                 if getattr(args, 'json', False):  # the same readings, as objects, without parsing the warnings |                 if False:  # the same readings, as objects, without parsing the warnings | seen --json prints the readings as objects
