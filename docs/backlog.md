@@ -2125,3 +2125,58 @@ y para que nadie las busque en el codigo del toolkit.
 **Cost.** S
 
 **Source.** Note from lector-ad37-chancay, 2027-01-01 (mejora).
+
+## 191. posicion de la fecha dentro de un mismo volumen: que la regla de recorte mire el tipo de acto, no solo la tradicion documental del pais
+<!-- feedback:25a459c91063 -->
+
+**What happens.** la fecha va al pie o en cabecera segun el acto dentro del mismo volumen, asi que una regla por pais falla en el mismo libro
+
+**How to check it.** `posicion de la fecha dentro de un mismo volumen`
+
+**Cost.** S
+
+**Source.** Note from lector-ad41-villexanton, 2027-01-01 (hueco).
+
+## 192. hojas separadoras en AD41: contar las hojas separadoras como vistas que no son actos
+<!-- feedback:3b27839fbb00 -->
+
+**What happens.** las hojas separadoras («pages intermediaires blanches») gastan vista y rompen la monotonia de fechas
+
+**How to check it.** `hojas separadoras en AD41`
+
+**Cost.** S
+
+**Source.** Note from lector-ad41-villexanton, 2027-01-01 (hueco).
+
+## 193. cote en AD41 (visor con 404): distinguir una cote mal escrita de un volumen que no existe
+<!-- feedback:3fefe2fd37b2 -->
+
+**What happens.** la cote va por segmento exacto (292_002) y una errata devuelve 404 en todas las vistas, que se confunde con volumen ausente
+
+**How to check it.** `cote en AD41 (visor con 404)`
+
+**Cost.** S
+
+**Source.** Note from lector-ad41-villexanton, 2027-01-01 (hueco).
+
+## 194. IIIF de AD41 (tamano nativo): medir el tamano nativo de la imagen bajada en vez de asumirlo por archivo o por fondo
+<!-- feedback:455c5e8e846f -->
+
+**What happens.** el tamano nativo varia por volumen y hasta por hoja (v0183 a 1600 px frente a 3070 el resto)
+
+**How to check it.** `IIIF de AD41 (tamano nativo)`
+
+**Cost.** M
+
+**Source.** Note from lector-ad41-villexanton, 2027-01-01 (mejora).
+
+## 195. reintento de una zona con grano: re-renderizar o probar otro contraste antes de dar la zona por ilegible
+<!-- feedback:da1618491dcd -->
+
+**What happens.** sin re-render ni contraste alternativo el reintento solo interpola: el punto v0176R sigue ilegible
+
+**How to check it.** `reintento de una zona con grano`
+
+**Cost.** M
+
+**Source.** Note from lector-ad41-villexanton, 2027-01-01 (mejora).
