@@ -1,0 +1,4 @@
+gwt_fetch/europeana.py |         print(json.dumps(shown, ensure_ascii=False, indent=1)) |         print(json.dumps(out, ensure_ascii=False, indent=1)) | europeana --json keeps the --rows cut
+gwt_fetch/europeana.py |         print(f"gwt-fetch: {len(shown)} record(s)", file=sys.stderr) |         pass  # no count line | europeana --json still reports how many records it printed
+gwt_fetch/digibib.py |             if getattr(args, "json", False):  # collected and printed once, so the JSON is one document |             if False:  # collected and printed once, so the JSON is one document | digibib --list --json prints the pages
+gwt_fetch/digibib.py |             if getattr(args, "json", False):  # the same listing, as objects |             if False:  # the same listing, as objects | digibib --list --json prints a one-file object
