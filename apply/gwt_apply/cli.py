@@ -675,6 +675,40 @@ def _reread(client: Client, args, lock, landed, ops: list[dict]) -> list:
         client.pending, client.deleted, client.dry_run = saved
 
 
+def _undo_stuck(client: Client, results: list) -> None:
+    """A write that landed and then ended unconfirmed leaves its object changed: put it back, so a run that stops does
+    not leave a half change behind. Only an object a fresh read finds in a third state is undone. One that still shows
+    the preimage may just be a stale read (that is what --reloop is for), and undoing it would lose a good write; one
+    that already holds the change needs nothing."""
+    for r in results:
+        if r.status not in ("error", "conflict") or not any(READBACK_DIFFERS in a for a in r.actions):
+            continue
+        for cls, handle in r.wrote_handles:
+            before = client.preimages.get((cls, handle))
+            intended = client.intended.get((cls, handle))
+            try:
+                now = client.get_live(cls, handle)
+            except ApiError as exc:
+                r.actions.append(f"undo: {cls} {handle} could not be read to undo it ({exc}); check it by hand")
+                continue
+            if now is None:
+                r.actions.append(f"undo: {cls} {handle} is gone; nothing to put back")
+                continue
+            state = Client._update_state(now)
+            if intended is not None and state == Client._update_state(intended):
+                r.actions.append(f"undo: {cls} {handle} holds the change after all; nothing undone")
+                continue
+            if before is not None and state == Client._update_state(before):
+                r.actions.append(f"undo: {cls} {handle} is still as it was; nothing to undo")
+                continue
+            try:
+                done, why = client.rollback(cls, handle)
+            except ApiError as exc:  # the restoring PUT itself failed: the object stays as the run left it
+                done, why = False, str(exc)
+            r.actions.append(f"undo: {cls} {handle} put back as it was" if done else
+                             f"undo: {cls} {handle} could NOT be put back ({why}); check it by hand")
+
+
 def _confirmed_prefix(results: list) -> int:
     """How many ops from the start of the list the pass left confirmed (done or skip), up to the first op that is not:
     a later --until-done pass does not read them again, the final verification still does."""
@@ -858,6 +892,8 @@ def _run(args, argv, client: Client, run_id: str, ops, snap, old, offline: bool,
                       "to keep going", file=sys.stderr)
         if args.until_done:
             in_tree = sum(c.status == "skip" for c in _reread(client, args, lock, landed, ops))
+        if args.apply:  # a write that landed and ended unconfirmed goes back to what it was before this run
+            _undo_stuck(client, results)
     except (LockHeld, ApiError) as exc:
         outcome["error"] = str(exc)
         print(exc, file=sys.stderr)

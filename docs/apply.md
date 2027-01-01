@@ -345,6 +345,27 @@ What a readback compares is the meaning of the object, not its shape: the dates 
 
 Some servers answer a read a moment before the write shows. With `--apply --reloop N`, an op that stopped with `readback differs` is read again, at most N times, `--reloop-wait` seconds apart (default 2). The rereads use the verify comparison and never send a write, so nothing is put twice. An op that reads as landed becomes done. An op that still differs after N reads becomes a conflict. Each read is logged as a `reloop` event with the key, the attempt, the state and a short diff. The run ends with a `VERIFY: k of N op(s) in the tree` line. `--reloop` without `--apply` is refused. Use it with a single writer only.
 
+## A write that lands and ends unconfirmed goes back
+
+An `update` can land and still end as an error: the `PUT` answers 200 and the readback that follows shows an object
+that is neither what the run wrote nor what it read. Left there, the tree keeps a change nobody confirmed, which is how
+a family lost its father while the op said `error`.
+
+So a run that ends with such an op puts the object back to the copy it read before its `PUT` (the `update-preimage`
+line in the log), and says so under the op: `undo: Family gwt… put back as it was`. The restoring `PUT` is logged as an
+`update-rollback` event, with `state: restored`, or `failed` and the reason. An undo that cannot be made says so in the
+op's own line, `could NOT be put back (…); check it by hand`, so a half change is never silent.
+
+It does not undo a read that is merely late. The run reads the object once more before deciding, and only an object a
+fresh read finds in a third state is put back: one that still shows the preimage may be a slow read (`--reloop` is for
+that), and undoing it would lose a good write; one that already holds the change needs nothing. Both cases are said
+under the op instead of guessing.
+
+Limits to know. It covers `update` ops. A `create` that lands and then fails is not deleted, and the held association
+writes (the ones batched into one `PUT` per person) are not undone either; both are reported as before. With
+`--until-done` nothing is undone between passes, because a later pass can still confirm the op: only the ops that end
+unconfirmed after the last pass go back.
+
 ## Carry on past a conflict (`--continue-on-conflict`)
 
 By default the first conflict or error ends the run: every later op is "not run". A list of independent ops loses its good tail that way, for example when one `link_child` writes but its readback differs. With `--apply --continue-on-conflict`, the run goes on. Only the ops that name a failed op by `key:` (in any field, at any depth) are held back; they are reported as `error` with `not run: needs key:NAME, which did not land`. A held-back op counts as failed for the ops that name it, so the chain is held back to its end. Every other op is applied as usual. The batch still ends with the conflict, so the exit code and the `VERIFY` line tell the truth about what is missing. Run the same list again later: what landed reads as `skip`. `--continue-on-conflict` without `--apply`, or together with `--until-done`, is refused. Use it with a single writer only.
