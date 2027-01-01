@@ -81,8 +81,17 @@ def cmd_mapa(args):
     rows = read_rows(args.lecturas)
     if rows is None:
         return 2
-    for (libro, seccion) in sorted(sections(rows)):
-        anchors = sections(rows)[(libro, seccion)]
+    found = sections(rows)
+    if getattr(args, 'json', False):
+        print(json.dumps([{'book': libro, 'section': seccion, 'direction': way,
+                           'anchors': [{'view': vue, 'year': ano} for vue, ano in anchors],
+                           'contradictions': [{'view': vue, 'year': ano}
+                                              for vue, ano in contradictions(anchors, way)]}
+                          for (libro, seccion), anchors in sorted(found.items())
+                          for way in [direction(anchors)]], ensure_ascii=False))
+        return 0
+    for (libro, seccion) in sorted(found):
+        anchors = found[(libro, seccion)]
         way = direction(anchors)
         print(f'{libro}\t{seccion}\t{way or "sin direccion"}\t{len(anchors)} anclas\t' +
               ' '.join(f'v{v}={a}' for v, a in anchors))
@@ -499,6 +508,7 @@ def main(argv=None):
     sub = ap.add_subparsers(dest='cmd', required=True)
     m = sub.add_parser('mapa', help='each section with its direction, anchors and contradictions')
     m.add_argument('--lecturas', required=True)
+    m.add_argument('--json', action='store_true', help='the same sections as objects, one per book and section')
     m.set_defaults(fn=cmd_mapa)
     s = sub.add_parser('siguiente', help='the view to open next to reach a year')
     s.add_argument('--lecturas', required=True)

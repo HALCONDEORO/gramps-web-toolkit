@@ -1,0 +1,5 @@
+gwt_viewmap.py | 'direction': way, | 'direction': None, | mapa --json names the direction of each section
+gwt_viewmap.py | for vue, ano in contradictions(anchors, way)]} | for vue, ano in []]} | mapa --json lists the contradictions of a section
+gwt_fulltext.py | 'outside': outside, 'absent': absent, | 'outside': 0, 'absent': [], | cobertura --json names the images of the arkmap the answer lacks
+gwt_fulltext.py | here, total, source = set(seen), args.total, 'total' | here, total, source = set(seen), args.total, 'arkmap' | cobertura --json says where the total came from
+gwt_fulltext.py | outside, absent, source = None, None, None | outside, absent, source = None, [], None | with --total the absent list is null, not an empty claim
