@@ -496,12 +496,18 @@ class Client:
 
     @staticmethod
     def _update_state(obj: dict) -> dict:
-        """Canonical semantic object for readback; Gramps class tags are transport metadata."""
-        def clean(value):
+        """Canonical semantic object for readback; Gramps class tags are transport metadata.
+
+        A handle the write clears (`father_handle: null`) comes back as an empty string, and the two mean the same
+        thing to the tree. Comparing them as different reported a PUT that had landed as a lost one: the family lost
+        its father, the op said error, and the writer could not tell which of the two to believe."""
+        def clean(value, key=""):
             if isinstance(value, dict):
-                return {k: clean(v) for k, v in value.items() if k != "_class"}
+                return {k: clean(v, k) for k, v in value.items() if k != "_class"}
             if isinstance(value, list):
-                return [clean(v) for v in value]
+                return [clean(v, key) for v in value]
+            if value == "" and isinstance(key, str) and key.endswith("_handle"):
+                return None
             return value
         return Client._names(Client._dates(Client._with_ref_defaults(clean(
             {k: v for k, v in obj.items()
