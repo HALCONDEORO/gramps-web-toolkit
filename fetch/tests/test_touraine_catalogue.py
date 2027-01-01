@@ -309,7 +309,7 @@ def test_real_client_pacing_no_redirects_no_retries(monkeypatch, capsys):
     assert touraine_catalogue.run(args(), c) == 1
     assert len(calls) == 2 and sleeps == [1.0]
     assert all(kw["allow_redirects"] is False for _, kw in calls)
-    assert c._last == {"archives.touraine.fr": 100.0}
+    assert c.delay == 1.0  # the client keeps its own gap; the record of the last request lives in pace
 
 
 @pytest.mark.parametrize("extra", [
