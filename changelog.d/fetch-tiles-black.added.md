@@ -1,0 +1,1 @@
+`gwt-fetch tiles --probe` dice `black` cuando la losa que el servidor sirve es casi toda de un gris (no hay tinta): el nivel no tiene nada que leer y el mas hondo que sirve es uno menos. Sin Pillow el veredicto se queda en `image`, porque un nivel negro no se distingue de una pagina sin mirar los pixeles.

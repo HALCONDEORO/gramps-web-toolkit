@@ -229,3 +229,26 @@ def test_the_error_image_is_a_challenge_not_a_tile():
     error = png(Image.new("RGB", (256, 256), "white"))
     client = Fake({"https://example.org/e.png": Answer(200, error, "image/png")})
     assert tiles.probe(client, "https://example.org/e.png")[0] == "challenge"
+
+
+def test_a_level_that_comes_back_black_is_said_as_black_and_not_as_a_tile():
+    # el nivel 12 de un film sale negro: la direccion contesta 200 con una imagen valida y no hay nada que leer
+    black = png(Image.new("RGB", (300, 200), "black"))     # 256x256 es la imagen de error, no una losa negra
+    client = Fake({"https://example.org/black.png": Answer(200, black, "image/png")})
+    kind, says = tiles.probe(client, "https://example.org/black.png")
+    assert kind == "black"
+    assert "almost all black" in says and "one shallower" in says
+
+
+def test_a_page_tile_with_ink_is_still_an_image():
+    page = png(Image.effect_noise((300, 200), 60))          # 256x256 es la imagen de error del servidor
+    client = Fake({"https://example.org/page.png": Answer(200, page, "image/png")})
+    assert tiles.probe(client, "https://example.org/page.png")[0] == "image"
+
+
+def test_the_black_verdict_needs_the_pixels_and_says_nothing_without_them(monkeypatch):
+    # sin Pillow no se puede medir: el veredicto se queda en "image" en vez de inventarse un negro
+    black = png(Image.new("RGB", (300, 200), "black"))
+    client = Fake({"https://example.org/black.png": Answer(200, black, "image/png")})
+    monkeypatch.setattr(tiles, "mean_grey", lambda data: None)
+    assert tiles.probe(client, "https://example.org/black.png")[0] == "image"

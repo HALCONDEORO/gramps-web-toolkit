@@ -419,6 +419,27 @@ def route_for(url: str, client, rows: list[dict] | None = None, cache=None) -> T
     raise ValueError(f"{row['name']}: kind {kind!r} is not one of {', '.join(KINDS)}")
 
 
+BLACK_MEAN = 12.0  # mean grey below which a tile the server did serve carries no ink at all
+
+
+def mean_grey(data: bytes):
+    """The mean grey of a served tile, or None when the pixels cannot be measured here (no Pillow, not an image).
+
+    A level that comes back black is served as a perfectly good image, so the address answers 200 and the tile is
+    a tile: only the pixels say there is nothing to read on it."""
+    try:
+        import io
+
+        from PIL import Image, ImageStat
+    except ImportError:
+        return None
+    try:
+        with Image.open(io.BytesIO(data)) as im:
+            return float(ImageStat.Stat(im.convert("L")).mean[0])
+    except (OSError, ValueError):
+        return None
+
+
 def probe(client, url: str) -> tuple[str, str]:
     """What one tile address answers, and in a word: the image, a challenge page, a refusal, nothing there.
 
@@ -445,6 +466,10 @@ def probe(client, url: str) -> tuple[str, str]:
         return "unclear", f"HTTP 200 with {ctype} that is not an image this tool reads"
     if size == ERROR_IMAGE:
         return "challenge", f"HTTP 200 with the archive's {size[0]}x{size[1]} error image, not the tile"
+    mean = mean_grey(answer.content)
+    if mean is not None and mean < BLACK_MEAN:
+        return "black", (f"a {size[0]}x{size[1]} tile that is almost all black (mean grey {mean:.0f}): this level "
+                         "carries no ink here, so the deepest useful level is one shallower")
     return "image", f"HTTP 200, {size[0]}x{size[1]} px, {len(answer.content)} bytes"
 
 
