@@ -1,0 +1,2 @@
+gwt_ledger.py |         if getattr(args, 'dry_run', False):  # the rows it would void are printed; nothing is written |         if False:  # the rows it would void are printed; nothing is written | void --dry-run writes no void row
+gwt_ledger.py |             if getattr(args, 'dry_run', False):  # the same checks, and not a row written |             if False:  # the same checks, and not a row written | mark --dry-run writes no reading row
