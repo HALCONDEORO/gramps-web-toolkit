@@ -640,8 +640,8 @@ class RegistryTest(unittest.TestCase):
                     ('d', '', 'boe', 'q4', '2026-01-01', 'none', '', '', ''))
         out = run('--ledger', self.path, 'stats', '--by', 'source')[1].splitlines()
         self.assertEqual(out[0].split('\t')[:2], ['source', 'rows'])
-        self.assertEqual(out[1], 'familysearch\t3\t1\t1\t0\t1\t0.33\t0.33\t0.33')
-        self.assertEqual(out[2], 'boe\t1\t0\t0\t0\t0\t0.00\t0.00\t0.00')  # a none with no control is unproven
+        self.assertEqual(out[1], 'familysearch\t3\t1\t1\t0\t0\t1\t0.33\t0.33\t0.33')  # with the unproven column
+        self.assertEqual(out[2], 'boe\t1\t0\t0\t0\t1\t0\t0.00\t0.00\t0.00')  # a none with no control is unproven
 
     def test_import_maps_columns_and_synonyms_and_needs_proof(self):
         src = os.path.join(self.dir.name, 'old-log.tsv')

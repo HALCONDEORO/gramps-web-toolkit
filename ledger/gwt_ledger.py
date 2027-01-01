@@ -1762,6 +1762,7 @@ def main(argv=None):
     agent_and_date(a)
     a.add_argument('--next-date', default='', type=iso_date, help='ISO date to look again, e.g. the end of an appeal window')
     a.add_argument('--new-source', action='store_true', help='log a source close to a known name as its own slug')
+    a.add_argument('--dry-run', action='store_true', help='run every check and warning, and write no row')
     v = sub.add_parser('void', help='retract every row of one exact search (same person, source and normalized '
                                     'query): a row logged by mistake; a later row of that search counts again')
     v.add_argument('--person', required=True); v.add_argument('--source', required=True)
@@ -1974,6 +1975,10 @@ def main(argv=None):
                'source': source, 'query': normalize(args.query), 'date': args.date,
                'result': result, 'evidence': args.evidence, 'agent': args.agent,
                'next_date': args.next_date, 'control': clean(args.control_ok)}
+        if getattr(args, 'dry_run', False):  # the same checks, the same warnings, and not a row written
+            print('would log: %s\t%s\t%s\t%s in %s; nothing written' % (
+                row['person_key'], row['source'], row['query'], row['result'], path))
+            return 0
         try:
             log_search(path, row, reg, ledger_paths(args.ledger, args.ledger_dir))
         except (OSError, UnicodeDecodeError) as exc:
@@ -2180,11 +2185,11 @@ def main(argv=None):
                                'blocked_rate': round(n['blocked'] / sum(n.values()), 4)} for src, n in ordered],
                              ensure_ascii=False, indent=1))
             return 0
-        print('source\trows\thit\tpartial\tnone\tblocked\thit_rate\tpartial_rate\tblocked_rate')
+        print('source\trows\thit\tpartial\tnone\tunproven\tblocked\thit_rate\tpartial_rate\tblocked_rate')
         for src, n in ordered:
             total = sum(n.values())
-            print('%s\t%d\t%d\t%d\t%d\t%d\t%.2f\t%.2f\t%.2f' % (
-                src, total, n['hit'], n['partial'], n['none'], n['blocked'],
+            print('%s\t%d\t%d\t%d\t%d\t%d\t%d\t%.2f\t%.2f\t%.2f' % (
+                src, total, n['hit'], n['partial'], n['none'], n['unproven'], n['blocked'],
                 n['hit'] / total, n['partial'] / total, n['blocked'] / total))
         return 0
     if getattr(args, 'json', False):

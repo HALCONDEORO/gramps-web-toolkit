@@ -92,3 +92,61 @@ class JsonReports(unittest.TestCase):
             self.assertEqual(row['hit_rate'], round(row['hit'] / row['rows'], 4))
         self.assertEqual([r['source'] for r in rows], sorted([r['source'] for r in rows],
                                                              key=lambda s: s))
+
+
+class StatsTable(unittest.TestCase):
+    """The plain table of `stats --by source` says how many rows are unproven, so its counts add up to the total."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.path = os.path.join(self.dir.name, 'diario.tsv')
+        with open(self.path, 'w', encoding='utf-8') as fh:
+            fh.write(DIARIO)
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def test_the_table_has_an_unproven_column_and_its_counts_reach_the_total(self):
+        code, out, _ = run('--ledger', self.path, 'stats', '--by', 'source')
+        self.assertEqual(code, 0)
+        header, *rows = out.strip().splitlines()
+        self.assertEqual(header.split('\t'),
+                         ['source', 'rows', 'hit', 'partial', 'none', 'unproven', 'blocked', 'hit_rate',
+                          'partial_rate', 'blocked_rate'])
+        for line in rows:
+            cells = line.split('\t')
+            total = int(cells[1])
+            counts = sum(int(c) for c in cells[2:7])
+            self.assertEqual(counts, total, line)
+        self.assertTrue(any(line.split('\t')[5] == '1' for line in rows))  # the unproven row shows up
+
+
+class AddDryRun(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.path = os.path.join(self.dir.name, 'diario.tsv')
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def test_add_dry_run_says_what_it_would_log_and_writes_nothing(self):
+        code, out, _ = run('--ledger', self.path, 'add', '--person', 'Ana Zorvalo', '--label', 'Ana Zorvalo',
+                           '--source', 'FamilySearch', '--query', 'Ana Zorvalo bautismo', '--result', 'hit',
+                           '--agent', 'lane-1', '--dry-run')
+        self.assertEqual(code, 0)
+        self.assertIn('would log:', out)
+        self.assertIn('nothing written', out)
+        self.assertFalse(os.path.exists(self.path))
+        code, out, _ = run('--ledger', self.path, 'add', '--person', 'Ana Zorvalo', '--label', 'Ana Zorvalo',
+                           '--source', 'FamilySearch', '--query', 'Ana Zorvalo bautismo', '--result', 'hit',
+                           '--agent', 'lane-1')
+        self.assertEqual(code, 0)
+        self.assertTrue(os.path.exists(self.path))
+
+    def test_add_dry_run_keeps_the_unproven_warning(self):
+        code, out, err = run('--ledger', self.path, 'add', '--person', 'Ana Zorvalo', '--source', 'FamilySearch',
+                             '--query', 'Ana Zorvalo bautismo', '--result', 'none', '--agent', 'lane-1', '--dry-run')
+        self.assertEqual(code, 0)
+        self.assertIn('stored as unproven', err)
+        self.assertIn('unproven', out)
+        self.assertFalse(os.path.exists(self.path))
