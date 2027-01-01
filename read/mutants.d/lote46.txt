@@ -1,0 +1,6 @@
+gwt_genae.py |             out[rid] = 'ark:/61903/3:1:' + found.group(1).upper() |             out[rid] = 'ark:/61903/3:1:' + found.group(1) | the ark is normalised, so a lower-case link is the same ark
+gwt_genae_act_link.py |     if FS_IMAGE_ARK.match(ark): |     if False: | a FamilySearch image ark is an ark this field accepts
+gwt_genae_act_link.py |     if FS_RECORD_ARK.match(ark): |     if False: | a FamilySearch record ark is named as a record, not taken for an image
+gwt_genae_page.py |                'ark': c.get('ark') or '', |                'ark': '', | the ark column says the ark the row carries
+gwt_genae.py |         found = FS_IMAGE_ARK.search(body or '') |         found = None | the ark a row carries travels with the row
+gwt_genae.py | FS_IMAGE_ARK = re.compile(r'ark:/61903/3:1:([A-Za-z0-9]{4}-[A-Za-z0-9]{4}-[A-Za-z0-9]{2,4})(?![A-Za-z0-9-])') | FS_IMAGE_ARK = re.compile(r'ark:/61903/3:1:([A-Za-z0-9]{4}-[A-Za-z0-9]{4}-[A-Za-z0-9]{2})') | an ark is taken whole, not cut to the length of one shape

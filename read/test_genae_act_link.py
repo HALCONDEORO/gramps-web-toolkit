@@ -355,3 +355,21 @@ class Output(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class FamilySearchArks(unittest.TestCase):
+    def test_a_familysearch_image_ark_is_an_ark(self):
+        # el ark de una imagen de FS lleva dos puntos dentro del nombre: se acepta tal cual, sin aflojar la regla
+        for shape in ('ark:/61903/3:1:939K-GG99-L7', 'ark:/61903/3:1:S3HY-DYZ9-V1B', 'ark:/61903/3:1:3QS7-89M1-2Z9X'):
+            self.assertIsNone(L.ark_problem(shape), shape)          # el ultimo grupo puede ser de 2, 3 o 4
+
+    def test_a_familysearch_record_ark_is_named_as_a_record_not_an_image(self):
+        problem = L.ark_problem('ark:/61903/1:1:ABCD-123')
+        self.assertTrue(problem)
+        self.assertIn('not an image', problem)
+
+    def test_a_shape_that_is_not_an_ark_is_still_refused(self):
+        for bad in ('ark:/61903/3:1:', 'ark:/61903/3:1:939K', 'ark:/61903/3:1:939K-GG99-L7?i=2',
+                    'ark:/61903/3:1:S3HY-DYZ9-V1B2X', 'ark:/61903/3:1:S3HY-DYZ9-V1BZZ',
+                    'https://www.familysearch.org/ark:/61903/3:1:939K-GG99-L7'):
+            self.assertTrue(L.ark_problem(bad), bad)

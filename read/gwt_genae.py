@@ -234,6 +234,24 @@ def is_cut(n):
     return n >= PAGE_SIZE
 
 
+# el ultimo grupo de un ark de imagen no siempre son dos caracteres, y el ark no puede seguir: sin el
+# limite, `search` recortaria uno mas largo y el ark recortado pasaria por bueno
+FS_IMAGE_ARK = re.compile(r'ark:/61903/3:1:([A-Za-z0-9]{4}-[A-Za-z0-9]{4}-[A-Za-z0-9]{2,4})(?![A-Za-z0-9-])')
+
+
+def row_arks(page):
+    """{record id: the FamilySearch image ark its row links to}, normalised to upper case.
+
+    Some rows carry the image they were read from. When one does, the ark travels with the row so the person does
+    not retype it; when it does not, the row keeps no ark and this says nothing about one."""
+    out = {}
+    for _cls, _kind, rid, _year, body in _ROW.findall(page or ''):
+        found = FS_IMAGE_ARK.search(body or '')
+        if found:
+            out[rid] = 'ark:/61903/3:1:' + found.group(1).upper()
+    return out
+
+
 def rows(page):
     """[(kind, record id, year, phonetic, {column: text})] for every row of a block."""
     out = []
@@ -266,12 +284,13 @@ def candidates(page, block, url=HOST + '/buscar'):
     """Each row as a gwt-rank candidate. A baptism or a burial is about one person, who is the principal; a
     marriage names two, so both are principals of their own candidate, with the other as spouse."""
     out = []
+    arks = row_arks(page)
     for kind, rid, year, phonetic, c in rows(page):
         y = _year(c.get('Fecha')) or year
         place = c.get('Localidad', '')
         base = {'source': SOURCE, 'id': '%s-%s' % (kind, rid), 'role': kind, 'principal': True, 'phonetic': phonetic,
                 'url': url, 'date': c.get('Fecha', ''), 'note': c.get('Observaciones', ''),
-                'locality': place}
+                'locality': place, 'ark': arks.get(rid)}
         if block in ('bautismos', 'defunciones'):
             sur = [s for s in (c.get('1º Apellido'), c.get('2º Apellido')) if s]
             ev = 'baptism' if block == 'bautismos' else 'death'

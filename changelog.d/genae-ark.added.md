@@ -1,0 +1,1 @@
+`gwt-genae-page` saca el ark de FamilySearch que ya trae una fila de Genae, lo normaliza y lo pone en su columna (y en el JSON de candidatos), para que `gwt-genae-act-link` lo reciba del indice sin teclearlo. `ark_problem` acepta el ark de imagen de FamilySearch (`ark:/61903/3:1:AAAA-BBBB-CC`) y dice que un ark de registro (`ark:/61903/1:1:...`) no es una imagen.
