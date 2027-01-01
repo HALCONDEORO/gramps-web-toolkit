@@ -1,6 +1,7 @@
 """Geocode a Spanish place through CartoCiudad (IGN/CNIG): coordinates plus the INE municipality code."""
 from __future__ import annotations
 
+import json
 import sys
 import unicodedata
 
@@ -44,13 +45,16 @@ def run(args, client) -> int:
     if args.limit < 1:
         print("gwt-fetch: geo --limit must be 1 or more", file=sys.stderr)
         return 2
-    print("\t".join(COLUMNS))
-    n = 0
+    found = []
     for q in args.places:
         rows = geocode(client, q, [t for t in args.types.split(",") if t], args.province, args.limit)
         if not rows:
             print(f"gwt-fetch: no {args.types} match for {q!r}", file=sys.stderr)
-        for r in rows:
+        found.extend(rows)
+    if getattr(args, "json", False):  # the same rows the table prints, as objects
+        print(json.dumps(found, ensure_ascii=False, indent=1))
+    else:
+        print("\t".join(COLUMNS))
+        for r in found:
             print("\t".join(str(r[c]) for c in COLUMNS))
-        n += len(rows)
-    return 0 if n else 1
+    return 0 if found else 1

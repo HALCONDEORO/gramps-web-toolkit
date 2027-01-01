@@ -2,6 +2,7 @@
 from __future__ import annotations
 import math
 import re
+import json
 import sys
 import unicodedata
 
@@ -96,13 +97,16 @@ def geocode(client, query, department=None, code=None, limit=10):
 
 
 def run(args, client):
-    print('\t'.join(COLUMNS))
-    count = 0
+    found = []
     for query in args.places:
         rows = geocode(client, query, args.department, args.insee_code, args.limit)
-        for row in rows:
-            print('\t'.join(str(row[k]) for k in COLUMNS))
+        found.extend(rows)
         if not rows:
             print('gwt-fetch: no current French commune candidate for ' + repr(query), file=sys.stderr)
-        count += len(rows)
-    return 0 if count else 1
+    if getattr(args, 'json', False):  # the same rows the table prints, as objects
+        print(json.dumps(found, ensure_ascii=False, indent=1))
+    else:
+        print('\t'.join(COLUMNS))
+        for row in found:
+            print('\t'.join(str(row[k]) for k in COLUMNS))
+    return 0 if found else 1

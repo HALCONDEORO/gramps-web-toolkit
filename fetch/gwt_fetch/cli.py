@@ -445,12 +445,14 @@ def parser() -> argparse.ArgumentParser:
                    help="CartoCiudad types to keep (Municipio, poblacion, toponimo, callejero); empty for all")
     s.add_argument("--province")
     s.add_argument("--limit", type=int, default=3, help="rows per place")
+    s.add_argument("--json", action="store_true", help="print the candidates as JSON")
 
     s = sub.add_parser("geo-fr", help="read-only French current commune candidates; never writes the tree")
     s.add_argument("places", nargs="+")
     s.add_argument("--department", help="exact department code, e.g. 37, 41, 49 or 2A")
     s.add_argument("--insee-code", help="exact current five-character commune code")
     s.add_argument("--limit", type=int, default=10, help="1..30 candidates; truncation is marked for review")
+    s.add_argument("--json", action="store_true", help="print the candidates as JSON")
 
     s = sub.add_parser("touraine", help="search and read civil registers on archives.touraine.fr (Indre-et-Loire)")
     t = s.add_subparsers(dest="action", required=True)

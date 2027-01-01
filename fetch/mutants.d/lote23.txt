@@ -1,0 +1,4 @@
+gwt_fetch/geo.py |     if getattr(args, "json", False):  # the same rows the table prints, as objects |     if False:  # the same rows the table prints, as objects | geo --json prints the candidates
+gwt_fetch/geo.py |         print(json.dumps(found, ensure_ascii=False, indent=1)) |         print(json.dumps(found[:1], ensure_ascii=False, indent=1)) | geo --json keeps every place's candidates
+gwt_fetch/geo_fr.py |     if getattr(args, 'json', False):  # the same rows the table prints, as objects |     if False:  # the same rows the table prints, as objects | geo-fr --json prints the candidates
+gwt_fetch/geo_fr.py |         print(json.dumps(found, ensure_ascii=False, indent=1)) |         print(json.dumps(found[:1], ensure_ascii=False, indent=1)) | geo-fr --json keeps every place's candidates
