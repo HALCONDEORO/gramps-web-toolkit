@@ -13,10 +13,10 @@ reopens on its own, and counts as a failed attempt.
   gwt-queue done --id ID --token T --result hit [--evidence F]
   gwt-queue fail --id ID --token T [--note why]          back off, or park the task after --max-tries attempts
   gwt-queue release --id ID --token T [--retry-after M]  nothing ran (a gate pause, a shutdown): give the try back
-  gwt-queue next [--kind K] [--source S]          when the next task becomes claimable: now, wait <iso> <s>, or empty
-  gwt-queue list [--status S] [--person KEY] [--lane L] [--result R]
-  gwt-queue report [--limit N]                           the open-leads report: what is due, by priority
-  gwt-queue stats
+  gwt-queue next [--kind K] [--source S] [--json | the table]   when the next task becomes claimable: now, wait <iso> <s>, or empty
+  gwt-queue list [--status S] [--person KEY] [--lane L] [--result R] [--json | the table]
+  gwt-queue report [--limit N] [--json | the table]      the open-leads report: what is due, by priority
+  gwt-queue stats [--json | the table]
 
 The queue path comes from --queue, else $GWT_QUEUE, else ./cola.tsv. Keep the file untracked and on one
 host: every command rewrites it whole under a local flock, which does not hold across clones or machines.
@@ -302,6 +302,12 @@ def reopen_stale(rows, max_tries):
 
 def print_row(r):
     sys.stdout.write('\t'.join(clean(r.get(c)) for c in COLUMNS) + '\n')
+
+
+def row_object(r):
+    """The row as an object: the same columns and the same values the table prints, so a caller reads a key
+    instead of counting tabs."""
+    return {c: clean(r.get(c)) for c in COLUMNS}
 
 
 def claimable(r, now, kind=None, source=None):
@@ -1082,15 +1088,19 @@ def run(argv=None):  # skipcq: PY-R1000 - a dispatch table: its complexity is th
     l = sub.add_parser('list', help='rows, optionally filtered')
     l.add_argument('--status', choices=STATUS); l.add_argument('--person'); l.add_argument('--lane')
     l.add_argument('--result', choices=RESULTS, help='e.g. blocked: searches a captcha or rate limit stopped, for a person to look at')
+    l.add_argument('--json', action='store_true', help='the same rows as objects, one per row')
 
     rep = sub.add_parser('report', help='open leads: due tasks by priority, then not-yet-due and failed')
     rep.add_argument('--limit', type=nonnegative_report_limit, default=20,
                      help='maximum due rows printed (non-negative, default 20)')
+    rep.add_argument('--json', action='store_true', help='the counts and the due rows as one JSON object')
 
-    sub.add_parser('stats', help='counts by status, kind, source and lane')
+    st = sub.add_parser('stats', help='counts by status, kind, source and lane')
+    st.add_argument('--json', action='store_true', help='the same counts as one JSON object')
     nx = sub.add_parser('next', help='when the next task becomes claimable, so a lane waits exactly that long')
     nx.add_argument('--kind', choices=KINDS)
     nx.add_argument('--source')
+    nx.add_argument('--json', action='store_true', help='the same answer as one JSON object')
     pair = sub.add_parser('ready-pair', help='rank a local readiness snapshot, without claiming or changing the queue')
     pair.add_argument('snapshot', help='local JSON snapshot, not a queue file')
     pair.add_argument('--parallel', type=int, choices=range(1, 6), metavar='N',
@@ -1271,17 +1281,18 @@ def run(argv=None):  # skipcq: PY-R1000 - a dispatch table: its complexity is th
     if os.path.exists(args.queue):
         with_queue(args.queue, read_only, write=args.cmd in ('report', 'stats', 'next'))
     rows = holder['rows']
+    as_json = bool(getattr(args, 'json', False))
 
     if args.cmd == 'list':
-        for r in rows:
-            if args.status and r['status'] != args.status:
-                continue
-            if args.person and r['person_key'] != key(args.person):
-                continue
-            if args.lane and r['lane'] != args.lane:
-                continue
-            if args.result and r['result'] != args.result:
-                continue
+        kept = [r for r in rows
+                if (not args.status or r['status'] == args.status)
+                and (not args.person or r['person_key'] == key(args.person))
+                and (not args.lane or r['lane'] == args.lane)
+                and (not args.result or r['result'] == args.result)]
+        if as_json:
+            print(json.dumps([row_object(r) for r in kept], ensure_ascii=False, indent=1))
+            return 0
+        for r in kept:
             print_row(r)
         return 0
 
@@ -1292,11 +1303,21 @@ def run(argv=None):  # skipcq: PY-R1000 - a dispatch table: its complexity is th
                  and not claimable(r, now, args.kind, args.source)]
         when = min((parse_iso(r['next_at']) for r in later if parse_iso(r['next_at'])), default=None)
         if due:
-            print(f'now\t{len(due)}\t-\t-')
+            state, at, seconds = 'now', None, None
         elif when is None:
+            state, at, seconds = 'empty', None, None
+        else:
+            state, at, seconds = 'wait', utc_iso(when), max(0, int((when - now).total_seconds()))
+        if as_json:
+            print(json.dumps({'state': state, 'due': len(due), 'at': at, 'seconds': seconds},
+                             ensure_ascii=False))
+            return 0
+        if state == 'now':
+            print(f'now\t{len(due)}\t-\t-')
+        elif state == 'empty':
             print('empty\t0\t-\t-')
         else:
-            print(f"wait\t0\t{utc_iso(when)}\t{max(0, int((when - now).total_seconds()))}")
+            print(f'wait\t0\t{at}\t{seconds}')
         return 0
 
     if args.cmd == 'report':
@@ -1304,6 +1325,12 @@ def run(argv=None):  # skipcq: PY-R1000 - a dispatch table: its complexity is th
         due = sorted((r for r in rows if claimable(r, now)), key=by_priority)
         later = sorted((r for r in rows if r['status'] == 'open' and not claimable(r, now)), key=by_priority)
         failed = [r for r in rows if r['status'] == 'failed']
+        if as_json:
+            answer = {'due': len(due), 'more_due': max(0, len(due) - args.limit),
+                      'shown': [row_object(r) for r in due[:args.limit]],
+                      'waiting': len(later), 'failed': len(failed)}
+            print(json.dumps(answer, ensure_ascii=False, indent=1))
+            return 0
         print(f'due\t{len(due)}\t(claimable now)')
         for r in due[:args.limit]:
             print_row(r)
@@ -1313,10 +1340,17 @@ def run(argv=None):  # skipcq: PY-R1000 - a dispatch table: its complexity is th
         print(f'failed\t{len(failed)}\t(parked after max tries)')
         return 0
 
+    counts = {col: collections.Counter(r[col] or '-' for r in rows
+                                       if r['status'] != 'done' or col == 'status')
+              for col in ('status', 'kind', 'source', 'lane')}
+    as_objects = {col: dict(n) for col, n in counts.items()}
+    if as_json:
+        print(json.dumps({'rows': len(rows), 'counts': as_objects}, ensure_ascii=False, indent=1))
+        return 0
     print(f'rows\t{len(rows)}')
-    for col in ('status', 'kind', 'source', 'lane'):
-        for value, n in collections.Counter(r[col] for r in rows if r['status'] != 'done' or col == 'status').most_common():
-            print(f"{col}\t{value or '-'}\t{n}")
+    for col, counter in counts.items():
+        for value, n in counter.most_common():
+            print(f'{col}\t{value}\t{n}')
     return 0
 
 
