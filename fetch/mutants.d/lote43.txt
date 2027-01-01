@@ -1,3 +1,6 @@
 gwt_fetch/tiles.py |     if mean is not None and mean < BLACK_MEAN: |     if mean is not None and mean > BLACK_MEAN: | a level that comes back black is said as black, not the other way round
 gwt_fetch/tiles.py |     if mean is not None and mean < BLACK_MEAN: |     if False: | the pixels decide whether the level has ink
 gwt_fetch/tiles.py | BLACK_MEAN = 12.0 | BLACK_MEAN = -1.0 | the black threshold is a real level of grey
+gwt_fetch/tiles.py |     return [first] if first == middle else [first, middle] |     return [first] | the probe asks the middle tile too, where a readable page shows its ink
+gwt_fetch/tiles.py |     if "image" in kinds: |     if "black" in kinds: | one readable tile is enough to call the level readable
+gwt_fetch/tiles.py |     if all(kind == "black" for kind in kinds): |     if any(kind == "black" for kind in kinds): | black needs every tile asked to be black

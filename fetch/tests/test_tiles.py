@@ -237,7 +237,8 @@ def test_a_level_that_comes_back_black_is_said_as_black_and_not_as_a_tile():
     client = Fake({"https://example.org/black.png": Answer(200, black, "image/png")})
     kind, says = tiles.probe(client, "https://example.org/black.png")
     assert kind == "black"
-    assert "almost all black" in says and "one shallower" in says
+    assert "almost all black" in says and "a level shallower" in says
+    assert "negative" in says          # una losa negra tambien puede ser un negativo: se dice, no se decide
 
 
 def test_a_page_tile_with_ink_is_still_an_image():
@@ -252,3 +253,18 @@ def test_the_black_verdict_needs_the_pixels_and_says_nothing_without_them(monkey
     client = Fake({"https://example.org/black.png": Answer(200, black, "image/png")})
     monkeypatch.setattr(tiles, "mean_grey", lambda data: None)
     assert tiles.probe(client, "https://example.org/black.png")[0] == "image"
+
+
+def test_the_probe_asks_the_first_tile_and_the_middle_one():
+    box = [(c, r) for r in range(3) for c in range(4)]
+    # el margen negro del fotograma cae en la primera losa; la del centro dice si la pagina tiene tinta
+    assert tiles.probe_tiles(box) == [box[0], box[6]]
+    assert tiles.probe_tiles([(0, 0)]) == [(0, 0)]
+
+
+def test_black_is_only_said_when_every_tile_asked_is_black():
+    assert tiles.probe_verdict(["black", "black"]) == "black"
+    assert tiles.probe_verdict(["black", "image"]) == "image"    # una pagina legible con margen negro no es un nivel negro
+    assert tiles.probe_verdict(["image", "black"]) == "image"
+    assert tiles.probe_verdict(["black", "challenge"]) == "other"
+    assert tiles.probe_verdict([]) == "other"

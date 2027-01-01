@@ -468,8 +468,9 @@ def probe(client, url: str) -> tuple[str, str]:
         return "challenge", f"HTTP 200 with the archive's {size[0]}x{size[1]} error image, not the tile"
     mean = mean_grey(answer.content)
     if mean is not None and mean < BLACK_MEAN:
-        return "black", (f"a {size[0]}x{size[1]} tile that is almost all black (mean grey {mean:.0f}): this level "
-                         "carries no ink here, so the deepest useful level is one shallower")
+        return "black", (f"a {size[0]}x{size[1]} tile that is almost all black (mean grey {mean:.0f}): either this "
+                         "level has no ink here or the scan is a negative, so open one tile before going a level "
+                         "shallower")
     return "image", f"HTTP 200, {size[0]}x{size[1]} px, {len(answer.content)} bytes"
 
 
@@ -517,11 +518,37 @@ def run(args, client) -> int:
             print(f"{col}_{tile_row}")
     if getattr(args, "probe", False) and tiles:
         level = route.levels if level is None else level
-        col, tile_row = tiles[0]
-        kind, says = probe(client, route.tile_url(level, col, tile_row))
-        print(f"probe {kind}: {says}")
-        return 0 if kind == "image" else 1
+        kinds = []
+        for col, tile_row in probe_tiles(tiles):
+            kind, says = probe(client, route.tile_url(level, col, tile_row))
+            kinds.append(kind)
+            print(f"probe {kind}: {says}")
+        verdict = probe_verdict(kinds)
+        if verdict == "black":
+            print(f"probe black: every tile asked came back black at level {level}: the deepest useful level is one "
+                  "shallower")
+        return 0 if verdict == "image" else 1
     return 0
+
+
+def probe_tiles(tiles) -> list:
+    """The tiles worth asking about: the first and the middle of the box. The first is where a scan's margin and
+    black border fall, so a readable page can come back black there and the middle says whether the page has ink."""
+    if not tiles:
+        return []
+    first, middle = tiles[0], tiles[len(tiles) // 2]
+    return [first] if first == middle else [first, middle]
+
+
+def probe_verdict(kinds) -> str:
+    """image when any tile asked had ink, black only when every one of them was black, other for anything else."""
+    if not kinds:
+        return "other"
+    if "image" in kinds:
+        return "image"
+    if all(kind == "black" for kind in kinds):
+        return "black"
+    return "other"
 
 COMMANDS = ("tiles",)
 
