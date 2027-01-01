@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import contextlib
 import csv
+import json
 import os
 import stat
 import sys
@@ -188,6 +189,9 @@ def run(args, _client) -> int:
     except (OSError, ValueError):
         print('gwt-fetch viewmap: cannot write local report', file=sys.stderr)
         return 2
+    if getattr(args, 'json', False):  # the same rows the TSV holds, as objects, so nothing parses tabs
+        print(json.dumps(data, ensure_ascii=False, indent=1))
+        return 0
     try:
         stream = getattr(sys.stdout, 'buffer', None)
         if stream is not None and sys.stdout is sys.__stdout__:
