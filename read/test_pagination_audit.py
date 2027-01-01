@@ -490,6 +490,14 @@ class ParserTest(unittest.TestCase):
     def test_una_llamada_sin_manifest_sigue_saliendo_1(self):
         self.assertEqual(A.main([]), 1)
 
+    def test_una_llamada_mal_formada_dice_una_sola_linea_de_uso(self):
+        for argv in ([], ['a.json', 'b.json'], ['--nope']):
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                self.assertEqual(A.main(argv), 1, argv)
+            lines = [l for l in err.getvalue().splitlines() if l.strip()]
+            self.assertEqual(lines, ['usage: gwt-pagination-audit MANIFEST.json'], argv)
+
 
 if __name__ == "__main__":
     unittest.main()
