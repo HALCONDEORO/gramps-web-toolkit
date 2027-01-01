@@ -1,0 +1,2 @@
+gwt_books.py |     if getattr(args, 'json', False):  # the same rows, as objects |     if False:  # the same rows, as objects | gwt-books indices --json prints the indices
+gwt_books.py |         print(json.dumps([{c: row[c] or '' for c in INDEX_COLUMNS} for row in found], ensure_ascii=False, indent=1)) |         print(json.dumps([{c: row[c] or '' for c in INDEX_COLUMNS} for row in found[:1]], ensure_ascii=False, indent=1)) | gwt-books indices --json keeps every period

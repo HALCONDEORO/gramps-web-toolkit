@@ -1,0 +1,2 @@
+gwt_coverage.py |     if getattr(a2, 'json', False):  # the same rows, as objects |     if False:  # the same rows, as objects | gwt-coverage seen --json prints the rows
+gwt_coverage.py |         print(json.dumps([{c: r[c] for c in COLS} for r in rows], ensure_ascii=False, indent=1)) |         print(json.dumps([{c: r[c] for c in COLS} for r in rows[:1]], ensure_ascii=False, indent=1)) | gwt-coverage seen --json keeps every row
