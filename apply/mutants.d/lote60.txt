@@ -1,0 +1,2 @@
+# Guard of the third answer: a read that fails is not a "no", and the closing line has to say which one it is.
+gwt_apply/cli.py | if unread and landed != len(ops): | if False: | una lectura que falla se cuenta como "no esta en el arbol"
