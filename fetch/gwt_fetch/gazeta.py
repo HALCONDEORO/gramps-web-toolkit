@@ -7,6 +7,7 @@ whose «PDF» link is the scanned page of the original issue.
 from __future__ import annotations
 
 import html as htmllib
+import json
 import re
 import shutil
 import subprocess
@@ -139,9 +140,12 @@ def run(args, client) -> int:
         except boe.SearchRefused as e:
             print(f"gwt-fetch: {e}", file=sys.stderr)
             return 2
-        print("\t".join(COLUMNS))
-        for r in rows:
-            print("\t".join(r[c].replace("\t", " ") for c in COLUMNS))
+        if getattr(args, "json", False):  # the same rows, cell for cell, without splitting tabs
+            print(json.dumps([{c: r[c] for c in COLUMNS} for r in rows], ensure_ascii=False, indent=1))
+        else:
+            print("\t".join(COLUMNS))
+            for r in rows:
+                print("\t".join(r[c].replace("\t", " ") for c in COLUMNS))
         print(f"gwt-fetch: {len(rows)} result(s)", file=sys.stderr)
         return 0
     store = Store(args.out)
