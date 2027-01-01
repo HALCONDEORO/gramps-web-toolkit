@@ -6,6 +6,7 @@ those two the folio of any view follows, and the run prints it, offline, without
 """
 from __future__ import annotations
 
+import json
 import re
 
 CORNERS = {"top-right": "recto", "bottom-right": "recto", "top-left": "verso", "bottom-left": "verso"}
@@ -51,7 +52,11 @@ def folio_of(view: int, corner: str, first_view: int = 1, first_folio: int = 1, 
 
 def run(args, _client) -> int:
     views = parse_views(args.views)
-    for view in views:
-        folio = folio_of(view, args.corner, args.first_view, args.first_folio, args.leaves)
+    run_out = [(view, folio_of(view, args.corner, args.first_view, args.first_folio, args.leaves))
+               for view in views]
+    if getattr(args, "json", False):  # the same pairs the two columns hold, as objects
+        print(json.dumps([{"view": view, "folio": folio} for view, folio in run_out], ensure_ascii=False, indent=1))
+        return 0
+    for view, folio in run_out:
         print(f"{view}\t{folio}")
     return 0

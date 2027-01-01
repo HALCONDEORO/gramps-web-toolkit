@@ -27,6 +27,9 @@ def _page(client, url: str, page: str | None = None) -> str:
 
 
 def run(args, client) -> int:
+    if getattr(args, "json", False) and not args.list:  # --json describes the page list; a download has none
+        raise SystemExit("gwt-fetch: digibib --json needs --list: it prints the page list, not a download; "
+                         "without --list the command downloads and prints nothing on stdout")
     u = urlsplit(args.url)
     path = (parse_qs(u.query).get("path") or [None])[0]
     if "grupo.do" not in u.path or not path:

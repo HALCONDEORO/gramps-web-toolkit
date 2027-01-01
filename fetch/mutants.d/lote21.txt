@@ -1,0 +1,3 @@
+gwt_fetch/viewmap.py |     if getattr(args, 'json', False):  # the same rows the TSV holds, as objects, so nothing parses tabs |     if False:  # the same rows the TSV holds, as objects, so nothing parses tabs | viewmap --json prints the map
+gwt_fetch/folio.py |     if getattr(args, "json", False):  # the same pairs the two columns hold, as objects |     if False:  # the same pairs the two columns hold, as objects | folio --json prints the pairs
+gwt_fetch/digibib.py |     if getattr(args, "json", False) and not args.list:  # --json describes the page list; a download has none |     if False:  # --json describes the page list; a download has none | digibib --json without --list is refused

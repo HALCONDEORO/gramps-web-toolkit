@@ -150,6 +150,7 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--folder", default=".", help="folder with manifest.tsv and downloaded views")
     s.add_argument("--threshold", type=float, default=0.55, help="ratio to folder median below which a view is flagged suspect_blank (default 0.55)")
     s.add_argument("--write", action="store_true", help="also write viewmap.tsv into the folder")
+    s.add_argument("--json", action="store_true", help="print the map as JSON")
 
     s = sub.add_parser("quality", help="measure a downloaded folder: sharpness, ink contrast, skew and pixels per line (reads no network)")
     s.add_argument("--folder", action="append",
@@ -354,6 +355,7 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--first-folio", type=int, default=1, help="the folio of that first view (default 1)")
     s.add_argument("--leaves", type=int, default=1, choices=[1, 2],
                    help="views per leaf: 1 when each side was scanned, 2 when both sides share one view")
+    s.add_argument("--json", action="store_true", help="print the view and its folio as JSON")
 
     s = sub.add_parser("mosaic", help="a region of a deep-zoom image from its image.xml and saved tiles, offline")
     s.add_argument("descriptor", help="the saved image.xml")
