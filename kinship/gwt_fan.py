@@ -1087,23 +1087,112 @@ MIN_SATURATED = 0.002      # proporción de píxeles muestreados que tienen que 
 MIN_COLOURS = 200          # colores distintos en la muestra
 
 
-def png_colour_stats(path):
-    """(share with colour, distinct colours) of a PNG, by sampling. OSError when it cannot be read.
-"""
-    from PIL import Image
-    im = Image.open(path).convert('RGB')
-    w, h = im.size
-    px = im.load()
+def png_rows(data):
+    """(width, height, [(r, g, b)] rows of one PNG) read with the standard library alone.
+
+    The toolkit runs where Pillow is not installed, and a colour check that cannot run is not a check. This reads
+    the chunks a rasteriser writes (8 bits a channel, not interlaced, grey, RGB, palette, with or without alpha)
+    and unfilters the scanlines; a PNG in any other shape raises ValueError, which the caller reports as
+    unverified instead of quietly passing.
+    """
+    import struct
+    import zlib
+
+    if data[:8] != b'\x89PNG\r\n\x1a\n':
+        raise ValueError('not a PNG')
+    at, idat, palette, head = 8, [], b'', None
+    while at + 8 <= len(data):
+        length, kind = struct.unpack('>I4s', data[at:at + 8])
+        body = data[at + 8:at + 8 + length]
+        if kind == b'IHDR':
+            head = struct.unpack('>IIBBBBB', body)
+        elif kind == b'PLTE':
+            palette = body
+        elif kind == b'IDAT':
+            idat.append(body)
+        elif kind == b'IEND':
+            break
+        at += 12 + length
+    if head is None:
+        raise ValueError('a PNG without IHDR')
+    width, height, depth, colour, _comp, _filter, interlace = head
+    channels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}.get(colour)
+    if depth != 8 or interlace != 0 or channels is None:
+        raise ValueError(f'a PNG of {depth} bits, colour type {colour}, interlace {interlace}: this reader does not '
+                         'decode it')
+    raw = zlib.decompress(b''.join(idat))
+    stride = width * channels
+    rows, previous, at = [], bytearray(stride), 0
+    for _ in range(height):
+        kind = raw[at]
+        line = bytearray(raw[at + 1:at + 1 + stride])
+        at += 1 + stride
+        for i in range(stride):
+            left = line[i - channels] if i >= channels else 0
+            up = previous[i]
+            corner = previous[i - channels] if i >= channels else 0
+            if kind == 1:
+                line[i] = (line[i] + left) & 0xFF
+            elif kind == 2:
+                line[i] = (line[i] + up) & 0xFF
+            elif kind == 3:
+                line[i] = (line[i] + ((left + up) >> 1)) & 0xFF
+            elif kind == 4:
+                p = left + up - corner
+                pa, pb, pc = abs(p - left), abs(p - up), abs(p - corner)
+                pred = left if pa <= pb and pa <= pc else (up if pb <= pc else corner)
+                line[i] = (line[i] + pred) & 0xFF
+            elif kind != 0:
+                raise ValueError(f'a PNG with filter {kind}, which this reader does not know')
+        previous = line
+        out = []
+        for x in range(width):
+            cell = line[x * channels:(x + 1) * channels]
+            if colour == 3:
+                i = cell[0] * 3
+                out.append(tuple(palette[i:i + 3]) if len(palette) >= i + 3 else (0, 0, 0))
+            elif colour in (0, 4):
+                out.append((cell[0], cell[0], cell[0]))
+            else:
+                out.append((cell[0], cell[1], cell[2]))
+        rows.append(out)
+    return width, height, rows
+
+
+def sample_colour(rows, step=3):
+    """(share of sampled pixels that carry colour, distinct colours among them) from rows of (r, g, b).
+
+    A grey page has no colour at all; the fills of the fan do. Both numbers count: a PNG that lost the fills keeps
+    the dark background and passes a threshold on colour alone."""
     total = sat = 0
     seen = set()
-    for y in range(0, h, 3):
-        for x in range(0, w, 3):
-            r, g, b = px[x, y]
+    for y in range(0, len(rows), step):
+        for r, g, b in rows[y][::step]:
             total += 1
             seen.add((r, g, b))
             if max(r, g, b) - min(r, g, b) > 40:
                 sat += 1
     return (sat / total if total else 0.0), len(seen)
+
+
+def png_colour_stats(path):
+    """(share with colour, distinct colours) of a PNG, by sampling. OSError when it cannot be read, ValueError when
+    the file is a PNG this reader cannot decode.
+
+    Pillow is used when it happens to be installed, and the standard library reads the PNG when it is not: the
+    toolkit runs without Pillow, and a colour check that cannot run is not a check."""
+    try:
+        from PIL import Image
+    except ImportError:
+        with open(path, 'rb') as fh:
+            _width, _height, rows = png_rows(fh.read())
+        return sample_colour(rows)
+    with Image.open(path) as im:
+        im = im.convert('RGB')
+        w, h = im.size
+        px = im.load()
+        rows = [[px[x, y] for x in range(w)] for y in range(h)]
+    return sample_colour(rows)
 
 
 def check_png(path, min_saturated=MIN_SATURATED, min_colours=MIN_COLOURS):
@@ -1113,7 +1202,11 @@ def check_png(path, min_saturated=MIN_SATURATED, min_colours=MIN_COLOURS):
     looks delivered and carries neither the colour of the branches nor the amber. Counting the colour is the
     proof; a thicker border only hides the symptom. Both thresholds count: the bad PNG of 28-XII passed the
     colour one."""
-    share, colours = png_colour_stats(path)
+    try:
+        share, colours = png_colour_stats(path)
+    except ValueError as exc:
+        raise SystemExit(f'gwt-fan: the PNG {path} was written but its colour could NOT be verified: {exc}. '
+                         'Check the fills by eye, or rasterise it where Pillow is installed.')
     if share < min_saturated or colours < min_colours:
         raise SystemExit(
             f'gwt-fan: not delivering {path}: {share * 100:.2f}% of the sampled pixels carry colour '
@@ -1122,17 +1215,31 @@ def check_png(path, min_saturated=MIN_SATURATED, min_colours=MIN_COLOURS):
     return share, colours
 
 
+def png_size(path):
+    """(width, height) of a PNG, with Pillow when it is there and from its IHDR when it is not."""
+    try:
+        from PIL import Image
+    except ImportError:
+        import struct
+
+        with open(path, 'rb') as fh:
+            head = fh.read(33)
+        if head[:8] != b'\x89PNG\r\n\x1a\n' or head[12:16] != b'IHDR':
+            raise ValueError(f'{path} is not a PNG')
+        return struct.unpack('>II', head[16:24])
+    with Image.open(path) as im:
+        return im.size
+
+
 def check_size(svg_path, png_path):
     """It refuses to hand over a cropped PNG: it has to keep the proportions of the SVG and be no smaller than it.
 """
-    from PIL import Image
     root = ET.parse(svg_path).getroot()
     box = (root.get('viewBox') or '').split()
     if len(box) != 4:
         return
     want_w, want_h = float(box[2]), float(box[3])
-    with Image.open(png_path) as im:
-        w, h = im.size
+    w, h = png_size(png_path)
     sx, sy = w / want_w, h / want_h
     if min(sx, sy) < 0.99 or abs(sx - sy) > 0.01 * max(sx, sy):
         raise SystemExit(f'gwt-fan: not delivering {png_path}: it measures {w}x{h} and the SVG measures '
