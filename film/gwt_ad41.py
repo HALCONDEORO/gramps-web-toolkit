@@ -264,6 +264,20 @@ def image_address(fonds, commune, cote, vue):
     return f'{HOST}/iiif/{folder}/{commune}/{unit}/{unit}_{vue:04d}{ext}'
 
 
+def request_size(asked, fonds, iiif):
+    """The size segment of the IIIF request. The native width is not the same in every volume or even every page, so
+    a reader who has measured it passes it here instead of trusting the default of the fonds."""
+    if asked is None:
+        return FIVE_MI_SIZE if fonds == '5mi' else 'max'
+    if not iiif:
+        raise Invalid('--size goes with --iiif: without it the address has no size')
+    if asked == 'max':
+        return 'max'
+    if not asked.isdigit() or not 1 <= int(asked) <= 30000:
+        raise Invalid('--size is max or a width in pixels, 1 to 30000')
+    return f'{int(asked)},'
+
+
 def iiif_request(address, size='max'):
     """The IIIF image request that opens the view at the size the server holds: what a reader opens from a cote
     alone, with no ark, no catalogue and no browser. The 5 MI series asks for a width instead of `max`."""
@@ -583,6 +597,8 @@ def main(argv=None, *, opener=None, gate=None):
     q.add_argument('--vue', type=int, required=True)
     q.add_argument('--iiif', action='store_true',
                    help='the full IIIF request (/full/max/0/default.jpg), the one that opens the vue')
+    q.add_argument('--size', help='with --iiif: the width to ask for in pixels, or max. Default: what this fonds is '
+                                  'known to serve (1600 for the 5 MI series, max for the rest)')
     q = s.add_parser('caja', help='turn a screen box into the image pixel --recorte, with no network',
                      allow_abbrev=False)
     q.add_argument('--caja', required=True, help='x,y,width,height of what is wanted, on screen')
@@ -596,7 +612,7 @@ def main(argv=None, *, opener=None, gate=None):
     if a.cmd == 'url':
         try:
             address = image_address(a.fondo, a.comuna, a.cote, a.vue)
-            size = FIVE_MI_SIZE if a.fondo == '5mi' else 'max'
+            size = request_size(a.size, a.fondo, a.iiif)
             print(iiif_request(address, size) if a.iiif else address)
         except Invalid as exc:
             print(f'gwt-ad41: {exc}', file=sys.stderr)
