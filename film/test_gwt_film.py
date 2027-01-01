@@ -158,6 +158,90 @@ def test_show_marks_the_drift(tmp_path, capsys):
     assert 'offset moved +2' in out and 'the film drifts here' in out
 
 
+def test_show_json_gives_each_anchor_with_its_offset_and_drift(tmp_path, capsys):
+    log = str(tmp_path / 'f.tsv')
+    gf.main(['--log', log, 'add', '--film', 'B1', '--image', '55', '--folio', '57', '--side', 'r'])
+    gf.main(['--log', log, 'add', '--film', 'B1', '--image', '160', '--folio', '160', '--side', 'r'])
+    capsys.readouterr()
+    assert gf.main(['--log', log, 'show', '--film', 'B1', '--json']) == 0
+    rows = json.loads(capsys.readouterr().out)
+    assert rows['film'] == 'B1'
+    assert rows['anchors'] == [{'folio': 57, 'side': 'r', 'image': 55, 'offset': -2,
+                                'drift': None, 'drift_since': None},
+                               {'folio': 160, 'side': 'r', 'image': 160, 'offset': 0,
+                                'drift': 2, 'drift_since': 'f.57 r'}]
+
+
+def test_show_json_with_no_anchors_is_an_empty_list_not_a_failure(tmp_path, capsys):
+    log = str(tmp_path / 'f.tsv')
+    assert gf.main(['--log', log, 'show', '--film', 'B1', '--json']) == 0
+    assert json.loads(capsys.readouterr().out) == {'film': 'B1', 'anchors': [], 'warning': None}
+
+
+def test_show_json_and_the_lines_agree(tmp_path, capsys):
+    log = str(tmp_path / 'f.tsv')
+    gf.main(['--log', log, 'add', '--film', 'B1', '--image', '55', '--folio', '57', '--side', 'r'])
+    gf.main(['--log', log, 'add', '--film', 'B1', '--image', '160', '--folio', '160', '--side', 'r'])
+    capsys.readouterr()
+    gf.main(['--log', log, 'show', '--film', 'B1'])
+    plain = capsys.readouterr().out
+    gf.main(['--log', log, 'show', '--film', 'B1', '--json'])
+    rows = json.loads(capsys.readouterr().out)['anchors']
+    for row in rows:
+        assert f"f.{row['folio']} {row['side']}\timage {row['image']}\toffset {row['offset']:+d}" in plain
+
+
+def test_locate_json_gives_the_images_with_their_reference(tmp_path, capsys):
+    log = str(tmp_path / 'f.tsv')
+    mapfile = tmp_path / 'map.tsv'
+    mapfile.write_text('image\tref\n58\tark:/1/AAA\n', encoding='utf-8')
+    gf.main(['--log', log, 'add', '--film', 'B1', '--image', '57', '--folio', '56', '--side', 'v'])
+    gf.main(['--log', log, 'add', '--film', 'B1', '--image', '60', '--folio', '59', '--side', 'v'])
+    capsys.readouterr()
+    assert gf.main(['--log', log, 'locate', '--film', 'B1', '--folio', '58', '--side', 'r',
+                    '--map', str(mapfile), '--json']) == 0
+    rows = json.loads(capsys.readouterr().out)
+    assert (rows['folio'], rows['side']) == (58, 'r')
+    assert {'image': 58, 'reference': 'ark:/1/AAA'} in rows['images']
+    assert all(set(item) == {'image', 'reference'} for item in rows['images'])
+    assert rows['why'].startswith('offset +1.0 interpolated')   # the same reason the line prints
+
+
+def test_locate_json_without_a_map_gives_a_null_reference(tmp_path, capsys):
+    log = str(tmp_path / 'f.tsv')
+    gf.main(['--log', log, 'add', '--film', 'B1', '--image', '57', '--folio', '56', '--side', 'v'])
+    capsys.readouterr()
+    assert gf.main(['--log', log, 'locate', '--film', 'B1', '--folio', '57', '--side', 'v', '--json']) == 0
+    rows = json.loads(capsys.readouterr().out)
+    assert rows['images'] and all(item['reference'] is None for item in rows['images'])
+
+
+def test_locate_one_per_folio_json_gives_the_image_and_its_reference(tmp_path, capsys):
+    log = str(tmp_path / 'f.tsv')
+    mapfile = tmp_path / 'map.tsv'
+    mapfile.write_text('image\tref\n59\tark:/1/CCC\n', encoding='utf-8')
+    gf.main(['--log', log, 'add', '--film', 'B1', '--image', '57', '--folio', '56', '--side', 'v'])
+    gf.main(['--log', log, 'add', '--film', 'B1', '--image', '60', '--folio', '59', '--side', 'v'])
+    capsys.readouterr()
+    assert gf.main(['--log', log, 'locate', '--film', 'B1', '--folio', '58', '--one-per-folio',
+                    '--map', str(mapfile), '--json']) == 0
+    cap = capsys.readouterr()
+    rows = json.loads(cap.out)                      # one object, nothing else on stdout
+    assert rows['folio'] == 58 and rows['image'] == 59
+    assert rows['reference'] == 'ark:/1/CCC'
+    assert rows['why'] and 'image 59' in cap.out
+
+
+def test_locate_one_per_folio_json_still_exits_1_when_the_anchors_disagree(tmp_path, capsys):
+    log = str(tmp_path / 'f.tsv')
+    gf.main(['--log', log, 'add', '--film', 'B1', '--image', '57', '--folio', '56', '--side', 'v'])
+    gf.main(['--log', log, 'add', '--film', 'B1', '--image', '80', '--folio', '59', '--side', 'v'])
+    capsys.readouterr()
+    assert gf.main(['--log', log, 'locate', '--film', 'B1', '--folio', '58', '--one-per-folio', '--json']) == 1
+    cap = capsys.readouterr()
+    assert cap.out == '' and cap.err.strip()          # nothing to parse, the reason on stderr
+
+
 def test_arks_reports_missing_images(tmp_path, capsys):
     mapfile = tmp_path / 'map.tsv'
     mapfile.write_text('image\tref\n58\tark:/1/AAA\n', encoding='utf-8')
