@@ -70,3 +70,11 @@ def test_the_client_uses_the_shared_pace(tmp_path, monkeypatch):
     client = Client(delay=3.0)
     client._wait('https://archivo.invalid/iiif/1/manifest')
     assert (tmp_path / 'ritmo' / 'archivo.invalid.json').exists()
+
+
+def test_the_file_is_named_by_a_slug_of_the_host(tmp_path, monkeypatch):
+    """A host with a port or an odd character still gets one safe name, and two spellings of one host one file."""
+    monkeypatch.setenv('GWT_PACE_DIR', str(tmp_path / 'ritmo'))
+    assert pace.pace_file('archivo.invalid').name == 'archivo.invalid.json'
+    assert pace.pace_file('Archivo.Invalid:8080').name == 'archivo.invalid_8080.json'
+    assert pace.pace_file('  ').name == 'host.json'

@@ -6,12 +6,15 @@ lives in a file per host (`$GWT_PACE_DIR`, or `~/.cache/gwt-fetch/ritmo/<host>.j
 before asking. The file holds when the last request went out; the next one waits what is left of the gap.
 
 Nothing here decides to stop: a refusal is the client's business (see `Client(stop_on_refusal=True)`), and this
-module only keeps the rhythm that makes a refusal less likely.
+module only keeps the rhythm that makes a refusal less likely. The file smooths the pace; it is not a lock: two
+processes that read it at the same instant can both decide to wait, and two that write it at the same instant keep
+the later record. That is enough for a pace, and a lock would cost more than it saves.
 """
 from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from pathlib import Path
 
@@ -22,7 +25,9 @@ def pace_dir() -> Path:
 
 
 def pace_file(host: str) -> Path:
-    return pace_dir() / f'{host}.json'
+    """One file per host, named by a slug of it: a host with a port or an odd character is still one safe name."""
+    slug = re.sub(r'[^a-z0-9.-]+', '_', host.strip().lower()).strip('._') or 'host'
+    return pace_dir() / f'{slug}.json'
 
 
 def last_request(host: str) -> float:

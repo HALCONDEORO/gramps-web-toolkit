@@ -55,14 +55,12 @@ class Client:
         self.stop_on_refusal = stop_on_refusal
         self.session = session or requests.Session()
         self.session.headers["User-Agent"] = USER_AGENT
-        self._last: dict[str, float] = {}
 
     def _wait(self, url: str) -> None:
         """The gap this client keeps, and the one the host remembers: two readers are still one address."""
         host = urlsplit(url).netloc
         if self.delay > 0:  # one gap per host, on disk, so two readers do not add their rhythm as if they were one
             pace.wait_for(host, self.delay, clock=time.monotonic, sleep=time.sleep)
-        self._last[host] = time.monotonic()
 
     def get(self, url: str, *, referer: str | None = None, stream: bool = False, **kw) -> requests.Response:
         headers = dict(kw.pop("headers", {}) or {})
