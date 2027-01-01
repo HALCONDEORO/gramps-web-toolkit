@@ -5,7 +5,7 @@ description: "Las cosas que hoy fallan o faltan en gramps-web-toolkit, cada una 
 
 # Backlog
 
-Ciento setenta y dos entradas sobre fallos, huecos y mejoras del toolkit, compilados el 27, el 28, el 29 y el 31 de diciembre de 2026 a partir de lo que
+Ciento noventa y seis entradas sobre fallos, huecos y mejoras del toolkit, compilados el 27, el 28, el 29 y el 31 de diciembre de 2026 y el 1 de enero de 2027 a partir de lo que
 reportaron el coordinador, el escritor de Gramps y los lectores esa tarde. Incluye la tanda de Villazul. Cada uno lleva el caso que lo motiva, como comprobarlo y
 un coste estimado (S, M, L). No es una promesa de fechas: es la lista de la que sale el trabajo, en el orden
 que decida quien lo lleva.
@@ -38,6 +38,15 @@ es de la CLI del agente que usan los carriles, y se anota aqui para no perderla.
 y salio la manana del 31, al quedarse 42 eventos sin dueno que no hay forma de adoptar (ya resuelto con
 `adopt_event`). La 172 es del mismo escritor y de la misma manana: una nota sin Gramps ID no se puede borrar
 despues.
+
+Las entradas 173 a 196 son la ronda de friccion de la noche del 31 de diciembre al 1 de enero, ya deduplicada:
+trece notas de los dos lectores de esa noche (FamilySearch en Murcia y Esparragal, y AD37 en Chancay), cinco de la
+tienda de notas que la pagina todavia no tenia (del 28 de diciembre), cinco del lector de AD41 en Villexanton y una
+del entorno (el venv que un rebuild deja muerto). El punto del mapa folio-imagen del lector de Villexanton no suma
+entrada propia: es el mismo hueco que ya piden los lectores de FamilySearch y queda dicho como pariente. Las nuevas
+llevan la plantilla que emite `gwt-feedback dump` (`What happens`, `How to check it`, `Cost`, `Source`) y su marcador
+`feedback:<id>`, que es lo que impide que un volcado posterior repita la entrada; unificar plantilla e idioma con las
+anteriores es mejora del programa, no de esta pagina.
 
 Tres entradas que estaban en la lista ya estan cerradas o en curso y no figuran: `missing-acts` ya dice cuantos
 enlaces excluye y por que, un enlace oculto por privacidad ya no se llama "padres ambiguos" (#838), y el abanico
@@ -1927,3 +1936,267 @@ y para que nadie las busque en el codigo del toolkit.
 **Coste.** S
 
 **Abierta**. Bloquea deshacer en un lote posterior lo que creo un lote anterior.
+
+## 173. IIIF de AD41 por region x,y,w,h: una region a tamano nativo sin JS
+<!-- feedback:8b2435fbd92b -->
+
+**What happens.** si la sirve: .../<x>,<y>,<w>,<h>/full/0/default.jpg, verificado en 209/003; los 404 eran peticiones mal formadas y la conclusion de 'no pasa de 1834x2755' era falsa
+
+**How to check it.** `IIIF de AD41 por region x,y,w,h`
+
+**Cost.** M
+
+**Source.** Note from coordinador-ad41, 2026-12-28 (fallo).
+
+## 174. gwt-check dump con un volcado de las 22:44: que dijera de que fecha era el volcado y no diera por buenos los estados
+<!-- feedback:2bc1a497cac9 -->
+
+**What happens.** las dos casillas nuevas salieron como 'sin casilla' y la leyenda se quedo en 19: el volcado era anterior a la ultima escritura de Gramps y nadie sabia por que
+
+**How to check it.** `gwt-check dump con un volcado de las 22:44`
+
+**Cost.** S
+
+**Source.** Note from coordinador-check, 2026-12-28 (hueco).
+
+## 175. visor de AD41 con 400 o 404: saber si el documento no existe o el identificador estaba mal
+<!-- feedback:45ac5cff3106 -->
+
+**What happens.** lo primero que hay que revisar es el NIVEL del identificador: las imagenes 4 E estan en FRAD041_REGPAROI, no en FRAD041_4_E, y la cote va a tres digitos (057_020 = 4 E 057/20)
+
+**How to check it.** `visor de AD41 con 400 o 404`
+
+**Cost.** S
+
+**Source.** Note from coordinador-ad41, 2026-12-28 (mejora).
+
+## 176. 404 del visor de AD41: un cuerpo vacio o un error legible
+<!-- feedback:fe3bcced594d -->
+
+**What happens.** devuelve un JPEG de error de 256x256: cualquier imagen de exactamente 256x256 es un error, no una pagina, y las herramientas de descarga deben mirar las dimensiones
+
+**How to check it.** `404 del visor de AD41`
+
+**Cost.** S
+
+**Source.** Note from coordinador-ad41, 2026-12-28 (mejora).
+
+## 177. gwt-ad41 manifest de Thore 259/3 y 259/4: leer una vista de esos dos libros con la comprobacion del comando
+<!-- feedback:6f9e138600e0 -->
+
+**What happens.** exige el ARK /manifest del unit y los lectores no lo tienen para 259/3 (bautismos 1621-1650) ni 259/4 (matrimonios desde 1642); la ruta IIIF directa funciona mientras tanto
+
+**How to check it.** `gwt-ad41 manifest de Thore 259/3 y 259/4`
+
+**Cost.** S
+
+**Source.** Note from coordinador-ad41, 2026-12-28 (hueco).
+
+## 178. tools read (limite de ancho): anotar como restriccion conocida que la lectura topa en unos 1200-1300 px de ancho
+<!-- feedback:06e55b8ac9d5 -->
+
+**What happens.** un montaje de 8 tiras pierde el apellido y es el cuello de botella real del barrido (4-8 actas por lectura); es limitacion del entorno, no del repo
+
+**How to check it.** `tools read (limite de ancho)`
+
+**Cost.** S
+
+**Source.** Note from lector-fs-murcia, 2027-01-01 (hueco).
+
+## 179. visor de FamilySearch: documentar como se salta a una imagen concreta y como se lee el apid
+<!-- feedback:150815e72237 -->
+
+**What happens.** solo hay unas 35 miniaturas virtualizadas; saltar a la imagen 306 exige el input JS de numero de imagen y el apid solo se lee del alt/src de la miniatura
+
+**How to check it.** `visor de FamilySearch`
+
+**Cost.** S
+
+**Source.** Note from lector-fs-murcia, 2027-01-01 (hueco).
+
+## 180. orden de los cuadernillos en AD37: fechar cada vista por su cabecera porque el film salta de cuadernillo y faltan cuadernillos
+<!-- feedback:259204ed1c99 -->
+
+**What happens.** seguir la numeracion del film lee el registro al reves
+
+**How to check it.** `orden de los cuadernillos en AD37`
+
+**Cost.** S
+
+**Source.** Note from lector-ad37-chancay, 2027-01-01 (hueco).
+
+## 181. busqueda en AD37: documentar que buscar por cote da 400 y que target=all muere por timeout
+<!-- feedback:2883602cd57c -->
+
+**What happens.** la via sana es navegar por el nombre geografico de la parroquia
+
+**How to check it.** `busqueda en AD37`
+
+**Cost.** S
+
+**Source.** Note from lector-ad37-chancay, 2027-01-01 (hueco).
+
+## 182. recorte del acta (regla de tercio): que la regla de recorte dependa de la tradicion documental: la fecha va al pie en los libros espanoles
+<!-- feedback:33b76bfae4bc -->
+
+**What happens.** los recortes de tercio superior y medio no traen la fecha porque en los libros franceses va en la cabecera
+
+**How to check it.** `recorte del acta (regla de tercio)`
+
+**Cost.** M
+
+**Source.** Note from lector-fs-murcia, 2027-01-01 (mejora).
+
+## 183. el ano a lapiz en el margen: dejarlo escrito como regla permanente: el ano a lapiz es mano moderna del archivero
+<!-- feedback:4cd9ca904efa -->
+
+**What happens.** sirve para navegar, no para fechar
+
+**How to check it.** `el ano a lapiz en el margen`
+
+**Cost.** S
+
+**Source.** Note from lector-ad37-chancay, 2027-01-01 (hueco).
+
+## 184. captura tras saltar de imagen: una guarda de calidad de captura: esperar y releer si la imagen sale borrosa o vacia
+<!-- feedback:642d56d80205 -->
+
+**What happens.** las capturas iniciales salen borrosas o vacias despues de saltar de imagen en el visor
+
+**How to check it.** `captura tras saltar de imagen`
+
+**Cost.** S
+
+**Source.** Note from lector-fs-murcia, 2027-01-01 (mejora).
+
+## 185. deepzoom de FamilySearch (gwt-fetch tiles): recordar el nivel maximo util por DGS y no volver a probar los que salen negros
+<!-- feedback:801855a38957 -->
+
+**What happens.** el nivel 12 sale negro en los films de Murcia y el maximo util es 11, que se descubre film a film
+
+**How to check it.** `deepzoom de FamilySearch (gwt-fetch tiles)`
+
+**Cost.** M
+
+**Source.** Note from lector-fs-murcia, 2027-01-01 (mejora).
+
+## 186. indice final del tomo: decir si el tomo trae indice final sin tener que saltar a la ultima imagen a mano
+<!-- feedback:9168732dc6bc -->
+
+**What happens.** comprobarlo exige ir a la ultima imagen y mirarla
+
+**How to check it.** `indice final del tomo`
+
+**Cost.** S
+
+**Source.** Note from lector-fs-murcia, 2027-01-01 (hueco).
+
+## 187. IIIF de AD37 (level0): documentar las dos trampas mudas: cualquier region o tamano da 400 y el manifest exige URL acabada en .json
+<!-- feedback:c5d6b4649342 -->
+
+**What happens.** las dos cosas fallan sin explicacion; todo recorte hay que hacerlo en local
+
+**How to check it.** `IIIF de AD37 (level0)`
+
+**Cost.** S
+
+**Source.** Note from lector-ad37-chancay, 2027-01-01 (hueco).
+
+## 188. gwt-fetch folio / mapa folio-imagen: un mapa folio <-> imagen por libro y film, construido con anclas leidas (acta N en imagen X) e interpolacion
+<!-- feedback:d4213f018022 -->
+
+**What happens.** no hay mapa: el indice da folios y saltar a esa imagen es a mano; el mapa viejo de NOTES resulto falso (el indice J frontal llega a folios 181-195)
+
+**How to check it.** `gwt-fetch folio / mapa folio-imagen`
+
+**Cost.** L
+
+**Source.** Note from lector-fs-murcia, 2027-01-01 (mejora).
+
+## 189. gwt-fetch / navegacion de FamilySearch: guardar por film el ark y el grupo de imagenes para navegar sin el catalogo
+<!-- feedback:deed37b44edc -->
+
+**What happens.** el catalogo estuvo caido toda la noche y la unica via fue el ark directo mas el indice de imagenes del grupo
+
+**How to check it.** `gwt-fetch / navegacion de FamilySearch`
+
+**Cost.** M
+
+**Source.** Note from lector-fs-murcia, 2027-01-01 (mejora).
+
+## 190. ruta de los manifests: que el toolkit asuma una ruta durable (/workspace) para los manifests que descarga
+<!-- feedback:f4940e0db13a -->
+
+**What happens.** los manifests guardados en /tmp no sobreviven un rebuild
+
+**How to check it.** `ruta de los manifests`
+
+**Cost.** S
+
+**Source.** Note from lector-ad37-chancay, 2027-01-01 (mejora).
+
+## 191. posicion de la fecha dentro de un mismo volumen: que la regla de recorte mire el tipo de acto, no solo la tradicion documental del pais
+<!-- feedback:25a459c91063 -->
+
+**What happens.** la fecha va al pie o en cabecera segun el acto dentro del mismo volumen, asi que una regla por pais falla en el mismo libro
+
+**How to check it.** `posicion de la fecha dentro de un mismo volumen`
+
+**Cost.** S
+
+**Source.** Note from lector-ad41-villexanton, 2027-01-01 (hueco).
+
+## 192. hojas separadoras en AD41: contar las hojas separadoras como vistas que no son actos
+<!-- feedback:3b27839fbb00 -->
+
+**What happens.** las hojas separadoras («pages intermediaires blanches») gastan vista y rompen la monotonia de fechas
+
+**How to check it.** `hojas separadoras en AD41`
+
+**Cost.** S
+
+**Source.** Note from lector-ad41-villexanton, 2027-01-01 (hueco).
+
+## 193. cote en AD41 (visor con 404): distinguir una cote mal escrita de un volumen que no existe
+<!-- feedback:3fefe2fd37b2 -->
+
+**What happens.** la cote va por segmento exacto (292_002) y una errata devuelve 404 en todas las vistas, que se confunde con volumen ausente
+
+**How to check it.** `cote en AD41 (visor con 404)`
+
+**Cost.** S
+
+**Source.** Note from lector-ad41-villexanton, 2027-01-01 (hueco).
+
+## 194. IIIF de AD41 (tamano nativo): medir el tamano nativo de la imagen bajada en vez de asumirlo por archivo o por fondo
+<!-- feedback:455c5e8e846f -->
+
+**What happens.** el tamano nativo varia por volumen y hasta por hoja (v0183 a 1600 px frente a 3070 el resto)
+
+**How to check it.** `IIIF de AD41 (tamano nativo)`
+
+**Cost.** M
+
+**Source.** Note from lector-ad41-villexanton, 2027-01-01 (mejora).
+
+## 195. reintento de una zona con grano: re-renderizar o probar otro contraste antes de dar la zona por ilegible
+<!-- feedback:da1618491dcd -->
+
+**What happens.** sin re-render ni contraste alternativo el reintento solo interpola: el punto v0176R sigue ilegible
+
+**How to check it.** `reintento de una zona con grano`
+
+**Cost.** M
+
+**Source.** Note from lector-ad41-villexanton, 2027-01-01 (mejora).
+
+## 196. venv del toolkit tras un rebuild del entorno: que un rebuild no deje muertos los .venv del toolkit y que recrearlos sea una receta corta
+<!-- feedback:849c8a0cd86c -->
+
+**What happens.** el .venv/bin/python apuntaba a un cpython-3.15 que ya no existe y todos los gwt-* fallan con bad interpreter; cada lector se recrea su venv local
+
+**How to check it.** `venv del toolkit tras un rebuild del entorno`
+
+**Cost.** S
+
+**Source.** Note from entorno, 2027-01-01 (hueco).
