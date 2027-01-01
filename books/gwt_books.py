@@ -1431,6 +1431,85 @@ def print_table(found):
     return 0
 
 
+
+def read_coverage(path):
+    """{book: (first year, last year)} from a supplied TSV with `book`, `first` and `last` columns.
+
+    A file that does not exist, or that has no such columns, is not an error here: `refs` then only looks at the
+    references and says nothing about coverage, instead of inventing the years a book could hold."""
+    if not path:
+        return {}
+    try:
+        with open(path, encoding='utf-8-sig') as fh:
+            head = [h.strip().lower() for h in fh.readline().rstrip('\n').split('\t')]
+            if not {'book', 'first', 'last'} <= set(head):
+                return {}
+            ib, i1, i2 = head.index('book'), head.index('first'), head.index('last')
+            out = {}
+            for line in fh:
+                cells = line.rstrip('\n').split('\t')
+                if len(cells) <= max(ib, i1, i2):
+                    continue
+                try:
+                    out[cells[ib].strip()] = (int(cells[i1].strip()[:4]), int(cells[i2].strip()[:4]))
+                except ValueError:
+                    continue
+            return out
+    except OSError:
+        return {}
+
+
+def year_of(text):
+    """The four-digit year a date starts with, or None: a log date may be a year, a month or a whole day."""
+    import re as _re
+    m = _re.match(r'\s*(\d{4})', text or '')
+    return int(m.group(1)) if m else None
+
+
+def suspect_refs(rows, coverage=None):
+    """The rows whose reference cannot be trusted as written: one shared by several rows, or outside the book.
+
+    A reference written by hand can land on the same view twice — five marriages of one parish on image 237 and
+    act 343 — and a book cannot hold an act of a year its registers do not cover. Neither is proof of a mistake:
+    both are reasons to look, so the verdict says «por verificar» and never «wrong»."""
+    coverage = coverage or {}
+    groups = {}
+    for row in rows:
+        acts = (row.get('acts') or '').strip()
+        if acts:
+            groups.setdefault((row['book'], (row['image'] or '').strip(), fold_text(acts)), []).append(row)
+    out = []
+    for row in rows:
+        verdicts = []
+        acts = (row.get('acts') or '').strip()
+        if acts:
+            shared = groups[(row['book'], (row['image'] or '').strip(), fold_text(acts))]
+            if len(shared) > 1:
+                verdicts.append('por verificar: referencia compartida en %d filas' % len(shared))
+        years = coverage.get(row['book'])
+        year = year_of(row.get('date') or '')
+        if years and year and not years[0] <= year <= years[1]:
+            verdicts.append('por verificar: fuera de la cobertura del libro (%d-%d)' % years)
+        if verdicts:
+            out.append({**row, 'verdict': '; '.join(verdicts)})
+    return out
+
+
+def cmd_refs(args):
+    rows = read_log(args.log or 'libros.tsv')
+    found = suspect_refs(rows, read_coverage(getattr(args, 'coverage', None)))
+    if args.json:
+        print(json.dumps(found, ensure_ascii=False, indent=1))
+        return 1 if found else 0
+    if not found:
+        print('no reference is shared and none falls outside its book')
+        return 0
+    print('book\timage\tdate\tacts\tverdict')
+    for row in found:
+        print('\t'.join([row['book'], row['image'], row['date'], row['acts'] or '-', row['verdict']]))
+    return 1
+
+
 def cmd_dup_acts(args):
     rows = read_log(args.log or 'libros.tsv')
     found = dup_acts(rows, book_places(getattr(args, 'books', None)),
@@ -1491,6 +1570,11 @@ def main(argv=None):
     b = sub.add_parser('books', help='every book in the log, one line each: how much of it is indexed')
     b.add_argument('--books', help='the catalogue sheet: its `gaps` column names the ranges the collection lacks')
     b.add_argument('--json', action='store_true', help='one JSON object per book, one per line (JSONL), instead of the table')
+    rf = sub.add_parser('refs', help='the rows whose reference is shared by several rows or falls outside the book')
+    rf.add_argument('--log', default=argparse.SUPPRESS,
+                    help='the gwt-books log (default ./libros.tsv); accepted here or before the command')
+    rf.add_argument('--coverage', metavar='TSV', help='book, first and last year of each book: what its registers cover')
+    rf.add_argument('--json', action='store_true', help='the rows as JSON')
     d = sub.add_parser('dup-acts', help='the same entry seen in more than one book: one original, several copies')
     d.add_argument('--log', default=argparse.SUPPRESS,
                    help='the gwt-books log (default ./libros.tsv); accepted here or before the command')
@@ -1558,7 +1642,7 @@ def main(argv=None):
     check = sub.add_parser('review-locator', help='check a visible citation view against verified anchors')
     check.add_argument('manifest', metavar='JSON')
     for name, parser in sub.choices.items():  # --log before or after the command, and each help says so
-        if name != 'dup-acts':
+        if name not in ('dup-acts', 'refs'):
             parser.add_argument('--log', default=argparse.SUPPRESS,
                                  help='the gwt-books log (default ./libros.tsv); accepted here or before the command')
     args = ap.parse_args(argv)
@@ -1566,7 +1650,7 @@ def main(argv=None):
            'books': cmd_books, 'total': cmd_total, 'export': cmd_export, 'order-volumes': cmd_order_volumes,
            'review-views': cmd_review_views, 'review-locator': cmd_review_locator,
            'read-so-far': cmd_read_so_far, 'direction': cmd_direction, 'missing': cmd_missing,
-           'sought': cmd_sought, 'letter': cmd_letter, 'relevo': cmd_relevo, 'indices': cmd_indices, 'merge': cmd_merge, 'dup-acts': cmd_dup_acts}[args.cmd]
+           'sought': cmd_sought, 'letter': cmd_letter, 'relevo': cmd_relevo, 'indices': cmd_indices, 'merge': cmd_merge, 'dup-acts': cmd_dup_acts, 'refs': cmd_refs}[args.cmd]
     if usage is None:  # run on its own, without the package: no notes, exactly as before
         return run(args)
     with usage.timed('gwt-books ' + args.cmd):

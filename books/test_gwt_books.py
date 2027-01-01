@@ -854,3 +854,30 @@ def test_status_json_answers_the_same_as_the_lines(tmp_path, capsys):
     assert row['book'] == 'Bautismos 3' and row['landmarks'] == 3
     assert row['first_image'] == 40 and row['last_image'] == 42  # the log keeps images as whole numbers
     assert row['target'] == '1789-02-20' and 'next_image' in row
+
+
+def test_refs_marks_a_shared_reference_and_one_outside_the_book(tmp_path, capsys):
+    """Five marriages on the same image and act, and an act older than the book: both are «por verificar»."""
+    log = tmp_path / "libros.tsv"
+    log.write_text(
+        "book\timage\tdate\tnote\tseen\tacts\n"
+        "santomera\t237\t1802-05-01\tbodas\tsí\t343\n"
+        "santomera\t237\t1802-05-01\tbodas\tsí\t343\n"
+        "santomera\t237\t1802-05-01\tbodas\tsí\t343\n"
+        "genae\t12\t1745-03-02\tbautismos\tsí\t88\n"
+        "genae\t40\t1699-01-10\tbautismos\tsí\t9\n", encoding="utf-8")
+    coverage = tmp_path / "cobertura.tsv"
+    coverage.write_text("book\tfirst\tlast\ngenae\t1700\t1750\n", encoding="utf-8")
+    assert gb.main(["refs", "--log", str(log), "--coverage", str(coverage)]) == 1
+    out = capsys.readouterr().out
+    assert "referencia compartida en 3 filas" in out
+    assert "fuera de la cobertura del libro (1700-1750)" in out
+    assert out.count("genae\t40") == 1
+
+
+def test_refs_says_nothing_when_no_reference_is_shared(tmp_path, capsys):
+    log = tmp_path / "libros.tsv"
+    log.write_text("book\timage\tdate\tnote\tseen\tacts\n"
+                   "uno\t1\t1800-01-01\tbodas\tsí\t1\nuno\t2\t1800-01-02\tbodas\tsí\t2\n", encoding="utf-8")
+    assert gb.main(["refs", "--log", str(log)]) == 0
+    assert "no reference is shared" in capsys.readouterr().out
