@@ -268,3 +268,11 @@ def test_black_is_only_said_when_every_tile_asked_is_black():
     assert tiles.probe_verdict(["image", "black"]) == "image"
     assert tiles.probe_verdict(["black", "challenge"]) == "other"
     assert tiles.probe_verdict([]) == "other"
+
+
+def test_a_challenge_on_one_tile_wins_over_a_good_tile_beside_it():
+    # antes un reto salia 1 aunque la otra losa fuera una imagen: el reto manda, no se lee mas alla
+    assert tiles.probe_verdict(["challenge", "image"]) == "other"
+    assert tiles.probe_verdict(["image", "challenge"]) == "other"
+    assert tiles.probe_verdict(["unclear", "image"]) == "other"
+    assert tiles.probe_verdict(["image", "black"]) == "image"

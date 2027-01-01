@@ -541,8 +541,10 @@ def probe_tiles(tiles) -> list:
 
 
 def probe_verdict(kinds) -> str:
-    """image when any tile asked had ink, black only when every one of them was black, other for anything else."""
-    if not kinds:
+    """A tile that is neither an image nor a black one decides the answer: a challenge or an unclear answer is not
+    read past, so it wins over a tile that did come back. Then image when any tile had ink, black only when every
+    tile asked was black."""
+    if not kinds or any(kind not in ("image", "black") for kind in kinds):
         return "other"
     if "image" in kinds:
         return "image"
