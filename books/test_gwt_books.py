@@ -943,3 +943,20 @@ def test_notes_dry_run_writes_nothing(tmp_path, capsys):
     assert not gb.read_notes(log, 'B', 'sought')
     assert gb.main(['--log', log, 'direction', '--book', 'B', 'descending']) == 0
     assert gb.read_notes(log, 'B', 'direction') == ['descending']
+
+
+def test_add_dry_run_with_a_crop_writes_neither_the_log_nor_the_crop_note(tmp_path, capsys):
+    """A dry run that is given a crop says it would note it, and writes neither the row nor the crop note."""
+    log = str(tmp_path / 'b.tsv')
+    crop = tmp_path / 'vista.png'
+    crop.write_bytes(b'\x89PNG\r\n\x1a\n')
+    assert gb.main(['--log', log, 'add', '--book', 'B', '--image', '9', '--date', '1900-03-04',
+                    '--note', 'casado', '--recorte', str(crop), '--dry-run']) == 0
+    out = capsys.readouterr().out
+    assert 'would note: B image 9 = 1900-03-04' in out
+    assert f'with a crop note for {crop}' in out and 'nothing written' in out
+    assert not os.path.exists(log)                       # no row
+    assert not os.path.exists(str(tmp_path / 'recortes.tsv'))  # no crop note
+    assert gb.main(['--log', log, 'add', '--book', 'B', '--image', '9', '--date', '1900-03-04',
+                    '--note', 'casado', '--recorte', str(crop)]) == 0
+    assert os.path.exists(log) and os.path.exists(str(tmp_path / 'recortes.tsv'))  # the real run does both
