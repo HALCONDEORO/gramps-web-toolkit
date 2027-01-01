@@ -121,7 +121,10 @@ def test_until_done_undoes_once_at_the_end_and_not_between_passes(fake, tmp_path
     logs = list((tmp_path / "state").glob("gwt-apply/*/*.jsonl"))
     assert len(logs) == 1
     events = [json.loads(line) for line in logs[0].read_text().splitlines()]
-    assert sum(1 for e in events if e.get("event") == "update-rollback") == 1
+    rolls = [i for i, e in enumerate(events) if e.get("event") == "update-rollback"]
+    passes = [i for i, e in enumerate(events) if e.get("event") == "until-done"]
+    assert len(rolls) == 1 and passes, events
+    assert rolls[0] > passes[-1]  # not between passes: after the last one, once the op is finally lost
     assert fake.store["people"]["anna"]["primary_name"]["first_name"] == "Anna"
 
 
