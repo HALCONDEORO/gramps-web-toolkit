@@ -26,8 +26,9 @@ A command with subcommands becomes one tool per subcommand, named after both: `g
 
 Una fila puede nombrar también una ruta que no está en su propio nivel pero sí en un subcomando de debajo: `gwt-read`
 guarda `--out` en `search`, `record`, `collections` y `ledger`, así que su fila lo declara y el servidor lo lleva aparte,
-en `nested_paths`, en vez de tirar la herramienta. La ruta sigue vigilada donde de verdad se escribe, y el nivel de
-arriba no finge un argumento que no tiene.
+en `nested_paths`, en vez de tirar la herramienta. La ruta queda declarada en la fila y el nivel de arriba no finge un
+argumento que no tiene; hoy el nivel que la escribe no se sirve como herramienta, así que no hay nada que vigilar ahí.
+Si algún día se sirven los subcomandos, `nested_paths` deja el camino hecho.
 
 ## The four things a command may touch
 
