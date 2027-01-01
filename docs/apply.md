@@ -407,6 +407,15 @@ halfway.
 ## Prove a list landed
 
 `--verify` answers "is this list in the tree?". It is a dry run: it writes nothing and takes no lock. It exits `0` when every op comes out `skip`, and `1` when any op would write, conflicts or errs. Under each op that would write, it says why:
+There are three answers, not two. `in the tree` and `not in the tree` are the two, and the third is that the tree did
+not answer: a read that fails leaves the op in `error`, and the closing line says so (`of those, 1 could not be read at
+all, so the tree did not answer and the answer is unknown rather than no`). A failed read is not a "no": the list may
+well be in the tree and the run could not see it, and the difference matters to whoever is deciding whether to run the
+list again.
+
+`--verify` with `--snapshot` answers about the file, not about the server, because a dry run with a snapshot reads only
+it. It says so in a `NOTE:` line at the top: leave `--snapshot` out to ask the tree.
+
 
 - `missing: <class> key <key>`: the object the op makes does not exist. A merge that has not happened reads `missing: merge Person I0002 into I0001`, an association `missing: Person I0001 DNA association with I0007`.
 - `differs: <class> <ID> <field> <in the tree> != <the list>`: the object is there, and a field the op sets has another value.

@@ -493,6 +493,9 @@ def main(argv: list[str] | None = None) -> int:  # skipcq: PY-R1000 - one guard 
     if args.verify:  # first line, before any op line: a reader who stops at "N done" must not be misled
         print("NOTE: --verify without --apply is a dry run: nothing is written, and every op below is planned, "
               "not done")
+        if args.snapshot:  # the answer is about the file: saying so is the difference between a fact and a guess
+            print(f"NOTE: --verify is reading the snapshot {args.snapshot}, not the server: this answers whether the "
+                  "list is in that file. Leave --snapshot out to ask the tree")
     if args.reloop and not args.apply:
         ap.error("--reloop goes with --apply: it reads again what an apply could not confirm")
     if args.continue_on_conflict and not args.apply:
@@ -948,8 +951,13 @@ def _run(args, argv, client: Client, run_id: str, ops, snap, old, offline: bool,
         return 0 if in_tree == len(ops) and not (counts["conflict"] or counts["error"]) else 1
     if args.verify:
         landed = counts["skip"]
-        print(f"VERIFY: {landed} of {len(ops)} op(s) in the tree" + ("" if landed == len(ops) else
-              f"; {len(ops) - landed} not (see the missing, differs, conflict and error lines above)"))
+        unread = [r for r in results if r.status == "error"]  # the tree did not answer: that is not a "no"
+        tail = "" if landed == len(ops) else \
+            f"; {len(ops) - landed} not (see the missing, differs, conflict and error lines above)"
+        if unread and landed != len(ops):
+            tail += (f"; of those, {len(unread)} could not be read at all, so the tree did not answer and the answer "
+                     "is unknown rather than no")
+        print(f"VERIFY: {landed} of {len(ops)} op(s) in the tree" + tail)
         return 0 if landed == len(ops) else 1
     return 0 if not (counts["conflict"] or counts["error"]) else 1
 
