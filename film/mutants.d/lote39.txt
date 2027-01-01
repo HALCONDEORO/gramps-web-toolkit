@@ -1,0 +1,3 @@
+gwt_ad41.py | if not iiif: | if False: | --size without --iiif is refused instead of being ignored
+gwt_ad41.py | if not asked.isdigit() or not 1 <= int(asked) <= 30000: | if not asked.isdigit(): | a width outside 1-30000 is refused
+gwt_ad41.py | return f'{int(asked)},' | return asked | the measured width is asked in the IIIF size form

@@ -1,6 +1,8 @@
 """Backlog 68 and 84. Arks, communes and ids are invented."""
 import json
 
+import pytest
+
 import gwt_ad37
 import gwt_ad41
 
@@ -50,6 +52,35 @@ def test_ad41_url_builds_the_5mi_series_from_the_cote_alone(capsys):
         'FRAD041_5_MI_298_R096_0001.jpg')
     assert gwt_ad41.main(['url', '--fondo', '5mi', '--iiif', '--cote', 'DEMO-298_R096', '--vue', '12']) == 0
     assert capsys.readouterr().out.strip().endswith('FRAD041_5_MI_298_R096_0012.jpg/full/1600,/0/default.jpg')
+
+
+def test_ad41_url_asks_the_width_the_reader_measured(capsys):
+    # el ancho nativo cambia por volumen y hasta por hoja: quien lo ha medido lo pasa y la orden no lo supone
+    assert gwt_ad41.main(['url', '--fondo', '5mi', '--iiif', '--size', '3070',
+                          '--cote', 'DEMO-298_R096', '--vue', '183']) == 0
+    assert capsys.readouterr().out.strip().endswith('FRAD041_5_MI_298_R096_0183.jpg/full/3070,/0/default.jpg')
+    assert gwt_ad41.main(['url', '--fondo', '5mi', '--iiif', '--size', 'max',
+                          '--cote', 'DEMO-298_R096', '--vue', '183']) == 0
+    assert capsys.readouterr().out.strip().endswith('/full/max/0/default.jpg')
+
+
+def test_ad41_url_size_without_iiif_is_refused(capsys):
+    assert gwt_ad41.main(['url', '--fondo', '5mi', '--size', '3070',
+                          '--cote', 'DEMO-298_R096', '--vue', '1']) == 2
+    assert '--iiif' in capsys.readouterr().err
+
+
+@pytest.mark.parametrize('size', ['0', '30001', 'grande', '3070,'])
+def test_ad41_url_size_refuses_what_is_not_a_width(size, capsys):
+    assert gwt_ad41.main(['url', '--fondo', '5mi', '--iiif', '--size', size,
+                          '--cote', 'DEMO-298_R096', '--vue', '1']) == 2
+    assert 'max or a width' in capsys.readouterr().err
+
+
+def test_ad41_url_without_size_keeps_the_fonds_default(capsys):
+    assert gwt_ad41.main(['url', '--fondo', '5mi', '--iiif',
+                          '--cote', 'DEMO-298_R096', '--vue', '1']) == 0
+    assert capsys.readouterr().out.strip().endswith('/full/1600,/0/default.jpg')
 
 
 def test_ad41_5mi_needs_a_cote_of_its_own_shape(capsys):

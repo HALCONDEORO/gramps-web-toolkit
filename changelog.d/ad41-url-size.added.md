@@ -1,0 +1,1 @@
+`gwt-ad41 url --iiif --size WIDTH|max`: la anchura que se pide se puede dar medida (el tamano nativo cambia por volumen y hasta por hoja), en vez de quedarse con la que se supone por fondo. Sin la bandera, la orden pide lo de siempre.
