@@ -150,6 +150,11 @@ class Client:
 
     # -- plumbing ---------------------------------------------------------
 
+    def dry_twin(self) -> "Client":
+        """A second client on the same tree that writes nothing: what a whole-list dry run needs."""
+        return Client(self.base, self.username, self._password, tree=self.expected_tree,
+                      token=self._sync_token, dry_run=True)
+
     def _stamp(self, entry: dict) -> dict:
         return {"ts": datetime.now(timezone.utc).isoformat(timespec="seconds"), "dry_run": self.dry_run, **entry}
 

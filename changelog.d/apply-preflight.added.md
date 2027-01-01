@@ -1,0 +1,1 @@
+`gwt-apply --preflight` (con `--apply`): corre la lista entera en seco contra el árbol real antes de escribir nada y, si algún op daría conflicto o error, no escribe ninguno y los enumera con su motivo. La lista deja de romperse a medias: un choque en el último op ya no deja escritos los primeros. Los ops que el árbol ya tiene («absent») se listan aparte y no paran la corrida.

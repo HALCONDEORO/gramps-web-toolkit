@@ -5661,6 +5661,47 @@ def test_a_dry_run_plans_and_verify_says_so_in_the_first_line(fake, tmp_path, en
     assert "[done] p (add_person" in real and "NOTE:" not in real
 
 
+def _familia_con_boda(fake):
+    """Una familia con un evento de boda (que unlink_spouse se niega a tocar) y un padre y una madre."""
+    fake.add("people", {"handle": "guy", "gender": 1,
+                        "primary_name": {"first_name": "Guy", "surname_list": [{"surname": "Example", "primary": True}]}})
+    fake.add("events", {"handle": "wed", "type": "Marriage"})
+    fake.add("families", {"handle": "fam", "father_handle": "guy", "mother_handle": "anna", "type": "Married",
+                          "event_ref_list": [{"ref": "wed"}], "child_ref_list": []})
+    return "F0001", "I0002"  # la familia, y la persona que se quiere desvincular
+
+
+def test_preflight_no_escribe_nada_si_un_op_de_la_lista_choca(fake, tmp_path, env, capsys):
+    family, guy = _familia_con_boda(fake)
+    ops = [
+        {"op": "update_person", "key": "primero", "ruling": R, "person": "I0001", "set": {"private": True}},
+        {"op": "unlink_spouse", "key": "segundo", "ruling": R, "family": family, "spouse": guy, "reason": "prueba"},
+    ]
+    p = tmp_path / "lista.jsonl"
+    p.write_text("\n".join(json.dumps(o) for o in ops) + "\n")
+    assert main([str(p), "--apply", "--preflight"]) == 1
+    err = capsys.readouterr().err
+    assert "segundo (unlink_spouse): conflict" in err, err
+    assert "nothing was written" in err
+    assert fake.store["people"]["anna"].get("private") in (False, None)  # el primer op no se escribio
+    assert fake.store["families"]["fam"].get("father_handle") == "guy"
+
+
+def test_preflight_deja_pasar_una_lista_limpia_y_escribe(fake, tmp_path, env, capsys):
+    _familia_con_boda(fake)
+    ops = [{"op": "update_person", "key": "solo", "ruling": R, "person": "I0001", "set": {"private": True}}]
+    p = tmp_path / "limpia.jsonl"
+    p.write_text("\n".join(json.dumps(o) for o in ops) + "\n")
+    assert main([str(p), "--apply", "--preflight"]) == 0
+    assert fake.store["people"]["anna"].get("private") is True
+
+
+def test_preflight_necesita_apply(fake, tmp_path, env, capsys):
+    p = tmp_path / "x.jsonl"
+    p.write_text(json.dumps({"op": "update_person", "key": "k", "ruling": R, "person": "I0001",
+                             "set": {"private": True}}) + "\n")
+    assert main([str(p), "--preflight"]) == 2
+    assert "--preflight goes with --apply" in capsys.readouterr().err
 def test_un_handle_que_se_limpia_vuelve_como_cadena_vacia_y_eso_no_es_un_fallo(fake, tmp_path, env, capsys):
     """El servidor guarda `father_handle: null` como «», y el readback los daba por distintos: un PUT que habia
     aterrizado se informaba como error. Es el caso que dejo una familia sin padre."""
