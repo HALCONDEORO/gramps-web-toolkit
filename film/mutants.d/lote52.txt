@@ -1,0 +1,7 @@
+# Guards of the Atlas fichas written from a closed collection map.
+gwt_atlas_fichas.py | if self.acceso not in ACCESO: | if False: | an access value it does not know is refused
+gwt_atlas_fichas.py | if int(first) < int(desde) or int(last) > int(hasta): | if False: | a film outside its series is refused
+gwt_atlas_fichas.py | if int(first) <= int(film['hasta']) and int(film['desde']) <= int(last): | if False: | a gap over a film is not a gap of the copy
+gwt_atlas_fichas.py | if plain(nombre) in seen: | if False: | two series with the same name are refused
+gwt_atlas_fichas.py | if not self.url.startswith('https://'): | if False: | a url that is not https is refused
+gwt_atlas_fichas.py | self.archivo_estado = plain(archivo.get('estado') or 'deducido') | self.archivo_estado = 'deducido' | a confirmed archive is not written as deduced
