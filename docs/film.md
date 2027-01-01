@@ -46,6 +46,8 @@ gwt-film arks   --film B --map bautismos-arkmap.tsv --range 684-899
   `--range A-B` (both ends included) it prints every image of the range that the map has, and on stderr names
   the images it lacks as ranges ("3 image(s) not in map.tsv: 709-711"). Run it over a whole book once after
   building the arkmap: a permanent gap shows up as a range, not as a surprise at lookup time.
+  With `--json` it prints `[{"image": 1, "reference": "..."}]`, the images it found and no others; the
+  missing ones stay on stderr and the exit code is unchanged.
 
 The log is a TSV: `--log`, else `$GWT_FILM`, else `./films.tsv`.
 
@@ -100,7 +102,7 @@ An archive sometimes answers a request for page 711 with the file of page 710. `
 gwt-film images-check --film F --out DIR
 ```
 
-It prints the same table, names every page that is a copy of an earlier one on stderr and exits 3 if there is one, 0 if not, 2 if the folder does not exist. Only files named `F-NNNN.jpg|png|webp|gif` count; another film in the folder is not compared. Two pages that are really different never share a sha256, so a match means the archive served the same file twice; a page that is only blank is a different file each time. Images are read for you to look at in the viewer's own terms: no bulk collection, one range at a time.
+It prints the same table, names every page that is a copy of an earlier one on stderr and exits 3 if there is one, 0 if not, 2 if the folder does not exist. With `--json` the same four columns come as objects (`image`, `sha256`, `duplicate_of`, `state`), one per image, with the same exit code and the same notices on stderr. Only files named `F-NNNN.jpg|png|webp|gif` count; another film in the folder is not compared. Two pages that are really different never share a sha256, so a match means the archive served the same file twice; a page that is only blank is a different file each time. Images are read for you to look at in the viewer's own terms: no bulk collection, one range at a time.
 
 A view the server answers with 404 does not stop the run: `images-save` lists it and records it in `F.hashes.tsv` as `no such view`. When two views of one run come back as the same bytes and the address has `{w}`, the script asks both again 100 px narrower; they are refused as a copy only if they match at that size too, and kept when they differ. A copy of a page saved by an earlier run was compared at one size only: read both in one run to confirm.
 

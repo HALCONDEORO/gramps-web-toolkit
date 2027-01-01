@@ -1,4 +1,4 @@
-import base64, json, os, shutil, subprocess, sys
+import base64, hashlib, json, os, shutil, subprocess, sys
 sys.path.insert(0, os.path.dirname(__file__))
 import pytest
 import gwt_film as gf
@@ -231,6 +231,36 @@ def test_arks_range_with_no_gap_exits_0(tmp_path, capsys):
     amap = tmp_path / 'map.tsv'
     amap.write_text('image\tref\n1\tA1\n2\tA2\n')
     assert gf.main(['arks', '--film', 'B', '--map', str(amap), '--range', '1-2']) == 0
+
+
+def test_arks_json_gives_each_image_with_its_reference(tmp_path, capsys):
+    amap = tmp_path / 'map.tsv'
+    amap.write_text('image\tref\n1\tA1\n2\tA2\n5\tA5\n')
+    assert gf.main(['arks', '--film', 'B', '--map', str(amap), '--range', '1-6', '--json']) == 1
+    cap = capsys.readouterr()
+    assert json.loads(cap.out) == [{'image': 1, 'reference': 'A1'},
+                                   {'image': 2, 'reference': 'A2'},
+                                   {'image': 5, 'reference': 'A5'}]
+    assert '3-4, 6' in cap.err                      # the gap is still named on stderr
+
+
+def test_arks_json_with_nothing_found_prints_an_empty_list_and_exits_1(tmp_path, capsys):
+    amap = tmp_path / 'map.tsv'
+    amap.write_text('image\tref\n1\tA1\n')
+    assert gf.main(['arks', '--film', 'B', '--map', str(amap), '--image', '9', '--json']) == 1
+    cap = capsys.readouterr()
+    assert json.loads(cap.out) == []
+    assert 'image 9: not in' in cap.err
+
+
+def test_arks_json_and_the_plain_lines_agree(tmp_path, capsys):
+    amap = tmp_path / 'map.tsv'
+    amap.write_text('image\tref\n1\tA1\n7\tA7\n')
+    gf.main(['arks', '--film', 'B', '--map', str(amap), '--image', '1', '7'])
+    plain = capsys.readouterr().out.splitlines()
+    gf.main(['arks', '--film', 'B', '--map', str(amap), '--image', '1', '7', '--json'])
+    rows = json.loads(capsys.readouterr().out)
+    assert [f"image {r['image']}\t{r['reference']}" for r in rows] == plain
 
 
 def test_arks_needs_an_image_or_a_range(tmp_path):
@@ -678,6 +708,37 @@ def test_images_check_names_copies_already_on_disk(tmp_path, capsys):
     assert [(r[0], r[2]) for r in rows] == [('1', ''), ('2', ''), ('3', '2'), ('4', '1')]
     assert 'image 3 is the same file as image 2' in cap.err and 'image 4 is the same file as image 1' in cap.err
     assert not (out / 'F.hashes.tsv').exists()      # a check writes nothing
+
+
+def sha(body):
+    return hashlib.sha256(body).hexdigest()
+
+
+def test_images_check_json_gives_the_same_rows_and_the_same_exit(tmp_path, capsys):
+    out = tmp_path / 'out'
+    out.mkdir()
+    for n, body in ((1, b'A'), (2, b'B'), (3, b'B')):
+        (out / f'F-{n:04d}.jpg').write_bytes(body)
+    assert gf.main(['images-check', '--film', 'F', '--out', str(out), '--json']) == 3
+    cap = capsys.readouterr()
+    rows = json.loads(cap.out)
+    assert rows == [{'image': 1, 'sha256': sha(b'A'), 'duplicate_of': '', 'state': 'on disk'},
+                    {'image': 2, 'sha256': sha(b'B'), 'duplicate_of': '', 'state': 'on disk'},
+                    {'image': 3, 'sha256': sha(b'B'), 'duplicate_of': 2, 'state': 'on disk'}]
+    assert 'image 3 is the same file as image 2' in cap.err      # the notice is still a notice
+    assert not (out / 'F.hashes.tsv').exists()
+
+
+def test_images_check_json_and_the_table_name_the_same_pages(tmp_path, capsys):
+    out = tmp_path / 'out'
+    out.mkdir()
+    for n, body in ((1, b'A'), (2, b'A'), (3, b'C')):
+        (out / f'F-{n:04d}.jpg').write_bytes(body)
+    gf.main(['images-check', '--film', 'F', '--out', str(out)])
+    table = [l.split('\t') for l in capsys.readouterr().out.splitlines()[1:]]
+    gf.main(['images-check', '--film', 'F', '--out', str(out), '--json'])
+    rows = json.loads(capsys.readouterr().out)
+    assert [[str(r['image']), r['sha256'], str(r['duplicate_of']), r['state']] for r in rows] == table
 
 
 def test_images_check_on_distinct_pages_exits_0_and_a_missing_folder_exits_2(tmp_path):

@@ -1,0 +1,3 @@
+gwt_film.py | 'duplicate_of', 'state'), r) | 'duplicate_of', 'state'), r[:2]) | the json of images-check carries all four columns, duplicate_of and state included
+gwt_film.py | for n in wanted if n in refs] | for n in wanted if n not in refs] | arks --json lists the images the map has, not the ones it lacks
+gwt_film.py | {'image': n, 'reference': refs[n]} | {'image': n, 'reference': str(n)} | the reference of arks --json comes from the map, not from the image number
