@@ -49,12 +49,14 @@ def read_rows(path):
                     'ano': int(year), 'dudosa': dudosa})
     return out
 
-def read_hojas(path):
+def read_hojas(path, warn=True):
     """The views recorded as separator sheets: a TSV with libro and vue. None when it cannot be read."""
     try:
         with open(path, encoding='utf-8-sig') as fh:  # skipcq: PTC-W6004
             rows = list(csv.DictReader(fh, delimiter='\t', quoting=csv.QUOTE_NONE))
     except FileNotFoundError:
+        if warn:
+            print(f'hojas: no hay fichero en {path}; ninguna vista anotada como hoja separadora', file=sys.stderr)
         return set()
     except OSError:
         print('no puedo leer ' + path, file=sys.stderr)
@@ -104,20 +106,29 @@ def cmd_mapa(args):
     if rows is None:
         return 2
     found = sections(rows)
-    hojas = set()
+    hojas = None
     if args.hojas:
         hojas = read_hojas(args.hojas)
         if hojas is None:
             return 2
     if getattr(args, 'json', False):
-        print(json.dumps([{'book': libro, 'section': seccion, 'direction': way,
-                           'anchors': [{'view': vue, 'year': ano} for vue, ano in anchors],
-                           'contradictions': [{'view': vue, 'year': ano}
-                                              for vue, ano in contradictions(anchors, way)],
-                           'separators': sorted(v for book, v in hojas if book == libro)}
-                          for (libro, seccion), anchors in sorted(found.items())
-                          for way in [direction(anchors)]], ensure_ascii=False))
+        sections_json = [{'book': libro, 'section': seccion, 'direction': way,
+                          'anchors': [{'view': vue, 'year': ano} for vue, ano in anchors],
+                          'contradictions': [{'view': vue, 'year': ano}
+                                             for vue, ano in contradictions(anchors, way)]}
+                         for (libro, seccion), anchors in sorted(found.items())
+                         for way in [direction(anchors)]]
+        # without --hojas the output is exactly the list main prints; the separators are a fact of the book, so
+        # they are said once per book and only when a file was read
+        if hojas is None:
+            print(json.dumps(sections_json, ensure_ascii=False))
+        else:
+            por_libro = {libro: sorted(v for book, v in hojas if book == libro)
+                         for libro, _ in sorted(found)}
+            print(json.dumps({'sections': sections_json,
+                              'separators': {k: v for k, v in por_libro.items() if v}}, ensure_ascii=False))
         return 0
+    libro_visto = None
     for (libro, seccion) in sorted(found):
         anchors = found[(libro, seccion)]
         way = direction(anchors)
@@ -125,10 +136,12 @@ def cmd_mapa(args):
               ' '.join(f'v{v}={a}' for v, a in anchors))
         for vue, ano in contradictions(anchors, way):
             print(f'\tCONTRADICCION vue {vue} ano {ano}')
-        hojas_del_libro = sorted(v for book, v in hojas if book == libro)
-        if hojas_del_libro:
-            print(f'\t{len(hojas_del_libro)} hojas separadoras (no son actas): ' +
-                  ' '.join(f'v{v}' for v in hojas_del_libro))
+        if hojas is not None and libro != libro_visto:
+            hojas_del_libro = sorted(v for book, v in hojas if book == libro)
+            if hojas_del_libro:
+                print(f'\t{len(hojas_del_libro)} hojas separadoras (no son actas): ' +
+                      ' '.join(f'v{v}' for v in hojas_del_libro))
+        libro_visto = libro
     return 0
 
 
@@ -137,7 +150,7 @@ def cmd_hoja(args):
     if any(c in args.libro for c in '\t\r\n') or args.vue < 1:
         print('hoja: un libro en una sola celda y vue desde 1', file=sys.stderr)
         return 2
-    hojas = read_hojas(args.hojas)
+    hojas = read_hojas(args.hojas, warn=False)
     if hojas is None:
         return 2
     if (args.libro, args.vue) in hojas:

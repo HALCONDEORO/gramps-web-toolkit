@@ -86,7 +86,23 @@ class Viewmap(unittest.TestCase):
         _, out = run(['mapa', '--lecturas', self.tmp.name, '--hojas', hojas])
         self.assertIn('1 hojas separadoras (no son actas): v41', out)
         _, out = run(['mapa', '--lecturas', self.tmp.name, '--hojas', hojas, '--json'])
-        self.assertEqual(json.loads(out)[0]['separators'], [41])
+        rows = json.loads(out)
+        self.assertEqual(rows['separators'], {'LIBRO-INVENTADO': [41]})   # una vez por libro, no por seccion
+        self.assertNotIn('separators', rows['sections'][0])
+
+    def test_mapa_json_without_hojas_has_no_separators_key_at_all(self):
+        _, out = run(['mapa', '--lecturas', self.tmp.name, '--json'])
+        rows = json.loads(out)
+        self.assertIsInstance(rows, list)                 # lo mismo que main: una lista de secciones
+        self.assertTrue(rows)
+        self.assertFalse(any('separators' in row for row in rows))
+
+    def test_a_missing_hojas_file_is_said_on_stderr_and_counts_as_none(self):
+        falta = os.path.join(self.dir, 'no-existe.tsv')
+        code, out, err = run_err(['mapa', '--lecturas', self.tmp.name, '--hojas', falta])
+        self.assertEqual(code, 0)
+        self.assertIn('no hay fichero', err)
+        self.assertNotIn('hojas separadoras', out)
 
     def test_hoja_refuses_a_view_below_one(self):
         hojas = os.path.join(self.dir, 'hojas.tsv')
