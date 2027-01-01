@@ -385,9 +385,16 @@ def load_manifest(path):
         return json.load(fh, object_pairs_hook=_no_dup_keys)
 
 
+class _Quiet(argparse.ArgumentParser):
+    """Argparse that keeps quiet on a bad call: this command prints its own one-line usage, as it always did."""
+
+    def error(self, message):
+        raise SystemExit(2)
+
+
 def parser():
     """The command's own parser, so a caller (the MCP server, a test) can read what it takes without running it."""
-    argument_parser = argparse.ArgumentParser(
+    argument_parser = _Quiet(
         prog='gwt-pagination-audit', add_help=False,
         description='Offline manifest completeness audit. No live validation or network.')
     argument_parser.add_argument('manifest', help='the manifest JSON to audit')
