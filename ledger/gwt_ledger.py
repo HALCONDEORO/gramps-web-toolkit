@@ -1771,14 +1771,17 @@ def main(argv=None):
     v.add_argument('--new-source', action='store_true', help=argparse.SUPPRESS)
     d = sub.add_parser('due', help='rows whose next_date is on or before a day (default today)')
     d.add_argument('--on', default='', type=iso_date)
+    d.add_argument('--json', action='store_true', help='print the due rows as JSON, in the order they are printed')
     d.add_argument('--ics', action='store_true', help='print a calendar (.ics) of every pending next_date, ledger rows '
                                                       'and open requests; with --on, only those up to that day')
     l = sub.add_parser('list', help='rows for one person')
     vs = sub.add_parser('variantes', help='searches and hits per query variant of one name (read-only)')
     l.add_argument('--person', required=True); l.add_argument('--source')
+    l.add_argument('--json', action='store_true', help='print the rows, with their id and whether they are voided, as JSON')
     vs.add_argument('--name', required=True, help='the name whose rows are grouped by query variant')
     st = sub.add_parser('stats', help='counts by result, source and agent')
     st.add_argument('--by', choices=('source',), help='hit, partial and blocked rates per canonical source')
+    st.add_argument('--json', action='store_true', help='print the counts and rates as JSON')
     so = sub.add_parser('sources', help='the source registry')
     spl = sub.add_parser('split', help='split a diary by front: one file per front, an index and a state sheet per front; the diary is never touched')
     spl.add_argument('diary', help='the diary: a ledger TSV (header row) or any tab-separated text')
@@ -2099,6 +2102,8 @@ def main(argv=None):
         print_rows(scored, with_score=True)
         return 0 if done else 1
     if args.cmd == 'due':
+        if args.ics and getattr(args, 'json', False):
+            p.error('due: --ics and --json ask for different answers; pick one')
         if args.ics:
             try:
                 reqs = fold_requests(read_rows(requests_path, REQUEST_COLUMNS))
@@ -2130,11 +2135,19 @@ def main(argv=None):
         on = args.on or today
         due = [(1.0, r) for r in rows if next_day(r) and next_day(r) <= on]
         due.sort(key=lambda x: x[1]['next_date'])
+        if getattr(args, 'json', False):  # the same rows, in the order `due` prints them, with the day they are due
+            print(json.dumps([{**{c: r[c] for c in COLUMNS}} for _, r in due], ensure_ascii=False, indent=1))
+            return 0
         print_rows(due)
         return 0
     if args.cmd == 'list':
         gone = retracted(everything)  # two more cells: the row's id, and `voided` on a row a void names
-        for _, r in find(everything, args.person, args.source, registry=reg):
+        found = [(score, r) for score, r in find(everything, args.person, args.source, registry=reg)]
+        if getattr(args, 'json', False):  # the same two extra cells as objects, so a caller need not split tabs
+            print(json.dumps([{**{c: r[c] for c in COLUMNS}, 'id': r['id'], 'voided': r['id'] in gone}
+                              for _, r in found], ensure_ascii=False, indent=1))
+            return 0
+        for _, r in found:
             sys.stdout.write('\t'.join([r[c] for c in COLUMNS] + [r['id'], 'voided' if r['id'] in gone else '']) + '\n')
         return 0
     if args.cmd == 'variantes':
@@ -2155,15 +2168,30 @@ def main(argv=None):
     if args.cmd == 'coverage':
         return coverage(args, reg, rows, err)
     if args.by == 'source':
-        print('source\trows\thit\tpartial\tnone\tblocked\thit_rate\tpartial_rate\tblocked_rate')
         counts = collections.defaultdict(collections.Counter)
         for r in rows:
             counts[reg.canon(r['source'])][r['result']] += 1
-        for src, n in sorted(counts.items(), key=lambda x: (-sum(x[1].values()), x[0])):
+        ordered = sorted(counts.items(), key=lambda x: (-sum(x[1].values()), x[0]))
+        if getattr(args, 'json', False):  # the same rates, as numbers a caller can add up without parsing them
+            print(json.dumps([{'source': src, 'rows': sum(n.values()), 'hit': n['hit'], 'partial': n['partial'],
+                               'none': n['none'], 'unproven': n['unproven'], 'blocked': n['blocked'],
+                               'hit_rate': round(n['hit'] / sum(n.values()), 4),
+                               'partial_rate': round(n['partial'] / sum(n.values()), 4),
+                               'blocked_rate': round(n['blocked'] / sum(n.values()), 4)} for src, n in ordered],
+                             ensure_ascii=False, indent=1))
+            return 0
+        print('source\trows\thit\tpartial\tnone\tblocked\thit_rate\tpartial_rate\tblocked_rate')
+        for src, n in ordered:
             total = sum(n.values())
             print('%s\t%d\t%d\t%d\t%d\t%d\t%.2f\t%.2f\t%.2f' % (
                 src, total, n['hit'], n['partial'], n['none'], n['blocked'],
                 n['hit'] / total, n['partial'] / total, n['blocked'] / total))
+        return 0
+    if getattr(args, 'json', False):
+        counts = {col: {value or '-': n for value, n in collections.Counter(r[col] for r in rows).most_common()}
+                  for col in ('result', 'source', 'agent')}
+        print(json.dumps({'rows': len(rows), 'persons': len({key(r['person_key']) for r in rows}), **counts},
+                         ensure_ascii=False, indent=1))
         return 0
     print('rows\t%d' % len(rows))
     print('persons\t%d' % len({key(r['person_key']) for r in rows}))

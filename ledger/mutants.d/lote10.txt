@@ -1,0 +1,3 @@
+gwt_ledger.py | 'none': n['none'], 'unproven': n['unproven'], 'blocked': n['blocked'], | 'none': n['none'], 'unproven': 0, 'blocked': n['blocked'], | stats --by source --json counts the unproven rows
+gwt_ledger.py | {**{c: r[c] for c in COLUMNS}, 'id': r['id'], 'voided': r['id'] in gone} | {**{c: r[c] for c in COLUMNS}, 'id': '', 'voided': r['id'] in gone} | list --json carries the row id
+gwt_ledger.py |         due.sort(key=lambda x: x[1]['next_date']) |         pass | due lists the rows in next_date order
