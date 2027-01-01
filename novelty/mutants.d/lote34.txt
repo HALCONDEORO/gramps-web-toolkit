@@ -1,0 +1,3 @@
+gwt_coverage.py | target = os.path.join(scratch, 'ensayo.tsv') | target = a2.to_file | coverage convert --dry-run writes nothing, not even the target
+gwt_coverage.py | n += add(target, {k: r.get(k, '') for k in COLS}, check=False) | n += 1 | coverage convert --dry-run counts with the dedupe rule of the real run
+gwt_doubts.py | print(f'would write {len(rows)} row(s) to {args.out} with {len(applied)} correction(s); nothing written') | print('nothing to do') | doubts resolve --dry-run says what it would write
