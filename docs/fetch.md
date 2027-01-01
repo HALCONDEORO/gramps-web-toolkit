@@ -1583,6 +1583,24 @@ The order of precedence is the one the page deserves: a page with colour of its 
 
 The choice is a screen, never a reading, and nothing here talks to an archive: it reads the views in a folder and prints the segment to ask for. `iiif --quality` takes the segment the run names (`default` is the server's own decision), and a saved-at-native file is only recognised as one when the run asks for `default`: another quality is a different URL and is asked for again. Exit 0 something chosen, 1 nothing, 2 error. Offline; needs Pillow.
 
+## `ad41-iiif`: una vista leída directa del IIIF público del archivo, sin navegador
+
+El archivo sirve cada vista desde una Image API IIIF que contesta sin sesión: la colección, la commune, la signatura y la página componen el servicio (`/iiif/<colección>/<commune>/<signatura>//<signatura>_<página>.jpg`), el `info.json` está al lado y la vista es `<servicio>/full/max/0/default.jpg`. El margen de una hoja se pide con `region pct:0,0,11,100`, sin bajar la hoja entera.
+
+```
+gwt-fetch ad41-iiif --commune AUTHON --cote FRAD041_4_E_007_002 --page 160 --out vista.jpg
+gwt-fetch ad41-iiif --commune AUTHON --cote FRAD041_4_E_007_002 --page 160 --strip --out margen.jpg
+```
+
+| Column | What it is |
+|---|---|
+| `view`, `service` | La vista y el servicio IIIF del que sale. |
+| `url`, `region` | La URL pedida y la región: `full` la hoja entera, `pct:0,0,11,100` la franja del margen. |
+| `width` | El ancho que declara el `info.json`, leído antes de bajar nada: una vista que no existe se sabe sin bajarla. |
+| `file`, `bytes` | El fichero escrito y lo que ocupa. |
+
+No hay sesión, ni cookie, ni desafío resuelto: el cliente se construye con la parada ante negativa, así que el primer 403 o 429 termina la corrida, dice qué se pidió y que no se ha escrito nada, y no reintenta ni rodea el bloqueo. `--delay` marca el hueco entre peticiones (tres segundos por defecto, el que aguanta el archivo). Exit 0 la vista escrita, 2 error o negativa. Necesita red; las pruebas van con un cliente falso.
+
 ## `unread`: what a sweep left unread and why
 
 A sweep's report names the acts it found, which reads as if it had seen the whole register. `unread` closes that gap: it counts the views left unread apart by reason and names them, so the last line of a report says what it did not read. It is offline: it reads the folder's files, the flags `viewmap` gives them, and a reading log, and it never opens the network.
