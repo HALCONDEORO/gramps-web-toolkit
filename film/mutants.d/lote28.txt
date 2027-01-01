@@ -1,0 +1,2 @@
+gwt_fulltext.py |     if args.json:  # the same rows, as objects; the transcript only when --detalle asks for it |     if False:  # the same rows, as objects; the transcript only when --detalle asks for it | gwt-fulltext filtra --json prints the entries
+gwt_fulltext.py |                 made['text'] = row['text'][:160] |                 made['text'] = row['text'][:0] | the transcript carries the entry's words
