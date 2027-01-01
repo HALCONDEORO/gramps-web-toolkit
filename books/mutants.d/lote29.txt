@@ -1,0 +1,2 @@
+gwt_books.py |         if getattr(args, 'json', False):  # el resumen como objetos; las fichas de cada libro son texto para leer |         if False:  # el resumen como objetos; las fichas de cada libro son texto para leer | relevo --all --json prints the summary
+gwt_books.py |             print(json.dumps(summary, ensure_ascii=False, indent=1)) |             print(json.dumps(summary[:1], ensure_ascii=False, indent=1)) | relevo --all --json keeps every book

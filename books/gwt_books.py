@@ -907,17 +907,26 @@ def cmd_relevo(args):
             print(f'{book}: no views recorded yet; there is nothing to hand over', file=sys.stderr)
             return 1
         pages.append((book, vrows))
+    summary = []
     if getattr(args, 'all', False):
-        print(f'# Relevo: {len(pages)} book(s)' + (f' read by {args.reader}' if getattr(args, 'reader', '') else ''))
-        print('libro\tvistas\tultima_vista\tultima_fecha\tsiguiente\tbuscado')
+        if not getattr(args, 'json', False):
+            print(f'# Relevo: {len(pages)} book(s)' + (f' read by {args.reader}' if getattr(args, 'reader', '') else ''))
+            print('libro\tvistas\tultima_vista\tultima_fecha\tsiguiente\tbuscado')
         for book, vrows in pages:
             desc = descending(log, book)
             total = read_totals(log).get(book)
             stopped, nxt = handover_ends([int(r['image']) for r in vrows], desc, total)
             last = next((r for r in vrows if int(r['image']) == stopped), None)
-            print('\t'.join([book, str(len(vrows)), str(stopped) if stopped is not None else '-',
-                             last['date'] if last else '-', str(nxt) if nxt is not None else '-',
-                             str(len(read_notes(log, book, 'sought')))]))
+            made = {'book': book, 'views': len(vrows), 'last_view': stopped, 'last_date': last['date'] if last else None,
+                    'next_image': nxt, 'sought': len(read_notes(log, book, 'sought'))}
+            summary.append(made)
+            if not getattr(args, 'json', False):
+                print('\t'.join([book, str(len(vrows)), str(stopped) if stopped is not None else '-',
+                                 last['date'] if last else '-', str(nxt) if nxt is not None else '-',
+                                 str(len(read_notes(log, book, 'sought')))]))
+        if getattr(args, 'json', False):  # el resumen como objetos; las fichas de cada libro son texto para leer
+            print(json.dumps(summary, ensure_ascii=False, indent=1))
+            return 0
         print('')
     for book, vrows in pages:
         for line in relevo_page(args, log, book, vrows):
@@ -1670,6 +1679,7 @@ def main(argv=None):
                          'lane needs, where each book stands')
     rl.add_argument('--reader', default='', help='only the views one reader recorded')
     rl.add_argument('--total', type=positive)
+    rl.add_argument('--json', action='store_true', help='with --all, print the summary table as JSON and skip the pages')
     rl.add_argument('--books', help='the catalogue sheet: its `gaps` column names the ranges the collection lacks')
     rl.add_argument('--estados', action='store_true',
                     help='the list of vues with their state: leida, no leida (with the note, where the faces are) and sin abrir')
