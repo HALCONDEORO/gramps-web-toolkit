@@ -1214,6 +1214,8 @@ def check_png(path, min_saturated=MIN_SATURATED, min_colours=MIN_COLOURS):
     colour one."""
     try:
         share, colours = png_colour_stats(path)
+    except FileNotFoundError as exc:
+        raise SystemExit(f'gwt-fan: {path} is not there, so nothing was checked: {exc}')
     except (ValueError, OSError) as exc:
         raise SystemExit(f'gwt-fan: the PNG {path} was written but its colour could NOT be verified: {exc}. '
                          'A PNG in a palette of 1, 2 or 4 bits, or of 16 bits, reads like this too, and can be fine. '

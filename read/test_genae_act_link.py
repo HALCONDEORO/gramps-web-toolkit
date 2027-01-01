@@ -373,3 +373,11 @@ class FamilySearchArks(unittest.TestCase):
                     'ark:/61903/3:1:S3HY-DYZ9-V1B2X', 'ark:/61903/3:1:S3HY-DYZ9-V1BZZ',
                     'https://www.familysearch.org/ark:/61903/3:1:939K-GG99-L7'):
             self.assertTrue(L.ark_problem(bad), bad)
+
+
+class TheShapeOfAFamilySearchArk(unittest.TestCase):
+    def test_a_last_group_that_is_too_long_says_what_a_real_one_looks_like(self):
+        for bad in ('ark:/61903/3:1:S3HY-DYZ9-V1B2X', 'ark:/61903/3:1:S3HY-DYZ9-V1BZZ'):
+            problem = L.ark_problem(bad)
+            self.assertIn('two to four characters', problem, bad)
+            self.assertIn('AAAA-BBBB-CC', problem, bad)
