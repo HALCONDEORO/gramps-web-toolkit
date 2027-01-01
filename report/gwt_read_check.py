@@ -5,6 +5,7 @@ event is cited but its place is missing or different from the one asked; `falta`
 exists. A citation is not a read original. Only explicitly deceased people are looked at; ids only, never names."""
 import collections
 import csv
+import json
 import sys
 
 import gwt_report as R
@@ -73,11 +74,17 @@ def run(args):
     T = R.load(R.local_path(args.dump))
     rows = list(read_rows(R.local_path(args.rows)))
     tally = collections.Counter()
-    print('person\ttype\tplace\tstatus\twhy')
+    answered = []
     for ref, kind, place in rows:
         state, why = status(T, ref, kind, place, args.include_private_deceased)
         tally[state] += 1
-        cells = [ref, kind, place, state, why]
-        print('\t'.join("'" + c if c[:1] in ('=', '+', '-', '@') else c for c in cells))
+        answered.append([ref, kind, place, state, why])
+    if getattr(args, 'json', False):  # the same cells, without the spreadsheet guard the TSV needs
+        print(json.dumps([dict(zip(('person', 'type', 'place', 'status', 'why'), cells)) for cells in answered],
+                         ensure_ascii=False, indent=1))
+    else:
+        print('person\ttype\tplace\tstatus\twhy')
+        for cells in answered:
+            print('\t'.join("'" + c if c[:1] in ('=', '+', '-', '@') else c for c in cells))
     print('gwt-report read-check: ' + ', '.join(f'{k} {v}' for k, v in sorted(tally.items())), file=sys.stderr)
     return 0

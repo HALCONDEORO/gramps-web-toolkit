@@ -1055,6 +1055,7 @@ def build_parser():
     rc.add_argument('dump')
     rc.add_argument('--rows', required=True, help='TSV with columns person (Gramps id), type (birth, baptism, marriage, death, burial) and optional place')
     rc.add_argument('--include-private-deceased', action='store_true', help='also read private people who are explicitly deceased')
+    rc.add_argument('--json', action='store_true', help='print the answers as JSON')
     rc.set_defaults(weak_tag=None)
     y = sub.add_parser('daily', help='one report of a day across the ledger, coverage, clue and queue logs')
     y.add_argument('--date', help='YYYY-MM-DD (default: today)')
