@@ -331,7 +331,8 @@ are only told apart by fixing the address.
 
 ### A 404 with an image is the archive's error picture, not a page
 
-The AD41 viewer answers a 404 with a **256x256 JPEG** of its own, not with an empty body. Any image of exactly
+The AD41 viewer answers a 404 with a **256x256 image** of its own, not with an empty body: it was a JPEG when it
+was first measured and a PNG on 02/01, so the check is the size and not the format. Any image of exactly
 256x256 is that error picture: it is never a page and never a cut. Both readers check it now — `gwt-fetch iiif`
 says the archive sent its 256x256 error image and saves nothing, and `gwt-ad41 image` stops with the same reason
 before writing a file — so a 404 cannot pass for a small page.

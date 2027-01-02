@@ -110,7 +110,8 @@ def view_of(manifest, position: int) -> dict:
 
 def _on_the_cover(ark: str, total: int) -> int:
     print(f'gwt-fetch ad41-iiif: {ark} is the register ({total or "no"} views), not one view, and the view it lands '
-          f'on is the cover. Nothing requested: give the address of the view as the viewer shows it '
+          f'on is the first view, which is usually the cover. Nothing requested: give the address of the view as the '
+          f'viewer shows it '
           f'({ARK}{ark}/canvas/0/<view>) or --page <view>', file=__import__('sys').stderr)
     return 2
 
@@ -252,7 +253,7 @@ def run(args, client=None) -> int:
         out.unlink(missing_ok=True)
         error_image, why = problem
         return _refused(why) if error_image else _not_a_view(why)
-    name = extra.get('label') or (service_id.rsplit('/', 1)[-1] if extra else f'{args.cote}_{int(args.page):04d}')
+    name = service_id.rsplit('/', 1)[-1] if extra else f'{args.cote}_{int(args.page):04d}'
     row = {'view': name, 'service': service_id, 'url': url, 'region': region, 'width': width,
            'file': str(out), 'bytes': out.stat().st_size if out.exists() else 0}
     row.update(extra)
