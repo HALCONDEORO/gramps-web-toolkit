@@ -19,6 +19,10 @@ from pathlib import Path
 
 from .floorstore import DEFAULT_STORE, VERSION, floor_for, load, save
 
+# `floor_for` se reexporta para quien ya lo buscaba aqui; el almacen vive en floorstore
+__all__ = ["COMMANDS", "DEFAULT_STORE", "VERSION", "entry", "floor_for", "load", "main", "record", "run",
+           "save", "table"]
+
 COMMANDS = ("calibrate",)  # the subcommand this module adds, named where the parser test can see it
 
 
