@@ -1248,8 +1248,8 @@ def test_apply_on_a_current_snapshot_reads_almost_nothing(fake, scan, tmp_path, 
     calls = fake.calls[start:]
     gets = [c for c in calls if c[0] == "GET"]
     lists = [c for c in gets if c[1].endswith("/")]
-    assert len(lists) == 7  # the check: one read of handles and stamps per class the plan touched, and
-    # the events list once more: the estimated dates of the people this list creates are read on them
+    assert len(lists) == 6  # the check: one read of handles and stamps per class the plan touched (the estimate of a
+    # person whose only act is dated the same year is not written, so it reads nothing more)
     # single reads: the stamp check before each PUT, and objects this run wrote, which the snapshot does not have
     # (Anna changed when her new family was written, so the update of her name reads her and checks her again)
     assert [c for c in gets if c[1] in ("/api/places/plc1", "/api/sources/src1")] == []
@@ -5634,6 +5634,28 @@ def test_an_apply_writes_the_estimate_of_the_person_the_list_loads_without_being
     assert births[0]["date"]["dateval"][0] == 0 and births[0]["date"]["dateval"][1] == 0  # ni dia ni mes
     note = fake.store["notes"][births[0]["note_list"][0]]["text"]["string"]
     assert note.startswith("FECHA ESTIMADA:") and "regla" in note
+
+
+def test_estimate_directs_narrows_the_estimates_to_the_fan_of_a_root(fake, tmp_path, env, capsys):
+    # la bandera sigue sirviendo para estrechar: el padre cargado es ascendiente directo de I0001 y se fecha igual
+    ev = fake.add("events", {"handle": "evb2", "type": "Birth", "date": {"dateval": [0, 0, 1900, False], "modifier": 0,
+                                                                        "quality": 0, "calendar": 0, "text": "", "year": 1900}})
+    anna = fake.store["people"]["anna"]
+    anna["event_ref_list"] = [{"ref": ev["handle"], "role": "Primary"}]
+    anna["birth_ref_index"] = 0
+    snap = tmp_path / "tree.json.gz"
+    assert main(["--save-snapshot", str(snap)]) == 0
+    changes = tmp_path / "load.jsonl"
+    changes.write_text("\n".join(json.dumps(op) for op in [
+        {"op": "add_person", "key": "p-father2", "ruling": R, "first_name": "Mateo", "surname": "Jalmor Zorvel", "gender": "M"},
+        {"op": "add_family", "key": "f-parents2", "ruling": R, "father": "key:p-father2", "type": "Married"},
+        {"op": "link_child", "key": "l-anna2", "ruling": R, "family": "key:f-parents2", "child": "I0001"},
+    ]) + "\n")
+    assert main([str(changes), "--snapshot", str(snap), "--apply", "--estimate-directs", "I0001"]) == 0
+    assert "estimated date(s) added" in capsys.readouterr().out
+    father = next(p for p in fake.store["people"].values() if p["primary_name"]["first_name"] == "Mateo")
+    births = [fake.store["events"][r["ref"]] for r in father["event_ref_list"] if r["role"] == "Primary"]
+    assert births and births[0]["date"]["quality"] == 1  # estimada
 
 
 def test_a_long_dead_person_the_list_creates_is_not_left_private(fake, tmp_path, env, capsys):

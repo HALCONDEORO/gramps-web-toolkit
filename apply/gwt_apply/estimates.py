@@ -10,6 +10,12 @@ from __future__ import annotations
 
 RULING = "estimación automática al cargar"  # what the op's ruling says: this year is a rule's guess, not an act
 
+# The way a rule bounds the year. A last event, a child born or a godchild still alive only says the person was alive
+# that year, so the death comes after it; a godparent was alive at a baptism, so the birth comes before it. Anything
+# else is a year the rule puts the fact at, and it goes as "about".
+WAY_AFTER = {"last-event", "children-born", "padrino-alive"}
+WAY_BEFORE = {"padrino", "event-25"}
+
 
 def tree_from(objects: dict, classes: dict[str, str]) -> dict:
     """The shape the report modules read: one map per class keyed by handle, plus the Gramps id index. `classes`
@@ -79,7 +85,21 @@ def _ops_from(T: dict, rows: list[dict], ref_of=None) -> list[dict]:
             entry = row.get(kind) or {}
             if entry.get("cls") != "estimated":
                 continue
+            if kind == "death" and _died_in_the_year_of_its_only_act(T, person, entry["year"]):
+                continue
+            way = "after" if entry["rule"] in WAY_AFTER else "before" if entry["rule"] in WAY_BEFORE else "about"
             out.append({"op": "estimated_date", "key": f"est-{row['person']}-{kind}", "ruling": RULING,
-                        "person": ref, "vital": kind, "way": "about", "year": entry["year"],
+                        "person": ref, "vital": kind, "way": way, "year": entry["year"],
                         "rule": entry["rule"], "events": ", ".join(B.sources(T, person, entry["rule"]))})
     return out
+
+
+def _died_in_the_year_of_its_only_act(T: dict, person: dict, year: int) -> bool:
+    """Whether a death estimated at `year` rests on the only act the person has, which says nothing about the death.
+
+    Someone with one event in the tree has not been shown to have died later than it, and a baptism dated the same
+    year would read "after <that year>" as if the person had outlived it. No estimate is written in that case."""
+    import gwt_estimated_years as Y
+
+    own = [y for _e, y in Y.own_events(T, person) if y]
+    return len(own) == 1 and own[0] == year
