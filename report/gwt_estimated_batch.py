@@ -108,9 +108,32 @@ def has_undated(T, person, vital):
     return has_undated_birth(T, person) if vital == 'birth' else has_undated_death(T, person)
 
 
+def rests_on_the_only_act(T, person, rule, year):
+    """Whether an estimate at `year` rests on the only act the person has, which says nothing about the death.
+
+    A burial is exempt: it is a death act itself, not a bound read off something else. The rest of the death rules
+    read a year the person was alive, and with one act that year is all the tree knows: a baptism of 1870 would give
+    "after 1870" as if the person had outlived it."""
+    if rule == 'burial':
+        return False
+    own = [y for _e, y in E.own_events(T, person) if y]
+    return len(own) == 1 and own[0] == year
+
+
+def _first_rule_that_holds(T, person, cands, rules, vital):
+    """The first rule by the order of `rules` whose year is not the only act the person has: the row keeps its
+    estimate by falling through to the next rule instead of losing it."""
+    cands = dict(cands)
+    while True:
+        chosen = E.first_rule(cands, rules)
+        if not chosen or vital != 'death' or not rests_on_the_only_act(T, person, chosen[0], chosen[1]):
+            return chosen, cands
+        cands.pop(chosen[0], None)
+
+
 def person_entry(T, person, vital='birth'):
     """One row for this person's `vital`, or None: no date of that kind, no rule that bounds it, or still possibly
-    living (a death estimate is never written for someone who may be alive)."""
+    living (an estimate is never written for someone who may be alive, of either year)."""
     if person.get('private'):
         return None
     if vital == 'birth':
@@ -123,19 +146,18 @@ def person_entry(T, person, vital='birth'):
         cands_fn, rules = E.death_candidates, E.DEATH_RULES
     evidence = E.RowEvidence(T, person)
     cands = cands_fn(T, person, evidence=evidence)
-    chosen = E.first_rule(cands, rules)
+    chosen, cands = _first_rule_that_holds(T, person, cands, rules, vital)
     if not chosen:
         return None
-    if not E.known_deceased(T, person, dict(birth=dict(year=chosen[1] if vital == 'birth' else None))):
-        return None  # possibly living: no estimate of either year, and the writer would refuse a death in the CSV
     rule, year = chosen
+    # the gate of the possibly living needs a birth year: the dated one, or the one a rule gives
+    birth_year = year if vital == 'birth' else (E.first_rule(E.birth_candidates(T, person, evidence=evidence),
+                                                           E.BIRTH_RULES) or (None, None))[1]
+    if not E.known_deceased(T, person, dict(birth=dict(year=birth_year))):
+        return None  # possibly living: no estimate of either year, and the writer would refuse a death in the CSV
     conf, low, high = RULE_CONFIDENCE[rule]
     act = E.age_with_event(T, person, evidence=evidence) if rule == 'age-in-act' else None
     age, act_year = (act[1], act[0]) if act else (None, None)
-    if vital == 'death':
-        own = [y for _e, y in E.own_events(T, person) if y]
-        if len(own) == 1 and own[0] == year:
-            return None  # one act dated the same year says nothing about the death: no estimate
     why = conflict(T, person, year) if vital == 'birth' else None
     way = 'after' if rule in WAY_AFTER else 'before' if rule in WAY_BEFORE else 'about'
     row = dict(person=gid(person), vital=vital, year=year, way=way, range=[year - low, year + high], rule=rule,

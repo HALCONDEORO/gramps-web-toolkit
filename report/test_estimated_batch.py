@@ -28,6 +28,34 @@ def row_of(t):
 
 
 class Batch(unittest.TestCase):
+    def test_a_person_known_only_through_a_child_gets_both_years(self):
+        # sin actos propios y con un hijo nacido en 1830: nacimiento estimado 1805 y muerte children-born -> after 1830
+        t = Tree()
+        t.ev('kb', 'Birth', 1830, True)
+        t.person('k', ['kb'])
+        t.person('x', [])
+        t.family('f', 'x', None, ['k'])
+        t.person('k', ['kb'], parents=['f'])
+        t.T['people']['x']['family_list'] = ['f']
+        birth = B.person_entry(t.T, t.T['people']['x'], 'birth')
+        self.assertEqual((birth['birth_year'], birth['rule']), (1805, 'child-25'))
+        death = B.person_entry(t.T, t.T['people']['x'], 'death')
+        self.assertEqual((death['death_year'], death['rule'], death['way']), (1830, 'children-born', 'after'))
+
+    def test_the_only_act_drops_that_rule_and_the_next_one_still_gives_the_death(self):
+        # nacido 1800 con un hijo en 1830: el unico acto propio no vale como cota, pero children-born si
+        t = Tree()
+        t.ev('b', 'Birth', 1800, True)
+        t.ev('kb', 'Birth', 1830, True)
+        t.person('x', ['b'])
+        t.person('k', ['kb'])
+        t.family('f', 'x', None, ['k'])
+        t.person('k', ['kb'], parents=['f'])
+        t.T['people']['x']['family_list'] = ['f']
+        death = B.person_entry(t.T, t.T['people']['x'], 'death')
+        self.assertEqual((death['death_year'], death['rule'], death['way']), (1830, 'children-born', 'after'))
+
+
     def test_a_possibly_living_person_gets_no_death_estimate(self):
         # nacido 1990, con una residencia de 2015 y sin defuncion: nadie dice que haya muerto, asi que no se estima
         t = Tree()
