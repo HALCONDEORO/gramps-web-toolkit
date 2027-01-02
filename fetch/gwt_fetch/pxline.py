@@ -132,17 +132,28 @@ def rows(folder: Path, min_x: float = MIN_X) -> list[dict]:
 def band_rows(folder: Path) -> list[dict]:
     """Every line of every view, as the box a reader cuts and enlarges: file, y0, y1 and the height.
 
-    `bands` answers the question "where are the lines" for the measure; this exports the same answer in the file's
-    own pixels, so a reader who wants the lines enlarged can cut them with `crop --box` instead of taking the profile
-    apart by hand. A view that cannot be opened is left out: the box of a file nobody can read is not a box."""
-    from .quality import _load_measured
+    `bands` answers the question "where are the lines" for the measure; this exports the same answer in the pixels
+    of the file **as it is stored**, which is how `crop` opens it, so a reader who wants the lines enlarged can cut
+    them with `crop --box` instead of taking the profile apart by hand.
+
+    A view stored on its side (an EXIF orientation a viewer would apply) is left out with a notice: the measure
+    straightens the copy before counting the lines and `crop` does not, so its boxes would land somewhere else in
+    the file, and a box that cuts the wrong place silently is worse than a view with no boxes. A view that cannot
+    be opened is left out with the reason, not in silence."""
+    from .quality import _load_measured, exif_turned
     from .viewmap import _files
     out = []
     for p in _files(folder):
+        if exif_turned(p):
+            print(f"gwt-fetch pxline: {p.name} is stored on its side (EXIF orientation): its lines are left out, "
+                  f"because crop opens the file as stored and every box would land somewhere else", file=sys.stderr)
+            continue
         try:
             im, scale = _load_measured(p)
             found = bands(im)
-        except Exception:
+        except Exception as exc:  # a view that cannot be measured is left out, and the reader is told which one
+            print(f"gwt-fetch pxline: {p.name}: {exc.__class__.__name__}: {exc}; its lines are left out",
+                  file=sys.stderr)
             continue
         for top, bottom in found:
             y0, y1 = round(top * scale), round((bottom + 1) * scale)

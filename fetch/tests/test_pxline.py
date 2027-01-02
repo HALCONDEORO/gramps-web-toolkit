@@ -107,3 +107,23 @@ def test_bands_out_leaves_out_a_view_it_cannot_open(tmp_path, capsys):
     assert pxline.run(args, None) == 0
     rows = out.read_text().splitlines()[1:]
     assert rows and all(r.split("\t")[0] != "roto.png" for r in rows)
+    err = capsys.readouterr().err
+    assert "roto.png" in err and "left out" in err, "a view left out is named, not swallowed"
+
+
+def test_a_view_stored_on_its_side_is_left_out_with_a_notice(tmp_path, capsys):
+    """La medida endereza la copia y `crop` abre el fichero tal como esta: la caja de una vista girada caeria en otro
+    sitio, asi que se salta y se dice, en vez de dar una caja que corta mal en silencio."""
+    Image = pytest.importorskip("PIL.Image")
+    _page(tmp_path, lines=2)
+    girada = tmp_path / "girada.jpg"
+    exif = Image.Exif()
+    exif[274] = 6  # orientacion: la pagina esta guardada de lado
+    Image.new("RGB", (1200, 700), "white").save(girada, exif=exif)
+    out = tmp_path / "renglones.tsv"
+    args = type("A", (), {"folder": str(tmp_path), "min_x": 15.0, "json": False, "bands_out": str(out)})()
+    assert pxline.run(args, None) == 0
+    rows = out.read_text().splitlines()[1:]
+    assert rows and all(r.split("\t")[0] != "girada.jpg" for r in rows)
+    err = capsys.readouterr().err
+    assert "girada.jpg" in err and "stored on its side" in err

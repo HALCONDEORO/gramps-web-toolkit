@@ -1519,7 +1519,7 @@ again.
 
 ```
 gwt-fetch pxline --folder /tmp/reg --bands-out /tmp/renglones.tsv
-gwt-fetch crop --images /tmp/reg/0001.jpg --box 0,193,1200,14 --out /tmp/lineas
+gwt-fetch crop /tmp/reg/0001.jpg --box 0,193,1200,14 --out /tmp/lineas
 ```
 
 The file is `file`, `y0`, `y1`, `alto`, one row per line, top to bottom. A view that cannot be opened contributes
