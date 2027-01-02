@@ -1,0 +1,5 @@
+# Guards of the citation: every piece carries its box, its K and the page it came from.
+gwt_fetch/crop.py |     if cite is not None: |     if False: | la cita llega a la pieza
+gwt_fetch/crop.py |     parts.append(f"K {k:g}") |     parts.append("") | K es la pieza sobre su caja
+gwt_fetch/crop.py |     cite = None if getattr(args, "no_cite", False) else {"cote": getattr(args, "cote", "") or "", |     cite = None if True else {"cote": getattr(args, "cote", "") or "", | la cita va por defecto
+gwt_fetch/replay.py |                 "cite": cite.get(Path((row.get("file") or "").strip()).stem), |                 "cite": None, | replay corta con la cita que se grabo

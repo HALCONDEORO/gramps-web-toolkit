@@ -41,7 +41,7 @@ def size(path):
 def test_box_writes_a_piece_and_a_row_naming_the_source(page):
     assert crop.run(args([page], box="100,200,1500,800")) == 0
     out = page.parent / "0001_pag-1_box-100-200-1500-800.jpg"
-    assert size(out) == (1500, 800)
+    assert size(out) == (1500, 800 + crop.CITE_BAND)  # la banda de la cita va debajo, nunca sobre la tinta
     row = {r["file"]: r for r in rows(page.parent / "manifest.tsv")}[out.name]
     assert row["sha256"] == sha(out)
     assert row["label"] == f"crop 100,200,1500,800 of 0001_pag-1.png sha256:{sha(page)}"
@@ -52,7 +52,7 @@ def test_box_writes_a_piece_and_a_row_naming_the_source(page):
 def test_box_from_a_preview_scales_to_the_page(page):
     # measured on a 1000x750 preview: a quarter of the real size
     assert crop.run(args([page], box="25,50,500,250", from_size="1000x750")) == 0
-    assert size(page.parent / "0001_pag-1_box-100-200-2000-1000.jpg") == (2000, 1000)
+    assert size(page.parent / "0001_pag-1_box-100-200-2000-1000.jpg") == (2000, 1000 + crop.CITE_BAND)
 
 
 def test_box_past_the_edge_is_refused(page):
@@ -65,7 +65,7 @@ def test_grid_tiles_cover_the_page(page):
     assert crop.run(args([page], grid="2x3")) == 0
     tiles = sorted(page.parent.glob("0001_pag-1_grid2x3-*.jpg"))
     assert len(tiles) == 6
-    assert {size(t) for t in tiles} == {(2000, 1000)}
+    assert {size(t) for t in tiles} == {(2000, 1000 + crop.CITE_BAND)}
     shas = {r["file"]: r["sha256"] for r in rows(page.parent / "manifest.tsv")}
     assert all(shas[t.name] == sha(t) for t in tiles)
 
@@ -73,8 +73,8 @@ def test_grid_tiles_cover_the_page(page):
 def test_grid_overlap_reaches_into_neighbours(page):
     assert crop.run(args([page], grid="2x3", overlap="10%")) == 0
     d = page.parent
-    assert size(d / "0001_pag-1_grid2x3-r1c1.jpg") == (2200, 1100)   # corner: grows on two sides
-    assert size(d / "0001_pag-1_grid2x3-r2c2.jpg") == (2200, 1200)   # middle row: grows up and down
+    assert size(d / "0001_pag-1_grid2x3-r1c1.jpg") == (2200, 1100 + crop.CITE_BAND)   # corner: grows on two sides
+    assert size(d / "0001_pag-1_grid2x3-r2c2.jpg") == (2200, 1200 + crop.CITE_BAND)   # middle row: grows up and down
     url = {r["file"]: r["image_url"] for r in rows(d / "manifest.tsv")}["0001_pag-1_grid2x3-r2c2.jpg"]
     assert url.endswith("#xywh=1800,900,2200,1200")
 
@@ -82,7 +82,7 @@ def test_grid_overlap_reaches_into_neighbours(page):
 def test_half_with_max(page):
     assert crop.run(args([page], half="right", max=1600)) == 0
     out = page.parent / "0001_pag-1_right.jpg"
-    assert size(out) == (1067, 1600)  # longest side 3000 -> 1600
+    assert size(out) == (1067, 1600 + crop.CITE_BAND)  # longest side 3000 -> 1600
     row = {r["file"]: r for r in rows(page.parent / "manifest.tsv")}[out.name]
     assert row["image_url"].endswith("#xywh=2000,0,2000,3000")  # the box stays in source pixels
 
@@ -133,7 +133,7 @@ def test_box_to_the_preview_edge_stays_inside_the_page(tmp_path):
     Image.new("L", (4929, 600)).save(p)
     assert crop.run(args([p], box="150,0,750,110", from_size="900x110")) == 0
     out = tmp_path / "wide_box-822-0-4107-600.jpg"
-    assert size(out) == (4107, 600)
+    assert size(out) == (4107, 600 + crop.CITE_BAND)
 
 
 @pytest.mark.parametrize("header", ["archivo\tURL\tqué es", "file\turl\twhat"])
@@ -201,13 +201,13 @@ def test_a_page_with_transparency_is_saved_as_jpeg(tmp_path):
     p = tmp_path / "scan.png"
     Image.new("RGBA", (400, 300), (255, 255, 255, 0)).save(p)
     assert crop.run(args([p], half="left")) == 0
-    assert size(tmp_path / "scan_left.jpg") == (200, 300)
+    assert size(tmp_path / "scan_left.jpg") == (200, 300 + crop.CITE_BAND)
 
 
 def test_frac_cuts_a_box_given_as_fractions_of_the_page(page):
     assert crop.run(args([page], frac="0.25,0.5,0.5,0.25")) == 0
     piece = page.parent / "0001_pag-1_frac-250-500-500-250.jpg"
-    assert size(piece) == (2000, 750)
+    assert size(piece) == (2000, 750 + crop.CITE_BAND)
     row = {r["file"]: r for r in rows(page.parent / "manifest.tsv")}[piece.name]
     assert row["image_url"].endswith("#xywh=1000,1500,2000,750")
 
@@ -215,7 +215,7 @@ def test_frac_cuts_a_box_given_as_fractions_of_the_page(page):
 def test_frac_of_half_measures_on_that_half_and_lands_in_source_pixels(page):
     assert crop.run(args([page], frac="0,0,0.5,0.5", of_half="right")) == 0
     piece = page.parent / "0001_pag-1_right-frac-000-000-500-500.jpg"
-    assert size(piece) == (1000, 1500)
+    assert size(piece) == (1000, 1500 + crop.CITE_BAND)
     row = {r["file"]: r for r in rows(page.parent / "manifest.tsv")}[piece.name]
     assert row["image_url"].endswith("#xywh=2000,0,1000,1500")
 
@@ -323,7 +323,7 @@ def test_a_marked_piece_keeps_the_plain_one_and_adds_its_own(tmp_path, page):
     assert (tmp_path / "0001_pag-1_box-100-200-1500-800.jpg").read_bytes() == plain
     marked = tmp_path / "0001_pag-1_box-100-200-1500-800_marks.jpg"
     assert marked.is_file()
-    assert size(marked) == (1500, 800 + crop.BAND), "the scale bar sits in the band added under the piece"
+    assert size(marked) == (1500, 800 + crop.BAND + crop.CITE_BAND), "the scale bar and the citation sit in bands added under the piece"
 
 
 def test_the_marks_table_names_every_position_in_the_piece_and_in_the_page(tmp_path, page):
@@ -393,3 +393,51 @@ def test_the_scale_bar_carries_a_round_length_that_fits_the_piece():
     assert crop.bar_length(4000) == 1000
     assert crop.bar_length(300) == 100
     assert crop.bar_length(60) == 25, "a narrow piece still gets a bar, a short one"
+
+
+# ---------------------------------------------------------------- the citation on every piece
+
+def record(folder):
+    return __import__("json").loads((folder / crop.TRANSFORMS).read_text())
+
+
+def test_every_piece_carries_its_citation_in_a_band_below_it(tmp_path, page):
+    """Un recorte sin su cita no es recorte: la banda va debajo, nunca sobre la tinta."""
+    assert crop.run(args([page], box="100,200,1500,800")) == 0
+    piece = tmp_path / "0001_pag-1_box-100-200-1500-800.jpg"
+    assert size(piece) == (1500, 800 + crop.CITE_BAND)
+    assert record(tmp_path)[piece.stem]["cite"] == {"cote": "", "ark": ""}
+
+
+def test_the_citation_is_the_line_the_reader_can_copy(tmp_path):
+    assert crop.citation(120, 300, 1600, 900, 0.8) == "x,y,w,h 120,300,1600,900  K 0.8"
+    assert crop.citation(120, 300, 1600, 900, 2, "4 E 057/20") == "cote 4 E 057/20  x,y,w,h 120,300,1600,900  K 2"
+    assert crop.citation(1, 2, 3, 4, 1, "4 E 057/20", "vtaDEMO") == \
+        "cote 4 E 057/20  ark vtaDEMO  x,y,w,h 1,2,3,4  K 1"
+
+
+def test_the_cote_and_the_ark_reach_the_piece_and_its_record(tmp_path, page):
+    assert crop.run(args([page], box="100,200,1500,800")) == 0
+    plain = (tmp_path / "0001_pag-1_box-100-200-1500-800.jpg").read_bytes()
+    other = tmp_path / "otra"
+    assert crop.run(args([page], box="100,200,1500,800", cote="4 E 057/20", ark="vtaDEMO", out=str(other))) == 0
+    cited = (other / "0001_pag-1_box-100-200-1500-800.jpg").read_bytes()
+    assert cited != plain, "la cita no llego a la imagen"
+    assert record(other)["0001_pag-1_box-100-200-1500-800"]["cite"] == {"cote": "4 E 057/20", "ark": "vtaDEMO"}
+
+
+def test_no_cite_writes_the_plain_piece(tmp_path, page):
+    assert crop.run(args([page], box="100,200,1500,800", no_cite=True)) == 0
+    piece = tmp_path / "0001_pag-1_box-100-200-1500-800.jpg"
+    assert size(piece) == (1500, 800), "el recorte va sin banda cuando se pide"
+    assert record(tmp_path)[piece.stem]["cite"] is None
+
+
+def test_the_scale_reaches_the_citation_and_replay_reproduces_the_piece(tmp_path, page, capsys):
+    """K es la pieza sobre su caja, y `replay` tiene que volver a escribir los mismos bytes con su cita."""
+    from gwt_fetch import replay
+    assert crop.run(args([page], box="100,200,750,400", scale=2)) == 0
+    stem = "0001_pag-1_box-100-200-750-400_s2"
+    assert size(tmp_path / (stem + ".jpg")) == (1500, 800 + crop.CITE_BAND)
+    status = {row["file"]: row["status"] for row in replay.replay(str(tmp_path))}
+    assert status[stem + ".jpg"] == "same bytes", status

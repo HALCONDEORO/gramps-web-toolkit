@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import re
 import sys
 from pathlib import Path
@@ -53,12 +54,24 @@ def recipe_from_tag(tag: str) -> dict:
     return how
 
 
+def cites(folder: Path) -> dict:
+    """The citation each piece was cut with, from the folder's record: replay needs it to write the same bytes."""
+    try:
+        data = json.loads((folder / crop.TRANSFORMS).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {stem: (rec or {}).get("cite") for stem, rec in data.items() if isinstance(rec, dict)}
+
+
 def rows(folder: Path) -> list[dict]:
     """The crop rows of a folder's manifest, with the source, box and recipe each one records."""
     path = folder / "manifest.tsv"
     if not path.exists():
         raise ValueError(f"{folder} has no manifest.tsv")
     out = []
+    cite = cites(folder)
     with open(path, newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f, delimiter="\t"):
             m = CROP_LABEL.match((row.get("label") or "").strip())
@@ -73,6 +86,7 @@ def rows(folder: Path) -> list[dict]:
                 "recipe": recipe_from_tag(m[7] or ""),
                 "sha256": (row.get("sha256") or "").strip(),
                 "root_pixels": "#xywh=" in (row.get("image_url") or ""),
+                "cite": cite.get(Path((row.get("file") or "").strip()).stem),
             })
     return out
 
@@ -111,7 +125,7 @@ def check(folder: Path, row: dict, cut_from_piece: bool) -> tuple[str, str]:
         x, y, w, h = row["box"]
         if x + w > im.width or y + h > im.height:
             return "source changed", "the box reaches past the source as it is now"
-        made = crop.piece_bytes(im, (x, y, w, h), row["recipe"])
+        made = crop.piece_bytes(im, (x, y, w, h), row["recipe"], row.get("cite"))
     if made == piece.read_bytes():
         return "same bytes", ""
     return ("same pixels, different bytes", "the same picture, written by another encoder") if same_pixels(
