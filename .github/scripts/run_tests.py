@@ -22,6 +22,9 @@ Usage:
   python3 .github/scripts/run_tests.py --mutants --base REF [--budget SECONDS]
   python3 .github/scripts/run_tests.py --rows [--only PKG[,PKG...]]
 
+--rows only checks that every row can apply (its file exists, its text occurs once). It runs no test and says
+nothing about whether a row is killed: that is what --mutants answers, and a row nobody ran is a row nobody guarded.
+
 --changed-files FILE (one repository-relative path per line, as `git diff --name-only` prints) keeps only
 the rows that those paths can affect (see changed_rows: a row whose target file changed, a row whose target
 imports a changed file of the same package, a row in a changed listing, a row that the package's tests may
@@ -425,7 +428,8 @@ def main(argv=None):
         problems = row_problems([p for p in tested if not only or p in only])
         for p in problems:
             print(f"FAIL {p}")
-        print(f"{len(problems)} mutants rows cannot apply" if problems else "all mutants rows apply")
+        print(f"{len(problems)} mutants rows cannot apply" if problems
+              else "all mutants rows apply; no test was run here: --mutants says which rows are killed")
         return 1 if problems else 0
     if args.mutants:
         pkgs = [p for p in tested if not only or p in only]
