@@ -132,7 +132,50 @@ class CheckoutModesTests(unittest.TestCase):
             (root / ".git" / "index").unlink()
             rep = self.check(root)
         self.assertEqual(rep["issues"], [])
-        self.assertIn(".git/index", rep["note"])
+        self.assertIn("no git index", rep["note"])
+
+    def test_index_of_another_version_is_an_unknown_not_a_pass(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            build(root, index=b"DIRC" + (9).to_bytes(4, "big") + (0).to_bytes(4, "big"))
+            rep = self.check(root)
+        self.assertEqual([i["code"] for i in rep["issues"]], ["index-unreadable"])
+        self.assertEqual(rep["issues"][0]["level"], "unknown")
+        self.assertIn("version 9", rep["issues"][0]["message"])
+        self.assertIn("NOT checked", rep["issues"][0]["message"])
+
+    def test_truncated_index_is_an_unknown_not_a_pass(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            build(root, index=b"DIRC" + (2).to_bytes(4, "big") + (2).to_bytes(4, "big") + b"\0" * 10)
+            rep = self.check(root)
+        self.assertEqual([i["code"] for i in rep["issues"]], ["index-unreadable"])
+        self.assertIn("truncated", rep["issues"][0]["message"])
+
+    def test_oversized_index_is_an_unknown_not_a_pass(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            build(root, index=b"DIRC" + (2).to_bytes(4, "big") + (0).to_bytes(4, "big"))
+            (root / ".git" / "index").write_bytes(b"DIRC" + b"\0" * (2 * 1024 * 1024))
+            old = d.INDEX_MAX_BYTES
+            d.INDEX_MAX_BYTES = 1024 * 1024
+            try:
+                rep = self.check(root)
+            finally:
+                d.INDEX_MAX_BYTES = old
+        self.assertEqual([i["code"] for i in rep["issues"]], ["index-unreadable"])
+        self.assertIn("larger than 1 MB", rep["issues"][0]["message"])
+
+    def test_an_unknown_index_leaves_the_report_unknown_and_not_failed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            build(root, index=b"DIRC" + (9).to_bytes(4, "big") + (0).to_bytes(4, "big"))
+            rep = d.diagnose(root)
+            human = d.render_human(rep)
+        self.assertEqual(rep["status"], "unknown")
+        self.assertTrue(rep["ok"])
+        self.assertGreaterEqual(rep["summary"]["unknown"], 1)
+        self.assertIn("[unknown] checkout: ", human)
 
     def test_two_entries_with_padding_are_both_read(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -645,35 +645,38 @@ def _read_varint(data: bytes, pos: int) -> tuple[int, int]:
     return val, pos
 
 
-def _index_executables(root: Path) -> list[str] | None:
+def _index_executables(root: Path) -> tuple[list[str] | None, str]:
     """The paths the index records as executable, read from `.git/index` without running git.
 
     The index is a binary file (versions 2, 3 and 4): a 12-byte header, then per entry a fixed 62-byte record whose
     mode sits at offset 24, the path, and padding that makes each entry a multiple of 8 bytes. Version 3 may add two
-    extended-flag bytes, and version 4 compresses each path against the previous one. None means it could not be read,
-    which is not the same as an empty list."""
+    extended-flag bytes, and version 4 compresses each path against the previous one. The second value says why it
+    could not be read when the list is None: `no-git` and `no-index` mean there is nothing to compare, and any other
+    reason means the bit was NOT checked."""
     gdir = _git_dir(root)
     if gdir is None:
-        return None
+        return None, "no-git"
     idx = gdir / "index"
     try:
-        if not idx.is_file() or idx.stat().st_size > INDEX_MAX_BYTES:
-            return None
+        if not idx.is_file():
+            return None, "no-index"
+        if idx.stat().st_size > INDEX_MAX_BYTES:
+            return None, f"the index is larger than {INDEX_MAX_BYTES // (1024 * 1024)} MB"
         data = idx.read_bytes()
-    except OSError:
-        return None
+    except OSError as exc:
+        return None, f"the index could not be read ({_text(exc)})"
     if len(data) < 12 or data[:4] != b"DIRC":
-        return None
+        return None, "the index is not a git index (no DIRC header)"
     version = int.from_bytes(data[4:8], "big")
     if version not in (2, 3, 4):
-        return None
+        return None, f"index version {version} is not one this check reads (2, 3 or 4)"
     count = int.from_bytes(data[8:12], "big")
     pos, out, prev = 12, [], b""
     try:
         for _ in range(count):
             start = pos
             if pos + 62 > len(data):
-                return None
+                return None, "the index ends in the middle of an entry (truncated)"
             mode = int.from_bytes(data[pos + 24:pos + 28], "big")
             flags = int.from_bytes(data[pos + 60:pos + 62], "big")
             pos += 62
@@ -692,8 +695,8 @@ def _index_executables(root: Path) -> list[str] | None:
             if mode & 0o111:
                 out.append(path.decode("utf-8", "replace"))
     except (ValueError, IndexError):
-        return None
-    return out
+        return None, "the index could not be parsed to its end"
+    return out, ""
 
 
 def check_checkout_modes(root: Path) -> dict:
@@ -711,10 +714,16 @@ def check_checkout_modes(root: Path) -> dict:
     if filemode is None:
         return {"checked": 0, "executables": None, "stripped": [], "issues": [],
                 "note": "no readable git config: nothing to check"}
-    executables = _index_executables(root)
+    executables, why = _index_executables(root)
     if executables is None:
-        return {"checked": 0, "executables": None, "stripped": [], "issues": [],
-                "note": "no readable .git/index: nothing to check"}
+        if why in ("no-git", "no-index"):
+            return {"checked": 0, "executables": None, "stripped": [], "issues": [],
+                    "note": "no git index to compare: nothing to check (not a checkout)"}
+        return {"checked": 0, "executables": None, "stripped": [], "note": why,
+                "issues": [finding(
+                    "unknown", "index-unreadable",
+                    f"the exec bit was NOT checked: {why}. This is not a pass. Set core.fileMode = false if git "
+                    f"should ignore the bit here, or run the doctor where the index can be read")]}
     present = [p for p in executables if (root / p).is_file()]
     stripped = [p for p in present if not ((root / p).stat().st_mode & 0o111)]
     issues = []
