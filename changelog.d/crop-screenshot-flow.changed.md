@@ -1,0 +1,1 @@
+- La doc del flujo de navegador dice donde se recorta una captura: en local, con `gwt-fetch crop --box` (pixeles de la captura), `--frac` (fracciones, para una caja vista en una miniatura) o `--from-size` (caja medida en una vista previa), sin volver al navegador; `fs-crop` sigue siendo para sacar el documento sin el visor, que es otra pregunta.
