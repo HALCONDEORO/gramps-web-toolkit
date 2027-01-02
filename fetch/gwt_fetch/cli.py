@@ -80,6 +80,8 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--collection", default="FRAD041_REGPAROI", help="the IIIF collection (default the parish registers)")
     s.add_argument("--out", required=True, help="the file to write the view to")
     s.add_argument("--strip", action="store_true", help="the left band of the sheet (region pct:0,0,11,100) instead of the whole view")
+    s.add_argument("--size", default="max", help="the IIIF size of the view: 'max' for the native size, or a width as IIIF writes it, e.g. '800,' (the archive serves widths)")
+    s.add_argument("--only-max", action="store_true", help="refuse any size but max instead of sending it: for a reader who wants the native size and nothing else")
     s.add_argument("--delay", type=float, default=3.0, help="seconds between requests to the archive (default 3)")
     s.add_argument("--json", action="store_true", help="the row as one JSON object")
     s = sub.add_parser("ad41-registres", help="the parish and civil registers of one commune and a stretch of years",

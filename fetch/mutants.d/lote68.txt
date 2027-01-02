@@ -1,0 +1,5 @@
+# Guards of the AD41 size: the size asked for goes to the archive, and --only-max is the one that refuses it.
+gwt_fetch/ad41_iiif.py |     if only_max and size not in MAX_ONLY: |     if False: | --only-max rechaza la anchura en vez de mandarla
+gwt_fetch/ad41_iiif.py | MAX_ONLY = ('max',) | MAX_ONLY = ('max', '800,') | solo max es lo que acepta --only-max
+gwt_fetch/ad41_iiif.py |                        only_max=getattr(args, 'only_max', False)) |                        only_max=False) | el --only-max del lector llega a la URL
+gwt_fetch/ad41_iiif.py |     return f'{service_id}/{region}/{size}/0/{quality}.jpg' |     return f'{service_id}/{region}/max/0/{quality}.jpg' | el tamano pedido llega a la URL

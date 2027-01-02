@@ -31,7 +31,7 @@ def routes(status=200):
 
 def args(**kw):
     base = dict(collection='FRAD041_REGPAROI', commune='AUTHON', cote='FRAD041_4_E_007_002', page=160,
-                ark=None, out='view.jpg', strip=False, delay=0.0, json=True)
+                ark=None, size='max', only_max=False, out='view.jpg', strip=False, delay=0.0, json=True)
     base.update(kw)
     return ns(**base)
 
@@ -41,6 +41,35 @@ def test_the_service_and_the_view_are_the_urls_the_archive_writes():
     assert ad41_iiif.view_url(SERVICE) == SERVICE + '/full/max/0/default.jpg'
     assert ad41_iiif.view_url(SERVICE, ad41_iiif.STRIP) == SERVICE + '/pct:0,0,11,100/max/0/default.jpg'
     assert ad41_iiif.service('C', 'X', 'Y', 7).endswith('Y_0007.jpg'), 'a short page number keeps its four digits'
+
+
+def test_the_size_goes_to_the_archive_and_only_max_is_the_one_that_refuses_a_width():
+    """A width is a size this endpoint serves: measured on 02/01, `full/800,` answered 200 and 800 px wide. What it
+    does not serve is a size that is not IIIF at all, and `--only-max` is the reader asking for nothing but native."""
+    assert ad41_iiif.view_url(SERVICE, size='800,') == SERVICE + '/full/800,/0/default.jpg'
+    assert ad41_iiif.view_url(SERVICE) == SERVICE + '/full/max/0/default.jpg'
+    with pytest.raises(ValueError) as exc:
+        ad41_iiif.view_url(SERVICE, size='800,', only_max=True)
+    assert 'max' in str(exc.value)
+
+
+def test_a_width_is_requested_and_written_when_the_reader_asks_for_it(tmp_path, capsys):
+    out = tmp_path / 'vista.jpg'
+    r = routes()
+    r[SERVICE + '/full/800,/0/default.jpg'] = Resp(_jpeg(800, 616), 'image/jpeg')
+    c = FakeClient(r)
+    assert ad41_iiif.run(args(out=str(out), size='800,'), c) == 0
+    assert [u for u, _, _ in c.calls][-1] == SERVICE + '/full/800,/0/default.jpg'
+    assert out.exists()
+
+
+def test_only_max_refuses_a_width_before_asking_the_archive(tmp_path, capsys):
+    out = tmp_path / 'vista.jpg'
+    c = FakeClient(routes())
+    assert ad41_iiif.run(args(out=str(out), size='800,', only_max=True), c) == 2
+    assert c.calls == [], '--only-max refuses the width instead of sending it'
+    assert not out.exists()
+    assert 'max' in capsys.readouterr().err
 
 
 def test_the_view_is_written_with_its_row(tmp_path, capsys):

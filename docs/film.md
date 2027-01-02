@@ -336,6 +336,22 @@ The AD41 viewer answers a 404 with a **256x256 JPEG** of its own, not with an em
 says the archive sent its 256x256 error image and saves nothing, and `gwt-ad41 image` stops with the same reason
 before writing a file — so a 404 cannot pass for a small page.
 
+### A width is a size it serves: the 404 was a malformed address, and the 403 is a rate
+
+The IIIF image endpoint of AD41 serves the view at **`/max/`** and at a **width**: `full/800,` answered **200** with
+an 800 px wide view, and `max`, `!800,800` and `400,400` were answered the same way on 02/01. The service the
+manifest declares is IIIF Image API level 1, which is the profile that includes sizes by width. `gwt-fetch
+ad41-iiif --size 800,` sends that size and writes the view it gets back.
+
+What is **not** a size is a malformed one: `full/800/`, with no comma, answered **404**, and a 404 reads like a page
+that does not exist when the page is fine. The address has to be IIIF: `<width>,`, `<width>,<height>`, `!<width>,<height>`
+or `max`.
+
+And a burst is refused by rate, not by size: after about ten requests in a row the archive answers **403** to
+everything, with a 94-byte HTML body. That is a refusal (`ArchiveRefused`), it is not a verdict about the size or
+the page, and probes of this archive are spaced. `--only-max` is for a reader who wants the native size and nothing
+else: it refuses any other size here instead of sending it. It is opt-in; the default sends the size asked for.
+
 ### The municipal fonds share one shape
 
 The municipal `E-depot` series of AD41 uses the same shape for every parish, with region and `size=full` for the

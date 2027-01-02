@@ -16,6 +16,12 @@ the register's manifest, takes the IIIF service of the view the reader named fro
 number and the commune never have to be translated by hand), and refuses an ark that stops at the register before
 any image is asked for.
 
+A width is a size this endpoint serves: `full/800,` answers 200 with an 800 px wide view, and the manifest's own
+Image Service declares IIIF level 1, which includes sizes by width. What answers 404 is a size that is not IIIF
+(`full/800/`, without the comma), and what answers 403 to everything is a burst of requests: the archive cuts by
+rate, not by size, so probes of it are spaced. `--only-max` is for a reader who wants the native size and nothing
+else; it is opt-in, and the default sends the size asked for.
+
 The archive answers some requests with its 256x256 error JPEG (the same one the viewer serves for a 404). That
 picture is a refusal, not a view: a 256x256 body, or an `info.json` that reports that size, ends the run with
 nothing published, because a placeholder saved under the page's name is worse than a missing file.
@@ -29,6 +35,7 @@ from pathlib import Path
 from .net import ArchiveRefused, Client, stream_to
 
 HOST = 'https://www.archives41.fr'
+MAX_ONLY = ('max',)               # what --only-max accepts: the view at its native size and nothing else
 COLLECTION = 'FRAD041_REGPAROI'   # the parish registers, the series this endpoint was first used for
 STRIP = 'pct:0,0,11,100'           # the left band of the sheet: the margin a binding hides
 ERROR_IMAGE = (256, 256)           # the JPEG the archive serves for a 404: a refusal, never a view
@@ -45,8 +52,18 @@ def service(collection: str, commune: str, cote: str, page: int) -> str:
     return f'{HOST}/iiif/{collection}/{commune}/{cote}//{cote}_{int(page):04d}.jpg'
 
 
-def view_url(service_id: str, region: str = 'full', size: str = 'max', quality: str = 'default') -> str:
-    """The URL of one view, or of its strip, from the service id."""
+def view_url(service_id: str, region: str = 'full', size: str = 'max', quality: str = 'default',
+             only_max: bool = False) -> str:
+    """The URL of one view, or of its strip, from the service id.
+
+    The size goes to the archive as the reader wrote it: this endpoint serves a width (`full/800,` answered 200 and
+    800 px wide, measured on 02/01) as well as `max`. What it does not serve is a size that is not IIIF at all
+    (`full/800/`, with no comma, answers 404), which reads like a page that does not exist when the page is fine.
+    `only_max` is the reader asking for the native size and nothing else: then a width is refused here instead of
+    being sent."""
+    if only_max and size not in MAX_ONLY:
+        raise ValueError(f'{size!r} is not max: --only-max asks for the view at its native size, so the size has '
+                         f'to be max, and a width is refused here instead of sent')
     return f'{service_id}/{region}/{size}/0/{quality}.jpg'
 
 
@@ -192,7 +209,12 @@ def run(args, client=None) -> int:
     if service_id is None:
         return extra
     region = STRIP if args.strip else 'full'
-    url = view_url(service_id, region)
+    try:
+        url = view_url(service_id, region, getattr(args, 'size', 'max'),
+                       only_max=getattr(args, 'only_max', False))
+    except ValueError as exc:
+        print(f'gwt-fetch ad41-iiif: {exc}', file=__import__('sys').stderr)
+        return 2
     try:
         info = client.json(f'{service_id}/info.json')
     except ArchiveRefused as exc:
