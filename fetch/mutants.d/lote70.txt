@@ -1,0 +1,5 @@
+# Guards of the ark lane: the manifest is the archive saying which image is which view.
+gwt_fetch/ad41_iiif.py |     if ark and (getattr(args, 'cote', None) or getattr(args, 'commune', None)): |     if False: | el ark y la signatura juntos se rechazan
+gwt_fetch/ad41_iiif.py |     at = m.group(2) |     at = None | la vista que nombra el ark se lee
+gwt_fetch/ad41_iiif.py |     if wanted is None: |     if False: | un ark que se queda en el registro no gasta la peticion
+gwt_fetch/ad41_iiif.py |     return view['service'], {'ark': name, 'vista': view['vista'], 'vistas': view['vistas'], 'label': view['label']} |     return view['service'], {} | la fila lleva el ark, la vista y las vistas del registro

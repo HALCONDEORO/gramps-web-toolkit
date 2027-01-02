@@ -72,9 +72,11 @@ def parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("ad41-iiif", help="one view of a register, read straight from the archive's public IIIF "
                        "endpoint: no session, no challenge, and the first 403 stops the run", allow_abbrev=False)
-    s.add_argument("--cote", required=True, help="the call number the view belongs to, e.g. FRAD041_4_E_007_002")
-    s.add_argument("--commune", required=True, help="the commune as the archive writes it in the path, e.g. AUTHON")
-    s.add_argument("--page", required=True, type=int, help="the page number of the view")
+    s.add_argument("--ark", help="the ark the viewer shows, e.g. .../ark:/57457/vtaXXXX/canvas/0/17: the view's "
+                                 "image service is read from the register's manifest, so no call number is needed")
+    s.add_argument("--cote", help="the call number the view belongs to, e.g. FRAD041_4_E_007_002 (with --ark, no)")
+    s.add_argument("--commune", help="the commune as the archive writes it in the path, e.g. AUTHON (with --ark, no)")
+    s.add_argument("--page", type=int, help="the page number of the view (or, with --ark, the view of the register)")
     s.add_argument("--collection", default="FRAD041_REGPAROI", help="the IIIF collection (default the parish registers)")
     s.add_argument("--out", required=True, help="the file to write the view to")
     s.add_argument("--strip", action="store_true", help="the left band of the sheet (region pct:0,0,11,100) instead of the whole view")

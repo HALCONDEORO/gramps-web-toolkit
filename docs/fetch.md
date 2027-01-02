@@ -1605,6 +1605,17 @@ gwt-fetch ad41-iiif --commune AUTHON --cote FRAD041_4_E_007_002 --page 160 --str
 | `width` | El ancho que declara el `info.json`, leído antes de bajar nada: una vista que no existe se sabe sin bajarla. |
 | `file`, `bytes` | El fichero escrito y lo que ocupa. |
 
+### El ark del visor, sin traducirlo a signatura
+
+La dirección que el visor enseña no es siempre la dirección de una vista: `.../ark:/57457/vtaXXXX` nombra el registro entero y cae en su primera vista, que es la portada, mientras que `.../ark:/57457/vtaXXXX/canvas/0/17` nombra la vista 17. `--ark` acepta las tres formas que un lector tiene en la mano (la dirección entera, el nombre suelto y el nombre con `/canvas/0/<vista>`), lee el manifest del registro y toma de ahí el servicio IIIF de la vista pedida: la signatura y la commune no hay que traducirlas a mano, porque el manifest es el archivo diciendo qué imagen es qué vista.
+
+```
+gwt-fetch ad41-iiif --ark vtaXXXX/canvas/0/17 --out vista.jpg
+gwt-fetch ad41-iiif --ark vtaXXXX --page 17 --out vista.jpg
+```
+
+Un ark que se queda en el registro no gasta la petición de la imagen: la corrida lee el manifest, dice cuántas vistas tiene el registro y que la vista en la que cae es la portada, y sale con 2 pidiendo la dirección de la vista o `--page`. Un número de vista que el registro no tiene dice cuántas tiene. `--ark` junto a `--cote` o `--commune` son dos respuestas y no se toma ninguna: una superficie, un comando.
+
 No hay sesión, ni cookie, ni desafío resuelto, ni Referer: el cliente se construye con la parada ante negativa, así que el primer 403 o 429 termina la corrida, dice qué se pidió y que no se ha escrito nada, y no reintenta ni rodea el bloqueo. Esta ruta se nombra a sí misma en el `User-Agent` (`gwt-fetch/0.1 (+https://github.com/GeiserX/gramps-web-toolkit)`, sin la forma `Mozilla/5.0` que usan las demás): lo que el archivo conteste aquí, lo contesta a una herramienta que dice que es una herramienta. `--delay` marca el hueco entre peticiones (tres segundos por defecto, el que aguanta el archivo). Exit 0 la vista escrita, 2 error o negativa. Necesita red; las pruebas van con un cliente falso.
 
 El archivo contesta algunas peticiones con su JPEG de error de 256x256, el mismo que su visor sirve para un 404. Esa imagen es una negativa, no una vista: si el `info.json` declara 256x256, o si el cuerpo que llega mide 256x256, la corrida termina con código 2, no publica nada (y borra el fichero a medias si lo había) y dice que el archivo contestó con su imagen de error. Un marcador guardado con el nombre de la página es peor que un fichero que falta.
