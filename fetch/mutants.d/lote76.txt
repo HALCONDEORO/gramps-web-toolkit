@@ -8,3 +8,4 @@ gwt_fetch/doubt.py |     return recorded, recorded_script, "book" |     return r
 gwt_fetch/cli.py |                           + (["--book", args.book] if args.book else []) |                           + [] | el despacho reenvia el libro a doubt
 gwt_fetch/doubt.py |         if script and script != recorded_script: |         if False: | una mano que contradice la del libro se rechaza
 gwt_fetch/calibrate.py |         if not doubt.has_pillow(): |         if False: | sin Pillow la muestra se rechaza con su mensaje
+gwt_fetch/floorstore.py |     if not row: |     if False: | el libro sin calibracion se rechaza con su como
