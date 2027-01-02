@@ -1511,6 +1511,29 @@ The bands and the distance between them are the ones `quality` already measures;
 
 Every number is in the pixels the file was saved in, not in the 900 px copy the measurement is taken on: the copy is measured and the answers are scaled back, because "pixels per line" is a question about the page a reader gets.
 
+### `--bands-out`: the lines as boxes, ready to cut
+
+The measure already knows where every line is; `--bands-out` writes that answer down as the box a reader cuts and
+enlarges, in the file's own pixels, so the cutting does not have to be done by eye or by taking the profile apart
+again.
+
+```
+gwt-fetch pxline --folder /tmp/reg --bands-out /tmp/renglones.tsv
+gwt-fetch crop /tmp/reg/0001.jpg --box 0,193,1200,14 --out /tmp/lineas
+```
+
+The file is `file`, `y0`, `y1`, `alto`, one row per line, top to bottom. A view that cannot be opened contributes
+no rows: the box of a file nobody can read is not a box.
+
+### The order that works: straighten, cut the lines, then enlarge
+
+The three steps are separate commands because each answers a question of its own, but the order matters and it is
+worth writing down. A page photographed on a stand is a degree or two off level; zooming into a tilted line widens
+the stroke instead of the letters, and the reading fails in a way that looks like bad ink. A faint 1725 act read as
+nothing at 1.6x and read cleanly after the same page was measured (`quality`), levelled (`straighten`), cut line by
+line (`pxline --bands-out`) and only then enlarged four times (`crop`). Enlarging first spends the pixels on a
+stroke that is in the wrong place.
+
 `--min-x` is the height below which a reader starts guessing. The default, 15 pixels, is a default and not a law: a series with a known hand sets its own, and the run prints how many views fell below it. Offline; needs Pillow, and without it the command prints how to install it and exits 2 rather than reporting every view as `unreadable`.
 
 ## `useful`: the box of the writing on a page

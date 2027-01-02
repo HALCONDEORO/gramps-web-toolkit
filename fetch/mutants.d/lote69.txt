@@ -1,0 +1,5 @@
+# Guards of the line boxes: the same lines the measure counts, written in the file's own pixels for crop --box.
+gwt_fetch/pxline.py |             y0, y1 = round(top * scale), round((bottom + 1) * scale) |             y0, y1 = top, bottom | la caja vuelve a los pixeles del fichero
+gwt_fetch/pxline.py |             out.append({"file": p.name, "y0": y0, "y1": y1, "alto": y1 - y0}) |             pass | cada renglon de la vista sale como una caja
+gwt_fetch/pxline.py |     if getattr(args, "bands_out", None): |     if False: | --bands-out escribe el fichero
+gwt_fetch/pxline.py |             "file\ty0\ty1\talto\n" + "".join(f"{r['file']}\t{r['y0']}\t{r['y1']}\t{r['alto']}\n" for r in found), |             "file\ty0\ty1\n" + "".join(f"{r['file']}\t{r['y0']}\t{r['y1']}\n" for r in found), | la cabecera dice el alto de cada renglon
