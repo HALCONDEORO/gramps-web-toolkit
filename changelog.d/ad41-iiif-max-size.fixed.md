@@ -1,1 +1,0 @@
-- `gwt-fetch ad41-iiif` comprueba el tamano antes de pedirlo: el IIIF del AD41 solo sirve `/max/` y contesta 404 a cualquier anchura, asi que un tamano distinto de `max` (`--size`, por defecto `max`) para el run con el motivo en vez de gastar una peticion en un 404 que culpa a la pagina. Para una franja se usa la region (`--strip`) y el tamano se queda en `max`.
