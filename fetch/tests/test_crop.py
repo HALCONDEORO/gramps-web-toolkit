@@ -441,3 +441,23 @@ def test_the_scale_reaches_the_citation_and_replay_reproduces_the_piece(tmp_path
     assert size(tmp_path / (stem + ".jpg")) == (1500, 800 + crop.CITE_BAND)
     status = {row["file"]: row["status"] for row in replay.replay(str(tmp_path))}
     assert status[stem + ".jpg"] == "same bytes", status
+
+
+def test_a_narrow_piece_wraps_its_citation_instead_of_losing_its_end(tmp_path, page):
+    """Una pieza de 200 px no cabe la linea entera: si se corta, se pierde justo la caja y la K."""
+    assert crop.run(args([page], box="40,60,200,400", cote="4 E 057/20", ark="vtaDEMO0000000001")) == 0
+    piece = tmp_path / "0001_pag-1_box-40-60-200-400.jpg"
+    with Image.open(piece) as im:
+        assert im.width == 200
+        band = im.height - 400
+    assert band > crop.CITE_BAND, "la cita no se envolvio: la banda sigue teniendo una sola linea"
+    assert band == crop.CITE_PAD + crop.CITE_LINE * 3, band
+
+
+def test_the_citation_lines_keep_every_field_and_fit_the_piece():
+    text = crop.citation(40, 60, 200, 400, 1, "4 E 057/20", "vtaDEMO0000000001")
+    lines = crop.cite_lines(text, 200)
+    assert len(lines) > 1
+    assert " ".join(lines).split() == text.split(), "envolver no puede perder ni cambiar ningun campo"
+    wide = crop.cite_lines(text, 4000)
+    assert len(wide) == 1 and wide[0] == text

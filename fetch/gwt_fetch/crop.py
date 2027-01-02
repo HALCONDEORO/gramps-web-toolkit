@@ -209,7 +209,9 @@ MARKS = "marks.tsv"  # the positions of every piece, and the distances asked for
 MARKS_COLUMNS = ("piece", "mark", "kind", "x", "y", "src_x", "src_y", "cell_w", "cell_h", "px", "letters")
 BAND = 26  # the strip added under a marked piece for the scale bar: it never covers writing
 BARS = (10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000)  # round lengths a scale bar can carry
-CITE_BAND = 20  # the strip added under a piece for its citation: the writing is never covered
+CITE_BAND = 20  # the least a citation strip adds under a piece: 6 of margin and one line of 14
+CITE_LINE = 14  # one line of the citation's own text
+CITE_PAD = 6    # the margin above and below it
 VIEW_WIDTH = 1300  # the width a reader's viewer shows an image at, at most
 
 
@@ -312,14 +314,44 @@ def citation(x, y, w, h, k: float, cote: str = "", ark: str = "") -> str:
     return "  ".join(parts)
 
 
+def cite_lines(text: str, width: int) -> list[str]:
+    """The citation broken into the lines a piece of this width can hold.
+
+    A piece 200 px wide cannot carry the whole line, and a line that runs off the edge loses its end, which is the
+    box and the K: exactly what the citation exists for. So the fields are packed into as many lines as they need,
+    measured with the font that draws them, and a field wider than the piece keeps a line to itself rather than
+    pushing the rest off the edge."""
+    from PIL import Image, ImageDraw
+    fields = [f for f in text.split("  ") if f]
+    room = max(1, width - 2 * CITE_PAD)
+    measure = ImageDraw.Draw(Image.new("RGB", (1, 1))).textlength
+    lines, current = [], ""
+    for field in fields:
+        candidate = f"{current}  {field}" if current else field
+        if current and measure(candidate) > room:
+            lines.append(current)
+            current = field
+        else:
+            current = candidate
+    if current:
+        lines.append(current)
+    return lines or [""]
+
+
 def cited(piece, text: str):
-    """The piece with its citation in a band added under it, never over the writing."""
+    """The piece with its citation in a band added under it, never over the writing.
+
+    The band grows with the lines the citation needs: the box and the K are on the piece whatever its width."""
     from PIL import Image, ImageDraw
     base = piece.convert("RGB")
     W, H = base.size
-    out = Image.new("RGB", (W, H + CITE_BAND), "white")
+    lines = cite_lines(text, W)
+    band = CITE_PAD + CITE_LINE * len(lines)
+    out = Image.new("RGB", (W, H + band), "white")
     out.paste(base, (0, 0))
-    ImageDraw.Draw(out).text((6, H + 5), text, fill=(0, 0, 0))
+    d = ImageDraw.Draw(out)
+    for i, line in enumerate(lines):
+        d.text((CITE_PAD, H + CITE_PAD // 2 + i * CITE_LINE), line, fill=(0, 0, 0))
     return out
 
 
