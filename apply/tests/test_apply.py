@@ -1,5 +1,6 @@
 import json
 import subprocess
+import types
 import sys
 from pathlib import Path
 from urllib.parse import urlparse
@@ -5363,10 +5364,12 @@ def test_continue_on_conflict_needs_apply_and_does_not_mix_with_until_done(tmp_p
 
 
 def _lock_clock(monkeypatch, on_sleep=None):
-    """A fake clock for the lock: sleeping moves it, and on_sleep(clock, slept) may act while the waiter sleeps."""
+    """A fake clock for the lock alone: sleeping moves it, and on_sleep(clock, slept) may act while the waiter sleeps.
+
+    The lock gets its own `time`, not the module's: a sleep from anywhere else (a client retry backing off) used to
+    move this clock and count as a poll, which made the two CLI tests of --wait-lock pass or fail on the timing."""
     from gwt_apply import lock as lockmod
     clock, slept = [lockmod._now()], []
-    monkeypatch.setattr(lockmod, "_now", lambda: clock[0])
 
     def sleep(seconds):
         slept.append(seconds)
@@ -5375,7 +5378,8 @@ def _lock_clock(monkeypatch, on_sleep=None):
         if on_sleep:
             on_sleep(clock, slept)
 
-    monkeypatch.setattr(lockmod.time, "sleep", sleep)
+    monkeypatch.setattr(lockmod, "_now", lambda: clock[0])
+    monkeypatch.setattr(lockmod, "time", types.SimpleNamespace(sleep=sleep, time=lambda: clock[0]))
     return clock, slept
 
 
