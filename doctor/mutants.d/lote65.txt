@@ -1,0 +1,11 @@
+# Guards of the checkout-mode check: a tree whose files lost the exec bit is named, with the command that fixes it.
+gwt_install_doctor.py | if filemode is False: | if False: | un checkout que ya ignora el bit no se queja
+gwt_install_doctor.py | if filemode is None: | if False: | sin .git no hay nada que comparar
+gwt_install_doctor.py | if stripped and len(stripped) == len(files): | if stripped: | un solo fichero sin bit no es un sistema de ficheros que lo pierde
+gwt_install_doctor.py | Run: git config core.fileMode false | Run: git config core.fileMode true | la receta dice false, que es lo que arregla
+gwt_install_doctor.py | if stripped and len(stripped) == len(files): | if False: | el bit perdido se detecta
+gwt_install_doctor.py | + (checkout or {}).get("issues", []) | + [] | el aviso del checkout cuenta en el resumen
+gwt_install_doctor.py | return val.strip().lower() not in ("false", "no", "off", "0") | return True | filemode=false en la config se lee como false
+gwt_install_doctor.py | lines.append(f"  [{i['level']}] checkout: {i['message']}") | lines.append(f"  checkout: {i['message']}") | la linea humana lleva su nivel
+gwt_install_doctor.py | return (base if base.is_absolute() else gdir / base).resolve() / "config" | return gdir / "config" | un worktree lee la config del repo principal por commondir
+gwt_install_doctor.py | if not gdir.is_absolute(): | if False: | un gitdir relativo se resuelve desde el checkout

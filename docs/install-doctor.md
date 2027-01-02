@@ -30,6 +30,16 @@ Exit codes: `0` ok, `1` errors (or warnings with `--strict`), `2` no usable `pyp
   dev-mode dirs exist, and the readme / license files exist.
 - Warns when a script is reachable only through editable-install dirs (`dev-only`).
 - Looks up optional tools and the console scripts on `PATH` with `shutil.which`.
+- Reads the shebang of the installed scripts and says when they point at a Python
+  that no longer exists (see `interpreter` below).
+- Compares the modes of the checkout's own files with the repository: when the
+  wrappers that are executable in the repository carry no exec bit on disk, a
+  filesystem is dropping it, git calls every one of them modified, and
+  `git pull --ff-only` refuses even on a fresh clone. It names the files and the
+  one command that fixes it, `git config core.fileMode false`. A checkout that
+  already sets `core.fileMode = false` gets no warning, and neither does a tree
+  where only some files lost the bit. A worktree is followed through the
+  `gitdir:` pointer in its `.git` file to the config that holds `core.fileMode`.
 - Rejects any configured path that is absolute or escapes the root.
 
 ## What it deliberately does not do
@@ -43,11 +53,16 @@ PATH results are informational only.
 ## Output
 
 Human summary by default; `--json` emits the full report: `scripts`
-(status and issues per script), `packaging`, `extras`, `tools`, `summary`, `ok`.
+(status and issues per script), `packaging`, `extras`, `tools`, `interpreter`,
+`checkout`, `summary`, `ok`.
 Issue levels are `error` or `warning`. Codes: `bad-entry`, `module-unreachable`,
 `module-unparsable`, `function-missing`, `dev-only`, `package-missing`,
 `force-include-missing`, `dev-dir-missing`, `project-file-missing`,
-`undeclared-optional`.
+`undeclared-optional`, `bad-interpreter`, `exec-bit-stripped`.
+
+The `checkout` block carries `checked` (how many executable files were compared),
+`stripped` (the ones without the exec bit, repository-relative), `filemode` (the
+value read from the config, when it could be read) and its own `issues`.
 
 ## Limits
 
@@ -57,6 +72,9 @@ star imports are not seen, and `force-include` is matched on `dest == module.py`
 ## Tests
 
 `python3 -m unittest doctor/test_install_doctor.py` uses synthetic temp directories only.
+`doctor/test_checkout_modes.py` does the same for the mode check: a stripped
+wrapper, an intact one, `core.fileMode = false`, a tree with no `.git`, one file
+stripped out of two, and the two worktree pointers.
 
 On Python 3.10 (no `tomllib`) the TOML-dependent `DoctorTests` class is skipped
 (`skipUnless`), because full diagnosis is not supported there: the doctor only

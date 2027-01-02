@@ -574,6 +574,103 @@ def check_tools(scripts: dict) -> dict:
     }
 
 
+def _git_config_path(root: Path) -> Path | None:
+    """The checkout's git config, following the `gitdir:` pointer a worktree keeps in a `.git` file."""
+    dot = root / ".git"
+    if dot.is_dir():
+        return dot / "config"
+    try:
+        if not dot.is_file():
+            return None
+        first = dot.open("r", encoding="utf-8", errors="replace").readline().strip()
+    except OSError:
+        return None
+    if not first.startswith("gitdir:"):
+        return None
+    gdir = Path(first[len("gitdir:"):].strip())
+    if not gdir.is_absolute():
+        gdir = root / gdir
+    try:
+        common = gdir / "commondir"
+        if common.is_file():
+            base = Path(common.read_text(encoding="utf-8").strip())
+            return (base if base.is_absolute() else gdir / base).resolve() / "config"
+    except OSError:
+        pass
+    return gdir / "config"
+
+
+def _git_core_filemode(root: Path) -> bool | None:
+    """core.fileMode as this checkout configures it: True/False, or None when it cannot be read."""
+    cfg = _git_config_path(root)
+    if cfg is None:
+        return None
+    try:
+        if not cfg.is_file():
+            return None
+        text = _read_limited(cfg)
+    except OSError:
+        return None
+    section = ""
+    for line in text.splitlines():
+        line = line.split("#", 1)[0].strip()
+        if line.startswith("[") and line.endswith("]"):
+            section = line[1:-1].strip().lower()
+            continue
+        if section == "core" and "=" in line:
+            key, val = line.split("=", 1)
+            if key.strip().lower() == "filemode":
+                return val.strip().lower() not in ("false", "no", "off", "0")
+    return True
+
+
+def expected_executables(root: Path, scripts: dict) -> list[Path]:
+    """Files that are executable in the repository: the gwt wrappers and the CI helper scripts."""
+    out = []
+    for name in sorted(scripts):
+        if not _which_safe_name(name):
+            continue
+        for cand in [root / name, *sorted(root.glob(f"*/{name}"))]:
+            if cand.is_file():
+                out.append(cand)
+    for extra in ("ci-extra.sh", "check_wheel.sh"):
+        for cand in sorted(root.glob(f"*/{extra}")):
+            if cand.is_file():
+                out.append(cand)
+    return out
+
+
+def check_checkout_modes(root: Path, scripts: dict) -> dict:
+    """Files with no exec bit here, executable in the repository: git calls them modified and pull refuses.
+
+    Some filesystems (FUSE mounts, network shares, a tree copied without permissions) drop the executable bit. Every
+    wrapper is executable in the repository, so git sees each one as modified, and `git pull --ff-only` stops with
+    "local changes would be overwritten" even on a fresh clone: readers re-clone instead of pulling. The modes on disk
+    and the checkout's `core.fileMode` are files, so the doctor can say it and name the one command that fixes it.
+    """
+    filemode = _git_core_filemode(root)
+    if filemode is False:
+        return {"checked": 0, "stripped": [], "issues": [],
+                "note": "core.fileMode=false: git ignores the exec bit here, nothing to check"}
+    if filemode is None:
+        return {"checked": 0, "stripped": [], "issues": [], "note": "no readable .git/config: nothing to check"}
+    files = expected_executables(root, scripts)
+    if not files:
+        return {"checked": 0, "stripped": [], "issues": [], "note": "no wrapper file on disk to compare"}
+    stripped = [f for f in files if not (f.stat().st_mode & 0o111)]
+    issues = []
+    if stripped and len(stripped) == len(files):
+        shown = ", ".join(_rel(root, f) for f in stripped[:5])
+        more = f" and {len(stripped) - 5} more" if len(stripped) > 5 else ""
+        issues.append(finding(
+            "warning", "exec-bit-stripped",
+            f"{len(stripped)} file(s) that are executable in the repository carry no exec bit in this checkout "
+            f"({shown}{more}): this filesystem drops it, so git sees every one of them as modified and "
+            f"'git pull --ff-only' refuses even on a fresh clone. Run: git config core.fileMode false"))
+    return {"checked": len(files), "stripped": [_rel(root, f) for f in stripped], "filemode": filemode,
+            "issues": issues}
+
+
 def _which_safe_name(name) -> bool:
     return isinstance(name, str) and bool(name) and not any(c in name for c in "/\\\0")
 
@@ -584,7 +681,7 @@ def _fatal_report(root: Path, err: str | None) -> dict:
     return {"root": str(root), "ok": False, "fatal": err, "scripts": [], "packaging": [],
             "fatal_code": PARSER_UNAVAILABLE if unknown else "pyproject-unusable",
             "status": "unknown" if unknown else "error",
-            "extras": [], "tools": {},
+            "extras": [], "tools": {}, "checkout": {"checked": 0, "issues": [], "note": "not checked"},
             "summary": {"scripts": 0, "errors": 1, "warnings": 0, "unknown": 0, "unknown_extras": 0}}
 
 
@@ -607,18 +704,19 @@ def diagnose(root: Path) -> dict:
     interpreter = check_interpreter(scripts_cfg)
     packaging = packaging + interpreter["issues"]
     return _assemble(root, reports, packaging, check_extras(project, seen), check_tools(scripts_cfg),
-                     interpreter)
+                     interpreter, check_checkout_modes(root, scripts_cfg))
 
 
 def _assemble(root: Path, reports: list[dict], packaging: list[dict], extras: list[dict], tools: dict,
-              interpreter: dict | None = None) -> dict:
-    all_issues = [i for r in reports for i in r["issues"]] + packaging
+              interpreter: dict | None = None, checkout: dict | None = None) -> dict:
+    all_issues = [i for r in reports for i in r["issues"]] + packaging + (checkout or {}).get("issues", [])
     count = {lvl: sum(1 for i in all_issues if i["level"] == lvl) for lvl in ("error", "warning", "unknown")}
     ok = count["error"] == 0
     status = "error" if not ok else "unknown" if count["unknown"] else "ok"
     return {"root": str(root), "ok": ok, "status": status, "scripts": reports, "packaging": packaging,
             "extras": extras, "tools": tools,
             "interpreter": interpreter or {"in_venv": False, "issues": [], "note": "not checked"},
+            "checkout": checkout or {"checked": 0, "issues": [], "note": "not checked"},
             "summary": {"scripts": len(reports), "errors": count["error"], "warnings": count["warning"],
                         "unknown": count["unknown"],
                         "unknown_extras": sum(1 for e in extras if e["installed"] == "unknown")}}
@@ -648,6 +746,11 @@ def render_human(rep: dict) -> str:
         lines.append(f"  [env] {it.get('scripts_dir')}: {it.get('checked', 0)} script(s) checked, {what}")
     elif it.get("note"):
         lines.append(f"  [env] {it['note']}")
+    co = rep.get("checkout") or {}
+    for i in co.get("issues", []):
+        lines.append(f"  [{i['level']}] checkout: {i['message']}")
+    if co.get("note"):
+        lines.append(f"  [checkout] {co['note']}")
     for n, t in rep["tools"].get("optional_tools", {}).items():
         lines.append(f"  [tool] {n}: {t['path'] or 'not found'}")
     lines.append("result: " + ("OK" if rep["ok"] else "PROBLEMS FOUND"))
