@@ -129,6 +129,27 @@ def rows(folder: Path, min_x: float = MIN_X) -> list[dict]:
     return out
 
 
+def band_rows(folder: Path) -> list[dict]:
+    """Every line of every view, as the box a reader cuts and enlarges: file, y0, y1 and the height.
+
+    `bands` answers the question "where are the lines" for the measure; this exports the same answer in the file's
+    own pixels, so a reader who wants the lines enlarged can cut them with `crop --box` instead of taking the profile
+    apart by hand. A view that cannot be opened is left out: the box of a file nobody can read is not a box."""
+    from .quality import _load_measured
+    from .viewmap import _files
+    out = []
+    for p in _files(folder):
+        try:
+            im, scale = _load_measured(p)
+            found = bands(im)
+        except Exception:
+            continue
+        for top, bottom in found:
+            y0, y1 = round(top * scale), round((bottom + 1) * scale)
+            out.append({"file": p.name, "y0": y0, "y1": y1, "alto": y1 - y0})
+    return out
+
+
 def run(args, _client) -> int:
     folder = Path(args.folder)
     if not folder.is_dir():
@@ -141,6 +162,12 @@ def run(args, _client) -> int:
         print("\t".join(COLUMNS))
         for row in data:
             print("\t".join(row[c] for c in COLUMNS))
+    if getattr(args, "bands_out", None):
+        found = band_rows(folder)
+        Path(args.bands_out).write_text(
+            "file\ty0\ty1\talto\n" + "".join(f"{r['file']}\t{r['y0']}\t{r['y1']}\t{r['alto']}\n" for r in found),
+            encoding="utf-8")
+        print(f"gwt-fetch pxline: {len(found)} lines of {len(data)} views written to {args.bands_out}", file=sys.stderr)
     tight = sum(1 for row in data if row["verdict"] == "tight")
     unreadable = sum(1 for row in data if row["verdict"] == "unreadable")
     print(f"gwt-fetch pxline: {len(data)} views, {tight} with fewer than {args.min_x:g} pixels to a line "
@@ -161,5 +188,7 @@ def register(sub) -> tuple[str, ...]:
     s.add_argument("--min-x", type=float, default=MIN_X,
                    help=f"height in pixels below which a line is too small to read with confidence "
                         f"(default {MIN_X:g})")
+    s.add_argument("--bands-out", help="write every line of every view as a box (file, y0, y1, alto) in the file's "
+                                       "own pixels, ready to cut with crop --box")
     s.add_argument("--json", action="store_true", help="one JSON array on stdout")
     return COMMANDS

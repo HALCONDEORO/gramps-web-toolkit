@@ -1,0 +1,1 @@
+- `gwt-fetch pxline --bands-out` escribe donde esta cada renglon como la caja que se corta y se amplia (`file`, `y0`, `y1`, `alto`, en los pixeles del propio fichero), en vez de dejar el corte a ojo o a rehacer el perfil de tinta a mano; y la doc dice el orden que funciona: enderezar, cortar los renglones y solo entonces ampliar.

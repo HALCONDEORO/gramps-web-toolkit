@@ -81,3 +81,29 @@ def test_pxline_reads_no_network(tmp_path, monkeypatch):
     monkeypatch.setattr(net, "Client", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no network")))
     _page(tmp_path)
     assert cli.main(["pxline", "--folder", str(tmp_path)]) == 0
+
+
+def test_bands_out_writes_every_line_as_a_box_in_the_files_pixels(tmp_path, capsys):
+    """The boxes a reader cuts and enlarges: the same lines the measure counts, in the file's own pixels."""
+    path = _page(tmp_path, lines=3, band=12, pitch=400, width=2000)  # grande: la medida se toma en una copia y se reescala
+    out = tmp_path / "renglones.tsv"
+    args = type("A", (), {"folder": str(tmp_path), "min_x": 15.0, "json": False, "bands_out": str(out)})()
+    assert pxline.run(args, None) == 0
+    header, *lines = out.read_text().splitlines()
+    assert header == "file\ty0\ty1\talto"
+    assert len(lines) == 3, lines
+    first = lines[0].split("\t")
+    assert first[0] == path.name
+    y0, y1, alto = int(first[1]), int(first[2]), int(first[3])
+    assert alto == y1 - y0 and 12 <= alto <= 18, first   # la copia mide 900 px de ancho: la caja vuelve reescalada
+    assert 180 <= y0 <= 200, first
+
+
+def test_bands_out_leaves_out_a_view_it_cannot_open(tmp_path, capsys):
+    _page(tmp_path, lines=2)
+    (tmp_path / "roto.png").write_bytes(b"not an image")
+    out = tmp_path / "renglones.tsv"
+    args = type("A", (), {"folder": str(tmp_path), "min_x": 15.0, "json": False, "bands_out": str(out)})()
+    assert pxline.run(args, None) == 0
+    rows = out.read_text().splitlines()[1:]
+    assert rows and all(r.split("\t")[0] != "roto.png" for r in rows)
