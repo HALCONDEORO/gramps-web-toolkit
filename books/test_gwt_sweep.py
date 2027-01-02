@@ -279,3 +279,23 @@ def test_a_paused_sweep_gives_no_batch_even_with_a_target(tmp_path):
         run(tmp_path, 'next', '--book', 'B', '--target', '1750', '--log', str(log),
             at=T0 + datetime.timedelta(hours=1))
     assert 'PAUSED' in str(e.value)
+
+
+def test_a_log_that_is_not_there_is_named(tmp_path, capsys):
+    """Un log que no esta y un libro sin vistas fechadas son dos cosas: decir la primera como si fuera la segunda
+    manda al lector a buscar vistas que no faltan."""
+    run(tmp_path, 'start', '--book', 'B', '--total', '20')
+    missing = tmp_path / 'no-existe.tsv'
+    run(tmp_path, 'next', '--book', 'B', '--size', '2', '--target', '1750', '--log', str(missing))
+    text = out(capsys)
+    assert 'next batch 1,2' in text
+    assert f'no log at {missing}' in text
+    assert 'no dated view yet' not in text
+
+
+def test_a_log_without_dated_views_of_this_book_says_which_book(tmp_path, capsys):
+    run(tmp_path, 'start', '--book', 'B', '--total', '20')
+    log = _log(tmp_path, [])
+    run(tmp_path, 'next', '--book', 'B', '--size', '2', '--target', '1750', '--log', str(log))
+    text = out(capsys)
+    assert 'no dated view of B yet' in text

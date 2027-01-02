@@ -135,7 +135,7 @@ A sweep walks the book in image order, which is right when nobody knows where th
 gwt-sweep next --book register-1 --size 10 --target 1750-06-01 --log libros.tsv
 ```
 
-The window comes from the readings in the log, not from a guess about pages nobody has opened: with no dated view in that book, with the dates out of order, or with the target already sitting on a read image, the batch stays in image order and the answer says why. When the window holds nothing still pending, the batch is the next images in order and the answer says that too. A batch that starts in the middle of a book therefore always names the window it came from, so a reader can tell an expected-yield batch from a plain one. Without `--target`, nothing changes.
+The window comes from the readings in the log, not from a guess about pages nobody has opened: with no dated view in that book, with the dates out of order, or with the target already sitting on a read image, the batch stays in image order and the answer says why. A log that is not there is named by its path (`no log at libros.tsv`), because a missing file and a book with no dated view are two different things and the reader would look for the wrong one. When the window holds nothing still pending, the batch is the next images in order and the answer says that too. A batch that starts in the middle of a book therefore always names the window it came from, so a reader can tell an expected-yield batch from a plain one. Without `--target`, nothing changes.
 
 ## gwt-catalogue: the Atlas correction and the notice for the archive
 

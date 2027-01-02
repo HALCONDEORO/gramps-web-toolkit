@@ -145,12 +145,15 @@ def _expected(book, todo, args):
         return todo[:args.size], ''
     import gwt_books as B
     path = getattr(args, 'log', None) or 'libros.tsv'
-    log = B.read_log(path) if os.path.exists(path) else {}
+    if not os.path.exists(path):
+        # un log que no esta y un libro sin vistas fechadas son dos cosas distintas, y se dicen distintas
+        return todo[:args.size], (f'; no log at {path}, so no window for {target}: the batch is in image order')
+    log = B.read_log(path)
     marks = B.landmarks(log, args.book)
     zone = B.zone(marks, B.parse_date(target), book['total']) if marks else None
     if zone is None:
-        return todo[:args.size], (f'; no window for {target}: no dated view yet, or the dates are out of order'
-                                  f', so the batch is in image order')
+        return todo[:args.size], (f'; no window for {target} in {path}: no dated view of {args.book} yet, or the '
+                                  f'dates are out of order, so the batch is in image order')
     lo, hi, _count = zone
     hi = book['total'] if hi is None else hi
     inside = [n for n in todo if lo <= n <= hi]

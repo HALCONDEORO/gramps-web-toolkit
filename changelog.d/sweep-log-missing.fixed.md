@@ -1,0 +1,1 @@
+- `gwt-sweep next --target` nombra el log que no existe (`no log at libros.tsv`) en vez de decir que el libro no tiene vistas fechadas, que era otra cosa y mandaba al lector a buscar lo que no faltaba.
