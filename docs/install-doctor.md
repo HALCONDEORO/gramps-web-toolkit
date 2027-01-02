@@ -30,6 +30,19 @@ Exit codes: `0` ok, `1` errors (or warnings with `--strict`), `2` no usable `pyp
   dev-mode dirs exist, and the readme / license files exist.
 - Warns when a script is reachable only through editable-install dirs (`dev-only`).
 - Looks up optional tools and the console scripts on `PATH` with `shutil.which`.
+- Reads the shebang of the installed scripts and says when they point at a Python
+  that no longer exists (see `interpreter` below).
+- Compares the modes on disk with the ones the index records. The set of
+  executable files comes from `.git/index` itself (versions 2, 3 and 4, read as
+  bytes: no `git`, no subprocess), so the count is the one git would use. When
+  files the index marks `100755` carry no exec bit on disk, a filesystem is
+  dropping it, git calls them modified, and `git pull --ff-only` refuses even on
+  a fresh clone. It names the files and the one command that fixes it,
+  `git config core.fileMode false`. Any number of lost bits is reported, one or
+  all of them. A checkout that already sets `core.fileMode = false` gets no
+  warning. A worktree is followed through the `gitdir:` pointer in its `.git`
+  file: the index is read from that git directory and `core.fileMode` from the
+  main repository's config, reached by `commondir`.
 - Rejects any configured path that is absolute or escapes the root.
 
 ## What it deliberately does not do
@@ -43,11 +56,17 @@ PATH results are informational only.
 ## Output
 
 Human summary by default; `--json` emits the full report: `scripts`
-(status and issues per script), `packaging`, `extras`, `tools`, `summary`, `ok`.
+(status and issues per script), `packaging`, `extras`, `tools`, `interpreter`,
+`checkout`, `summary`, `ok`.
 Issue levels are `error` or `warning`. Codes: `bad-entry`, `module-unreachable`,
 `module-unparsable`, `function-missing`, `dev-only`, `package-missing`,
 `force-include-missing`, `dev-dir-missing`, `project-file-missing`,
-`undeclared-optional`.
+`undeclared-optional`, `bad-interpreter`, `exec-bit-stripped`.
+
+The `checkout` block carries `executables` (how many paths the index records as
+executable), `checked` (how many of those are on disk and were compared),
+`stripped` (the ones without the exec bit, repository-relative), `filemode` (the
+value read from the config, when it could be read) and its own `issues`.
 
 ## Limits
 
@@ -57,6 +76,12 @@ star imports are not seen, and `force-include` is matched on `dest == module.py`
 ## Tests
 
 `python3 -m unittest doctor/test_install_doctor.py` uses synthetic temp directories only.
+`doctor/test_checkout_modes.py` does the same for the mode check, writing
+synthetic indexes: an intact file, a stripped one, a partial loss, a file the
+index does not mark executable, `core.fileMode = false`, a tree with no `.git`,
+a tree with no index, two entries whose padding must be skipped, an index
+version 3 with extended flags, an index version 4 with compressed paths, and the
+two worktree pointers.
 
 On Python 3.10 (no `tomllib`) the TOML-dependent `DoctorTests` class is skipped
 (`skipUnless`), because full diagnosis is not supported there: the doctor only

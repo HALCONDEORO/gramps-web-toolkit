@@ -35,6 +35,7 @@ except ImportError:  # pragma: no cover - depends on interpreter version
     tomllib = None
 
 PARSER_UNAVAILABLE = "toml-parser-unavailable"
+INDEX_MAX_BYTES = 64 * 1024 * 1024
 MAX_BYTES = 5 * 1024 * 1024
 
 # Optional external executables and which feature wants them (informational).
@@ -574,6 +575,161 @@ def check_tools(scripts: dict) -> dict:
     }
 
 
+def _git_dir(root: Path) -> Path | None:
+    """The checkout's git directory, following the `gitdir:` pointer a worktree keeps in a `.git` file."""
+    dot = root / ".git"
+    if dot.is_dir():
+        return dot
+    try:
+        if not dot.is_file():
+            return None
+        with dot.open("r", encoding="utf-8", errors="replace") as fh:
+            first = fh.readline().strip()
+    except OSError:
+        return None
+    if not first.startswith("gitdir:"):
+        return None
+    gdir = Path(first[len("gitdir:"):].strip())
+    return gdir if gdir.is_absolute() else root / gdir
+
+
+def _git_config_path(root: Path) -> Path | None:
+    """The config that holds core.fileMode: a worktree keeps it in the main repository, reached by `commondir`."""
+    gdir = _git_dir(root)
+    if gdir is None:
+        return None
+    try:
+        common = gdir / "commondir"
+        if common.is_file():
+            base = Path(common.read_text(encoding="utf-8").strip())
+            return (base if base.is_absolute() else gdir / base).resolve() / "config"
+    except OSError:
+        pass
+    return gdir / "config"
+
+
+def _git_core_filemode(root: Path) -> bool | None:
+    """core.fileMode as this checkout configures it: True/False, or None when it cannot be read."""
+    cfg = _git_config_path(root)
+    if cfg is None:
+        return None
+    try:
+        if not cfg.is_file():
+            return None
+        text = _read_limited(cfg)
+    except OSError:
+        return None
+    section = ""
+    for line in text.splitlines():
+        line = line.split("#", 1)[0].strip()
+        if line.startswith("[") and line.endswith("]"):
+            section = line[1:-1].strip().lower()
+            continue
+        if section == "core" and "=" in line:
+            key, val = line.split("=", 1)
+            if key.strip().lower() == "filemode":
+                return val.strip().lower() not in ("false", "no", "off", "0")
+    return True
+
+
+def _read_varint(data: bytes, pos: int) -> tuple[int, int]:
+    """Git's variable-width integer, as the index version 4 writes it."""
+    c = data[pos]
+    pos += 1
+    val = c & 0x7F
+    while c & 0x80:
+        val += 1
+        c = data[pos]
+        pos += 1
+        val = (val << 7) + (c & 0x7F)
+    return val, pos
+
+
+def _index_executables(root: Path) -> list[str] | None:
+    """The paths the index records as executable, read from `.git/index` without running git.
+
+    The index is a binary file (versions 2, 3 and 4): a 12-byte header, then per entry a fixed 62-byte record whose
+    mode sits at offset 24, the path, and padding that makes each entry a multiple of 8 bytes. Version 3 may add two
+    extended-flag bytes, and version 4 compresses each path against the previous one. None means it could not be read,
+    which is not the same as an empty list."""
+    gdir = _git_dir(root)
+    if gdir is None:
+        return None
+    idx = gdir / "index"
+    try:
+        if not idx.is_file() or idx.stat().st_size > INDEX_MAX_BYTES:
+            return None
+        data = idx.read_bytes()
+    except OSError:
+        return None
+    if len(data) < 12 or data[:4] != b"DIRC":
+        return None
+    version = int.from_bytes(data[4:8], "big")
+    if version not in (2, 3, 4):
+        return None
+    count = int.from_bytes(data[8:12], "big")
+    pos, out, prev = 12, [], b""
+    try:
+        for _ in range(count):
+            start = pos
+            if pos + 62 > len(data):
+                return None
+            mode = int.from_bytes(data[pos + 24:pos + 28], "big")
+            flags = int.from_bytes(data[pos + 60:pos + 62], "big")
+            pos += 62
+            if version >= 3 and flags & 0x4000:
+                pos += 2
+            if version == 4:
+                strip, pos = _read_varint(data, pos)
+                end = data.index(b"\0", pos)
+                path = prev[:len(prev) - strip] + data[pos:end]
+                pos = end + 1
+            else:
+                end = data.index(b"\0", pos)
+                path = data[pos:end]
+                pos = start + ((end + 1 - start + 7) // 8) * 8
+            prev = path
+            if mode & 0o111:
+                out.append(path.decode("utf-8", "replace"))
+    except (ValueError, IndexError):
+        return None
+    return out
+
+
+def check_checkout_modes(root: Path) -> dict:
+    """Files the index records as executable that carry no exec bit on disk: git calls them modified, pull refuses.
+
+    Some filesystems (FUSE mounts, network shares, a tree copied without permissions) drop the executable bit. Every
+    file the index marks 100755 then shows as modified, and `git pull --ff-only` stops with "local changes would be
+    overwritten" even on a fresh clone, so readers re-clone instead of pulling. The set comes from the index, not from
+    a guess, so the count is the one git would use; `core.fileMode = false` makes git ignore the bit and is honoured.
+    """
+    filemode = _git_core_filemode(root)
+    if filemode is False:
+        return {"checked": 0, "executables": None, "stripped": [], "issues": [],
+                "note": "core.fileMode=false: git ignores the exec bit here, nothing to check"}
+    if filemode is None:
+        return {"checked": 0, "executables": None, "stripped": [], "issues": [],
+                "note": "no readable git config: nothing to check"}
+    executables = _index_executables(root)
+    if executables is None:
+        return {"checked": 0, "executables": None, "stripped": [], "issues": [],
+                "note": "no readable .git/index: nothing to check"}
+    present = [p for p in executables if (root / p).is_file()]
+    stripped = [p for p in present if not ((root / p).stat().st_mode & 0o111)]
+    issues = []
+    if stripped:
+        shown = ", ".join(stripped[:5])
+        more = f" and {len(stripped) - 5} more" if len(stripped) > 5 else ""
+        issues.append(finding(
+            "warning", "exec-bit-stripped",
+            f"{len(stripped)} of the {len(present)} file(s) the index records as executable carry no exec bit in this "
+            f"checkout ({shown}{more}): this filesystem drops it, so git sees them as modified and 'git pull "
+            f"--ff-only' refuses even on a fresh clone. Run: git config core.fileMode false"))
+    return {"checked": len(present), "executables": len(executables), "stripped": stripped,
+            "filemode": filemode, "issues": issues}
+
+
 def _which_safe_name(name) -> bool:
     return isinstance(name, str) and bool(name) and not any(c in name for c in "/\\\0")
 
@@ -584,7 +740,7 @@ def _fatal_report(root: Path, err: str | None) -> dict:
     return {"root": str(root), "ok": False, "fatal": err, "scripts": [], "packaging": [],
             "fatal_code": PARSER_UNAVAILABLE if unknown else "pyproject-unusable",
             "status": "unknown" if unknown else "error",
-            "extras": [], "tools": {},
+            "extras": [], "tools": {}, "checkout": {"checked": 0, "issues": [], "note": "not checked"},
             "summary": {"scripts": 0, "errors": 1, "warnings": 0, "unknown": 0, "unknown_extras": 0}}
 
 
@@ -607,18 +763,19 @@ def diagnose(root: Path) -> dict:
     interpreter = check_interpreter(scripts_cfg)
     packaging = packaging + interpreter["issues"]
     return _assemble(root, reports, packaging, check_extras(project, seen), check_tools(scripts_cfg),
-                     interpreter)
+                     interpreter, check_checkout_modes(root))
 
 
 def _assemble(root: Path, reports: list[dict], packaging: list[dict], extras: list[dict], tools: dict,
-              interpreter: dict | None = None) -> dict:
-    all_issues = [i for r in reports for i in r["issues"]] + packaging
+              interpreter: dict | None = None, checkout: dict | None = None) -> dict:
+    all_issues = [i for r in reports for i in r["issues"]] + packaging + (checkout or {}).get("issues", [])
     count = {lvl: sum(1 for i in all_issues if i["level"] == lvl) for lvl in ("error", "warning", "unknown")}
     ok = count["error"] == 0
     status = "error" if not ok else "unknown" if count["unknown"] else "ok"
     return {"root": str(root), "ok": ok, "status": status, "scripts": reports, "packaging": packaging,
             "extras": extras, "tools": tools,
             "interpreter": interpreter or {"in_venv": False, "issues": [], "note": "not checked"},
+            "checkout": checkout or {"checked": 0, "issues": [], "note": "not checked"},
             "summary": {"scripts": len(reports), "errors": count["error"], "warnings": count["warning"],
                         "unknown": count["unknown"],
                         "unknown_extras": sum(1 for e in extras if e["installed"] == "unknown")}}
@@ -648,6 +805,11 @@ def render_human(rep: dict) -> str:
         lines.append(f"  [env] {it.get('scripts_dir')}: {it.get('checked', 0)} script(s) checked, {what}")
     elif it.get("note"):
         lines.append(f"  [env] {it['note']}")
+    co = rep.get("checkout") or {}
+    for i in co.get("issues", []):
+        lines.append(f"  [{i['level']}] checkout: {i['message']}")
+    if co.get("note"):
+        lines.append(f"  [checkout] {co['note']}")
     for n, t in rep["tools"].get("optional_tools", {}).items():
         lines.append(f"  [tool] {n}: {t['path'] or 'not found'}")
     lines.append("result: " + ("OK" if rep["ok"] else "PROBLEMS FOUND"))
