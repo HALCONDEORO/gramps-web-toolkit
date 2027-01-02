@@ -1,0 +1,10 @@
+# Guards of "not checked" versus "checked and fine": an index the doctor cannot read is an unknown, never a pass.
+gwt_install_doctor.py | if why in ("no-git", "no-index"): | if False: | un checkout sin indice no es un fallo de lectura
+gwt_install_doctor.py | if not idx.is_file(): | if False: | la falta de indice se dice sin intentar leerlo
+gwt_install_doctor.py | "unknown", "index-unreadable", | "warning", "index-unreadable", | lo que no se pudo leer queda como desconocido, no como aviso
+gwt_install_doctor.py | if version not in (2, 3, 4): | if False: | una version del indice que no se lee se dice
+gwt_install_doctor.py | if idx.stat().st_size > INDEX_MAX_BYTES: | if False: | un indice demasiado grande no se lee a medias
+gwt_install_doctor.py | return None, "the index ends in the middle of an entry (truncated)" | return [], "" | un indice truncado no se da por bueno
+gwt_install_doctor.py | elif unverifiable: | elif False: | la linea final no dice OK a secas cuando algo no se pudo comprobar
+gwt_install_doctor.py | verdict = f"OK with {unverifiable} unverifiable" | verdict = "OK" | la linea final cuenta lo que no se pudo comprobar
+gwt_install_doctor.py | unverifiable = s.get("unknown", 0) + s.get("unknown_extras", 0) | unverifiable = s.get("unknown", 0) | una extra sin sondear tambien impide el OK a secas

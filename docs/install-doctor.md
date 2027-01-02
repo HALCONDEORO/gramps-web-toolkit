@@ -63,6 +63,17 @@ Issue levels are `error` or `warning`. Codes: `bad-entry`, `module-unreachable`,
 `force-include-missing`, `dev-dir-missing`, `project-file-missing`,
 `undeclared-optional`, `bad-interpreter`, `exec-bit-stripped`.
 
+The last line of the human summary counts what the doctor could not check: it
+reads `result: OK` only when nothing is unknown, `result: OK with N unverifiable`
+when unknowns or unprobed extras remain (the line above may say "This is not a
+pass"), and `result: PROBLEMS FOUND` on errors. `--strict` still fails on
+warnings only, so an unknown never fails a run by itself.
+
+An index that is there but cannot be read (another version, larger than 64 MB,
+truncated, unparsable) is reported as `unknown` with the code `index-unreadable`
+and the reason, so the run says the bit was NOT checked instead of looking clean;
+an unknown does not fail `--strict`, it only stops the report from reading as OK.
+
 The `checkout` block carries `executables` (how many paths the index records as
 executable), `checked` (how many of those are on disk and were compared),
 `stripped` (the ones without the exec bit, repository-relative), `filemode` (the
@@ -80,8 +91,9 @@ star imports are not seen, and `force-include` is matched on `dest == module.py`
 synthetic indexes: an intact file, a stripped one, a partial loss, a file the
 index does not mark executable, `core.fileMode = false`, a tree with no `.git`,
 a tree with no index, two entries whose padding must be skipped, an index
-version 3 with extended flags, an index version 4 with compressed paths, and the
-two worktree pointers.
+version 3 with extended flags, an index version 4 with compressed paths, an index
+of another version, a truncated one and one larger than the limit (each an
+unknown, never a pass), and the two worktree pointers.
 
 On Python 3.10 (no `tomllib`) the TOML-dependent `DoctorTests` class is skipped
 (`skipUnless`), because full diagnosis is not supported there: the doctor only
