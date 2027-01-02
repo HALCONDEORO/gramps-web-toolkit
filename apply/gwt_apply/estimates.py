@@ -85,21 +85,40 @@ def _ops_from(T: dict, rows: list[dict], ref_of=None) -> list[dict]:
             entry = row.get(kind) or {}
             if entry.get("cls") != "estimated":
                 continue
-            if kind == "death" and _died_in_the_year_of_its_only_act(T, person, entry["year"]):
-                continue
-            way = "after" if entry["rule"] in WAY_AFTER else "before" if entry["rule"] in WAY_BEFORE else "about"
+            rule, year = entry["rule"], entry["year"]
+            if kind == "death":  # the only act the person has does not bound the death: try the next rule
+                rule, year = _next_death_rule(T, person, row, rule, year)
+                if rule is None:
+                    continue
+            way = "after" if rule in WAY_AFTER else "before" if rule in WAY_BEFORE else "about"
             out.append({"op": "estimated_date", "key": f"est-{row['person']}-{kind}", "ruling": RULING,
-                        "person": ref, "vital": kind, "way": way, "year": entry["year"],
-                        "rule": entry["rule"], "events": ", ".join(B.sources(T, person, entry["rule"]))})
+                        "person": ref, "vital": kind, "way": way, "year": year,
+                        "rule": rule, "events": ", ".join(B.sources(T, person, rule))})
     return out
 
 
-def _died_in_the_year_of_its_only_act(T: dict, person: dict, year: int) -> bool:
-    """Whether a death estimated at `year` rests on the only act the person has, which says nothing about the death.
+def _rests_on_the_only_act(T: dict, person: dict, rule: str, year: int) -> bool:
+    """Whether an estimate at `year` rests on the only act the person has, which says nothing about the death.
 
-    Someone with one event in the tree has not been shown to have died later than it, and a baptism dated the same
-    year would read "after <that year>" as if the person had outlived it. No estimate is written in that case."""
+    A burial is exempt: it is a death act itself, not a bound read off something else. The rest of the death rules
+    read a year the person was alive, and with one act that year is all the tree knows."""
     import gwt_estimated_years as Y
 
+    if rule == "burial":
+        return False
     own = [y for _e, y in Y.own_events(T, person) if y]
     return len(own) == 1 and own[0] == year
+
+
+def _next_death_rule(T: dict, person: dict, row: dict, rule: str, year: int) -> tuple[str | None, int | None]:
+    """The first death rule, in the order the report ranks them, whose year is not the only act the person has.
+
+    The row keeps its estimate by falling through to the next rule instead of losing the death: a person with a
+    baptism and a child born later gets the child's year, not nothing."""
+    import gwt_estimated_years as Y
+
+    cands = {rule: year, **{r: y for r, y in (row.get("others") or {}).items() if r in Y.DEATH_RULES}}
+    for candidate in Y.DEATH_RULES:
+        if candidate in cands and not _rests_on_the_only_act(T, person, candidate, cands[candidate]):
+            return candidate, cands[candidate]
+    return None, None
