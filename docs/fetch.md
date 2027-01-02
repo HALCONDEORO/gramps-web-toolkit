@@ -1053,7 +1053,9 @@ than printed empty.
 A narrow piece wraps the citation instead of cutting it: the fields are packed into the lines the piece's width can
 hold, measured with the font that draws them, and the band grows with them (`6` px of margin plus `14` px a line, so
 20 px for a one-line citation). A line that ran off the edge would lose its end, which is the box and the K, and
-those are the part that cannot be missing. The line is also written into `transforms.json` with the rest of the record, so `replay` cuts
+those are the part that cannot be missing. A single field wider than the piece — an ark printed as a whole URL in a
+200 px piece — is cut from the front, keeping the end and an ellipsis to say so: the `vta...` at the end is the ark,
+and it is what a reader would search for. The line is also written into `transforms.json` with the rest of the record, so `replay` cuts
 the piece again with the same citation and says whether the same bytes come back.
 
 `--no-cite` writes the plain piece, for a flow that consumes the pixels exactly as they were cut (a montage, a

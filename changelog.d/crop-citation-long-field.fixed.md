@@ -1,0 +1,1 @@
+- La cita de un recorte corta por el principio un campo que no cabe en el ancho de la pieza (un ark impreso como URL entera en una pieza de 200 px), dejando visible el final y un `…` que lo dice: lo que identifica el ark es su `vta…`, y cortarlo por el final borraba justo eso.

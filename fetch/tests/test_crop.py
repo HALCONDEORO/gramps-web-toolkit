@@ -465,3 +465,25 @@ def test_the_citation_lines_keep_every_field_and_fit_the_piece():
     assert " ".join(lines).split() == text.split(), "envolver no puede perder ni cambiar ningun campo"
     wide = crop.cite_lines(text, 4000)
     assert len(wide) == 1 and wide[0] == text
+
+
+def test_a_field_wider_than_the_piece_keeps_its_end_and_its_vta():
+    """El ark impreso como URL entera no cabe en una pieza de 200 px: lo que se va es el principio, no el vta..."""
+    url = "https://www.archives41.fr/ark:/57457/vtaDEMO0000000001"
+    text = crop.citation(40, 60, 200, 400, 1, "4 E 057/20", url)
+    lines = crop.cite_lines(text, 200)
+    assert all(len(line) <= 60 for line in lines)
+    cut = [line for line in lines if line.startswith("…")]
+    assert cut, "ningun campo se trunco"
+    assert cut[0].endswith("vtaDEMO0000000001"), cut[0]
+    assert "ark" in cut[0] or cut[0].startswith("…vta"), cut[0]
+
+
+def test_the_truncation_measures_with_the_font_and_leaves_room_for_the_ellipsis():
+    from PIL import Image, ImageDraw
+    measure = ImageDraw.Draw(Image.new("RGB", (1, 1))).textlength
+    wide = "https://www.archives41.fr/ark:/57457/vtaDEMO0000000001"
+    fitted = crop._fit(wide, 120, measure)
+    assert fitted.startswith("…") and fitted.endswith("vtaDEMO0000000001")
+    assert measure(fitted) <= 120
+    assert crop._fit("x,y,w,h 40,60,200,400", 4000, measure) == "x,y,w,h 40,60,200,400"
