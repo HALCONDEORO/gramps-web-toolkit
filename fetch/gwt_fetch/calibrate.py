@@ -63,7 +63,7 @@ def record(path: str | Path, book: str, floor: float | None = None, script: str 
 
     A sample crop sets the floor to the line pitch it measures: a line the reader can read is a line the book's
     floor does not exceed. A crop with no line pitch cannot set one, and says so rather than recording a zero."""
-    from . import doubt
+    from . import doubt  # skipcq: PYL-R0401 (doubt asks for the store only when it judges a book)
     if not str(book).strip():
         raise SystemExit("gwt-fetch calibrate: --book takes the book's call number or ark")
     if script not in doubt.SCRIPT_FLOORS:
@@ -128,7 +128,7 @@ def register(sub) -> tuple[str, ...]:
     s.add_argument("--floor", type=float, help="pixels per line this book needs, when the reader knows it")
     s.add_argument("--from", dest="sample", metavar="IMG",
                    help="a crop of several lines the reader can read in this book: its line pitch becomes the floor")
-    from . import doubt
+    from . import doubt  # skipcq: PYL-R0401 (doubt asks for the store only when it judges a book)
     s.add_argument("--script", choices=sorted(doubt.SCRIPT_FLOORS), default="humanistic",
                    help="the hand the book is written in (default humanistic)")
     s.add_argument("--store", default=DEFAULT_STORE, help=f"the calibration store (default {DEFAULT_STORE})")
@@ -167,7 +167,7 @@ def run(args) -> int:
 def main(argv: list[str] | None = None) -> int:
     """Run one record (or the listing) from a command line that already parsed its own arguments."""
     import argparse
-    from . import doubt
+    from . import doubt  # skipcq: PYL-R0401 (doubt asks for the store only when it judges a book)
     parser = argparse.ArgumentParser(prog="gwt-fetch calibrate", add_help=False)
     parser.add_argument("--book", required=True)
     parser.add_argument("--floor", type=float)
