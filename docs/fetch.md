@@ -1538,6 +1538,25 @@ imprimir sus identificadores. Mantén los cortes reales en privado.
 
 `gwt-fetch fs-crop --js` prints a read-only snippet for the signed-in tab. Save what it returns as `layout.json`, take a screenshot at device pixels, then `gwt-fetch fs-crop shot.png --layout layout.json --out acta.png`. It refuses when a panel, dialog or overlay covers the canvas, when the screenshot was resized, or below `--min-width`. The cut is pixel for pixel; it does not download the server's full-resolution image, so zoom before the screenshot.
 
+### A region of a screenshot is cut here, not in the browser
+
+The browser a reader drives does not crop a region: it saves the whole screenshot, and asking it for a box means
+another trip to the page. It is not needed. The screenshot is a file, and a region of it is a `crop`:
+
+```
+gwt-fetch crop /tmp/shot.png --box 240,180,900,600 --no-cite          # a box measured in the screenshot's pixels
+gwt-fetch crop /tmp/shot.png --frac 0.2,0.25,0.5,0.4 --no-cite        # a box seen on a thumbnail, as fractions
+gwt-fetch crop /tmp/shot.png --box 240,180,900,600 --from-size 1512x982 --no-cite   # measured on a preview of that size
+```
+
+`--frac` is the one that saves the arithmetic: a reader who sees a doubtful word a third of the way down and half
+way across says `--frac 0.1,0.33,0.5,0.1` and gets that patch, without converting anything to pixels. `--from-size`
+takes a box measured on a preview and scales it to the real screenshot. `--no-cite` keeps the piece plain, because a
+screenshot has no call number or ark to cite; the box and K are still in the manifest row and in `transforms.json`.
+
+`fs-crop` is for the other question: not "this region" but "the document, without the viewer around it", which it
+finds from the layout of the page rather than from a box chosen by eye.
+
 ## `pxline`: how many pixels a line of writing gets
 
 `quality` says whether a page can be read; `pxline` says how big the writing is, which is the other half of the same question. A page can be sharp and still unreadable, because the scan was made for the page and not for the hand: at twenty pixels to a line the strokes are two or three pixels wide and a reader guesses at them.
