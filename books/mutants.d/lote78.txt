@@ -1,0 +1,3 @@
+# Guardas del log que no esta: un fichero ausente se nombra por su ruta, y no se confunde con un libro sin vistas fechadas.
+gwt_sweep.py |         return todo[:args.size], (f'; no log at {path}, so no window for {target}: the batch is in image order') |         return todo[:args.size], (f'; no window for {target} in {path}') | el mensaje del log ausente dice la ruta
+gwt_sweep.py |     log = B.read_log(path) |     log = [] | las lecturas del log son las que dan la ventana
