@@ -430,6 +430,13 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--from-size", metavar="WxH",
                    help="the --box was measured on an image of this size (a preview); scale it to the real image")
     s.add_argument("--overlap", default="0%", help="with --grid, how far each tile reaches into its neighbours, e.g. 10%%")
+    s.add_argument("--marks", metavar="COLSxROWS",
+                   help="also write a marked copy of every piece, with a numbered position grid (P1..Pn) and a "
+                        "pixel scale, and marks.tsv beside the pieces: a name is cited by position, not by memory")
+    s.add_argument("--between", metavar="P1,P2",
+                   help="with --marks, the distance between two marks in pixels (and in letters with --letter-height)")
+    s.add_argument("--letter-height", type=float, metavar="PX",
+                   help="with --between, the height of a line of writing, to give the distance in letters too")
     s.add_argument("--contrast", type=float, help="contrast factor, e.g. 1.5")
     s.add_argument("--flatten", type=float, help="blur radius in pixels to divide the paper out by (grey output)")
     s.add_argument("--levels", help="stretch these percentiles LOW,HIGH to black and white, e.g. 2,98")

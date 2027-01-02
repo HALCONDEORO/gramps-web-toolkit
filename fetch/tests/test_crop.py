@@ -306,3 +306,90 @@ def test_a_second_cut_adds_to_the_record_instead_of_replacing_it(tmp_path):
     assert cli.main(["crop", str(tmp_path / "0001.jpg"), "--box", "8,80,60,60"]) == 0
     record = json.loads((tmp_path / "transforms.json").read_text())
     assert sorted(record) == ["0001_box-8-8-60-80", "0001_box-8-80-60-60"]
+
+
+# ---------------------------------------------------------------- the position grid and the scale
+
+def table(folder):
+    with open(folder / "marks.tsv", newline="", encoding="utf-8") as fh:
+        return list(__import__("csv").DictReader(fh, delimiter="\t"))
+
+
+def test_a_marked_piece_keeps_the_plain_one_and_adds_its_own(tmp_path, page):
+    """The flows that consume the pieces as they are (a fan chart, a contact sheet) never see the ruler."""
+    assert crop.run(args([page], box="100,200,1500,800")) == 0
+    plain = (tmp_path / "0001_pag-1_box-100-200-1500-800.jpg").read_bytes()
+    assert crop.run(args([page], box="100,200,1500,800", marks="3x2")) == 0
+    assert (tmp_path / "0001_pag-1_box-100-200-1500-800.jpg").read_bytes() == plain
+    marked = tmp_path / "0001_pag-1_box-100-200-1500-800_marks.jpg"
+    assert marked.is_file()
+    assert size(marked) == (1500, 800 + crop.BAND), "the scale bar sits in the band added under the piece"
+
+
+def test_the_marks_table_names_every_position_in_the_piece_and_in_the_page(tmp_path, page):
+    assert crop.run(args([page], box="100,200,1500,800", marks="3x2")) == 0
+    rows = table(tmp_path)
+    marks = [r for r in rows if r["kind"] == "mark"]
+    assert [r["mark"] for r in marks] == ["P1", "P2", "P3", "P4", "P5", "P6"]
+    first = marks[0]
+    assert (first["x"], first["y"]) == ("250", "200"), "P1 is the centre of the first cell of the piece"
+    assert (first["src_x"], first["src_y"]) == ("350", "400"), "and it is the same point of the page"
+    assert (first["cell_w"], first["cell_h"]) == ("500", "400")
+
+
+def test_a_mark_names_the_same_patch_the_grid_tile_of_that_spec_cuts(page):
+    """A mark and a tile of the same spec have to be the same rectangle, or citing P3 and cutting r2c1 disagree."""
+    _, box = crop.grid((1500, 800), 3, 2, 0.0)[0]
+    mark = crop.marks_of((1500, 800), 3, 2)[0]
+    assert mark["cell"] == box
+    assert (mark["x"], mark["y"]) == (box[0] + box[2] // 2, box[1] + box[3] // 2)
+
+
+def test_the_distance_between_two_marks_is_pixels_and_letters(tmp_path, page, capsys):
+    """The pierre/nicolas test: two marks and a distance, instead of an eye."""
+    assert crop.run(args([page], box="100,200,1500,800", marks="3x2", between="P1,P2", letter_height=30)) == 0
+    row = [r for r in table(tmp_path) if r["kind"] == "distance"][0]
+    assert row["mark"] == "P1->P2" and row["px"] == "500.0" and row["letters"] == "16.7"
+    assert "500.0 px" in capsys.readouterr().out
+
+
+def test_a_mark_that_is_not_on_the_piece_says_which_ones_are(tmp_path, page):
+    with pytest.raises(SystemExit) as exc:
+        crop.run(args([page], box="100,200,1500,800", marks="3x2", between="P1,P9"))
+    assert "P9" in str(exc.value) and "P1, P2, P3" in str(exc.value)
+
+
+def test_between_with_three_marks_is_refused_before_anything_is_written(tmp_path, page):
+    """Tres marcas desbordaban el desempaquetado dentro de _mark_one, con la pieza ya escrita a medias."""
+    with pytest.raises(SystemExit) as exc:
+        crop.run(args([page], box="100,200,1500,800", marks="3x2", between="P1,P2,P3"))
+    assert "exactly two marks" in str(exc.value)
+    assert list(tmp_path.glob("*.jpg")) == [], "un --between malo dejo una pieza escrita"
+
+
+def test_between_without_marks_is_refused_before_anything_is_cut(tmp_path, page):
+    with pytest.raises(SystemExit) as exc:
+        crop.run(args([page], box="100,200,1500,800", between="P1,P2"))
+    assert "--marks" in str(exc.value)
+
+
+def test_the_table_is_rewritten_and_not_appended(tmp_path, page):
+    for _ in range(2):
+        assert crop.run(args([page], box="100,200,1500,800", marks="3x2")) == 0
+    rows = table(tmp_path)
+    assert len([r for r in rows if r["kind"] == "mark"]) == 6, "a second run wrote the same marks twice"
+
+
+def test_a_piece_cut_before_the_flag_still_gets_its_ruler(tmp_path, page):
+    """A folder read last night has its pieces already: asking for the grid now has to work on them."""
+    assert crop.run(args([page], box="100,200,1500,800")) == 0
+    assert not (tmp_path / "0001_pag-1_box-100-200-1500-800_marks.jpg").exists()
+    assert crop.run(args([page], box="100,200,1500,800", marks="3x2")) == 0
+    assert (tmp_path / "0001_pag-1_box-100-200-1500-800_marks.jpg").is_file()
+    assert len([r for r in table(tmp_path) if r["kind"] == "mark"]) == 6
+
+
+def test_the_scale_bar_carries_a_round_length_that_fits_the_piece():
+    assert crop.bar_length(4000) == 1000
+    assert crop.bar_length(300) == 100
+    assert crop.bar_length(60) == 25, "a narrow piece still gets a bar, a short one"

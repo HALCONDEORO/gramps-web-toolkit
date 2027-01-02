@@ -1,0 +1,1 @@
+- `gwt-fetch crop --marks COLSxROWS` escribe junto a cada pieza una copia rotulada con rejilla de posiciones (P1..Pn) y escala en pixeles, y un `marks.tsv` con cada marca en los pixeles de la pieza y de la pagina; `--between P1,P2 --letter-height PX` da la distancia entre dos marcas en pixeles y en letras, para citar por posicion en vez de votar a ojo.
