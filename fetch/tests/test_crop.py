@@ -198,10 +198,14 @@ def test_a_missing_image_stops_with_a_message(tmp_path):
 
 
 def test_a_page_with_transparency_is_saved_as_jpeg(tmp_path):
+    """Las dos vias: con la banda de la cita, y lisa con --no-cite, que guarda la pieza tal cual sale del recorte."""
     p = tmp_path / "scan.png"
     Image.new("RGBA", (400, 300), (255, 255, 255, 0)).save(p)
     assert crop.run(args([p], half="left")) == 0
     assert size(tmp_path / "scan_left.jpg") == (200, 300 + crop.CITE_BAND)
+    other = tmp_path / "lisa"
+    assert crop.run(args([p], half="right", no_cite=True, out=str(other))) == 0
+    assert size(other / "scan_right.jpg") == (200, 300), 'la via lisa tambien tiene que convertir antes de guardar' 
 
 
 def test_frac_cuts_a_box_given_as_fractions_of_the_page(page):

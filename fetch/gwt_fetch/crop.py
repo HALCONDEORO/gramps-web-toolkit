@@ -343,12 +343,11 @@ def cited(piece, text: str):
 
     The band grows with the lines the citation needs: the box and the K are on the piece whatever its width."""
     from PIL import Image, ImageDraw
-    base = piece.convert("RGB")
-    W, H = base.size
+    W, H = piece.size
     lines = cite_lines(text, W)
     band = CITE_PAD + CITE_LINE * len(lines)
     out = Image.new("RGB", (W, H + band), "white")
-    out.paste(base, (0, 0))
+    out.paste(piece, (0, 0))  # develop() ya convirtio la pagina: aqui no se toca el modo otra vez
     d = ImageDraw.Draw(out)
     for i, line in enumerate(lines):
         d.text((CITE_PAD, H + CITE_PAD // 2 + i * CITE_LINE), line, fill=(0, 0, 0))
