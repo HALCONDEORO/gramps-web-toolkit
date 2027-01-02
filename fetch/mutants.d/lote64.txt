@@ -1,0 +1,8 @@
+# Guards of the AD41 lane's two refusals: what is not a JPEG, and a JPEG whose size cannot be read.
+gwt_fetch/ad41_iiif.py |     if not out.exists() or not looks_like_jpeg(out): |     if not out.exists(): | un cuerpo que no es JPEG no llega a medirse
+gwt_fetch/ad41_iiif.py |         if size is None: |         if False: | un JPEG sin cabecera legible no se publica
+gwt_fetch/ad41_iiif.py |         elif size == ERROR_IMAGE: |         elif False: | el cuerpo de 256x256 es una negativa
+gwt_fetch/ad41_iiif.py |     if problem: |     if False: | una negativa no deja fichero ni sale 0
+gwt_fetch/ad41_iiif.py |         return _refused(why) if error_image else _not_a_view(why) |         return _refused(why) | no es lo mismo "no es un JPEG" que "es la imagen de error"
+gwt_fetch/ad41_iiif.py |     out.unlink(missing_ok=True) |     pass | la negativa no se queda con el nombre de la vista
+gwt_fetch/ad41_iiif.py |     return fh.read(2) == b'\xff\xd8' |     return True | un fichero que no empieza por SOI no es un JPEG

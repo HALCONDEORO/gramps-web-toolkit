@@ -1,2 +1,2 @@
 # Guards of the AD41 lane: what arrives has to be a JPEG, and a 256x256 one is the archive's refusal.
-gwt_fetch/ad41_iiif.py |         if size is None: |         if False: | un cuerpo que no es JPEG es una negativa
+# (sus filas viven ahora en lote64.txt, donde el bloque tiene una sola salida)

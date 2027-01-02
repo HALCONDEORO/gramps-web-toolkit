@@ -25,6 +25,7 @@ COLLECTION = 'FRAD041_REGPAROI'   # the parish registers, the series this endpoi
 STRIP = 'pct:0,0,11,100'           # the left band of the sheet: the margin a binding hides
 ERROR_IMAGE = (256, 256)           # the JPEG the archive serves for a 404: a refusal, never a view
 HONEST_AGENT = 'gwt-fetch/0.1 (+https://github.com/GeiserX/gramps-web-toolkit)'
+HEADER = 1 << 18                  # the bytes read to find the size: an EXIF block is large, a SOF is not
 SOF_MARKERS = frozenset({0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF})
 
 
@@ -38,10 +39,19 @@ def view_url(service_id: str, region: str = 'full', size: str = 'max', quality: 
     return f'{service_id}/{region}/{size}/0/{quality}.jpg'
 
 
-def jpeg_size(path) -> tuple[int, int] | None:
-    """(width, height) from a JPEG's start-of-frame marker, or None when the header cannot be read."""
+def looks_like_jpeg(path) -> bool:
+    """Whether the file starts with a JPEG's SOI marker: what arrived, before asking how big it is."""
     with open(path, 'rb') as fh:
-        data = fh.read(1 << 18)
+        return fh.read(2) == b'\xff\xd8'
+
+
+def jpeg_size(path) -> tuple[int, int] | None:
+    """(width, height) from a JPEG's start-of-frame marker, or None when the marker is not within the header read.
+
+    None here means "a JPEG whose size I could not read", not "not a JPEG": the two are told apart by the caller,
+    because they are two different answers to give a reader."""
+    with open(path, 'rb') as fh:
+        data = fh.read(HEADER)
     if not data.startswith(b'\xff\xd8'):
         return None
     i = 2
@@ -105,12 +115,20 @@ def run(args, client=None) -> int:
         print(f'gwt-fetch ad41-iiif: HTTP {answer.status_code} on {url}. Nothing written: the archive refused, and '
               f'this command does not go round it', file=__import__('sys').stderr)
         return 2
-    size = jpeg_size(out) if out.exists() else None  # None: nothing arrived, or what arrived is not a JPEG
-    if size is None or size == ERROR_IMAGE:
-        out.unlink(missing_ok=True)
+    problem = None  # (is it the archive's error image, what to tell the reader)
+    if not out.exists() or not looks_like_jpeg(out):
+        problem = (False, f'{url} answered with no JPEG (Content-Type {answer.headers.get("Content-Type") or "none"})')
+    else:
+        size = jpeg_size(out)
         if size is None:
-            return _not_a_view(f'{url} answered with no JPEG (Content-Type {answer.headers.get("Content-Type") or "none"})')
-        return _refused(f'the body of {url} is {ERROR_IMAGE[0]}x{ERROR_IMAGE[1]}')
+            problem = (False, f'{url} arrived as a JPEG whose start-of-frame marker is not within the first '
+                              f'{HEADER // 1024} KB, so its size cannot be checked')
+        elif size == ERROR_IMAGE:
+            problem = (True, f'the body of {url} is {ERROR_IMAGE[0]}x{ERROR_IMAGE[1]}')
+    if problem:
+        out.unlink(missing_ok=True)
+        error_image, why = problem
+        return _refused(why) if error_image else _not_a_view(why)
     row = {'view': f'{args.cote}_{int(args.page):04d}', 'service': service_id, 'url': url,
            'region': region, 'width': width, 'file': str(out), 'bytes': out.stat().st_size if out.exists() else 0}
     if args.json:
