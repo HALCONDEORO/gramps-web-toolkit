@@ -87,12 +87,28 @@ def test_an_html_error_page_served_with_a_200_is_not_a_view(tmp_path, capsys):
     assert 'not a JPEG' in err or 'no JPEG' in err
 
 
+def test_a_jpeg_whose_size_is_not_in_the_header_says_that_and_not_that_it_is_no_jpeg(tmp_path, capsys):
+    """image/jpeg with a SOI marker and no start-of-frame in the header read: a JPEG we cannot measure, not a non-JPEG."""
+    out = tmp_path / 'vista.jpg'
+    body = b'\xff\xd8' + b'\x00' * 5000  # SOI, then nothing that parses as a marker with a size
+    r = routes()
+    r[SERVICE + '/full/max/0/default.jpg'] = Resp(body, 'image/jpeg')
+    assert ad41_iiif.run(args(out=str(out)), FakeClient(r)) == 2
+    assert not out.exists()
+    err = capsys.readouterr().err
+    assert 'start-of-frame marker is not within the first' in err
+    assert 'no JPEG' not in err
+
+
 def test_a_body_that_is_not_a_jpeg_is_a_refusal_even_with_an_image_content_type(tmp_path, capsys):
     out = tmp_path / 'vista.jpg'
     r = routes()
     r[SERVICE + '/full/max/0/default.jpg'] = Resp(b'not a jpeg at all', 'image/jpeg')
     assert ad41_iiif.run(args(out=str(out)), FakeClient(r)) == 2
     assert not out.exists(), 'a body that is not a JPEG was left under the view\'s name'
+    err = capsys.readouterr().err
+    assert 'no JPEG' in err and 'start-of-frame' not in err, 'not a JPEG and an unreadable JPEG are two answers'
+    assert 'error image' not in err, "a body that is not a JPEG is not the archive's error image either"
 
 
 def test_an_info_json_that_reports_the_error_size_is_a_refusal(tmp_path, capsys):

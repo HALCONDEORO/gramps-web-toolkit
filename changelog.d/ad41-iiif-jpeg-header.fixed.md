@@ -1,0 +1,1 @@
+- `gwt-fetch ad41-iiif` distingue dos respuestas que antes decía igual: un cuerpo que no es un JPEG y un JPEG real cuya marca de tamaño no está en los primeros 256 KB. El segundo ya no se anuncia como «no JPEG» con Content-Type `image/jpeg` al lado; ahora dice que llegó un JPEG que no se puede medir y no publica nada, en vez de contradecirse.
