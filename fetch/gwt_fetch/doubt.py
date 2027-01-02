@@ -136,6 +136,44 @@ def verdict(measured: dict, script: str = "humanistic", floor: float | None = No
             "measurements": measured}
 
 
+def _resolve_floor(script: str | None, floor: float | None, book: str | None,
+                   calibration: str | None) -> tuple[float | None, str | None, str]:
+    """The floor, the hand and where they came from: a typed floor beats the book, the book beats the script.
+
+    A hand typed next to a book is refused rather than mixed in, because the book's floor was measured in the
+    hand the record carries: judging that floor in another hand joins two rules and the answer stops meaning one
+    thing."""
+    from . import calibrate
+    if floor is not None:
+        return floor, script, "flag"
+    if not book:
+        return None, script, "script"
+    recorded, recorded_script, _row = calibrate.floor_for(calibration or calibrate.DEFAULT_STORE, book)
+    if script and script != recorded_script:
+        raise SystemExit(f"gwt-fetch doubt: --script {script} contradicts the hand recorded for {book} "
+                         f"({recorded_script}): the floor was measured in that hand, and judging in another "
+                         f"one mixes two rules. Drop --script, or calibrate the book again with "
+                         f"`gwt-fetch calibrate --book {book} --script {script}`")
+    return recorded, recorded_script, "book"
+
+
+def _crop(p: Path, box: str | None) -> Path:
+    """The crop to judge: the file itself, or the box cut out of it and written beside it."""
+    if not box:
+        return Path(p)
+    try:
+        x, y, w, h = [int(one) for one in box.replace(" ", "").split(",")]
+    except ValueError:
+        raise SystemExit("gwt-fetch doubt: --box takes x,y,w,h in pixels")
+    from PIL import Image
+    crop = Path(p).with_name(Path(p).stem + f"_box-{x}-{y}-{w}-{h}" + Path(p).suffix)
+    with Image.open(p) as im:
+        if x < 0 or y < 0 or x + w > im.width or y + h > im.height:
+            raise SystemExit(f"gwt-fetch doubt: the box {box} does not fit in {im.width}x{im.height}")
+        im.crop((x, y, x + w, y + h)).save(crop)
+    return crop
+
+
 def judge(p: Path, script: str | None = None, floor: float | None = None, box: str | None = None,
           declared: bool = False, book: str | None = None, calibration: str | None = None) -> dict:
     """The verdict for one crop, with the box it was cut from when the caller says which box that was.
@@ -148,31 +186,8 @@ def judge(p: Path, script: str | None = None, floor: float | None = None, box: s
         raise SystemExit(f"gwt-fetch doubt: no such file {p}")
     if not _has_pillow():
         raise SystemExit("gwt-fetch doubt: reading an image needs Pillow (pip install 'gramps-web-toolkit[crop]')")
-    from . import calibrate
-    floor_source = "script"
-    if floor is not None:
-        floor_source = "flag"
-    elif book:
-        floor, recorded_script, _row = calibrate.floor_for(calibration or calibrate.DEFAULT_STORE, book)
-        floor_source = "book"
-        if script and script != recorded_script:
-            raise SystemExit(f"gwt-fetch doubt: --script {script} contradicts the hand recorded for {book} "
-                             f"({recorded_script}): the floor was measured in that hand, and judging in another "
-                             f"one mixes two rules. Drop --script, or calibrate the book again with "
-                             f"`gwt-fetch calibrate --book {book} --script {script}`")
-        script = recorded_script
-    crop = Path(p)
-    if box:
-        try:
-            x, y, w, h = [int(one) for one in box.replace(" ", "").split(",")]
-        except ValueError:
-            raise SystemExit("gwt-fetch doubt: --box takes x,y,w,h in pixels")
-        from PIL import Image
-        crop = Path(p).with_name(Path(p).stem + f"_box-{x}-{y}-{w}-{h}" + Path(p).suffix)
-        with Image.open(p) as im:
-            if x < 0 or y < 0 or x + w > im.width or y + h > im.height:
-                raise SystemExit(f"gwt-fetch doubt: the box {box} does not fit in {im.width}x{im.height}")
-            im.crop((x, y, x + w, y + h)).save(crop)
+    floor, script, floor_source = _resolve_floor(script, floor, book, calibration)
+    crop = _crop(Path(p), box)
     answer = verdict(measure(crop), script=script or "humanistic", floor=floor, declared=declared,
                      floor_source=floor_source, book=book)
     answer["crop"] = {"path": str(crop), "box": box or None, "from": str(p)}
