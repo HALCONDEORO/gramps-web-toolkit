@@ -1248,7 +1248,8 @@ def test_apply_on_a_current_snapshot_reads_almost_nothing(fake, scan, tmp_path, 
     calls = fake.calls[start:]
     gets = [c for c in calls if c[0] == "GET"]
     lists = [c for c in gets if c[1].endswith("/")]
-    assert len(lists) == 6  # the check: one read of handles and stamps per class the plan touched
+    assert len(lists) == 6  # the check: one read of handles and stamps per class the plan touched (the estimate of a
+    # person whose only act is dated the same year is not written, so it reads nothing more)
     # single reads: the stamp check before each PUT, and objects this run wrote, which the snapshot does not have
     # (Anna changed when her new family was written, so the update of her name reads her and checks her again)
     assert [c for c in gets if c[1] in ("/api/places/plc1", "/api/sources/src1")] == []
@@ -5606,8 +5607,9 @@ def test_apply_refuses_a_list_that_would_leave_an_act_attached_to_nothing(fake, 
     assert "the reader wants it loose" in said.out + said.err  # el motivo queda impreso con la pasada
 
 
-def test_estimate_directs_writes_the_estimate_of_a_direct_the_list_loads(fake, tmp_path, env, capsys):
-    # la carga de un directo sin acta propia escribe su estimacion en la misma pasada, marcada como estimacion
+def test_an_apply_writes_the_estimate_of_the_person_the_list_loads_without_being_asked(fake, tmp_path, env, capsys):
+    # la carga de una persona sin acta propia escribe su estimacion en la misma pasada, marcada como estimacion, y
+    # sin bandera: la orden es que vaya sola
     ev = fake.add("events", {"handle": "evb", "type": "Birth", "date": {"dateval": [0, 0, 1900, False], "modifier": 0,
                                                                        "quality": 0, "calendar": 0, "text": "", "year": 1900}})
     anna = fake.store["people"]["anna"]
@@ -5621,7 +5623,7 @@ def test_estimate_directs_writes_the_estimate_of_a_direct_the_list_loads(fake, t
         {"op": "add_family", "key": "f-parents", "ruling": R, "father": "key:p-father", "type": "Married"},
         {"op": "link_child", "key": "l-anna", "ruling": R, "family": "key:f-parents", "child": "I0001"},
     ]) + "\n")
-    assert main([str(changes), "--snapshot", str(snap), "--apply", "--estimate-directs", "I0001"]) == 0
+    assert main([str(changes), "--snapshot", str(snap), "--apply"]) == 0
     out = capsys.readouterr().out
     assert "estimated date(s) added" in out, out
     father = next(p for p in fake.store["people"].values()
@@ -5632,6 +5634,28 @@ def test_estimate_directs_writes_the_estimate_of_a_direct_the_list_loads(fake, t
     assert births[0]["date"]["dateval"][0] == 0 and births[0]["date"]["dateval"][1] == 0  # ni dia ni mes
     note = fake.store["notes"][births[0]["note_list"][0]]["text"]["string"]
     assert note.startswith("FECHA ESTIMADA:") and "regla" in note
+
+
+def test_estimate_directs_narrows_the_estimates_to_the_fan_of_a_root(fake, tmp_path, env, capsys):
+    # la bandera sigue sirviendo para estrechar: el padre cargado es ascendiente directo de I0001 y se fecha igual
+    ev = fake.add("events", {"handle": "evb2", "type": "Birth", "date": {"dateval": [0, 0, 1900, False], "modifier": 0,
+                                                                        "quality": 0, "calendar": 0, "text": "", "year": 1900}})
+    anna = fake.store["people"]["anna"]
+    anna["event_ref_list"] = [{"ref": ev["handle"], "role": "Primary"}]
+    anna["birth_ref_index"] = 0
+    snap = tmp_path / "tree.json.gz"
+    assert main(["--save-snapshot", str(snap)]) == 0
+    changes = tmp_path / "load.jsonl"
+    changes.write_text("\n".join(json.dumps(op) for op in [
+        {"op": "add_person", "key": "p-father2", "ruling": R, "first_name": "Mateo", "surname": "Jalmor Zorvel", "gender": "M"},
+        {"op": "add_family", "key": "f-parents2", "ruling": R, "father": "key:p-father2", "type": "Married"},
+        {"op": "link_child", "key": "l-anna2", "ruling": R, "family": "key:f-parents2", "child": "I0001"},
+    ]) + "\n")
+    assert main([str(changes), "--snapshot", str(snap), "--apply", "--estimate-directs", "I0001"]) == 0
+    assert "estimated date(s) added" in capsys.readouterr().out
+    father = next(p for p in fake.store["people"].values() if p["primary_name"]["first_name"] == "Mateo")
+    births = [fake.store["events"][r["ref"]] for r in father["event_ref_list"] if r["role"] == "Primary"]
+    assert births and births[0]["date"]["quality"] == 1  # estimada
 
 
 def test_a_long_dead_person_the_list_creates_is_not_left_private(fake, tmp_path, env, capsys):
@@ -5778,3 +5802,25 @@ def test_a_note_key_that_already_made_another_note_does_not_hang_it_on_a_second_
     john = fake.store["people"]["john"]
     assert not (john.get("note_list") or [])  # la segunda persona no se queda con la nota de la primera
     assert fake.store["notes"][mine]["text"]["string"] == "Nota de Anna."  # y la primera conserva la suya
+
+
+def test_a_transcription_key_that_already_made_another_note_does_not_hang_it_on_a_second_person(fake, tmp_path):
+    """La misma guarda por el otro camino que la usa: un add_transcription es una nota Transcript, y su clave tampoco
+    puede servir dos veces para dos personas distintas."""
+    fake.add("people", {"handle": "john", "gender": 1,
+                        "primary_name": {"first_name": "John", "surname_list": [{"surname": "Example", "primary": True}]}})
+    first = [{"op": "add_transcription", "key": "t-shared", "ruling": R, "text": "Transcripcion de Anna.",
+              "margin_reading": "none", "attach": [{"person": "I0001"}]}]
+    assert run(fake, first)[0].status == "done"
+    anna = fake.store["people"]["anna"]
+    assert len(anna.get("note_list") or []) == 1
+    mine = anna["note_list"][0]
+
+    second = [{"op": "add_transcription", "key": "t-shared", "ruling": R, "text": "Otra transcripcion distinta.",
+               "margin_reading": "none", "attach": [{"person": "I0002"}]}]
+    res = run(fake, second)
+    assert res[0].status == "conflict"
+    assert "another target's note" in res[0].actions[-1]
+    john = fake.store["people"]["john"]
+    assert not (john.get("note_list") or [])  # la segunda persona no se queda con la nota de la primera
+    assert fake.store["notes"][mine]["text"]["string"].startswith("Transcripcion de Anna.")

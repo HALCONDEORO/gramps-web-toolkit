@@ -1174,7 +1174,8 @@ def test_apply_on_a_current_snapshot_reads_almost_nothing(fake, scan, tmp_path, 
     calls = fake.calls[start:]
     gets = [c for c in calls if c[0] == "GET"]
     lists = [c for c in gets if c[1].endswith("/")]
-    assert len(lists) == 6  # the check: one read of handles and stamps per class the plan touched
+    assert len(lists) == 6  # the check: one read of handles and stamps per class the plan touched (the estimate of a
+    # person whose only act is dated the same year is not written, so it reads nothing more)
     # single reads: the stamp check before each PUT, and objects this run wrote, which the snapshot does not have
     # (Anna changed when her new family was written, so the update of her name reads her and checks her again)
     assert [c for c in gets if c[1] in ("/api/places/plc1", "/api/sources/src1")] == []

@@ -333,6 +333,24 @@ def by_generation(rows):
     return dict(sorted(gens.items()))
 
 
+def rows_for(T, handles, include_private=False):
+    """One row per person named, as `report` gives them for a root's directs: birth and death with their class.
+
+    The fan walks down from a root, so a person outside that line never got a row. A load creates people whose own
+    act is missing and who are nobody's direct ancestor yet, and the same rules bound them."""
+    selection = scoped_view(T, True)
+    view = selection if include_private else scoped_view(selection, False)
+    out = []
+    for handle in handles:
+        person = view['people'].get(handle)
+        if person is None:
+            continue
+        row = person_row(view, person, 0, include_private)
+        if known_deceased(view, person, row):
+            out.append(row)
+    return out
+
+
 def known_deceased(T, person, row):
     """Deceased by the toolkit's privacy rule: a death or burial fact, a burial year, or a birth year (dated or
     derived) up to 1900. Anyone else stays out of the list as possibly living."""
