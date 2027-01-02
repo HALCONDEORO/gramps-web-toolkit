@@ -1,0 +1,4 @@
+# Guards of the EXIF skip: the boxes are in the pixels of the file as stored, and what is left out is said.
+gwt_fetch/pxline.py |         if exif_turned(p): |         if False: | la vista guardada de lado se salta
+gwt_fetch/pxline.py | is stored on its side (EXIF orientation): its lines are left out,  | is not upright: its lines are left out,  | el salto por EXIF se dice por su nombre
+gwt_fetch/pxline.py | {exc}; its lines are left out", | {exc}", | la vista que no se puede medir se dice con su motivo

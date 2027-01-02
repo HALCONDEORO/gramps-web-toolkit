@@ -1591,8 +1591,11 @@ gwt-fetch pxline --folder /tmp/reg --bands-out /tmp/renglones.tsv
 gwt-fetch crop /tmp/reg/0001.jpg --box 0,193,1200,14 --out /tmp/lineas
 ```
 
-The file is `file`, `y0`, `y1`, `alto`, one row per line, top to bottom. A view that cannot be opened contributes
-no rows: the box of a file nobody can read is not a box.
+The file is `file`, `y0`, `y1`, `alto`, one row per line, top to bottom, in the pixels of the file **as it is
+stored**, which is how `crop --box` opens it. A view that cannot be opened contributes no rows and is named with its
+reason, and a view stored on its side (an EXIF orientation a viewer would apply) is left out with a notice of its
+own: the measure straightens the copy before counting the lines and `crop` does not, so its boxes would land
+somewhere else, and a box that cuts the wrong place silently is worse than a view with no boxes.
 
 ### The order that works: straighten, cut the lines, then enlarge
 

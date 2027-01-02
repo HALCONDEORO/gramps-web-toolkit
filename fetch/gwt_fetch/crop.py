@@ -472,10 +472,8 @@ def _mark_one(out: Path, stem: str, im, box, how, cols: int, rows: int, between,
         added.append({"piece": stem, "mark": m["mark"], "kind": "mark", "x": m["x"], "y": m["y"],
                      "src_x": x + round(m["x"] * w / dev.width), "src_y": y + round(m["y"] * h / dev.height),
                      "cell_w": m["cell"][2], "cell_h": m["cell"][3]})
-    if between:
-        first, second = [part.strip() for part in between.split(",")] if "," in between else ("", "")
-        if not first or not second:
-            raise SystemExit(f"gwt-fetch crop: --between wants two marks, e.g. P1,P2, got {between!r}")
+    if between:  # ya validado en run(): dos marcas, y solo dos
+        first, second = between.split(",")
         try:
             row = distance(marks_of(dev.size, cols, rows), first, second, letter_height)
         except ValueError as exc:

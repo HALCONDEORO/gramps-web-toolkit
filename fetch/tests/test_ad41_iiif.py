@@ -60,7 +60,7 @@ def test_a_width_is_requested_and_written_when_the_reader_asks_for_it(tmp_path, 
     c = FakeClient(r)
     assert ad41_iiif.run(args(out=str(out), size='800,'), c) == 0
     assert [u for u, _, _ in c.calls][-1] == SERVICE + '/full/800,/0/default.jpg'
-    assert out.exists()
+    assert ad41_iiif.jpeg_size(out) == (800, 616), 'la vista guardada es la de 800 px que se pidio'
 
 
 def test_only_max_refuses_a_width_before_asking_the_archive(tmp_path, capsys):
@@ -286,6 +286,8 @@ def test_an_ark_that_names_a_view_takes_its_service_from_the_manifest(tmp_path, 
     row = json.loads(capsys.readouterr().out)
     assert row['ark'] == ARK and row['vista'] == 2 and row['vistas'] == 3
     assert row['service'] == DEMO % 2
+    assert row['view'] == 'FRAD041_DEMO_000_001_0002.JPG', 'el identificador estable, no la etiqueta del canvas'
+    assert row['label'] == 'Image 2 sur 3'
     assert [u for u, _, _ in c.calls] == [ad41_iiif.manifest_url(ARK), DEMO % 2 + '/info.json',
                                           DEMO % 2 + '/full/max/0/default.jpg']
 
@@ -298,7 +300,7 @@ def test_an_ark_that_stops_at_the_register_is_the_cover_and_costs_no_image_reque
     assert not out.exists()
     assert [u for u, _, _ in c.calls] == [ad41_iiif.manifest_url(ARK)], 'the image was asked for anyway'
     err = capsys.readouterr().err
-    assert 'lands on is the cover' in err and 'canvas/0/<view>' in err
+    assert 'is the first view, which is usually the cover' in err and 'canvas/0/<view>' in err
 
 
 def test_an_ark_with_a_page_picks_that_view_of_the_register(tmp_path, capsys):
