@@ -55,3 +55,21 @@ def test_the_hook_stops_the_run_when_the_report_modules_are_not_on_the_path(monk
     with pytest.raises(SystemExit) as exc:
         cli._estimate_ops(snap, planner, [{"op": "add_person", "key": "p1", "ruling": "r"}], "I0001")
     assert "no person is written without their estimated dates" in str(exc.value)
+
+
+def test_the_way_of_each_rule_says_which_side_of_the_year_the_fact_falls():
+    """El way no es siempre "about": una regla que solo prueba que la persona vivia ese ano da after, y la que la
+    situa antes (un padrino vivo en un bautismo) da before. Es lo que el Estudio tumbo en #1239."""
+    person = {"handle": "h1", "gramps_id": "I0001", "event_ref_list": [], "family_list": [],
+              "parent_family_list": [], "note_list": []}
+    T = estimates.tree_from({"Person": [person], "Event": []}, CLASSES)
+    rows = [dict(person="I0001", birth=dict(cls="estimated", year=1765, rule="padrino"),
+                 death=dict(cls="estimated", year=1860, rule="burial")),
+            dict(person="I0001", birth=dict(cls="estimated", year=1800, rule="event-25"),
+                 death=dict(cls="estimated", year=1850, rule="last-event"))]
+    ops = estimates._ops_from(T, rows, lambda gid: gid)
+    ways = {(o["vital"], o["rule"]): o["way"] for o in ops}
+    assert ways[("birth", "padrino")] == "before", ways
+    assert ways[("birth", "event-25")] == "before", ways
+    assert ways[("death", "burial")] == "about", ways
+    assert ways[("death", "last-event")] == "after", ways
