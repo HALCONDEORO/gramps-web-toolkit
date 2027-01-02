@@ -446,13 +446,21 @@ Ejemplo inventado, guardado fuera del repositorio:
 - Una atestación es opcional. Para texto libre, el lector confirma que una línea completa del soporte exacto afirma ese valor para ese campo y rol. `carrier` admite `citation-page`, `event-description`, `citation-note` y `event-note`; solo los dos últimos requieren `note`. La atestación debe repetir exactamente `field`, `role` y `value` de la propuesta, y el valor debe aparecer en esa línea. Para `fecha` y `lugar` no se aceptan atestaciones de texto: se coteja el campo estructurado o se deja el caso en revisión. El comando comprueba que la línea sigue en ese soporte enlazado, no decide su significado ni acepta por sí sola la mención de un apellido. Una cita atestada no acredita parentesco ni el acceso al original.
 - `covered-structured` y `covered-attested-text` evitan reproponer lo comprobado. `held-protected` no quiere decir ausente. `review-text-match`, `review-not-matched`, los conflictos y las atestaciones desactualizadas requieren revisión; ninguno es un delta autorizado. Se agrupan duplicados exactos dentro de la misma cita, acto, campo y rol; las variantes se conservan para revisión. Otra cita no se fusiona por parecido. La salida normal solo lleva claves de caso y estados; `--counts-only` quita también las claves de caso. Las entradas inválidas devuelven 2 sin informe.
 
-## Estimated birth batch
+## Estimated birth and death batch
 
-`gwt report estimated-batch DUMP [--min-confidence low|medium|high] [--csv-dir DIR]`
+`gwt report estimated-batch DUMP [--min-confidence low|medium|high] [--vital birth|death|both] [--csv-dir DIR]`
 
 Offline and read-only. It covers every deceased person in the dump who has no dated Birth, not only direct ancestors, and writes nothing to the tree. Each row has the year, a range, the rule (the same birth rules as `estimated-years`), a confidence (`high` for baptism and the age in the act, `medium` for siblings and marriage, `low` for the rest, with the ranges of `child-25` and `parents-30` spanning the 15 to 45 years of a generation and `padrino` reaching only backwards, born before the baptism), `conflict` when the year falls after an own dated event or fewer than 14 years after a dated parent), and the Gramps ids of the events behind it, earliest first. For `age-in-act`, the JSON and CSV cite only the event whose date and recorded age gave the estimate; a cited Death may qualify the row for CSV without supplying that age. `action` says `fill-date` when the person already has a Birth event with no date (fill it, do not create a second one) and `create-event` otherwise. `--min-confidence` keeps that level and above (`low`, the default, keeps everything including conflicts; any other value is refused) and the counts follow it. Private people and people who could be living are left out, and a person with a dated Birth is never listed.
 
-`--csv-dir` first removes the old `lote-*.csv` in that folder, then writes batches of at most 40 rows (`lote-001.csv` and so on) for whoever applies them, with the columns `id_persona,campo,anio_estimado,regla,id_evento`. Only people with a cited Death dated up to 1920, at least one supporting event and no `conflict` get into the files. A derived year is a hint to apply as a marked estimate, never a fact, and never over a dated act.
+`--vital` chooses which year to estimate: `birth`, `death` or `both` (the default). The death side uses the death
+rules of `estimated-years` (`burial` high, `children-born` medium, `last-event` and `padrino-alive` low) on the same
+people: one who has no dated Death but a dated burial, a last event, a child born or a godchild still alive gets a
+death year with its range and its events. A death row carries `death_year` where a birth row carries `birth_year`, and `way` says which side of the year the fact falls on (`after` a last event, a child born or a godchild alive, `before` a godparent's baptism, `about` a burial),
+both carry `vital` and `year`, and `kinds` counts the rows of each side. A death estimate is not filtered by the
+death-year gate that a birth read from an age in an act needs, so it only has to have a supporting event and no
+conflict.
+
+`--csv-dir` first removes the old `lote-*.csv` in that folder, then writes batches of at most 40 rows (`lote-001.csv` and so on) for whoever applies them, with the columns `id_persona,campo,anio_estimado,regla,id_evento,edad,anio_muerte`, where `campo` is `Birth` or `Death`. A birth row only gets in when the person has a cited Death dated up to 1920; a death row needs at least one supporting event. Neither gets in with a `conflict`. A derived year is a hint to apply as a marked estimate, never a fact, and never over a dated act.
 
 ### Changes between two dumps
 

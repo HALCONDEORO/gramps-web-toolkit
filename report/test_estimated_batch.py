@@ -28,6 +28,72 @@ def row_of(t):
 
 
 class Batch(unittest.TestCase):
+    def test_a_row_without_a_supporting_event_stays_out_of_the_server_batch(self):
+        # sin evento que lo sostenga no hay fila que aplicar: el lote del servidor no la lleva
+        t = tree()
+        rows = [dict(person='x', birth_year=1805, rule='child-25', sources=[], confidence='low')]
+        self.assertEqual(B.server_rows(t.T, rows), [])
+
+
+    def test_a_person_known_only_through_a_child_gets_both_years(self):
+        # sin actos propios y con un hijo nacido en 1830: nacimiento estimado 1805 y muerte children-born -> after 1830
+        t = Tree()
+        t.ev('kb', 'Birth', 1830, True)
+        t.person('k', ['kb'])
+        t.person('x', [])
+        t.family('f', 'x', None, ['k'])
+        t.person('k', ['kb'], parents=['f'])
+        t.T['people']['x']['family_list'] = ['f']
+        birth = B.person_entry(t.T, t.T['people']['x'], 'birth')
+        self.assertEqual((birth['birth_year'], birth['rule']), (1805, 'child-25'))
+        death = B.person_entry(t.T, t.T['people']['x'], 'death')
+        self.assertEqual((death['death_year'], death['rule'], death['way']), (1830, 'children-born', 'after'))
+
+    def test_the_only_act_drops_that_rule_and_the_next_one_still_gives_the_death(self):
+        # nacido 1800 con un hijo en 1830: el unico acto propio no vale como cota, pero children-born si
+        t = Tree()
+        t.ev('b', 'Birth', 1800, True)
+        t.ev('kb', 'Birth', 1830, True)
+        t.person('x', ['b'])
+        t.person('k', ['kb'])
+        t.family('f', 'x', None, ['k'])
+        t.person('k', ['kb'], parents=['f'])
+        t.T['people']['x']['family_list'] = ['f']
+        death = B.person_entry(t.T, t.T['people']['x'], 'death')
+        self.assertEqual((death['death_year'], death['rule'], death['way']), (1830, 'children-born', 'after'))
+
+
+    def test_a_possibly_living_person_gets_no_death_estimate(self):
+        # nacido 1990, con una residencia de 2015 y sin defuncion: nadie dice que haya muerto, asi que no se estima
+        t = Tree()
+        t.ev('r', 'Residence', 2015, True)
+        t.ev('b', 'Birth', 1990, True)
+        t.person('x', ['b', 'r'])
+        self.assertIsNone(B.person_entry(t.T, t.T['people']['x'], 'death'))
+
+
+    def test_a_burial_gives_a_death_year_and_the_way_says_about(self):
+        # la defuncion tambien se estima: un entierro es un acto de muerte, y va como "about" ese ano
+        t = Tree()
+        t.ev('bur', 'Burial', 1860, True)
+        t.ev('bp', 'Baptism', 1800, True)
+        t.person('x', ['bur', 'bp'])
+        r = B.person_entry(t.T, t.T['people']['x'], 'death')
+        self.assertEqual((r['vital'], r['death_year'], r['rule'], r['way']), ('death', 1860, 'burial', 'about'))
+
+    def test_a_death_from_the_last_event_goes_after_it_and_never_from_the_only_act(self):
+        t = Tree()
+        t.ev('m', 'Marriage', 1850, True)
+        t.ev('b', 'Birth', 1820, True)  # la puerta de los posibles vivos: un nacimiento de 1820 lo da por difunto
+        t.person('x', ['b', 'm'])
+        r = B.person_entry(t.T, t.T['people']['x'], 'death')
+        self.assertEqual((r['rule'], r['death_year'], r['way']), ('last-event', 1850, 'after'))
+        alone = Tree()
+        alone.ev('bp2', 'Baptism', 1870, True)
+        alone.person('y', ['bp2'])
+        self.assertIsNone(B.person_entry(alone.T, alone.T['people']['y'], 'death'))
+
+
     def test_a_child_year_gives_a_low_estimate_with_its_source_event(self):
         r = row_of(tree())
         self.assertEqual((r['birth_year'], r['rule'], r['confidence']), (1805, 'child-25', 'low'))
@@ -220,8 +286,13 @@ class Batch(unittest.TestCase):
             with redirect_stdout(out):
                 code = R.main(['estimated-batch', str(dump), '--csv-dir', d])
             self.assertEqual(code, 0)
-            self.assertEqual(json.loads(out.getvalue())['covered'], 1)
-            self.assertIn('X,Birth,1805,child-25,kb', (Path(d) / 'lote-001.csv').read_text())
+            printed = json.loads(out.getvalue())
+            # K's only act is dated 1830, so no death is estimated from it: one act says nothing about the death
+            self.assertEqual(printed['covered'], 1)
+            self.assertEqual(printed['kinds'], {'birth': 1, 'death': 0})
+            csv = (Path(d) / 'lote-001.csv').read_text()
+            self.assertIn('X,Birth,1805,child-25,kb', csv)
+            self.assertNotIn('Death', csv)
 
 
 if __name__ == '__main__':
