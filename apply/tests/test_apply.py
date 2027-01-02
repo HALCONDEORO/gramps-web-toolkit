@@ -5778,3 +5778,25 @@ def test_a_note_key_that_already_made_another_note_does_not_hang_it_on_a_second_
     john = fake.store["people"]["john"]
     assert not (john.get("note_list") or [])  # la segunda persona no se queda con la nota de la primera
     assert fake.store["notes"][mine]["text"]["string"] == "Nota de Anna."  # y la primera conserva la suya
+
+
+def test_a_transcription_key_that_already_made_another_note_does_not_hang_it_on_a_second_person(fake, tmp_path):
+    """La misma guarda por el otro camino que la usa: un add_transcription es una nota Transcript, y su clave tampoco
+    puede servir dos veces para dos personas distintas."""
+    fake.add("people", {"handle": "john", "gender": 1,
+                        "primary_name": {"first_name": "John", "surname_list": [{"surname": "Example", "primary": True}]}})
+    first = [{"op": "add_transcription", "key": "t-shared", "ruling": R, "text": "Transcripcion de Anna.",
+              "margin_reading": "none", "attach": [{"person": "I0001"}]}]
+    assert run(fake, first)[0].status == "done"
+    anna = fake.store["people"]["anna"]
+    assert len(anna.get("note_list") or []) == 1
+    mine = anna["note_list"][0]
+
+    second = [{"op": "add_transcription", "key": "t-shared", "ruling": R, "text": "Otra transcripcion distinta.",
+               "margin_reading": "none", "attach": [{"person": "I0002"}]}]
+    res = run(fake, second)
+    assert res[0].status == "conflict"
+    assert "another target's note" in res[0].actions[-1]
+    john = fake.store["people"]["john"]
+    assert not (john.get("note_list") or [])  # la segunda persona no se queda con la nota de la primera
+    assert fake.store["notes"][mine]["text"]["string"].startswith("Transcripcion de Anna.")
