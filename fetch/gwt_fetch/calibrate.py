@@ -17,29 +17,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-VERSION = 1  # the store carries it: a floor recorded by an older rule has to be readable as one
+from .floorstore import DEFAULT_STORE, VERSION, floor_for, load, save
+
 COMMANDS = ("calibrate",)  # the subcommand this module adds, named where the parser test can see it
-DEFAULT_STORE = "calibracion.json"  # the file `doubt --book` reads when it is not told another
-
-
-def load(path: str | Path) -> dict:
-    """The store, or an empty one. A file that is not a store is refused, not overwritten."""
-    try:
-        with open(path, encoding="utf-8") as fh:  # skipcq: PTC-W6004
-            data = json.load(fh)
-    except FileNotFoundError:
-        return {"version": VERSION, "books": {}}
-    except json.JSONDecodeError as exc:
-        raise SystemExit(f"gwt-fetch calibrate: {path} is not a calibration store: {exc}")
-    if not isinstance(data, dict) or not isinstance(data.get("books"), dict):
-        raise SystemExit(f"gwt-fetch calibrate: {path} is not a calibration store")
-    return data
-
-
-def save(path: str | Path, data: dict) -> None:
-    with open(path, "w", encoding="utf-8") as fh:  # skipcq: PTC-W6004
-        json.dump(data, fh, ensure_ascii=False, indent=2, sort_keys=True)
-        fh.write("\n")
 
 
 def entry(book: str, floor: float, script: str, source: str, sample: str | None = None,
@@ -63,7 +43,7 @@ def record(path: str | Path, book: str, floor: float | None = None, script: str 
 
     A sample crop sets the floor to the line pitch it measures: a line the reader can read is a line the book's
     floor does not exceed. A crop with no line pitch cannot set one, and says so rather than recording a zero."""
-    from . import doubt  # skipcq: PYL-R0401 (doubt asks for the store only when it judges a book)
+    from . import doubt
     if not str(book).strip():
         raise SystemExit("gwt-fetch calibrate: --book takes the book's call number or ark")
     if script not in doubt.SCRIPT_FLOORS:
@@ -128,7 +108,7 @@ def register(sub) -> tuple[str, ...]:
     s.add_argument("--floor", type=float, help="pixels per line this book needs, when the reader knows it")
     s.add_argument("--from", dest="sample", metavar="IMG",
                    help="a crop of several lines the reader can read in this book: its line pitch becomes the floor")
-    from . import doubt  # skipcq: PYL-R0401 (doubt asks for the store only when it judges a book)
+    from . import doubt
     s.add_argument("--script", choices=sorted(doubt.SCRIPT_FLOORS), default="humanistic",
                    help="the hand the book is written in (default humanistic)")
     s.add_argument("--store", default=DEFAULT_STORE, help=f"the calibration store (default {DEFAULT_STORE})")
@@ -167,7 +147,7 @@ def run(args) -> int:
 def main(argv: list[str] | None = None) -> int:
     """Run one record (or the listing) from a command line that already parsed its own arguments."""
     import argparse
-    from . import doubt  # skipcq: PYL-R0401 (doubt asks for the store only when it judges a book)
+    from . import doubt
     parser = argparse.ArgumentParser(prog="gwt-fetch calibrate", add_help=False)
     parser.add_argument("--book", required=True)
     parser.add_argument("--floor", type=float)

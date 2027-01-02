@@ -160,12 +160,12 @@ def _resolve_floor(script: str | None, floor: float | None, book: str | None,
     A hand typed next to a book is refused rather than mixed in, because the book's floor was measured in the
     hand the record carries: judging that floor in another hand joins two rules and the answer stops meaning one
     thing."""
-    from . import calibrate
+    from . import floorstore
     if floor is not None:
         return floor, script, "flag"
     if not book:
         return None, script, "script"
-    recorded, recorded_script, _row = calibrate.floor_for(calibration or calibrate.DEFAULT_STORE, book)
+    recorded, recorded_script, _row = floorstore.floor_for(calibration or floorstore.DEFAULT_STORE, book)
     if script and script != recorded_script:
         raise SystemExit(f"gwt-fetch doubt: --script {script} contradicts the hand recorded for {book} "
                          f"({recorded_script}): the floor was measured in that hand, and judging in another "
