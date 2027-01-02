@@ -43,6 +43,27 @@ def test_the_service_and_the_view_are_the_urls_the_archive_writes():
     assert ad41_iiif.service('C', 'X', 'Y', 7).endswith('Y_0007.jpg'), 'a short page number keeps its four digits'
 
 
+def test_view_url_refuses_any_size_but_max():
+    """The endpoint serves /max/ and answers 404 for a width: the URL is refused here, not by the archive."""
+    for size in ('800,', '!800,800', '400,400', 'max'):
+        if size == 'max':
+            assert ad41_iiif.view_url(SERVICE, size=size) == SERVICE + '/full/max/0/default.jpg'
+            continue
+        with pytest.raises(ValueError) as exc:
+            ad41_iiif.view_url(SERVICE, size=size)
+        assert 'max' in str(exc.value) and '404' in str(exc.value)
+
+
+def test_a_size_other_than_max_stops_before_asking_the_archive(tmp_path, capsys):
+    out = tmp_path / 'vista.jpg'
+    c = FakeClient(routes())
+    assert ad41_iiif.run(args(out=str(out), size='800,'), c) == 2
+    assert c.calls == [], 'no request is made for a size the archive does not serve'
+    assert not out.exists()
+    err = capsys.readouterr().err
+    assert '800,' in err and '404' in err and 'max' in err
+
+
 def test_the_view_is_written_with_its_row(tmp_path, capsys):
     out = tmp_path / 'vista.jpg'
     c = FakeClient(routes())

@@ -336,6 +336,14 @@ The AD41 viewer answers a 404 with a **256x256 JPEG** of its own, not with an em
 says the archive sent its 256x256 error image and saves nothing, and `gwt-ad41 image` stops with the same reason
 before writing a file — so a 404 cannot pass for a small page.
 
+### Only `/max/` is served: a width is a 404, not a smaller page
+
+The IIIF image endpoint of AD41 serves the view at **`/max/`** and answers **404** for any other size: `800,`,
+`!800,800` and `400,400` are not sizes this archive has. A width built by hand therefore reads as "that page does
+not exist" when the page is there and fine. `gwt-fetch ad41-iiif` checks the size before asking (`--size`, default
+`max`) and stops with the reason instead of spending a request on a 404 that blames the page. To work on a band,
+use the region (`--strip`), which the archive does serve, and let the size stay `max`.
+
 ### The municipal fonds share one shape
 
 The municipal `E-depot` series of AD41 uses the same shape for every parish, with region and `size=full` for the

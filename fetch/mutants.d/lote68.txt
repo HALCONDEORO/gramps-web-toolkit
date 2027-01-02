@@ -1,0 +1,5 @@
+# Guards of the AD41 size check: the endpoint serves /max/ and a width is a 404, so the URL is refused here.
+gwt_fetch/ad41_iiif.py | if size not in SIZES: | if False: | una anchura no se convierte en URL
+gwt_fetch/ad41_iiif.py | SIZES = ('max',) | SIZES = ('max', '800,') | solo max esta en la lista de tamanos que el archivo sirve
+gwt_fetch/ad41_iiif.py | url = view_url(service_id, region, getattr(args, 'size', 'max')) | url = view_url(service_id, region) | el tamano que pide el lector llega a la URL
+gwt_fetch/ad41_iiif.py |         print(f'gwt-fetch ad41-iiif: {exc}', file=__import__('sys').stderr) |         pass | el motivo del tamano llega al lector

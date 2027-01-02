@@ -29,6 +29,7 @@ from pathlib import Path
 from .net import ArchiveRefused, Client, stream_to
 
 HOST = 'https://www.archives41.fr'
+SIZES = ('max',)                  # the only size this endpoint serves: a width (`800,`, `!800,800`) answers 404
 COLLECTION = 'FRAD041_REGPAROI'   # the parish registers, the series this endpoint was first used for
 STRIP = 'pct:0,0,11,100'           # the left band of the sheet: the margin a binding hides
 ERROR_IMAGE = (256, 256)           # the JPEG the archive serves for a 404: a refusal, never a view
@@ -46,7 +47,13 @@ def service(collection: str, commune: str, cote: str, page: int) -> str:
 
 
 def view_url(service_id: str, region: str = 'full', size: str = 'max', quality: str = 'default') -> str:
-    """The URL of one view, or of its strip, from the service id."""
+    """The URL of one view, or of its strip, from the service id.
+
+    The size is checked here instead of left to the archive: this endpoint serves `/max/` and answers 404 for any
+    other size, so a width built by hand reads as "that page does not exist" when the page is there and fine."""
+    if size not in SIZES:
+        raise ValueError(f'{size!r} is not a size this archive serves: it answers /max/ and a 404 for any other '
+                         f'size, so asking for a width asks for a page that is not there')
     return f'{service_id}/{region}/{size}/0/{quality}.jpg'
 
 
@@ -192,7 +199,11 @@ def run(args, client=None) -> int:
     if service_id is None:
         return extra
     region = STRIP if args.strip else 'full'
-    url = view_url(service_id, region)
+    try:
+        url = view_url(service_id, region, getattr(args, 'size', 'max'))
+    except ValueError as exc:
+        print(f'gwt-fetch ad41-iiif: {exc}', file=__import__('sys').stderr)
+        return 2
     try:
         info = client.json(f'{service_id}/info.json')
     except ArchiveRefused as exc:
