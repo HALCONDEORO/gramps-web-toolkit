@@ -2021,6 +2021,33 @@ def test_a_failed_read_of_a_merge_won_by_an_id_is_read_again_on_the_next_try(mon
     assert failed == ["m1"] and [r.status for r in res] == ["conflict"], [r.actions for r in res]
 
 
+def test_a_merge_read_that_fails_comes_back_to_be_read_on_the_next_try(monkeypatch):
+    """The first op naming a merge winner reads every merge into it first. When one of those reads fails, the merges
+    go back to the cache and the next try reads them again: without that they are lost, and the op goes on as if the
+    list held no merge for the winner."""
+    from gwt_apply.client import Retryable
+    fake = _chain_fake()
+    merges = [_merge("Person", "m1", "I0001", "I0004"), _merge("Person", "m2", "I0001", "I0005")]
+    assert [r.status for r in run(fake, merges)] == ["done"] * len(merges)
+    note = {"op": "add_note", "key": "n-after", "ruling": R, "text": "Godmother.", "attach": [{"person": "I0001"}]}
+    client = Client("https://gw.example", "u", "s3cret-pw", tree="tree-test", session=fake)
+    client.login()
+    # the merges are logged as done, so the only read of them here is the one the note's op makes
+    applier, real, reads = Applier(client, retries=3, retry_wait=0,
+                                   landed=frozenset(m["key"] for m in merges)), Applier._merge_winner, []
+
+    def flaky(self, cls, merge):
+        reads.append(merge["key"])
+        if merge["key"] == "m2" and len([k for k in reads if k == "m2"]) == 1:
+            raise Retryable("answer lost")
+        return real(self, cls, merge)
+
+    monkeypatch.setattr(Applier, "_merge_winner", flaky)
+    res = applier.run([*merges, note])
+    assert reads == ["m1", "m2", "m1", "m2", "m2"], (reads, [r.actions for r in res])
+    assert [r.status for r in res] == ["skip", "skip", "done"], [r.actions for r in res]
+
+
 @pytest.mark.parametrize("cls", ["Person", "Family"])
 def test_an_add_that_landed_skips_when_its_merge_note_was_deleted_but_its_handle_stayed(cls):
     """Someone deleted the merge note and the winner's note list kept its handle. The add an earlier --apply of the

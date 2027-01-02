@@ -2753,20 +2753,20 @@ class Applier:
                 self.wrote = True
         self.attach(op["attach"], "media_list", handle, op.get("rect"))
 
-    def _note_belongs_here(self, op):
-        """The condition a key's note has to meet: it has to be this op's target's note.
+    def _note_is_here(self, op, note: dict) -> bool:
+        """Whether a note a key already made is one of this op's targets' notes.
 
         A key's note belongs to the target it was made for. The same key on another target would hang that person
         the note another one already has, and the answer would look like success, so the op stops instead of
         reusing it. On the same target the reuse stands: a note whose text is rewritten as the tree changes (a
-        merge note names the loser) is still that target's note."""
-        def fits(row):
-            for spec in op["attach"]:
-                _, carrier, _label = self.holder(*_parse_target(spec))
-                if row["handle"] in (carrier.get("note_list") or []):
-                    return None
-            return "it is another target's note, and reusing it would hang it here: give this note its own key"
-        return fits
+        merge note names the loser) is still that target's note. This reads the targets after `_existing`, never
+        before: the read of the merges a rerun needs happens there, and moving it earlier would change which try
+        of an op sees a failed read."""
+        for spec in op["attach"]:
+            _, carrier, _label = self.holder(*_parse_target(spec))
+            if note["handle"] in (carrier.get("note_list") or []):
+                return True
+        return False
 
     def _marked_note(self, op, marker: str) -> str | None:
         """The handle of a note on one of the targets that already starts with `marker`: the mark itself counts as
@@ -2800,8 +2800,11 @@ class Applier:
     def add_note(self, op, marker: str | None = None):
         """A note on each target; with `marker`, any note on a target that starts with it counts as this one."""
         text = op["text"]
-        note = self._existing("Note", op, self._note_belongs_here(op))
+        note = self._existing("Note", op)
         handle = note["handle"] if note else None
+        if note is not None and not self._note_is_here(op, note):
+            raise Conflict(f"key {op['key']!r} already made Note {self.label(note)}: it is another target's note, "
+                           "and reusing it would hang it here: give this note its own key")
         if handle is None and marker:
             handle = self._marked_note(op, marker)
         if handle is None:
