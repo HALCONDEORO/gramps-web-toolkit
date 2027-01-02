@@ -81,16 +81,6 @@ def record(path: str | Path, book: str, floor: float | None = None, script: str 
     return data, row
 
 
-def floor_for(path: str | Path, book: str) -> tuple[float, str, dict]:
-    """The floor and the hand recorded for this book, or a refusal that says how to record them."""
-    data = load(path)
-    row = data["books"].get(str(book).strip())
-    if not row:
-        raise SystemExit(f"gwt-fetch doubt: no calibration for {book} in {path}; record it once with "
-                         f"`gwt-fetch calibrate --book {book} --from SAMPLE` (or --floor PX)")
-    return float(row["floor"]), str(row.get("script") or "humanistic"), row
-
-
 def table(data: dict) -> list[tuple[str, ...]]:
     """The recorded books as rows, newest record first, for `--list`."""
     cols = ("book", "floor", "script", "source", "first_seen", "recorded")
