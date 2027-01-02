@@ -1,0 +1,1 @@
+- `run_tests.py --rows` ya no se lee como una aprobacion: al terminar dice que no ha ejecutado ninguna prueba y que es `--mutants` lo que dice que filas se matan, porque una fila que aplica no es una fila que guarda nada.

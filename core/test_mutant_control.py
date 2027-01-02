@@ -105,13 +105,15 @@ def test_rows_flag_checks_every_row_and_runs_no_test(tmp_path, monkeypatch, caps
     pkg = setup_repo(tmp_path, monkeypatch, "def test_value():\n    assert False\n")  # a failing test must not matter here
     monkeypatch.setattr(runner, "scan", lambda: (["probe"], []))
     assert runner.main(["--rows"]) == 0
-    assert "all mutants rows apply" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "all mutants rows apply" in out and "--mutants says which rows are killed" in out
     (pkg / "value.py").write_text("VALUE = 1\nOTHER = VALUE = 1\n")  # the row text now occurs twice
     assert runner.main(["--rows", "--only", "probe"]) == 1
     out = capsys.readouterr().out
     assert "occurs 2 times" in out and "1 mutants rows cannot apply" in out
     assert runner.main(["--rows", "--only", "other"]) == 0  # a package that is not named is not checked
-    assert "all mutants rows apply" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "all mutants rows apply" in out and "--mutants says which rows are killed" in out
 
 
 def test_cyclic_only_family_mutant_changes_only_the_cycle_operand(tmp_path, monkeypatch):
