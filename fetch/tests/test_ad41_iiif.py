@@ -31,7 +31,7 @@ def routes(status=200):
 
 def args(**kw):
     base = dict(collection='FRAD041_REGPAROI', commune='AUTHON', cote='FRAD041_4_E_007_002', page=160,
-                out='view.jpg', strip=False, delay=0.0, json=True)
+                ark=None, out='view.jpg', strip=False, delay=0.0, json=True)
     base.update(kw)
     return ns(**base)
 
@@ -212,3 +212,111 @@ def test_a_client_that_raises_the_refusal_also_stops(tmp_path, capsys):
     assert ad41_iiif.run(args(out=str(out)), Refusing(routes())) == 2
     assert not out.exists()
     assert 'refused' in capsys.readouterr().err
+
+
+# ---------------------------------------------------------------- the ark lane
+
+ARK = 'vtaDEMO0000000001'
+DEMO = ('https://www.archives41.fr/iiif/FRAD041_DEMO/DEMO_VILLE/FRAD041_DEMO_000_001/'
+        'FRAD041_DEMO_000_001_%04d.JPG')
+
+
+def manifest(n=3):
+    """A register's manifest as the archive serves it: one canvas per view, its label, and the image service."""
+    canvases = [{'@id': f'{ad41_iiif.ARK}{ARK}/canvas/0/{i}', 'label': f'Image {i} sur {n}',
+                 'images': [{'resource': {'@type': 'dctypes:Image', 'service': {'@id': DEMO % i,
+                                                                              'profile': 'http://iiif.io/api/image/2/level1.json'}}}]}
+                for i in range(1, n + 1)]
+    return {'@type': 'sc:Manifest', 'label': 'Baptêmes (démo)', 'sequences': [{'canvases': canvases}]}
+
+
+def ark_routes(n=3):
+    routes = {ad41_iiif.manifest_url(ARK): Resp(json.dumps(manifest(n)), 'application/json')}
+    for i in range(1, n + 1):
+        routes[DEMO % i + '/info.json'] = Resp(json.dumps({'width': 1802, 'height': 2297}), 'application/json')
+        routes[DEMO % i + '/full/max/0/default.jpg'] = Resp(FULL, 'image/jpeg')
+        routes[DEMO % i + '/pct:0,0,11,100/max/0/default.jpg'] = Resp(BAND, 'image/jpeg')
+    return routes
+
+
+def test_the_ark_forms_a_reader_has_in_hand_are_read_and_another_string_is_not():
+    assert ad41_iiif.ark_parts('vtaDEMO0000000001') == ('vtaDEMO0000000001', None)
+    assert ad41_iiif.ark_parts('ark:/57457/vtaDEMO0000000001/canvas/0/17') == ('vtaDEMO0000000001', 17)
+    assert ad41_iiif.ark_parts('https://www.archives41.fr/ark:/57457/vtaDEMO0000000001/canvas/0/9/') == \
+        ('vtaDEMO0000000001', 9)
+    with pytest.raises(ValueError):
+        ad41_iiif.ark_parts('https://example.invalid/ark:/57457/not-an-ark')
+
+
+def test_an_ark_that_names_a_view_takes_its_service_from_the_manifest(tmp_path, capsys):
+    """No call number and no commune: the manifest says which image service belongs to view 2."""
+    out = tmp_path / 'vista.jpg'
+    c = FakeClient(ark_routes())
+    assert ad41_iiif.run(args(ark=f'{ARK}/canvas/0/2', cote=None, commune=None, page=None, out=str(out)), c) == 0
+    assert out.read_bytes() == FULL
+    row = json.loads(capsys.readouterr().out)
+    assert row['ark'] == ARK and row['vista'] == 2 and row['vistas'] == 3
+    assert row['service'] == DEMO % 2
+    assert [u for u, _, _ in c.calls] == [ad41_iiif.manifest_url(ARK), DEMO % 2 + '/info.json',
+                                          DEMO % 2 + '/full/max/0/default.jpg']
+
+
+def test_an_ark_that_stops_at_the_register_is_the_cover_and_costs_no_image_request(tmp_path, capsys):
+    """The real case: an ark that resolves to the register lands on view 1, which is the cover, not the act."""
+    out = tmp_path / 'vista.jpg'
+    c = FakeClient(ark_routes())
+    assert ad41_iiif.run(args(ark=ARK, cote=None, commune=None, page=None, out=str(out)), c) == 2
+    assert not out.exists()
+    assert [u for u, _, _ in c.calls] == [ad41_iiif.manifest_url(ARK)], 'the image was asked for anyway'
+    err = capsys.readouterr().err
+    assert 'lands on is the cover' in err and 'canvas/0/<view>' in err
+
+
+def test_an_ark_with_a_page_picks_that_view_of_the_register(tmp_path, capsys):
+    out = tmp_path / 'vista.jpg'
+    c = FakeClient(ark_routes())
+    assert ad41_iiif.run(args(ark=ARK, cote=None, commune=None, page=3, out=str(out)), c) == 0
+    row = json.loads(capsys.readouterr().out)
+    assert row['vista'] == 3 and row['service'] == DEMO % 3
+
+
+def test_a_view_past_the_end_says_how_many_the_register_has(tmp_path, capsys):
+    out = tmp_path / 'vista.jpg'
+    c = FakeClient(ark_routes())
+    assert ad41_iiif.run(args(ark=ARK, cote=None, commune=None, page=9, out=str(out)), c) == 2
+    assert not out.exists()
+    assert 'the register has 3 views' in capsys.readouterr().err
+
+
+def test_an_ark_and_a_call_number_together_are_two_answers_and_neither_is_taken(tmp_path, capsys):
+    out = tmp_path / 'vista.jpg'
+    c = FakeClient(ark_routes())
+    assert ad41_iiif.run(args(ark=f'{ARK}/canvas/0/2', out=str(out)), c) == 2
+    assert c.calls == [] and not out.exists()
+    assert 'not both' in capsys.readouterr().err
+
+
+def test_a_string_that_is_not_an_ark_is_refused_before_anything_is_asked(tmp_path, capsys):
+    out = tmp_path / 'vista.jpg'
+    c = FakeClient(ark_routes())
+    assert ad41_iiif.run(args(ark='https://example.invalid/ark:/57457/x', cote=None, commune=None, page=None,
+                             out=str(out)), c) == 2
+    assert c.calls == [] and not out.exists()
+    assert 'is not an ark' in capsys.readouterr().err
+
+
+def test_no_ark_and_an_incomplete_call_number_says_what_is_missing(tmp_path, capsys):
+    out = tmp_path / 'vista.jpg'
+    c = FakeClient(routes())
+    assert ad41_iiif.run(args(cote=None, commune=None, out=str(out)), c) == 2
+    assert c.calls == []
+    err = capsys.readouterr().err
+    assert '--cote' in err and '--commune' in err and 'or --ark' in err
+
+
+def test_a_manifest_whose_view_has_no_image_service_is_not_read_as_a_view(tmp_path, capsys):
+    broken = manifest()
+    del broken['sequences'][0]['canvases'][1]['images']
+    c = FakeClient({ad41_iiif.manifest_url(ARK): Resp(json.dumps(broken), 'application/json')})
+    assert ad41_iiif.run(args(ark=f'{ARK}/canvas/0/2', cote=None, commune=None, out=str(tmp_path / 'v.jpg')), c) == 2
+    assert 'has no image service' in capsys.readouterr().err

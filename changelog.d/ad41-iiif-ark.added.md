@@ -1,0 +1,1 @@
+- `gwt-fetch ad41-iiif --ark` lee la vista desde el ark que el visor del AD41 enseña: toma el servicio IIIF de la vista del propio manifest del registro (sin traducir a mano la signatura ni la commune) y se niega, antes de gastar la petición de la imagen, cuando el ark se queda en el registro y cae en la portada.
