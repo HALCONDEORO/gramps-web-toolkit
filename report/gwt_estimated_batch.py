@@ -14,6 +14,11 @@ RULE_CONFIDENCE = {'baptism': ('high', 0, 1), 'age-in-act': ('high', 1, 1), 'sib
                    'burial': ('high', 0, 1), 'last-event': ('low', 10, 10), 'children-born': ('medium', 5, 5),
                    'padrino-alive': ('low', 45, 0)}
 MIN_PARENT_GAP = 14
+# Which side of the year the fact falls on, as the `estimated_date` op of a load writes it: a last event, a child born
+# or a godchild still alive only says the person was alive that year (the death comes after); a godparent was alive at
+# a baptism (the birth comes before). Anything else is a year the rule puts the fact at, and it goes as "about".
+WAY_AFTER = {'last-event', 'children-born', 'padrino-alive'}
+WAY_BEFORE = {'padrino', 'event-25'}
 
 
 def kind_of(event):
@@ -127,8 +132,13 @@ def person_entry(T, person, vital='birth'):
     conf, low, high = RULE_CONFIDENCE[rule]
     act = E.age_with_event(T, person, evidence=evidence) if rule == 'age-in-act' else None
     age, act_year = (act[1], act[0]) if act else (None, None)
+    if vital == 'death':
+        own = [y for _e, y in E.own_events(T, person) if y]
+        if len(own) == 1 and own[0] == year:
+            return None  # one act dated the same year says nothing about the death: no estimate
     why = conflict(T, person, year) if vital == 'birth' else None
-    row = dict(person=gid(person), vital=vital, year=year, range=[year - low, year + high], rule=rule,
+    way = 'after' if rule in WAY_AFTER else 'before' if rule in WAY_BEFORE else 'about'
+    row = dict(person=gid(person), vital=vital, year=year, way=way, range=[year - low, year + high], rule=rule,
                confidence='conflict' if why else conf, conflict=why,
                action='fill-date' if has_undated(T, person, vital) else 'create-event',
                age=age, act_year=act_year,

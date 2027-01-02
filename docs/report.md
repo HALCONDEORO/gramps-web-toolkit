@@ -455,7 +455,7 @@ Offline and read-only. It covers every deceased person in the dump who has no da
 `--vital` chooses which year to estimate: `birth`, `death` or `both` (the default). The death side uses the death
 rules of `estimated-years` (`burial` high, `children-born` medium, `last-event` and `padrino-alive` low) on the same
 people: one who has no dated Death but a dated burial, a last event, a child born or a godchild still alive gets a
-death year with its range and its events. A death row carries `death_year` where a birth row carries `birth_year`,
+death year with its range and its events. A death row carries `death_year` where a birth row carries `birth_year`, and `way` says which side of the year the fact falls on (`after` a last event, a child born or a godchild alive, `before` a godparent's baptism, `about` a burial),
 both carry `vital` and `year`, and `kinds` counts the rows of each side. A death estimate is not filtered by the
 death-year gate that a birth read from an age in an act needs, so it only has to have a supporting event and no
 conflict.

@@ -28,6 +28,28 @@ def row_of(t):
 
 
 class Batch(unittest.TestCase):
+    def test_a_burial_gives_a_death_year_and_the_way_says_about(self):
+        # la defuncion tambien se estima: un entierro es un acto de muerte, y va como "about" ese ano
+        t = Tree()
+        t.ev('bur', 'Burial', 1860, True)
+        t.ev('bp', 'Baptism', 1800, True)
+        t.person('x', ['bur', 'bp'])
+        r = B.person_entry(t.T, t.T['people']['x'], 'death')
+        self.assertEqual((r['vital'], r['death_year'], r['rule'], r['way']), ('death', 1860, 'burial', 'about'))
+
+    def test_a_death_from_the_last_event_goes_after_it_and_never_from_the_only_act(self):
+        t = Tree()
+        t.ev('m', 'Marriage', 1850, True)
+        t.ev('bp', 'Baptism', 1820, True)
+        t.person('x', ['m', 'bp'])
+        r = B.person_entry(t.T, t.T['people']['x'], 'death')
+        self.assertEqual((r['rule'], r['death_year'], r['way']), ('last-event', 1850, 'after'))
+        alone = Tree()
+        alone.ev('bp2', 'Baptism', 1870, True)
+        alone.person('y', ['bp2'])
+        self.assertIsNone(B.person_entry(alone.T, alone.T['people']['y'], 'death'))
+
+
     def test_a_child_year_gives_a_low_estimate_with_its_source_event(self):
         r = row_of(tree())
         self.assertEqual((r['birth_year'], r['rule'], r['confidence']), (1805, 'child-25', 'low'))
@@ -221,11 +243,12 @@ class Batch(unittest.TestCase):
                 code = R.main(['estimated-batch', str(dump), '--csv-dir', d])
             self.assertEqual(code, 0)
             printed = json.loads(out.getvalue())
-            self.assertEqual(printed['covered'], 2)  # the batch dates the missing birth and the missing death
-            self.assertEqual(printed['kinds'], {'birth': 1, 'death': 1})
+            # K's only act is dated 1830, so no death is estimated from it: one act says nothing about the death
+            self.assertEqual(printed['covered'], 1)
+            self.assertEqual(printed['kinds'], {'birth': 1, 'death': 0})
             csv = (Path(d) / 'lote-001.csv').read_text()
             self.assertIn('X,Birth,1805,child-25,kb', csv)
-            self.assertIn('K,Death,1830,last-event,kb', csv)
+            self.assertNotIn('Death', csv)
 
 
 if __name__ == '__main__':
