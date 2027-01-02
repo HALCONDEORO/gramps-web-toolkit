@@ -17,7 +17,6 @@ The command reads local files and nothing else.
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 
 from . import quality
@@ -91,8 +90,8 @@ def _contrast(image) -> float:
     total = sum(histogram)
     if not total:
         return 0.0
-    paper = quality._percentile(histogram, total, PAPER_SHARE)
-    ink = quality._percentile(histogram, total, INK_SHARE)
+    paper = quality._percentile(histogram, total, PAPER_SHARE)  # skipcq: PYL-W0212
+    ink = quality._percentile(histogram, total, INK_SHARE)  # skipcq: PYL-W0212
     return max(0.0, (paper - ink) / 255.0)
 
 
