@@ -1,0 +1,7 @@
+# Guardas de la calibracion por libro: una muestra sin interlineado no calibra, el libro manda sobre el guion, y el veredicto dice de donde salio el suelo.
+gwt_fetch/calibrate.py |         if not pitch: |         if False: | la muestra sin interlineado se rechaza
+gwt_fetch/calibrate.py |     if (floor is None) == (sample is None): |     if False: | pedir dos suelos a la vez se rechaza
+gwt_fetch/calibrate.py |     before = data["books"].get(book) or {} |     before = {} | grabar otra vez conserva el primer dia
+gwt_fetch/doubt.py |     elif book: |     elif False: | el suelo del libro se lee cuando no hay orden
+gwt_fetch/doubt.py |     if floor is not None: |     if False: | el suelo de la orden manda sobre el del libro
+gwt_fetch/doubt.py |         floor_source = "book" |         floor_source = "script" | el veredicto dice que el suelo vino del libro

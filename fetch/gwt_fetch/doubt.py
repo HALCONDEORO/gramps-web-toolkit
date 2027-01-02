@@ -97,7 +97,7 @@ def _contrast(image) -> float:
 
 
 def verdict(measured: dict, script: str = "humanistic", floor: float | None = None,
-            declared: bool = False) -> dict:
+            declared: bool = False, floor_source: str = "script", book: str | None = None) -> dict:
     """The state of a crop, the reasons behind it, and the numbers it was judged on.
 
     The reasons are gathered before the state, because they are what the reader acts on: `blur` means fetch the
@@ -111,7 +111,8 @@ def verdict(measured: dict, script: str = "humanistic", floor: float | None = No
     skew = measured.get("skew", 0.0)
     if ink_share is not None and ink_share < quality.INK_SHARE_FLOOR:
         return {"version": VERSION, "state": ILLEGIBLE, "reasons": ["empty"], "script": script,
-                "floor": target, "declared": bool(declared), "measurements": measured}
+                "floor": target, "floor_source": floor_source, "book": book, "declared": bool(declared),
+                "measurements": measured}
     soft = sharpness < quality.BLUR_THRESHOLD
     faint = contrast < quality.CONTRAST_THRESHOLD
     has_pitch = pitch > 0
@@ -131,16 +132,30 @@ def verdict(measured: dict, script: str = "humanistic", floor: float | None = No
     else:
         state = LEGIBLE
     return {"version": VERSION, "state": state, "reasons": sorted(set(reasons)), "script": script,
-            "floor": target, "declared": bool(declared), "measurements": measured}
+            "floor": target, "floor_source": floor_source, "book": book, "declared": bool(declared),
+            "measurements": measured}
 
 
-def judge(p: Path, script: str = "humanistic", floor: float | None = None, box: str | None = None,
-          declared: bool = False) -> dict:
-    """The verdict for one crop, with the box it was cut from when the caller says which box that was."""
+def judge(p: Path, script: str | None = None, floor: float | None = None, box: str | None = None,
+          declared: bool = False, book: str | None = None, calibration: str | None = None) -> dict:
+    """The verdict for one crop, with the box it was cut from when the caller says which box that was.
+
+    A floor typed on the command line beats the book's record, because the reader who types one has the crop in
+    front of them; a book's record beats the floor of the script, because a book was measured and a script is a
+    default. Which of the three answered is carried in the verdict, so an old record is never read as a fresh
+    measurement."""
     if not Path(p).is_file():
         raise SystemExit(f"gwt-fetch doubt: no such file {p}")
     if not _has_pillow():
         raise SystemExit("gwt-fetch doubt: reading an image needs Pillow (pip install 'gramps-web-toolkit[crop]')")
+    from . import calibrate
+    floor_source = "script"
+    if floor is not None:
+        floor_source = "flag"
+    elif book:
+        floor, recorded_script, _row = calibrate.floor_for(calibration or calibrate.DEFAULT_STORE, book)
+        floor_source = "book"
+        script = script or recorded_script
     crop = Path(p)
     if box:
         try:
@@ -153,7 +168,8 @@ def judge(p: Path, script: str = "humanistic", floor: float | None = None, box: 
             if x < 0 or y < 0 or x + w > im.width or y + h > im.height:
                 raise SystemExit(f"gwt-fetch doubt: the box {box} does not fit in {im.width}x{im.height}")
             im.crop((x, y, x + w, y + h)).save(crop)
-    answer = verdict(measure(crop), script=script, floor=floor, declared=declared)
+    answer = verdict(measure(crop), script=script or "humanistic", floor=floor, declared=declared,
+                     floor_source=floor_source, book=book)
     answer["crop"] = {"path": str(crop), "box": box or None, "from": str(p)}
     return answer
 
@@ -166,10 +182,16 @@ def register(sub) -> tuple[str, ...]:
                                    "and the reason from a closed list. Exit 0 legible, 1 doubtful, 3 illegible, "
                                    "2 error.")
     s.add_argument("image", metavar="IMG", help="the crop to judge, or the view when --box says which part")
-    s.add_argument("--script", choices=sorted(SCRIPT_FLOORS), default="humanistic",
-                   help="the hand the crop is written in, which sets the floor (default humanistic)")
+    s.add_argument("--script", choices=sorted(SCRIPT_FLOORS),
+                   help="the hand the crop is written in, which sets the floor (default humanistic, or the hand "
+                        "recorded for --book)")
     s.add_argument("--floor", type=float,
                    help="pixels per line this crop needs, over the floor of its script")
+    s.add_argument("--book", metavar="ID",
+                   help="the book this crop belongs to: its recorded floor is used when --floor is not given "
+                        "(`gwt-fetch calibrate --book ID`)")
+    s.add_argument("--calibration", metavar="PATH",
+                   help="the calibration store `--book` reads (default calibracion.json)")
     s.add_argument("--box", help="x,y,w,h: cut this box first and judge the crop, not the whole view")
     s.add_argument("--as-doubtful", action="store_true",
                    help="give the numbers even when the crop is below the floor, marked as declared")
@@ -182,20 +204,24 @@ def main(argv: list[str] | None = None) -> int:
     import argparse
     parser = argparse.ArgumentParser(prog="gwt-fetch doubt", add_help=False)
     parser.add_argument("image")
-    parser.add_argument("--script", default="humanistic", choices=sorted(SCRIPT_FLOORS))
+    parser.add_argument("--script", default=None, choices=sorted(SCRIPT_FLOORS))
     parser.add_argument("--floor", type=float)
+    parser.add_argument("--book")
+    parser.add_argument("--calibration")
     parser.add_argument("--box")
     parser.add_argument("--as-doubtful", action="store_true")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv or [])
     answer = judge(Path(args.image), script=args.script, floor=args.floor, box=args.box,
-                   declared=args.as_doubtful)
+                   declared=args.as_doubtful, book=args.book, calibration=args.calibration)
     if args.json:
         print(json.dumps(answer, ensure_ascii=False))
     else:
         measured = answer["measurements"]
         print(f"{answer['state'].upper()}  {answer['crop']['path']}  script {answer['script']}  "
-              f"floor {answer['floor']:g}  px_per_line {measured['px_per_line']:g}  "
+              f"floor {answer['floor']:g} ({answer['floor_source']})  "
+              + (f"book {answer['book']}  " if answer.get('book') else "")
+              + f"px_per_line {measured['px_per_line']:g}  "
               f"contrast {measured['ink_contrast']:g}  sharpness {measured['sharpness']:g}  "
               f"skew {measured['skew']:g}  reasons {','.join(answer['reasons']) or '-'}")
     return EXIT.get(answer["state"], 2)
