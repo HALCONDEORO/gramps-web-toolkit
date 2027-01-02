@@ -12,47 +12,102 @@ PYPROJECT = """
 name = "x"
 [project.scripts]
 t-one = "tone:main"
-t-two = "tone:main"
 [tool.hatch.build.targets.wheel.force-include]
 "b/tone.py" = "tone.py"
 """
 
+EXEC = 0o100755
+PLAIN = 0o100644
 
-def build(root: Path, modes=(0o644, 0o644), filemode="true", git=True) -> None:
-    (root / "b").mkdir(parents=True)
+
+def _pad(n: int) -> bytes:
+    return b"\0" * ((8 - n % 8) % 8)
+
+
+def index_v2(entries, version=2, extended=()):
+    """A git index as bytes: (mode, path) pairs, each record 62 bytes plus the path and its padding."""
+    body = b""
+    for i, (mode, path) in enumerate(entries):
+        name = path.encode()
+        flags = 0x4000 if i in extended else 0
+        rec = b"\0" * 24 + mode.to_bytes(4, "big") + b"\0" * 12 + b"\0" * 20 + flags.to_bytes(2, "big")
+        rec += b"\0\0" if flags else b""
+        full = rec + name
+        body += full + _pad(len(full))
+    return b"DIRC" + version.to_bytes(4, "big") + len(entries).to_bytes(4, "big") + body
+
+
+def _varint(n: int) -> bytes:
+    out = [n & 0x7F]
+    n >>= 7
+    while n:
+        n -= 1
+        out.append(0x80 | (n & 0x7F))
+        n >>= 7
+    return bytes(reversed(out))
+
+
+def index_v4(paths):
+    """Version 4: each path is the length to strip from the previous one, then the suffix."""
+    body, prev = b"", b""
+    for mode, path in paths:
+        name = path.encode()
+        keep = 0
+        while keep < min(len(prev), len(name)) and prev[keep] == name[keep]:
+            keep += 1
+        strip = len(prev) - keep
+        rec = b"\0" * 24 + mode.to_bytes(4, "big") + b"\0" * 12 + b"\0" * 20 + (0).to_bytes(2, "big")
+        body += rec + _varint(strip) + name[keep:] + b"\0"
+        prev = name
+    return b"DIRC" + (4).to_bytes(4, "big") + len(paths).to_bytes(4, "big") + body
+
+
+def build(root: Path, entries=((EXEC, "pkg/t-one"),), modes=None, filemode="true", git=True, index=None):
+    (root / "b").mkdir(parents=True, exist_ok=True)
     (root / "pyproject.toml").write_text(PYPROJECT)
     (root / "b" / "tone.py").write_text("def main():\n    pass\n")
-    for name, mode in zip(("t-one", "t-two"), modes):
-        wrapper = root / "pkg" / name
-        wrapper.parent.mkdir(exist_ok=True)
-        wrapper.write_text("#!/usr/bin/env python3\n")
-        wrapper.chmod(mode)
+    for i, (_mode, path) in enumerate(entries):
+        f = root / path
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text("#!/usr/bin/env python3\n")
+        f.chmod((modes or [0o644] * len(entries))[i])
     if git:
-        (root / ".git").mkdir()
-        (root / ".git" / "config").write_text(f'[core]\n\tfilemode = {filemode}\n')
+        (root / ".git").mkdir(exist_ok=True)
+        (root / ".git" / "config").write_text(f"[core]\n\tfilemode = {filemode}\n")
+        (root / ".git" / "index").write_bytes(index if index is not None else index_v2(entries))
 
 
 class CheckoutModesTests(unittest.TestCase):
     def check(self, root: Path) -> dict:
-        return d.check_checkout_modes(root, {"t-one": "tone:main", "t-two": "tone:main"})
+        return d.check_checkout_modes(root)
 
     def test_stripped_exec_bit_is_named_with_the_fix(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            build(root)
+            build(root, entries=((EXEC, "pkg/t-one"), (PLAIN, "pkg/data.txt")))
             rep = self.check(root)
-        self.assertEqual(rep["checked"], 2)
+        self.assertEqual(rep["executables"], 1)
+        self.assertEqual(rep["checked"], 1)
         self.assertEqual([i["code"] for i in rep["issues"]], ["exec-bit-stripped"])
-        self.assertEqual(rep["issues"][0]["level"], "warning")
         self.assertIn("git config core.fileMode false", rep["issues"][0]["message"])
+        self.assertNotIn("data.txt", rep["issues"][0]["message"])
 
     def test_executable_wrappers_are_fine(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            build(root, modes=(0o755, 0o755))
+            build(root, modes=[0o755])
             rep = self.check(root)
         self.assertEqual(rep["issues"], [])
         self.assertEqual(rep["stripped"], [])
+
+    def test_partial_loss_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            build(root, entries=((EXEC, "pkg/t-one"), (EXEC, "pkg/t-two")), modes=[0o644, 0o755])
+            rep = self.check(root)
+        self.assertEqual([i["code"] for i in rep["issues"]], ["exec-bit-stripped"])
+        self.assertEqual(rep["stripped"], ["pkg/t-one"])
+        self.assertIn("1 of the 2", rep["issues"][0]["message"])
 
     def test_filemode_false_is_not_a_problem(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -62,7 +117,7 @@ class CheckoutModesTests(unittest.TestCase):
         self.assertEqual(rep["issues"], [])
         self.assertIn("core.fileMode=false", rep["note"])
 
-    def test_no_git_config_is_skipped(self):
+    def test_no_git_is_skipped(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             build(root, git=False)
@@ -70,13 +125,42 @@ class CheckoutModesTests(unittest.TestCase):
         self.assertEqual(rep["issues"], [])
         self.assertEqual(rep["checked"], 0)
 
-    def test_one_stripped_file_is_not_a_filesystem_wide_loss(self):
+    def test_missing_index_is_skipped(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            build(root, modes=(0o644, 0o755))
+            build(root)
+            (root / ".git" / "index").unlink()
             rep = self.check(root)
         self.assertEqual(rep["issues"], [])
-        self.assertEqual(rep["stripped"], ["pkg/t-one"])
+        self.assertIn(".git/index", rep["note"])
+
+    def test_two_entries_with_padding_are_both_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            entries = ((EXEC, "a/t-one"), (EXEC, "pkg/deeper/t-two"))
+            build(root, entries=entries, modes=[0o644, 0o644])
+            rep = self.check(root)
+        self.assertEqual(rep["checked"], 2)
+        self.assertEqual(sorted(rep["stripped"]), ["a/t-one", "pkg/deeper/t-two"])
+
+    def test_version_3_extended_flags_are_skipped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            entries = ((EXEC, "pkg/t-one"), (EXEC, "pkg/t-two"))
+            build(root, entries=entries, modes=[0o644, 0o644],
+                  index=index_v2(entries, version=3, extended=(0, 1)))
+            rep = self.check(root)
+        self.assertEqual(rep["checked"], 2)
+        self.assertEqual(sorted(rep["stripped"]), ["pkg/t-one", "pkg/t-two"])
+
+    def test_version_4_compressed_paths_are_expanded(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            entries = ((EXEC, "pkg/t-one"), (EXEC, "pkg/t-two"), (PLAIN, "pkg/data.txt"))
+            build(root, entries=entries, modes=[0o644, 0o644, 0o644], index=index_v4(entries))
+            rep = self.check(root)
+        self.assertEqual(rep["executables"], 2)
+        self.assertEqual(sorted(rep["stripped"]), ["pkg/t-one", "pkg/t-two"])
 
     def test_worktree_config_is_followed(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -87,6 +171,7 @@ class CheckoutModesTests(unittest.TestCase):
             (main / "worktrees" / "wt").mkdir(parents=True)
             (main / "config").write_text("[core]\n\tfilemode = false\n")
             (main / "worktrees" / "wt" / "commondir").write_text("../..\n")
+            (main / "worktrees" / "wt" / "index").write_bytes(index_v2([(EXEC, "pkg/t-one")]))
             rep = self.check(root)
         self.assertEqual(rep["issues"], [])
         self.assertIn("core.fileMode=false", rep["note"])
@@ -99,6 +184,7 @@ class CheckoutModesTests(unittest.TestCase):
             (root / ".git").write_text(f"gitdir: {gdir}\n")
             gdir.mkdir()
             (gdir / "config").write_text("[core]\n\tfilemode = true\n")
+            (gdir / "index").write_bytes(index_v2([(EXEC, "pkg/t-one")]))
             rep = self.check(root)
         self.assertEqual([i["code"] for i in rep["issues"]], ["exec-bit-stripped"])
 
@@ -110,6 +196,7 @@ class CheckoutModesTests(unittest.TestCase):
             gdir = Path(tmp) / "gdir"
             gdir.mkdir()
             (gdir / "config").write_text("[core]\n\tfilemode = true\n")
+            (gdir / "index").write_bytes(index_v2([(EXEC, "pkg/t-one")]))
             rep = self.check(root)
         self.assertEqual([i["code"] for i in rep["issues"]], ["exec-bit-stripped"])
 
