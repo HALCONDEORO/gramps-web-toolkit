@@ -1,0 +1,3 @@
+# Guardas de la nota con clave compartida: una clave que ya hizo una nota con otro texto se para, no se reengancha.
+gwt_apply/ops.py |                 if row["handle"] in (carrier.get("note_list") or []): |                 if True: | la nota de la clave es de su destinatario, no de otro
+gwt_apply/ops.py |         note = self._existing("Note", op, fits) |         note = self._existing("Note", op) | la nota comprueba que la clave sea suya

@@ -2756,7 +2756,19 @@ class Applier:
     def add_note(self, op, marker: str | None = None):
         """A note on each target; with `marker`, any note on a target that starts with it counts as this one."""
         text = op["text"]
-        note = self._existing("Note", op)
+
+        def fits(row):
+            """A key's note belongs to the target it was made for. The same key on another target would hang that
+            person the note another one already has, and the answer would look like success, so the op stops
+            instead of reusing it. On the same target the reuse stands: a note whose text is rewritten as the tree
+            changes (a merge note names the loser) is still that target's note."""
+            for spec in op["attach"]:
+                _, carrier, _label = self.holder(*_parse_target(spec))
+                if row["handle"] in (carrier.get("note_list") or []):
+                    return None
+            return ("it is another target's note, and reusing it would hang it here: give this note its own key")
+
+        note = self._existing("Note", op, fits)
         handle = note["handle"] if note else None
         if handle is None:
             for spec in op["attach"]:

@@ -5724,3 +5724,26 @@ def test_un_handle_que_se_limpia_vuelve_como_cadena_vacia_y_eso_no_es_un_fallo(f
     ops = [{"op": "unlink_spouse", "key": "u", "ruling": R, "family": "F0001", "spouse": "I0002", "reason": "prueba"}]
     res = run(fake, ops)[0]
     assert res.status == "done", (res.status, res.actions)
+
+
+def test_a_note_key_that_already_made_another_note_does_not_hang_it_on_a_second_person(fake, tmp_path):
+    """El escritor lo vio en el árbol: una nota que se creaba para una persona aparecía en otra, con el texto de la
+    primera. La clave es lo que ata una operación a su objeto, y una clave que ya hizo una nota con otro texto no
+    puede reutilizarse: se para, en vez de engancharle a esta persona la nota de la otra."""
+    fake.add("people", {"handle": "john", "gender": 1,
+                        "primary_name": {"first_name": "John", "surname_list": [{"surname": "Example", "primary": True}]}})
+    first = [{"op": "add_note", "key": "n-shared", "ruling": R, "type": "Research", "text": "Nota de Anna.",
+              "attach": [{"person": "I0001"}]}]
+    assert run(fake, first)[0].status == "done"
+    anna = fake.store["people"]["anna"]
+    assert len(anna.get("note_list") or []) == 1
+    mine = anna["note_list"][0]
+
+    second = [{"op": "add_note", "key": "n-shared", "ruling": R, "type": "Research", "text": "Otra cosa distinta.",
+               "attach": [{"person": "I0002"}]}]
+    res = run(fake, second)
+    assert res[0].status == "conflict"
+    assert "another target's note" in res[0].actions[-1]
+    john = fake.store["people"]["john"]
+    assert not (john.get("note_list") or [])  # la segunda persona no se queda con la nota de la primera
+    assert fake.store["notes"][mine]["text"]["string"] == "Nota de Anna."  # y la primera conserva la suya
