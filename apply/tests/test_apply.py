@@ -2021,6 +2021,33 @@ def test_a_failed_read_of_a_merge_won_by_an_id_is_read_again_on_the_next_try(mon
     assert failed == ["m1"] and [r.status for r in res] == ["conflict"], [r.actions for r in res]
 
 
+def test_a_merge_read_that_fails_comes_back_to_be_read_on_the_next_try(monkeypatch):
+    """The first op naming a merge winner reads every merge into it first. When one of those reads fails, the merges
+    go back to the cache and the next try reads them again: without that they are lost, and the op goes on as if the
+    list held no merge for the winner."""
+    from gwt_apply.client import Retryable
+    fake = _chain_fake()
+    merges = [_merge("Person", "m1", "I0001", "I0004"), _merge("Person", "m2", "I0001", "I0005")]
+    assert [r.status for r in run(fake, merges)] == ["done"] * len(merges)
+    note = {"op": "add_note", "key": "n-after", "ruling": R, "text": "Godmother.", "attach": [{"person": "I0001"}]}
+    client = Client("https://gw.example", "u", "s3cret-pw", tree="tree-test", session=fake)
+    client.login()
+    # the merges are logged as done, so the only read of them here is the one the note's op makes
+    applier, real, reads = Applier(client, retries=3, retry_wait=0,
+                                   landed=frozenset(m["key"] for m in merges)), Applier._merge_winner, []
+
+    def flaky(self, cls, merge):
+        reads.append(merge["key"])
+        if merge["key"] == "m2" and len([k for k in reads if k == "m2"]) == 1:
+            raise Retryable("answer lost")
+        return real(self, cls, merge)
+
+    monkeypatch.setattr(Applier, "_merge_winner", flaky)
+    res = applier.run([*merges, note])
+    assert reads == ["m1", "m2", "m1", "m2", "m2"], (reads, [r.actions for r in res])
+    assert [r.status for r in res] == ["skip", "skip", "done"], [r.actions for r in res]
+
+
 @pytest.mark.parametrize("cls", ["Person", "Family"])
 def test_an_add_that_landed_skips_when_its_merge_note_was_deleted_but_its_handle_stayed(cls):
     """Someone deleted the merge note and the winner's note list kept its handle. The add an earlier --apply of the
@@ -5724,3 +5751,26 @@ def test_un_handle_que_se_limpia_vuelve_como_cadena_vacia_y_eso_no_es_un_fallo(f
     ops = [{"op": "unlink_spouse", "key": "u", "ruling": R, "family": "F0001", "spouse": "I0002", "reason": "prueba"}]
     res = run(fake, ops)[0]
     assert res.status == "done", (res.status, res.actions)
+
+
+def test_a_note_key_that_already_made_another_note_does_not_hang_it_on_a_second_person(fake, tmp_path):
+    """El escritor lo vio en el árbol: una nota que se creaba para una persona aparecía en otra, con el texto de la
+    primera. La clave es lo que ata una operación a su objeto, y una clave que ya hizo una nota con otro texto no
+    puede reutilizarse: se para, en vez de engancharle a esta persona la nota de la otra."""
+    fake.add("people", {"handle": "john", "gender": 1,
+                        "primary_name": {"first_name": "John", "surname_list": [{"surname": "Example", "primary": True}]}})
+    first = [{"op": "add_note", "key": "n-shared", "ruling": R, "type": "Research", "text": "Nota de Anna.",
+              "attach": [{"person": "I0001"}]}]
+    assert run(fake, first)[0].status == "done"
+    anna = fake.store["people"]["anna"]
+    assert len(anna.get("note_list") or []) == 1
+    mine = anna["note_list"][0]
+
+    second = [{"op": "add_note", "key": "n-shared", "ruling": R, "type": "Research", "text": "Otra cosa distinta.",
+               "attach": [{"person": "I0002"}]}]
+    res = run(fake, second)
+    assert res[0].status == "conflict"
+    assert "another target's note" in res[0].actions[-1]
+    john = fake.store["people"]["john"]
+    assert not (john.get("note_list") or [])  # la segunda persona no se queda con la nota de la primera
+    assert fake.store["notes"][mine]["text"]["string"] == "Nota de Anna."  # y la primera conserva la suya

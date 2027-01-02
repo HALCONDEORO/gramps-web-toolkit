@@ -1,0 +1,1 @@
+- `add_note` se para cuando la clave de la operación ya hizo una nota con otro texto, en vez de enganchar esa nota a la persona nueva: el árbol llegaba a mostrar en una ficha la nota de otra, con su texto, y la respuesta de la operación parecía un éxito.
