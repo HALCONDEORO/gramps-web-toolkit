@@ -1,0 +1,1 @@
+- `gwt-fetch calibrate` guarda el suelo de un libro (píxeles por línea, mano y muestra) en un fichero de calibración, y `gwt-fetch doubt --book` lo lee en vez de recibirlo a mano en cada llamada; el veredicto dice si el suelo vino de la orden, del libro o del guion.

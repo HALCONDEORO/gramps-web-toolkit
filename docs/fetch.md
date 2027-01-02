@@ -767,6 +767,21 @@ Two rules keep the verdict honest. A crop with almost no ink is `empty` and noth
 
 `--box x,y,w,h` cuts the crop first, writes it beside the original with the box in its name, and judges that: the reading unit is the crop, and a page can be legible everywhere except the corner where the surname is. A box that does not fit, a file that is not there and a file that is not an image are refused with the reason, not with a traceback.
 
+## `calibrate`: el suelo de un libro, medido una vez
+
+`doubt` juzga un recorte contra los píxeles por línea que necesita. Ese número se pasaba a mano en cada llamada (`--floor 24`), así que vivía en la cabeza del lector y en el historial de su terminal, y dos lectores del mismo libro podían juzgar el mismo recorte con dos suelos distintos. `calibrate` guarda ese número con el libro.
+
+```
+gwt-fetch calibrate --book FRAD041_4_E_007_002 --from /tmp/reg/v-004.jpg --script procesal
+gwt-fetch calibrate --book FRAD041_4_E_007_002 --floor 24 --script procesal
+gwt-fetch doubt /tmp/reg/v-042.jpg --book FRAD041_4_E_007_002
+gwt-fetch calibrate --book cualquiera --list
+```
+
+Un registro por libro guarda el suelo, la mano en que se midió y de dónde salió: `--from` mide un recorte de varias líneas que el lector **sí** puede leer y toma su interlineado como suelo, porque una línea que se lee no está por debajo del suelo del libro; `--floor` guarda el número que el lector ya sabe. Una muestra de una o dos líneas no calibra nada, porque no tiene interlineado que medir, y se rechaza diciéndolo en vez de grabar un cero. Grabar otra vez el mismo libro cambia el suelo y conserva el día en que se vio por primera vez.
+
+Un `--script` que contradice la mano del libro se rechaza, no se mezcla: el suelo se midió en esa mano, y juzgar en otra une dos reglas distintas (para cambiarla, se calibra el libro otra vez). `doubt --book ID` lee el suelo del registro, y el veredicto dice de dónde vino: `floor_source` es `flag` cuando la orden trae `--floor`, `book` cuando lo puso el registro y `script` cuando no hay ni una cosa ni otra y manda el guion. Un `--floor` escrito para el recorte que se tiene delante manda sobre el registro, porque ese lector está mirando el recorte; el registro manda sobre el guion, porque un libro se midió y un guion es un valor por defecto. Un libro sin registro se rechaza nombrando la orden que lo graba, en vez de caer al suelo del guion en silencio. El fichero de calibración es `calibracion.json` salvo que `--calibration` diga otro, y `--list` lo imprime en TSV (o en JSON con `--json`).
+
 ## `ocr-screen`: what an OCR pass over a page is worth
 
 An OCR pass over a register is a screen, never a reading: it says where to look. `ocr-screen` reads the word table Tesseract writes and says what that pass is worth, without pretending to transcribe the page.

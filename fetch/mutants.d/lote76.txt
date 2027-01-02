@@ -1,0 +1,11 @@
+# Guardas de la calibracion por libro: una muestra sin interlineado no calibra, el libro manda sobre el guion, y el veredicto dice de donde salio el suelo.
+gwt_fetch/calibrate.py |         if not pitch: |         if False: | la muestra sin interlineado se rechaza
+gwt_fetch/calibrate.py |     if (floor is None) == (sample is None): |     if False: | pedir dos suelos a la vez se rechaza
+gwt_fetch/calibrate.py |     before = data["books"].get(book) or {} |     before = {} | grabar otra vez conserva el primer dia
+gwt_fetch/doubt.py |     if not book: |     if False: | el suelo del libro se lee cuando no hay orden
+gwt_fetch/doubt.py |     if floor is not None: |     if False: | el suelo de la orden manda sobre el del libro
+gwt_fetch/doubt.py |     return recorded, recorded_script, "book" |     return recorded, recorded_script, "script" | el veredicto dice que el suelo vino del libro
+gwt_fetch/cli.py |                           + (["--book", args.book] if args.book else []) |                           + [] | el despacho reenvia el libro a doubt
+gwt_fetch/doubt.py |         if script and script != recorded_script: |         if False: | una mano que contradice la del libro se rechaza
+gwt_fetch/calibrate.py |         if not doubt.has_pillow(): |         if False: | sin Pillow la muestra se rechaza con su mensaje
+gwt_fetch/floorstore.py |     if not row: |     if False: | el libro sin calibracion se rechaza con su como

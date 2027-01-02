@@ -8,9 +8,9 @@ import sys
 from pathlib import Path
 from urllib.parse import quote, quote_plus
 
-from . import boe, cache, catalogo_fuentes, coverage, crop, digibib, doubt, enhance, europeana, folio, gazeta, geo, geo_fr, iiif, index_locator, leads, mosaic, murcia, names, notarial, ocr_screen, page_map, pxline, quality, quality_choice, refetch, replay, sheet, straighten, strip, tiles, touraine, unread, useful, manifest_auth, variants, viewmap
+from . import boe, cache, calibrate, catalogo_fuentes, coverage, crop, digibib, doubt, enhance, europeana, folio, gazeta, geo, geo_fr, iiif, index_locator, leads, mosaic, murcia, names, notarial, ocr_screen, page_map, pxline, quality, quality_choice, refetch, replay, sheet, straighten, strip, tiles, touraine, unread, useful, manifest_auth, variants, viewmap
 
-SELF_REGISTERING = (doubt, page_map, pxline, sheet, tiles, useful, cache, manifest_auth, quality_choice)  # modules that add their own subparsers: a new command is a new file
+SELF_REGISTERING = (doubt, calibrate, page_map, pxline, sheet, tiles, useful, cache, manifest_auth, quality_choice)  # modules that add their own subparsers: a new command is a new file
 
 
 def _max_images(text: str) -> int:
@@ -780,14 +780,20 @@ def to_bucket(out, bucket, prefix="", log=print) -> int:
     return rs.put(bucket, files, prefix=prefix, remove=True, log=log) if files else 0
 
 
-def main(argv=None, bucket=None) -> int:
+def main(argv=None, bucket=None) -> int:  # skipcq: PY-R1000 (the dispatch of every subcommand lives here by design)
+    """The dispatcher: every subcommand of gwt-fetch is routed from this one function, which is why it is long.
+    The branches it adds are a routing table, not logic; each subcommand's own decisions live in its module."""
     p = parser()
     args = p.parse_args(argv)
     if args.stop_on_refusal and args.cmd != "iiif":
         p.error("--stop-on-refusal is only supported for iiif")
+    if args.cmd == "calibrate":
+        return calibrate.run(args)
     if args.cmd == "doubt":
         return doubt.main([args.image] + (["--script", args.script] if args.script else [])
                           + (["--floor", str(args.floor)] if args.floor is not None else [])
+                          + (["--book", args.book] if args.book else [])
+                          + (["--calibration", args.calibration] if args.calibration else [])
                           + (["--box", args.box] if args.box else [])
                           + (["--as-doubtful"] if args.as_doubtful else [])
                           + (["--json"] if args.json else []))

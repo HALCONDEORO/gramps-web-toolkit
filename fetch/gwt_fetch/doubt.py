@@ -17,7 +17,6 @@ The command reads local files and nothing else.
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 
 from . import quality
@@ -57,7 +56,7 @@ def measure(p: Path) -> dict:
             "pitch_reason": "measured" if pitch else "no_lines"}
 
 
-def _has_pillow() -> bool:
+def has_pillow() -> bool:
     try:
         import PIL  # noqa: F401
     except Exception:
@@ -91,13 +90,55 @@ def _contrast(image) -> float:
     total = sum(histogram)
     if not total:
         return 0.0
-    paper = quality._percentile(histogram, total, PAPER_SHARE)
-    ink = quality._percentile(histogram, total, INK_SHARE)
+    paper = quality._percentile(histogram, total, PAPER_SHARE)  # skipcq: PYL-W0212
+    ink = quality._percentile(histogram, total, INK_SHARE)  # skipcq: PYL-W0212
     return max(0.0, (paper - ink) / 255.0)
 
 
+def _flags(measured: dict, target: float) -> dict:
+    """What the numbers say about this crop, each flag named once so the state and the reasons agree."""
+    pitch = measured.get("px_per_line") or 0.0
+    contrast = measured.get("ink_contrast", 1.0)
+    has_pitch = pitch > 0
+    return {"pitch": pitch, "has_pitch": has_pitch, "contrast": contrast,
+            "soft": measured.get("sharpness", 0.0) < quality.BLUR_THRESHOLD,
+            "faint": contrast < quality.CONTRAST_THRESHOLD,
+            # A tilt is read off the rows of ink: with no rows there is nothing to be off level, and a crop of
+            # one line would otherwise be called tilted on a number that means nothing.
+            "tilt": has_pitch and abs(measured.get("skew", 0.0)) >= quality.SKEW_PITCH_MAX,
+            "short": has_pitch and pitch < target}
+
+
+def _reasons(flags: dict) -> list[str]:
+    """The reasons a reader acts on, from a closed list: fetch again sharper, stretch, or re-measure the page."""
+    out = [reason for reason, present in (("blur", flags["soft"]), ("faint", flags["faint"]),
+                                          ("tilt", flags["tilt"])) if present]
+    if not flags["has_pitch"]:
+        out.append("unmeasured")
+    return out
+
+
+def _state(flags: dict, target: float) -> str:
+    """The state of the crop: below three quarters of the floor it is unreadable, below the floor doubtful."""
+    if flags["faint"] and quality.illegible([flags["contrast"]], quality.CONTRAST_THRESHOLD):
+        return ILLEGIBLE
+    if flags["has_pitch"] and flags["pitch"] < target * ILLEGIBLE_SHARE:
+        return ILLEGIBLE
+    if flags["short"] or flags["soft"] or flags["faint"] or flags["tilt"]:
+        return DOUBTFUL
+    return LEGIBLE
+
+
+def _answer(measured: dict, script: str, target: float, floor_source: str, book: str | None, declared: bool,
+            state: str, reasons: list[str]) -> dict:
+    """The verdict as one object: the state, its reasons and the numbers and origins behind both."""
+    return {"version": VERSION, "state": state, "reasons": sorted(set(reasons)), "script": script,
+            "floor": target, "floor_source": floor_source, "book": book, "declared": bool(declared),
+            "measurements": measured}
+
+
 def verdict(measured: dict, script: str = "humanistic", floor: float | None = None,
-            declared: bool = False) -> dict:
+            declared: bool = False, floor_source: str = "script", book: str | None = None) -> dict:
     """The state of a crop, the reasons behind it, and the numbers it was judged on.
 
     The reasons are gathered before the state, because they are what the reader acts on: `blur` means fetch the
@@ -105,55 +146,67 @@ def verdict(measured: dict, script: str = "humanistic", floor: float | None = No
     measurement. An empty crop is named empty and nothing else, because a plate has no stroke to be soft about."""
     target = floor if floor is not None else SCRIPT_FLOORS.get(script, SCRIPT_FLOORS["humanistic"])
     ink_share = measured.get("ink_share")
-    pitch = measured.get("px_per_line") or 0.0
-    sharpness = measured.get("sharpness", 0.0)
-    contrast = measured.get("ink_contrast", 1.0)
-    skew = measured.get("skew", 0.0)
     if ink_share is not None and ink_share < quality.INK_SHARE_FLOOR:
-        return {"version": VERSION, "state": ILLEGIBLE, "reasons": ["empty"], "script": script,
-                "floor": target, "declared": bool(declared), "measurements": measured}
-    soft = sharpness < quality.BLUR_THRESHOLD
-    faint = contrast < quality.CONTRAST_THRESHOLD
-    has_pitch = pitch > 0
-    short = has_pitch and pitch < target
-    # A tilt is read off the rows of ink: with no rows there is nothing to be off level, and a crop of one line
-    # would otherwise be called tilted on a number that means nothing.
-    tilt = has_pitch and abs(skew) >= quality.SKEW_PITCH_MAX
-    reasons = [reason for reason, present in (("blur", soft), ("faint", faint), ("tilt", tilt)) if present]
-    if not has_pitch:
-        reasons.append("unmeasured")
-    if faint and quality.illegible([contrast], quality.CONTRAST_THRESHOLD):
-        state = ILLEGIBLE
-    elif has_pitch and pitch < target * ILLEGIBLE_SHARE:
-        state = ILLEGIBLE
-    elif short or soft or faint or tilt:
-        state = DOUBTFUL
-    else:
-        state = LEGIBLE
-    return {"version": VERSION, "state": state, "reasons": sorted(set(reasons)), "script": script,
-            "floor": target, "declared": bool(declared), "measurements": measured}
+        return _answer(measured, script, target, floor_source, book, declared, ILLEGIBLE, ["empty"])
+    flags = _flags(measured, target)
+    return _answer(measured, script, target, floor_source, book, declared, _state(flags, target),
+                   _reasons(flags))
 
 
-def judge(p: Path, script: str = "humanistic", floor: float | None = None, box: str | None = None,
-          declared: bool = False) -> dict:
-    """The verdict for one crop, with the box it was cut from when the caller says which box that was."""
+def _resolve_floor(script: str | None, floor: float | None, book: str | None,
+                   calibration: str | None) -> tuple[float | None, str | None, str]:
+    """The floor, the hand and where they came from: a typed floor beats the book, the book beats the script.
+
+    A hand typed next to a book is refused rather than mixed in, because the book's floor was measured in the
+    hand the record carries: judging that floor in another hand joins two rules and the answer stops meaning one
+    thing."""
+    from . import floorstore
+    if floor is not None:
+        return floor, script, "flag"
+    if not book:
+        return None, script, "script"
+    recorded, recorded_script, _row = floorstore.floor_for(calibration or floorstore.DEFAULT_STORE, book)
+    if script and script != recorded_script:
+        raise SystemExit(f"gwt-fetch doubt: --script {script} contradicts the hand recorded for {book} "
+                         f"({recorded_script}): the floor was measured in that hand, and judging in another "
+                         f"one mixes two rules. Drop --script, or calibrate the book again with "
+                         f"`gwt-fetch calibrate --book {book} --script {script}`")
+    return recorded, recorded_script, "book"
+
+
+def _crop(p: Path, box: str | None) -> Path:
+    """The crop to judge: the file itself, or the box cut out of it and written beside it."""
+    if not box:
+        return Path(p)
+    try:
+        x, y, w, h = [int(one) for one in box.replace(" ", "").split(",")]
+    except ValueError:
+        raise SystemExit("gwt-fetch doubt: --box takes x,y,w,h in pixels")
+    from PIL import Image
+    crop = Path(p).with_name(Path(p).stem + f"_box-{x}-{y}-{w}-{h}" + Path(p).suffix)
+    with Image.open(p) as im:
+        if x < 0 or y < 0 or x + w > im.width or y + h > im.height:
+            raise SystemExit(f"gwt-fetch doubt: the box {box} does not fit in {im.width}x{im.height}")
+        im.crop((x, y, x + w, y + h)).save(crop)
+    return crop
+
+
+def judge(p: Path, script: str | None = None, floor: float | None = None, box: str | None = None,
+          declared: bool = False, book: str | None = None, calibration: str | None = None) -> dict:
+    """The verdict for one crop, with the box it was cut from when the caller says which box that was.
+
+    A floor typed on the command line beats the book's record, because the reader who types one has the crop in
+    front of them; a book's record beats the floor of the script, because a book was measured and a script is a
+    default. Which of the three answered is carried in the verdict, so an old record is never read as a fresh
+    measurement."""
     if not Path(p).is_file():
         raise SystemExit(f"gwt-fetch doubt: no such file {p}")
-    if not _has_pillow():
+    if not has_pillow():
         raise SystemExit("gwt-fetch doubt: reading an image needs Pillow (pip install 'gramps-web-toolkit[crop]')")
-    crop = Path(p)
-    if box:
-        try:
-            x, y, w, h = [int(one) for one in box.replace(" ", "").split(",")]
-        except ValueError:
-            raise SystemExit("gwt-fetch doubt: --box takes x,y,w,h in pixels")
-        from PIL import Image
-        crop = Path(p).with_name(Path(p).stem + f"_box-{x}-{y}-{w}-{h}" + Path(p).suffix)
-        with Image.open(p) as im:
-            if x < 0 or y < 0 or x + w > im.width or y + h > im.height:
-                raise SystemExit(f"gwt-fetch doubt: the box {box} does not fit in {im.width}x{im.height}")
-            im.crop((x, y, x + w, y + h)).save(crop)
-    answer = verdict(measure(crop), script=script, floor=floor, declared=declared)
+    floor, script, floor_source = _resolve_floor(script, floor, book, calibration)
+    crop = _crop(Path(p), box)
+    answer = verdict(measure(crop), script=script or "humanistic", floor=floor, declared=declared,
+                     floor_source=floor_source, book=book)
     answer["crop"] = {"path": str(crop), "box": box or None, "from": str(p)}
     return answer
 
@@ -166,10 +219,16 @@ def register(sub) -> tuple[str, ...]:
                                    "and the reason from a closed list. Exit 0 legible, 1 doubtful, 3 illegible, "
                                    "2 error.")
     s.add_argument("image", metavar="IMG", help="the crop to judge, or the view when --box says which part")
-    s.add_argument("--script", choices=sorted(SCRIPT_FLOORS), default="humanistic",
-                   help="the hand the crop is written in, which sets the floor (default humanistic)")
+    s.add_argument("--script", choices=sorted(SCRIPT_FLOORS),
+                   help="the hand the crop is written in, which sets the floor (default humanistic, or the hand "
+                        "recorded for --book)")
     s.add_argument("--floor", type=float,
                    help="pixels per line this crop needs, over the floor of its script")
+    s.add_argument("--book", metavar="ID",
+                   help="the book this crop belongs to: its recorded floor is used when --floor is not given "
+                        "(`gwt-fetch calibrate --book ID`)")
+    s.add_argument("--calibration", metavar="PATH",
+                   help="the calibration store `--book` reads (default calibracion.json)")
     s.add_argument("--box", help="x,y,w,h: cut this box first and judge the crop, not the whole view")
     s.add_argument("--as-doubtful", action="store_true",
                    help="give the numbers even when the crop is below the floor, marked as declared")
@@ -182,20 +241,24 @@ def main(argv: list[str] | None = None) -> int:
     import argparse
     parser = argparse.ArgumentParser(prog="gwt-fetch doubt", add_help=False)
     parser.add_argument("image")
-    parser.add_argument("--script", default="humanistic", choices=sorted(SCRIPT_FLOORS))
+    parser.add_argument("--script", default=None, choices=sorted(SCRIPT_FLOORS))
     parser.add_argument("--floor", type=float)
+    parser.add_argument("--book")
+    parser.add_argument("--calibration")
     parser.add_argument("--box")
     parser.add_argument("--as-doubtful", action="store_true")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv or [])
     answer = judge(Path(args.image), script=args.script, floor=args.floor, box=args.box,
-                   declared=args.as_doubtful)
+                   declared=args.as_doubtful, book=args.book, calibration=args.calibration)
     if args.json:
         print(json.dumps(answer, ensure_ascii=False))
     else:
         measured = answer["measurements"]
         print(f"{answer['state'].upper()}  {answer['crop']['path']}  script {answer['script']}  "
-              f"floor {answer['floor']:g}  px_per_line {measured['px_per_line']:g}  "
+              f"floor {answer['floor']:g} ({answer['floor_source']})  "
+              + (f"book {answer['book']}  " if answer.get('book') else "")
+              + f"px_per_line {measured['px_per_line']:g}  "
               f"contrast {measured['ink_contrast']:g}  sharpness {measured['sharpness']:g}  "
               f"skew {measured['skew']:g}  reasons {','.join(answer['reasons']) or '-'}")
     return EXIT.get(answer["state"], 2)
