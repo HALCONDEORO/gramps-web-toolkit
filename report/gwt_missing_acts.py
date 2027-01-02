@@ -130,22 +130,26 @@ def couple_rows(T, slots, allowed, include_private=False):
 
 
 def exclusion_note(listed, issues, unlisted=0):
-    """Why nobody is listed, in the words of the exclusion that did it. A tree of private parents otherwise reads
-    exactly like a tree with nothing missing."""
-    if listed:
-        return ''
+    """Why nobody is listed, in the words of the exclusion that did it; and, when there are rows, what the list
+    left out. A tree of private parents otherwise reads exactly like a tree with nothing missing, and a list with
+    rows reads as if it had walked the whole tree: both say which links the filters dropped and how to open them."""
     counts = collections.Counter(issue['reason'] for issue in issues)
-    if counts.get('private-link-excluded'):
-        return (f'no ancestor passed the filters: {counts["private-link-excluded"]} parent link(s) are hidden by '
-                f'privacy; rerun with --include-private-deceased')
     parts = []
+    if counts.get('private-link-excluded'):
+        parts.append(f'{counts["private-link-excluded"]} parent link(s) are hidden by privacy; rerun with '
+                     f'--include-private-deceased')
+    rest = {reason: n for reason, n in counts.items() if reason != 'private-link-excluded'}
+    if rest:
+        parts.append('links excluded: ' + ', '.join(f'{reason} {rest[reason]}' for reason in sorted(rest)))
     if unlisted:
         parts.append(f'{unlisted} ancestor(s) reached are not listed: no death or burial visible at this privacy '
-                     f'setting, or marked private; this zero does not mean that no act is missing '
-                     f'(see --include-private-deceased)')
-    if counts:
-        parts.append('links excluded: ' + ', '.join(f'{reason} {counts[reason]}' for reason in sorted(counts)))
-    return 'no ancestor passed the filters; ' + '; '.join(parts) if parts else ''
+                     f'setting, or marked private; ' + ('this list is not the whole tree' if listed else
+                                                        'this zero does not mean that no act is missing'))
+    if not parts:
+        return ''
+    if listed:
+        return 'this list is partial: ' + '; '.join(parts)
+    return 'no ancestor passed the filters: ' + '; '.join(parts)
 
 
 def report(T, root, max_generation=12, include_private=False):

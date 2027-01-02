@@ -1,0 +1,1 @@
+- `gwt-fetch ad41-iiif` trata también como negativa un cuerpo que no es un JPEG (una página de error o de login servida con 200): antes escribía el fichero o se quedaba sin nada y lo informaba como vista. Ahora no publica nada, sale 2 y dice qué Content-Type llegó.

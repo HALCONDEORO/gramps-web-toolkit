@@ -11,11 +11,21 @@ SERVICE = 'https://www.archives41.fr/iiif/FRAD041_REGPAROI/AUTHON/FRAD041_4_E_00
 INFO = json.dumps({'width': 4929, 'height': 3781, 'protocol': 'http://iiif.io/api/image'})
 
 
+def _jpeg(width, height):
+    """A JPEG header that says its size in the start-of-frame marker: what the lane reads before publishing."""
+    return (b'\xff\xd8\xff\xc0\x00\x11\x08' + height.to_bytes(2, 'big') + width.to_bytes(2, 'big')
+            + b'\x03\x01\x11\x00\x02\x11\x01\x03\x11\x01\xff\xd9')
+
+
+FULL = _jpeg(4929, 3781)
+BAND = _jpeg(542, 3781)
+
+
 def routes(status=200):
     return {
         SERVICE + '/info.json': Resp(INFO, 'application/json'),
-        SERVICE + '/full/max/0/default.jpg': Resp(b'\xff\xd8pixels\xff\xd9', 'image/jpeg', status),
-        SERVICE + '/pct:0,0,11,100/max/0/default.jpg': Resp(b'\xff\xd8strip\xff\xd9', 'image/jpeg', status),
+        SERVICE + '/full/max/0/default.jpg': Resp(FULL, 'image/jpeg', status),
+        SERVICE + '/pct:0,0,11,100/max/0/default.jpg': Resp(BAND, 'image/jpeg', status),
     }
 
 
@@ -37,10 +47,10 @@ def test_the_view_is_written_with_its_row(tmp_path, capsys):
     out = tmp_path / 'vista.jpg'
     c = FakeClient(routes())
     assert ad41_iiif.run(args(out=str(out)), c) == 0
-    assert out.read_bytes() == b'\xff\xd8pixels\xff\xd9'
+    assert out.read_bytes() == FULL
     row = json.loads(capsys.readouterr().out)
     assert row['view'] == 'FRAD041_4_E_007_002_0160' and row['region'] == 'full'
-    assert row['width'] == 4929 and row['bytes'] == len(b'\xff\xd8pixels\xff\xd9')
+    assert row['width'] == 4929 and row['bytes'] == len(FULL)
     assert [u for u, _, _ in c.calls] == [SERVICE + '/info.json', SERVICE + '/full/max/0/default.jpg']
 
 
@@ -49,7 +59,7 @@ def test_the_strip_asks_for_the_left_band_and_not_the_whole_sheet(tmp_path):
     c = FakeClient(routes())
     assert ad41_iiif.run(args(out=str(out), strip=True), c) == 0
     assert [u for u, _, _ in c.calls][-1] == SERVICE + '/pct:0,0,11,100/max/0/default.jpg'
-    assert out.read_bytes() == b'\xff\xd8strip\xff\xd9'
+    assert out.read_bytes() == BAND
 
 
 def test_a_refusal_stops_the_run_and_writes_nothing(tmp_path, capsys):
@@ -62,8 +72,27 @@ def test_a_refusal_stops_the_run_and_writes_nothing(tmp_path, capsys):
 
 
 def _error_jpeg():
-    """A JPEG whose start-of-frame marker says 256x256: the archive's error picture, header only."""
-    return b'\xff\xd8\xff\xc0\x00\x11\x08\x01\x00\x01\x00\x03\x01\x11\x00\x02\x11\x01\x03\x11\x01\xff\xd9'
+    """The archive's error picture, header only: 256x256 in the start-of-frame marker."""
+    return _jpeg(256, 256)
+
+
+def test_an_html_error_page_served_with_a_200_is_not_a_view(tmp_path, capsys):
+    """A 200 that carries a login or error page is not the page asked for, even when it is not a JPEG at all."""
+    out = tmp_path / 'vista.jpg'
+    r = routes()
+    r[SERVICE + '/full/max/0/default.jpg'] = Resp(b'<html><body>Not here</body></html>', 'text/html')
+    assert ad41_iiif.run(args(out=str(out)), FakeClient(r)) == 2
+    assert not out.exists()
+    err = capsys.readouterr().err
+    assert 'not a JPEG' in err or 'no JPEG' in err
+
+
+def test_a_body_that_is_not_a_jpeg_is_a_refusal_even_with_an_image_content_type(tmp_path, capsys):
+    out = tmp_path / 'vista.jpg'
+    r = routes()
+    r[SERVICE + '/full/max/0/default.jpg'] = Resp(b'not a jpeg at all', 'image/jpeg')
+    assert ad41_iiif.run(args(out=str(out)), FakeClient(r)) == 2
+    assert not out.exists(), 'a body that is not a JPEG was left under the view\'s name'
 
 
 def test_an_info_json_that_reports_the_error_size_is_a_refusal(tmp_path, capsys):

@@ -41,7 +41,7 @@ def view_url(service_id: str, region: str = 'full', size: str = 'max', quality: 
 def jpeg_size(path) -> tuple[int, int] | None:
     """(width, height) from a JPEG's start-of-frame marker, or None when the header cannot be read."""
     with open(path, 'rb') as fh:
-        data = fh.read(1 << 16)
+        data = fh.read(1 << 18)
     if not data.startswith(b'\xff\xd8'):
         return None
     i = 2
@@ -68,6 +68,12 @@ def _refused(what: str) -> int:
     print(f'gwt-fetch ad41-iiif: {what}. Nothing written: the archive answered with its {ERROR_IMAGE[0]}x'
           f'{ERROR_IMAGE[1]} error image, not the page asked for, and this command does not go round it',
           file=__import__('sys').stderr)
+    return 2
+
+
+def _not_a_view(what: str) -> int:
+    print(f'gwt-fetch ad41-iiif: {what}. Nothing written: what arrived is not the page asked for, and this command '
+          f'does not go round it', file=__import__('sys').stderr)
     return 2
 
 
@@ -99,8 +105,11 @@ def run(args, client=None) -> int:
         print(f'gwt-fetch ad41-iiif: HTTP {answer.status_code} on {url}. Nothing written: the archive refused, and '
               f'this command does not go round it', file=__import__('sys').stderr)
         return 2
-    if jpeg_size(out) == ERROR_IMAGE:
+    size = jpeg_size(out) if out.exists() else None  # None: nothing arrived, or what arrived is not a JPEG
+    if size is None or size == ERROR_IMAGE:
         out.unlink(missing_ok=True)
+        if size is None:
+            return _not_a_view(f'{url} answered with no JPEG (Content-Type {answer.headers.get("Content-Type") or "none"})')
         return _refused(f'the body of {url} is {ERROR_IMAGE[0]}x{ERROR_IMAGE[1]}')
     row = {'view': f'{args.cote}_{int(args.page):04d}', 'service': service_id, 'url': url,
            'region': region, 'width': width, 'file': str(out), 'bytes': out.stat().st_size if out.exists() else 0}

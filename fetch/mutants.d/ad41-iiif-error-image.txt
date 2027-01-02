@@ -1,6 +1,6 @@
 # Guards of the AD41 IIIF lane: the archive's 256x256 error image is a refusal, and the lane names itself.
 gwt_fetch/ad41_iiif.py | if isinstance(info, dict) and (width, info.get('height')) == ERROR_IMAGE: | if False: | un info.json de 256x256 es una negativa
-gwt_fetch/ad41_iiif.py | if jpeg_size(out) == ERROR_IMAGE: | if False: | el cuerpo de 256x256 es una negativa y no se publica
+gwt_fetch/ad41_iiif.py | if size is None or size == ERROR_IMAGE: | if size is None: | el cuerpo de 256x256 es una negativa y no se publica
 gwt_fetch/ad41_iiif.py | out.unlink(missing_ok=True) | pass | la imagen de error no se queda con el nombre de la vista
 gwt_fetch/ad41_iiif.py | client = client or Client(delay=args.delay, stop_on_refusal=True, agent=HONEST_AGENT) | client = client or Client(delay=args.delay, stop_on_refusal=True) | la ruta manda su propio User-Agent, sin la forma Mozilla
 gwt_fetch/net.py | self.session.headers["User-Agent"] = agent or USER_AGENT | self.session.headers["User-Agent"] = USER_AGENT | un cliente puede decir quien es por ruta
