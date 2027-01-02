@@ -87,7 +87,7 @@ def _ops_from(T: dict, rows: list[dict], ref_of=None) -> list[dict]:
                 continue
             rule, year = entry["rule"], entry["year"]
             if kind == "death":  # the only act the person has does not bound the death: try the next rule
-                rule, year = _next_death_rule(T, person, row, rule, year)
+                rule, year = _next_death_rule(T, person, entry, rule, year)
                 if rule is None:
                     continue
             way = "after" if rule in WAY_AFTER else "before" if rule in WAY_BEFORE else "about"
@@ -110,14 +110,14 @@ def _rests_on_the_only_act(T: dict, person: dict, rule: str, year: int) -> bool:
     return len(own) == 1 and own[0] == year
 
 
-def _next_death_rule(T: dict, person: dict, row: dict, rule: str, year: int) -> tuple[str | None, int | None]:
+def _next_death_rule(T: dict, person: dict, entry: dict, rule: str, year: int) -> tuple[str | None, int | None]:
     """The first death rule, in the order the report ranks them, whose year is not the only act the person has.
 
     The row keeps its estimate by falling through to the next rule instead of losing the death: a person with a
     baptism and a child born later gets the child's year, not nothing."""
     import gwt_estimated_years as Y
 
-    cands = {rule: year, **{r: y for r, y in (row.get("others") or {}).items() if r in Y.DEATH_RULES}}
+    cands = {r: y for r, y in (entry.get("candidates") or {rule: year}).items() if r in Y.DEATH_RULES}
     for candidate in Y.DEATH_RULES:
         if candidate in cands and not _rests_on_the_only_act(T, person, candidate, cands[candidate]):
             return candidate, cands[candidate]

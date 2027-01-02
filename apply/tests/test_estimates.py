@@ -73,3 +73,19 @@ def test_the_way_of_each_rule_says_which_side_of_the_year_the_fact_falls():
     assert ways[("birth", "event-25")] == "before", ways
     assert ways[("death", "burial")] == "about", ways
     assert ways[("death", "last-event")] == "after", ways
+
+
+def test_a_death_that_would_rest_on_the_only_act_falls_through_to_the_next_rule():
+    """Bautismo de 1870 y un hijo nacido en 1900: el unico acto propio no acota la muerte, pero el hijo si, y la
+    estimacion sale "after 1900" en vez de perderse. El Estudio lo tumbo en #1239."""
+    person = {"handle": "h1", "gramps_id": "I0001", "event_ref_list": [{"ref": "e1", "role": "Primary"}],
+              "family_list": ["f1"], "parent_family_list": [], "note_list": []}
+    event = {"handle": "e1", "type": {"string": "Baptism"}, "date": {"year": 1870, "dateval": [0, 0, 1870, False]}}
+    T = estimates.tree_from({"Person": [person], "Event": [event]}, CLASSES)
+    rows = [dict(person="I0001", birth=dict(cls="no-date"),
+                 death=dict(cls="estimated", year=1870, rule="last-event",
+                            candidates={"last-event": 1870, "children-born": 1900}))]
+    ops = estimates._ops_from(T, rows, lambda gid: gid)
+    deaths = [o for o in ops if o["vital"] == "death"]
+    assert len(deaths) == 1, ops
+    assert (deaths[0]["rule"], deaths[0]["year"], deaths[0]["way"]) == ("children-born", 1900, "after"), deaths
