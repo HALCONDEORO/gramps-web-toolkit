@@ -359,6 +359,14 @@ def test_a_mark_that_is_not_on_the_piece_says_which_ones_are(tmp_path, page):
     assert "P9" in str(exc.value) and "P1, P2, P3" in str(exc.value)
 
 
+def test_between_with_three_marks_is_refused_before_anything_is_written(tmp_path, page):
+    """Tres marcas desbordaban el desempaquetado dentro de _mark_one, con la pieza ya escrita a medias."""
+    with pytest.raises(SystemExit) as exc:
+        crop.run(args([page], box="100,200,1500,800", marks="3x2", between="P1,P2,P3"))
+    assert "exactly two marks" in str(exc.value)
+    assert list(tmp_path.glob("*.jpg")) == [], "un --between malo dejo una pieza escrita"
+
+
 def test_between_without_marks_is_refused_before_anything_is_cut(tmp_path, page):
     with pytest.raises(SystemExit) as exc:
         crop.run(args([page], box="100,200,1500,800", between="P1,P2"))

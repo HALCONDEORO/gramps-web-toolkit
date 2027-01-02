@@ -330,12 +330,11 @@ def marked(piece, cols: int, rows: int):
         d.rectangle((x0, y0, x0 + w - 1, y0 + h - 1), outline=(200, 0, 0, 110))
         d.line((m["x"], y0, m["x"], y0 + h - 1), fill=(200, 0, 0, 55))
         d.line((x0, m["y"], x0 + w - 1, m["y"]), fill=(200, 0, 0, 55))
-    ruled = Image.alpha_composite(base.convert("RGBA"), grid).convert("RGB")
-    d2 = ImageDraw.Draw(ruled)
-    for m in marks:
+    for m in marks:  # el rotulo va sobre la capa translucida: la tinta de debajo sigue viendose
         x0, y0, w, h = m["cell"]
-        d2.rectangle((x0, y0, x0 + 5 * len(m["mark"]) + 4, y0 + 11), fill=(255, 244, 140))
-        d2.text((x0 + 2, y0 + 1), m["mark"], fill=(0, 0, 0))
+        d.rectangle((x0, y0, x0 + 5 * len(m["mark"]) + 4, y0 + 11), fill=(255, 244, 140, 170))
+        d.text((x0 + 2, y0 + 1), m["mark"], fill=(0, 0, 0, 255))
+    ruled = Image.alpha_composite(base.convert("RGBA"), grid).convert("RGB")
     out = Image.new("RGB", (W, H + BAND), "white")
     out.paste(ruled, (0, 0))
     d3 = ImageDraw.Draw(out)
@@ -438,6 +437,11 @@ def run(args, client=None) -> int:
     between, letter_height = getattr(args, "between", None), getattr(args, "letter_height", None)
     if (between or letter_height) and not spec:
         raise SystemExit("gwt-fetch crop: --between and --letter-height go with --marks")
+    if between is not None:
+        pair = [part.strip() for part in str(between).split(",")]
+        if len(pair) != 2 or not all(pair):
+            raise SystemExit(f"gwt-fetch crop: --between wants exactly two marks, e.g. P1,P2, got {between!r}")
+        between = ",".join(pair)
     dry = bool(getattr(args, "dry_run", False))
     saved = None if dry else getattr(args, "save_recipe", None)
     if saved:
@@ -451,6 +455,7 @@ def run(args, client=None) -> int:
     # what changes the pixels, apart from --max, which the tool always had: it names the piece and its row
     tag = "".join(f"_{k[0]}{how[k]}" for k in RECIPE_KEYS if k != "max" and how.get(k) not in (None, 0))
     tag = tag.replace(",", "-")
+    pending: dict = {}  # carpeta de salida -> filas de marcas, escritas una vez al final
     for name in args.images:
         src = Path(name)
         if not src.is_file():
@@ -469,7 +474,6 @@ def run(args, client=None) -> int:
             if turned:
                 im = im.rotate(180)
             cuts = pieces(args, im.size)
-            table = []
             for cut, (x, y, w, h) in cuts:
                 zoom = view_width / w
                 if min_zoom and zoom < min_zoom:
@@ -495,7 +499,7 @@ def run(args, client=None) -> int:
                 if store.done(stem, label, url, row.get("manifest_url", "")):
                     if spec:  # a piece cut before this flag existed still gets its ruler
                         _, added = _mark_one(out, stem, im, box, how, cols, lines, between, letter_height)
-                        table.extend(added)
+                        pending.setdefault(out, []).extend(added)
                     continue
                 p = store.write(stem, [piece_bytes(im, (x, y, w, h), how)], "image/jpeg", label, url,
                                 row.get("manifest_url", ""))
@@ -505,9 +509,10 @@ def run(args, client=None) -> int:
                 print(p)
                 if spec:
                     _, added = _mark_one(out, stem, im, box, how, cols, lines, between, letter_height)
-                    table.extend(added)
-            if spec and not dry:
-                print(write_marks(out, table), file=sys.stderr)
+                    pending.setdefault(out, []).extend(added)
+    if spec and not dry:
+        for folder, rows in pending.items():  # una escritura por carpeta, no una por imagen
+            print(write_marks(folder, rows), file=sys.stderr)
     if dry:
         print(f"dry run: {len(args.images)} image(s) read, nothing written", file=sys.stderr)
     return 0
