@@ -28,6 +28,13 @@ def row_of(t):
 
 
 class Batch(unittest.TestCase):
+    def test_a_row_without_a_supporting_event_stays_out_of_the_server_batch(self):
+        # sin evento que lo sostenga no hay fila que aplicar: el lote del servidor no la lleva
+        t = tree()
+        rows = [dict(person='x', birth_year=1805, rule='child-25', sources=[], confidence='low')]
+        self.assertEqual(B.server_rows(t.T, rows), [])
+
+
     def test_a_person_known_only_through_a_child_gets_both_years(self):
         # sin actos propios y con un hijo nacido en 1830: nacimiento estimado 1805 y muerte children-born -> after 1830
         t = Tree()
