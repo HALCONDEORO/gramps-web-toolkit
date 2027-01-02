@@ -1544,15 +1544,18 @@ The browser a reader drives does not crop a region: it saves the whole screensho
 another trip to the page. It is not needed. The screenshot is a file, and a region of it is a `crop`:
 
 ```
-gwt-fetch crop /tmp/shot.png --box 240,180,900,600 --no-cite          # a box measured in the screenshot's pixels
-gwt-fetch crop /tmp/shot.png --frac 0.2,0.25,0.5,0.4 --no-cite        # a box seen on a thumbnail, as fractions
-gwt-fetch crop /tmp/shot.png --box 240,180,900,600 --from-size 1512x982 --no-cite   # measured on a preview of that size
+gwt-fetch crop /tmp/shot.png --box 240,180,900,600 --no-cite                  # a box measured in the screenshot's pixels
+gwt-fetch crop /tmp/shot.png --frac 0.2,0.25,0.5,0.4 --no-cite                # a box seen on a thumbnail, as fractions
+gwt-fetch crop /tmp/shot.png --box 120,90,450,300 --from-size 756x491 --no-cite   # measured on a preview of that size
 ```
 
 `--frac` is the one that saves the arithmetic: a reader who sees a doubtful word a third of the way down and half
 way across says `--frac 0.1,0.33,0.5,0.1` and gets that patch, without converting anything to pixels. `--from-size`
-takes a box measured on a preview and scales it to the real screenshot. `--no-cite` keeps the piece plain, because a
-screenshot has no call number or ark to cite; the box and K are still in the manifest row and in `transforms.json`.
+takes a box measured on a preview of another size and scales it to the real screenshot, which is the difference
+between the second and third examples above: the same patch, said in the pixels of a preview. `--no-cite` keeps the
+piece plain, because a screenshot has no call number or ark to cite. The box stays recorded either way: it is in the
+manifest row as `#xywh=` and in `transforms.json`; K is the piece's width over the box's width, and the citation
+band is what prints it.
 
 `fs-crop` is for the other question: not "this region" but "the document, without the viewer around it", which it
 finds from the layout of the page rather than from a box chosen by eye.
