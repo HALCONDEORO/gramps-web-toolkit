@@ -6,7 +6,9 @@ batch, reads it, then marks it done. Nothing is fetched here: it is only a local
 resumes where it was and a warning from the site stops every batch until the pause ends.
 
   gwt-sweep start  --book B --total N [--first 1]      begin a book (images first..N)
-  gwt-sweep next   --book B [--size 10]                the next batch of images not yet done (refused while paused)
+  gwt-sweep next   --book B [--size 10] [--target D]   the next batch of images not yet done (refused while
+                                                       paused); with --target, from the window the dated views
+                                                       leave around that date, before the rest of the book
   gwt-sweep done   --book B --images 1-10,14           mark images as read
   gwt-sweep pause  --hours H --reason "..."            lock: no batch is given until the time passes
   gwt-sweep resume                                     lift the lock now
@@ -125,7 +127,36 @@ def cmd_next(state, args, at):
     todo = pending(book)
     if not todo:
         return f'{args.book}: sweep finished'
-    return f'{args.book}: next batch {",".join(map(str, todo[:args.size]))} ({len(todo)} left)'
+    batch, why = _expected(book, todo, args)
+    return f'{args.book}: next batch {",".join(map(str, batch))} ({len(todo)} left){why}'
+
+
+def _expected(book, todo, args):
+    """The batch the search is most likely to need first, and the reason it starts there.
+
+    A sweep without a target walks the book in image order. With one, the dated views already read say which
+    stretch of the book the act still has to be in (`zone`, the same window `relevo` prints), and the batch comes
+    from that stretch first: the images between the two landmarks around the target are the ones worth opening
+    before the rest of the book. The window is a reading of the dates already seen, not a guess about the pages
+    nobody has read yet, and the answer says which window it used, so a batch that starts in the middle of a book
+    is never mistaken for a batch that starts at the beginning."""
+    target = getattr(args, 'target', None)
+    if not target:
+        return todo[:args.size], ''
+    import gwt_books as B
+    path = getattr(args, 'log', None) or 'libros.tsv'
+    log = B.read_log(path) if os.path.exists(path) else {}
+    marks = B.landmarks(log, args.book)
+    zone = B.zone(marks, B.parse_date(target), book['total']) if marks else None
+    if zone is None:
+        return todo[:args.size], (f'; no window for {target}: no dated view yet, or the dates are out of order'
+                                  f', so the batch is in image order')
+    lo, hi, _count = zone
+    hi = book['total'] if hi is None else hi
+    inside = [n for n in todo if lo <= n <= hi]
+    if not inside:
+        return todo[:args.size], f'; window for {target} is {lo}-{hi} and nothing there is pending'
+    return inside[:args.size], f'; window for {target}: {lo}-{hi}, {len(inside)} pending inside'
 
 
 def cmd_done(state, args, _at):
@@ -312,6 +343,9 @@ def build_parser():
             p.add_argument('--first', type=int, default=1)
         if name == 'next':
             p.add_argument('--size', type=int, default=DEFAULT_SIZE)
+            p.add_argument('--target', help='the date the search is after: the batch comes from the window the '
+                                            'dated views leave around it, before the rest of the book')
+            p.add_argument('--log', help='the gwt-books log --target reads (default ./libros.tsv)')
         if name == 'done':
             p.add_argument('--images', required=True)
         if name == 'pause':

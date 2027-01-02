@@ -129,6 +129,14 @@ gwt-sweep status
 
 The state file is JSON: `--state`, else `$GWT_SWEEP`, else `./barrido.json`.
 
+A sweep walks the book in image order, which is right when nobody knows where the act is. When the search does know the date it is after, `next --target` gives the batch from the stretch of the book that date has to be in, before the rest: the images between the two dated views already read that sit either side of the target, the same window `relevo --target` prints.
+
+```
+gwt-sweep next --book register-1 --size 10 --target 1750-06-01 --log libros.tsv
+```
+
+The window comes from the readings in the log, not from a guess about pages nobody has opened: with no dated view in that book, with the dates out of order, or with the target already sitting on a read image, the batch stays in image order and the answer says why. When the window holds nothing still pending, the batch is the next images in order and the answer says that too. A batch that starts in the middle of a book therefore always names the window it came from, so a reader can tell an expected-yield batch from a plain one. Without `--target`, nothing changes.
+
 ## gwt-catalogue: the Atlas correction and the notice for the archive
 
 `gwt-catalogue` turns those notes into the two things a wrong ficha needs: the correction for the Atlas and the notice for the archive that published it. It reads `catalogue.tsv` (`GWT_STATE_DIR`, else `~/.local/state/gwt`) and writes drafts into `--out`; it never calls the network and never sends anything.
