@@ -1034,6 +1034,27 @@ Pieces are named `<original>_box-x-y-w-h.jpg`, `<original>_grid2x3-r1c2.jpg` or 
 A cut that ends at the edge of the image with ink running into it is named: `the left edge of 0001.jpg is the edge of the image and ink runs into it: the text there may be cut by the binding, and the box is not widened to guess the rest`. A page photographed inside its binding loses the first letters of a line, and no crop can put back what the photo never caught; the run says which edge, and the box stays the size it was asked for.
 
 
+### `--marks`: the piece with a position grid, a pixel scale, and the distance between two marks
+
+Three readers reading the same clause named three different men, because each one was looking at a different part of it: `pierre`, `nicolas`, `jean`. The name was never the problem; the position was. `--marks COLSxROWS` writes, beside the plain piece, a marked copy (`<piece>_marks.jpg`) with the piece cut into that grid, each cell labelled `P1`, `P2`, `P3`… and a pixel scale in a strip added under it, and it writes `marks.tsv` beside the pieces: one row per mark with the position in the piece's pixels and in the page's own pixels, and the cell it names.
+
+```
+gwt-fetch crop /tmp/reg/0007.jpg --box 120,300,1600,900 --marks 3x2
+gwt-fetch crop /tmp/reg/0007.jpg --box 120,300,1600,900 --marks 3x2 --between P1,P2 --letter-height 30
+```
+
+| Column | What it is |
+|---|---|
+| `mark` | `P1`…`Pn`, row by row, the centre of that cell of the piece. |
+| `x`, `y` | That centre in the piece's pixels, after the recipe (`--scale`, `--max`). |
+| `src_x`, `src_y` | The same point in the page's own pixels, so a citation does not depend on the size of the piece. |
+| `cell_w`, `cell_h` | The cell the mark names: the same rectangle `--grid COLSxROWS` cuts as a tile. |
+| `px`, `letters` | On a `distance` row: the distance between the two marks, and how many letters that is when `--letter-height` gives the height of a line of writing. |
+
+A name is then cited as `P4` and two readers can be shown to be reading the same pixels, or not. `--between P1,P2 --letter-height 30` answers the test that used to be done by eye: `pierre` has six letters and `nicolas` seven, so a gap that measures thirteen letters is not holding either of them, and a gap of eight rules the longer one out. A mark that the piece does not have is refused with the list of the ones it does have.
+
+The plain piece is written exactly as it was before, so a fan chart, a contact sheet or any other flow that consumes the pieces keeps working: the ruler is a second file, never the file. The grid has to lie over the ink to be a ruler, so it is drawn thin and translucent with each label on its own small box; the scale bar goes in the band added under the piece, where there is no writing to cover. A piece cut before this flag existed still gets its ruler: re-running with `--marks` reads the finished pieces and writes their marked copies. `marks.tsv` is rewritten whole each run, so a second run over the same pieces leaves the same bytes and not the same marks twice.
+
 ### Both halves, a unit's recipe and the magnification
 
 - `--halves` cuts the left and right half of every image given, so a whole unit is one call: `gwt-fetch crop unit/*.jpg --halves --max 1900 --contrast 1.5`.

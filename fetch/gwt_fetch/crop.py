@@ -10,6 +10,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import math
 import os
 import re
 import sys
@@ -204,6 +205,10 @@ def _ours(folder: Path) -> bool:
 
 RECIPE_KEYS = ("contrast", "flatten", "levels", "scale", "max", "rotate")
 TRANSFORMS = "transforms.json"  # the record of every piece cut in a folder
+MARKS = "marks.tsv"  # the positions of every piece, and the distances asked for: the table a name is cited by
+MARKS_COLUMNS = ("piece", "mark", "kind", "x", "y", "src_x", "src_y", "cell_w", "cell_h", "px", "letters")
+BAND = 26  # the strip added under a marked piece for the scale bar: it never covers writing
+BARS = (10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000)  # round lengths a scale bar can carry
 VIEW_WIDTH = 1300  # the width a reader's viewer shows an image at, at most
 
 
@@ -286,6 +291,138 @@ def piece_bytes(im, box, how) -> bytes:
     return buf.getvalue()
 
 
+def marks_of(size, cols: int, rows: int) -> list[dict]:
+    """P1..Pn, row by row: the centre of each cell of the piece, and the cell it names.
+
+    The cells are cut the way `grid` cuts them, so a mark and a tile of the same spec name the same patch of the
+    page. A mark is a position, not a guess: two readers who cite P3 are looking at the same pixels."""
+    W, H = size
+    out = []
+    for r in range(rows):
+        for c in range(cols):
+            x0, x1 = W * c // cols, W * (c + 1) // cols
+            y0, y1 = H * r // rows, H * (r + 1) // rows
+            out.append({"mark": f"P{r * cols + c + 1}", "x": (x0 + x1) // 2, "y": (y0 + y1) // 2,
+                        "cell": (x0, y0, x1 - x0, y1 - y0)})
+    return out
+
+
+def bar_length(width: int) -> int:
+    """A round number of pixels for the scale bar: the longest one that is still a short bar on this piece."""
+    fits = [n for n in BARS if n <= max(40, width // 3)]
+    return fits[-1] if fits else BARS[0]
+
+
+def marked(piece, cols: int, rows: int):
+    """The piece with its numbered grid and a pixel scale, ready to be cited by position.
+
+    The grid has to lie over the ink to be a ruler, so it is drawn thin and translucent and each label sits on its
+    own small filled box at the corner of its cell; the scale bar goes in a strip added under the piece, where
+    there is no writing to cover."""
+    from PIL import Image, ImageDraw
+    base = piece.convert("RGB")
+    W, H = base.size
+    grid = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(grid)
+    marks = marks_of((W, H), cols, rows)
+    for m in marks:
+        x0, y0, w, h = m["cell"]
+        d.rectangle((x0, y0, x0 + w - 1, y0 + h - 1), outline=(200, 0, 0, 110))
+        d.line((m["x"], y0, m["x"], y0 + h - 1), fill=(200, 0, 0, 55))
+        d.line((x0, m["y"], x0 + w - 1, m["y"]), fill=(200, 0, 0, 55))
+    ruled = Image.alpha_composite(base.convert("RGBA"), grid).convert("RGB")
+    d2 = ImageDraw.Draw(ruled)
+    for m in marks:
+        x0, y0, w, h = m["cell"]
+        d2.rectangle((x0, y0, x0 + 5 * len(m["mark"]) + 4, y0 + 11), fill=(255, 244, 140))
+        d2.text((x0 + 2, y0 + 1), m["mark"], fill=(0, 0, 0))
+    out = Image.new("RGB", (W, H + BAND), "white")
+    out.paste(ruled, (0, 0))
+    d3 = ImageDraw.Draw(out)
+    n = bar_length(W)
+    x, y = 6, H + 8
+    d3.line((x, y, x + n, y), fill=(0, 0, 0), width=2)
+    d3.line((x, y - 4, x, y + 4), fill=(0, 0, 0), width=2)
+    d3.line((x + n, y - 4, x + n, y + 4), fill=(0, 0, 0), width=2)
+    d3.text((x + n + 6, y - 5), f"{n} px", fill=(0, 0, 0))
+    return out
+
+
+def distance(marks: list[dict], first: str, second: str, letter_height=None) -> dict:
+    """The distance between two marks, in pixels, and in letters when the height of a line is given.
+
+    This is the test a reader does by eye ("pierre" has six letters, "nicolas" seven): two marks on the two words
+    and the distance between them is a number that can be argued with, and a word too wide for the gap is not the
+    word that is written there."""
+    by = {m["mark"].upper(): m for m in marks}
+    for name in (first, second):
+        if name.strip().upper() not in by:
+            raise ValueError(f"{name.strip()!r} is not a mark of this piece; there are "
+                             f"{', '.join(m['mark'] for m in marks)}")
+    a, b = by[first.strip().upper()], by[second.strip().upper()]
+    px = math.hypot(b["x"] - a["x"], b["y"] - a["y"])
+    row = {"mark": f"{a['mark']}->{b['mark']}", "px": round(px, 1), "letters": None}
+    if letter_height:
+        height = float(letter_height)
+        if height <= 0:
+            raise ValueError("--letter-height has to be above 0")
+        row["letters"] = round(px / height, 1)
+    return row
+
+
+def write_marks(folder: Path, fresh: list[dict]) -> Path:
+    """The marks table of a folder, rewritten whole: the pieces this run touched, and the rows the others left.
+
+    Rewritten and not appended, so a second run over the same pieces leaves the same bytes instead of the same
+    marks twice."""
+    path = folder / MARKS
+    touched = {row["piece"] for row in fresh}
+    kept = []
+    if path.exists():
+        with open(path, newline="", encoding="utf-8") as fh:
+            kept = [row for row in csv.DictReader(fh, delimiter="\t") if row.get("piece") not in touched]
+    rows = kept + fresh
+
+    def order(row):
+        name = row.get("mark") or ""
+        return (row.get("piece") or "", row.get("kind") != "mark",
+                int(name[1:]) if name[:1] == "P" and name[1:].isdigit() else 0, name)
+
+    with open(path, "w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(MARKS_COLUMNS), delimiter="\t", lineterminator="\n")
+        w.writeheader()
+        for row in sorted(rows, key=order):
+            w.writerow({k: row.get(k, "") for k in MARKS_COLUMNS})
+    return path
+
+
+def _mark_one(out: Path, stem: str, im, box, how, cols: int, rows: int, between, letter_height):
+    """Write the marked copy of one piece and the rows its marks add to the table."""
+    from PIL import Image
+    x, y, w, h = box
+    dev = develop(im.crop((x, y, x + w, y + h)), how)
+    marked_path = out / f"{stem}_marks.jpg"
+    marked(dev, cols, rows).save(marked_path, "JPEG", quality=92)
+    added = []
+    for m in marks_of(dev.size, cols, rows):
+        added.append({"piece": stem, "mark": m["mark"], "kind": "mark", "x": m["x"], "y": m["y"],
+                     "src_x": x + round(m["x"] * w / dev.width), "src_y": y + round(m["y"] * h / dev.height),
+                     "cell_w": m["cell"][2], "cell_h": m["cell"][3]})
+    if between:
+        first, second = [part.strip() for part in between.split(",")] if "," in between else ("", "")
+        if not first or not second:
+            raise SystemExit(f"gwt-fetch crop: --between wants two marks, e.g. P1,P2, got {between!r}")
+        try:
+            row = distance(marks_of(dev.size, cols, rows), first, second, letter_height)
+        except ValueError as exc:
+            raise SystemExit(f"gwt-fetch crop: {exc}") from None
+        added.append({"piece": stem, "mark": row["mark"], "kind": "distance", "px": row["px"],
+                     "letters": "" if row["letters"] is None else row["letters"]})
+        print(f"{stem}\t{row['mark']}\t{row['px']} px"
+              + (f"\t{row['letters']} letras" if row["letters"] is not None else ""))
+    return marked_path, added
+
+
 def run(args, client=None) -> int:
     try:
         from PIL import Image
@@ -294,6 +431,13 @@ def run(args, client=None) -> int:
               file=sys.stderr)
         return 2
     how = recipe(args)
+    spec = getattr(args, "marks", None)
+    cols = lines = None
+    if spec:
+        cols, lines = parse_pair(spec, "--marks")
+    between, letter_height = getattr(args, "between", None), getattr(args, "letter_height", None)
+    if (between or letter_height) and not spec:
+        raise SystemExit("gwt-fetch crop: --between and --letter-height go with --marks")
     dry = bool(getattr(args, "dry_run", False))
     saved = None if dry else getattr(args, "save_recipe", None)
     if saved:
@@ -325,6 +469,7 @@ def run(args, client=None) -> int:
             if turned:
                 im = im.rotate(180)
             cuts = pieces(args, im.size)
+            table = []
             for cut, (x, y, w, h) in cuts:
                 zoom = view_width / w
                 if min_zoom and zoom < min_zoom:
@@ -344,8 +489,13 @@ def run(args, client=None) -> int:
                 if dry:
                     wide, tall = develop(im.crop((x, y, x + w, y + h)), how).size
                     print(f"would write {out / (stem + '.jpg')}  {wide}x{tall} px  box {x},{y},{w},{h} of {src.name}")
+                    if spec:
+                        print(f"would write {out / (stem + '_marks.jpg')} and its {cols * lines} marks")
                     continue
                 if store.done(stem, label, url, row.get("manifest_url", "")):
+                    if spec:  # a piece cut before this flag existed still gets its ruler
+                        _, added = _mark_one(out, stem, im, box, how, cols, lines, between, letter_height)
+                        table.extend(added)
                     continue
                 p = store.write(stem, [piece_bytes(im, (x, y, w, h), how)], "image/jpeg", label, url,
                                 row.get("manifest_url", ""))
@@ -353,6 +503,11 @@ def run(args, client=None) -> int:
                                              "box": [x, y, w, h], "rotate": how.get("rotate", 0),
                                              "recipe": {k: how[k] for k in RECIPE_KEYS if k in how}})
                 print(p)
+                if spec:
+                    _, added = _mark_one(out, stem, im, box, how, cols, lines, between, letter_height)
+                    table.extend(added)
+            if spec and not dry:
+                print(write_marks(out, table), file=sys.stderr)
     if dry:
         print(f"dry run: {len(args.images)} image(s) read, nothing written", file=sys.stderr)
     return 0

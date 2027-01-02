@@ -1,0 +1,5 @@
+# Guards of the position grid: a mark names a patch of the page, and the table is rewritten whole.
+gwt_fetch/crop.py |             out.append({"mark": f"P{r * cols + c + 1}", "x": (x0 + x1) // 2, "y": (y0 + y1) // 2, |             out.append({"mark": f"P{r * cols + c + 1}", "x": x0, "y": y0, | la marca es el centro de su celda
+gwt_fetch/crop.py |                      "src_x": x + round(m["x"] * w / dev.width), "src_y": y + round(m["y"] * h / dev.height), |                      "src_x": m["x"], "src_y": m["y"], | la marca se da tambien en los pixeles de la pagina
+gwt_fetch/crop.py |     px = math.hypot(b["x"] - a["x"], b["y"] - a["y"]) |     px = abs(b["x"] - a["x"]) | la distancia entre dos marcas es la del plano
+gwt_fetch/crop.py |     touched = {row["piece"] for row in fresh} |     touched = set() | la tabla se reescribe, no se acumula
