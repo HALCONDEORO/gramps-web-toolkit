@@ -5,3 +5,6 @@ gwt_fetch/calibrate.py |     before = data["books"].get(book) or {} |     before
 gwt_fetch/doubt.py |     elif book: |     elif False: | el suelo del libro se lee cuando no hay orden
 gwt_fetch/doubt.py |     if floor is not None: |     if False: | el suelo de la orden manda sobre el del libro
 gwt_fetch/doubt.py |         floor_source = "book" |         floor_source = "script" | el veredicto dice que el suelo vino del libro
+gwt_fetch/cli.py |                           + (["--book", args.book] if args.book else []) |                           + [] | el despacho reenvia el libro a doubt
+gwt_fetch/doubt.py |         if script and script != recorded_script: |         if False: | una mano que contradice la del libro se rechaza
+gwt_fetch/calibrate.py |         if not doubt._has_pillow(): |         if False: | sin Pillow la muestra se rechaza con su mensaje

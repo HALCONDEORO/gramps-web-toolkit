@@ -790,6 +790,8 @@ def main(argv=None, bucket=None) -> int:
     if args.cmd == "doubt":
         return doubt.main([args.image] + (["--script", args.script] if args.script else [])
                           + (["--floor", str(args.floor)] if args.floor is not None else [])
+                          + (["--book", args.book] if args.book else [])
+                          + (["--calibration", args.calibration] if args.calibration else [])
                           + (["--box", args.box] if args.box else [])
                           + (["--as-doubtful"] if args.as_doubtful else [])
                           + (["--json"] if args.json else []))

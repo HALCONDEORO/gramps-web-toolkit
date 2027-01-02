@@ -76,6 +76,9 @@ def record(path: str | Path, book: str, floor: float | None = None, script: str 
     if sample is not None:
         if not Path(sample).is_file():
             raise SystemExit(f"gwt-fetch calibrate: no such sample {sample}")
+        if not doubt._has_pillow():
+            raise SystemExit("gwt-fetch calibrate: measuring a sample needs Pillow "
+                             "(pip install 'gramps-web-toolkit[crop]')")
         measured = doubt.measure(Path(sample))
         pitch = measured.get("px_per_line") or 0.0
         if not pitch:

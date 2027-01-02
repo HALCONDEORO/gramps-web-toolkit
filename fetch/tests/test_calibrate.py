@@ -150,3 +150,46 @@ def test_the_command_records_and_the_command_lists(tmp_path, capsys):
 
 def test_the_parser_knows_the_command():
     assert "calibrate" in cli.parser()._subparsers._group_actions[0].choices
+
+
+def test_the_command_line_reaches_the_book_end_to_end(tmp_path, capsys):
+    """El despacho de `gwt-fetch doubt` reenvia --book y --calibration: sin eso el libro se ignora en silencio y
+    el suelo vuelve al del guion, que es justo lo que el registro existe para evitar."""
+    store = tmp_path / "c.json"
+    crop = _sample(tmp_path, "recorte.png", lines=8)
+    calibrate.save(store, calibrate.record(store, "B-12", floor=40, script="procesal")[0])
+    code = cli.main(["doubt", str(crop), "--book", "B-12", "--calibration", str(store), "--json"])
+    answer = json.loads(capsys.readouterr().out)
+    assert code in (1, 3)
+    assert answer["floor"] == 40
+    assert answer["floor_source"] == "book"
+    assert answer["book"] == "B-12"
+    assert answer["script"] == "procesal"
+
+
+def test_the_command_line_without_a_book_still_judges_by_the_script(tmp_path, capsys):
+    crop = _sample(tmp_path, "recorte.png", lines=8)
+    code = cli.main(["doubt", str(crop), "--json"])
+    answer = json.loads(capsys.readouterr().out)
+    assert code == 0
+    assert answer["floor"] == doubt.SCRIPT_FLOORS["humanistic"]
+    assert answer["floor_source"] == "script"
+    assert answer["book"] is None
+
+
+def test_a_script_that_contradicts_the_book_is_refused(tmp_path):
+    """El suelo se midio en la mano del libro: juzgarlo con otra mezcla dos reglas, y se dice en vez de mezclarlas."""
+    store = tmp_path / "c.json"
+    crop = _sample(tmp_path, "recorte.png", lines=8)
+    calibrate.save(store, calibrate.record(store, "B-13", floor=40, script="procesal")[0])
+    with pytest.raises(SystemExit) as exc:
+        doubt.judge(crop, book="B-13", script="printed", calibration=str(store))
+    assert "contradicts the hand recorded" in str(exc.value)
+
+
+def test_a_sample_without_pillow_is_a_message_not_a_traceback(tmp_path, monkeypatch):
+    sample = _sample(tmp_path)
+    monkeypatch.setattr(doubt, "_has_pillow", lambda: False)
+    with pytest.raises(SystemExit) as exc:
+        calibrate.record(tmp_path / "c.json", "B-14", sample=str(sample))
+    assert "needs Pillow" in str(exc.value)

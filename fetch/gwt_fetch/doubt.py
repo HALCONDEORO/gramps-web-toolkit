@@ -155,7 +155,12 @@ def judge(p: Path, script: str | None = None, floor: float | None = None, box: s
     elif book:
         floor, recorded_script, _row = calibrate.floor_for(calibration or calibrate.DEFAULT_STORE, book)
         floor_source = "book"
-        script = script or recorded_script
+        if script and script != recorded_script:
+            raise SystemExit(f"gwt-fetch doubt: --script {script} contradicts the hand recorded for {book} "
+                             f"({recorded_script}): the floor was measured in that hand, and judging in another "
+                             f"one mixes two rules. Drop --script, or calibrate the book again with "
+                             f"`gwt-fetch calibrate --book {book} --script {script}`")
+        script = recorded_script
     crop = Path(p)
     if box:
         try:
