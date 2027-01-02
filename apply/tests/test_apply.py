@@ -1248,7 +1248,8 @@ def test_apply_on_a_current_snapshot_reads_almost_nothing(fake, scan, tmp_path, 
     calls = fake.calls[start:]
     gets = [c for c in calls if c[0] == "GET"]
     lists = [c for c in gets if c[1].endswith("/")]
-    assert len(lists) == 6  # the check: one read of handles and stamps per class the plan touched
+    assert len(lists) == 7  # the check: one read of handles and stamps per class the plan touched, and
+    # the events list once more: the estimated dates of the people this list creates are read on them
     # single reads: the stamp check before each PUT, and objects this run wrote, which the snapshot does not have
     # (Anna changed when her new family was written, so the update of her name reads her and checks her again)
     assert [c for c in gets if c[1] in ("/api/places/plc1", "/api/sources/src1")] == []
@@ -5606,8 +5607,9 @@ def test_apply_refuses_a_list_that_would_leave_an_act_attached_to_nothing(fake, 
     assert "the reader wants it loose" in said.out + said.err  # el motivo queda impreso con la pasada
 
 
-def test_estimate_directs_writes_the_estimate_of_a_direct_the_list_loads(fake, tmp_path, env, capsys):
-    # la carga de un directo sin acta propia escribe su estimacion en la misma pasada, marcada como estimacion
+def test_an_apply_writes_the_estimate_of_the_person_the_list_loads_without_being_asked(fake, tmp_path, env, capsys):
+    # la carga de una persona sin acta propia escribe su estimacion en la misma pasada, marcada como estimacion, y
+    # sin bandera: la orden es que vaya sola
     ev = fake.add("events", {"handle": "evb", "type": "Birth", "date": {"dateval": [0, 0, 1900, False], "modifier": 0,
                                                                        "quality": 0, "calendar": 0, "text": "", "year": 1900}})
     anna = fake.store["people"]["anna"]
@@ -5621,7 +5623,7 @@ def test_estimate_directs_writes_the_estimate_of_a_direct_the_list_loads(fake, t
         {"op": "add_family", "key": "f-parents", "ruling": R, "father": "key:p-father", "type": "Married"},
         {"op": "link_child", "key": "l-anna", "ruling": R, "family": "key:f-parents", "child": "I0001"},
     ]) + "\n")
-    assert main([str(changes), "--snapshot", str(snap), "--apply", "--estimate-directs", "I0001"]) == 0
+    assert main([str(changes), "--snapshot", str(snap), "--apply"]) == 0
     out = capsys.readouterr().out
     assert "estimated date(s) added" in out, out
     father = next(p for p in fake.store["people"].values()

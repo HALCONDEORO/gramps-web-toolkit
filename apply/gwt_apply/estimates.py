@@ -43,14 +43,32 @@ def ops(objects: dict, classes: dict[str, str], root: str, *, ref_of=None,
     `key:<key>` for someone the same batch creates. A person it returns None for is left out, because nothing can
     name them yet.
     """
-    import gwt_estimated_batch as B
     import gwt_estimated_years as Y
     import gwt_report as R
 
     T = tree_from(objects, classes)
+    rows = Y.report(T, R.person_handle(T, root), max_generation, include_private=True)["people"]
+    return _ops_from(T, rows, ref_of)
+
+
+def ops_for(objects: dict, classes: dict[str, str], handles, *, ref_of=None) -> list[dict]:
+    """`estimated_date` ops for the people named, created by the list or already in the tree.
+
+    A load creates people whose own act is missing and who are nobody's direct ancestor, so the fan of a root never
+    reached them. Their estimate comes from the same rules, over the same tree."""
+    import gwt_estimated_years as Y
+
+    T = tree_from(objects, classes)
+    return _ops_from(T, Y.rows_for(T, handles, include_private=True), ref_of)
+
+
+def _ops_from(T: dict, rows: list[dict], ref_of=None) -> list[dict]:
+    """The `estimated_date` ops for the rows a rule could bound, with the rule and its evidence named."""
+    import gwt_estimated_batch as B
+
     ref_of = ref_of or (lambda gid: gid)
     out = []
-    for row in Y.report(T, R.person_handle(T, root), max_generation, include_private=True)["people"]:
+    for row in rows:
         person = T["people"].get(T["_by_id"].get(row["person"], (None, None))[1])
         if person is None:
             continue

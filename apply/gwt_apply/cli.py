@@ -131,46 +131,55 @@ def _loose_in_plan(snap: dict, planner: Client) -> list[str]:
         snap["objects"], after)]
 
 
-def _estimate_ops(snap: dict, planner: Client, ops: list[dict], root: str) -> list[dict]:
-    """The estimates the batch itself should write: for every direct ancestor of `root` that this list creates and
-    leaves without an act of their own, the year a rule can bound, as an `estimated_date` op. A person the list does
-    not create is left alone: this fills what a load leaves blank, it does not go over the tree."""
+def _estimate_ops(snap: dict, planner: Client, ops: list[dict], root: str | None = None) -> list[dict]:
+    """The estimates the batch itself should write, so a person this list creates is never left without a date.
+
+    With `root`, every direct ancestor of that root the list creates and leaves without an act of their own. Without
+    it, every person the list creates: a load creates people whose own act is missing and who are nobody's direct
+    ancestor yet, and those are the ones that stayed blank. A person the list does not create is left alone: this
+    fills what a load leaves blank, it does not go over the tree.
+
+    The step is not optional. A tree that gets people without their estimate is the defect this closes, so a missing
+    report module stops the run instead of printing a line and going on."""
     try:
         from . import estimates  # the report modules ship as top-level modules in the wheel
         from .ops import stable_handle
     except ImportError as exc:
-        print(f"estimates: the report modules are not on this Python path ({exc}), so --estimate-directs did "
-              f"nothing; install the wheel or put report/ on PYTHONPATH", file=sys.stderr)
-        return []
+        raise SystemExit(f"gwt-apply estimates: the report modules are not on this Python path ({exc}); "
+                         f"install the wheel or put report/ on PYTHONPATH: no person is written without their "
+                         f"estimated dates") from exc
 
-    key_by_handle = {stable_handle(op["key"]): op["key"] for op in ops if op.get("op") == "add_person"}
-    if not key_by_handle:
+    created = [stable_handle(op["key"]) for op in ops if op.get("op") == "add_person"]
+    if not created:
         return []
     after = snapshot.overlay(snap, planner.pending, planner.deleted)
     handle_of = {o.get("gramps_id"): o["handle"] for o in after.get("Person", []) if o.get("gramps_id")}
+    key_by_handle = {stable_handle(op["key"]): op["key"] for op in ops if op.get("op") == "add_person"}
 
     def ref_of(gid):
         key = key_by_handle.get(handle_of.get(gid))
         return f"key:{key}" if key else None
 
     try:
-        return estimates.ops(after, NAMESPACE, root, ref_of=ref_of)
+        if root:
+            return estimates.ops(after, NAMESPACE, root, ref_of=ref_of)
+        return estimates.ops_for(after, NAMESPACE, created, ref_of=ref_of)
     except ImportError as exc:  # the report modules import lazily, so this is where a missing one shows
-        print(f"estimates: the report modules are not on this Python path ({exc}), so --estimate-directs did "
-              f"nothing; install the wheel or put report/ on PYTHONPATH", file=sys.stderr)
-        return []
+        raise SystemExit(f"gwt-apply estimates: the report modules are not on this Python path ({exc}); "
+                         f"install the wheel or put report/ on PYTHONPATH: no person is written without their "
+                         f"estimated dates") from exc
 
 
 def _plan_on_snapshot(ops: list[dict], snap: dict, client: Client, *, tag: str | None = None,
                       landed: frozenset = frozenset(), allow_loose: str | None = None,
-                      estimate_root: str | None = None) -> tuple[list[str], list[dict]]:
+                      estimate_root: str | None = None, estimate: bool = True) -> tuple[list[str], list[dict]]:
     """Plan the whole list on the snapshot, offline; then what stops the plan or changed since the snapshot."""
     planner = Client(client.base[: -len("/api")], "", "", dry_run=True)
     planner.use_snapshot(snap, offline=True)
     problems = preflight(ops, planner)
     plan = Applier(planner, retries=1, retry_wait=0, tag=tag, landed=landed).run(ops)
     extra: list[dict] = []
-    if estimate_root:
+    if estimate:
         extra = _estimate_ops(snap, planner, ops, estimate_root)
         if extra:  # planned again on the whole list, so the plan the run follows has the estimates in it
             planner = Client(client.base[: -len("/api")], "", "", dry_run=True)
@@ -404,8 +413,9 @@ def main(argv: list[str] | None = None) -> int:  # skipcq: PY-R1000 - one guard 
     ap.add_argument("--log", help="JSONL log of every API call; the run id is added to the name (default: a real run "
                     "logs under $XDG_STATE_HOME/gwt-apply/<tree>/, a dry run keeps no log)")
     ap.add_argument("--estimate-directs", metavar="ROOT",
-                    help="with --apply and --snapshot: write the estimated birth and death of every direct ancestor "
-                         "of ROOT that this list loads and leaves without an act of their own, marked as estimates")
+                    help="with --apply and --snapshot: narrow the estimates to the direct ancestors of ROOT. The "
+                         "estimated birth and death of every person the list loads are written anyway, without this "
+                         "flag: the estimates are not optional")
     ap.add_argument("--allow-loose", metavar="WHY",
                     help="with --apply and --snapshot: write even if the list would leave a citation, note, media "
                          "object or event attached to nothing; WHY is printed with the run")
@@ -857,7 +867,7 @@ def _run(args, argv, client: Client, run_id: str, ops, snap, old, offline: bool,
                                           client, args, lock)
             if estimates:  # added once, outside the retry: a retried plan recomputes them, never appends twice
                 ops.extend(estimates)
-                print(f"estimates: {len(estimates)} estimated date(s) added for the directs this list loads")
+                print(f"estimates: {len(estimates)} estimated date(s) added for the people this list loads")
             if refused:
                 client.log(event="refused", reason="snapshot-plan", problems=refused)
                 print("\n".join(refused) + "; nothing was written", file=sys.stderr)

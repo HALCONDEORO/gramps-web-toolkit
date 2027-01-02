@@ -1,6 +1,8 @@
 """estimates: the directs a load leaves without an act of their own, turned into the ops that date them."""
 import copy
 
+import pytest
+
 from gwt_check import selftest
 
 from gwt_apply import estimates
@@ -40,8 +42,9 @@ def test_a_person_nothing_can_name_is_left_out():
     assert ops == []
 
 
-def test_the_hook_says_so_when_the_report_modules_are_not_on_the_path(monkeypatch, capsys):
-    # gwt-apply se puede usar solo: sin los modulos de informe la estimacion no corre, y lo dice
+def test_the_hook_stops_the_run_when_the_report_modules_are_not_on_the_path(monkeypatch):
+    # gwt-apply se puede usar solo, pero una persona no se escribe sin sus fechas estimadas: sin los modulos de
+    # informe el paso no corre, y entonces el apply para en vez de dejar el hueco y seguir
     import sys as _sys
     monkeypatch.setitem(_sys.modules, "gwt_estimated_years", None)
     from gwt_apply import cli
@@ -49,5 +52,6 @@ def test_the_hook_says_so_when_the_report_modules_are_not_on_the_path(monkeypatc
     planner = types.SimpleNamespace(pending={("Person", "hP1"): {"handle": "hP1", "gramps_id": "I9000001"}},
                                     deleted=set())
     snap = {"objects": {"Person": [{"handle": "hP1", "gramps_id": "I9000001"}]}}
-    assert cli._estimate_ops(snap, planner, [{"op": "add_person", "key": "p1", "ruling": "r"}], "I0001") == []
-    assert "not on this Python path" in capsys.readouterr().err
+    with pytest.raises(SystemExit) as exc:
+        cli._estimate_ops(snap, planner, [{"op": "add_person", "key": "p1", "ruling": "r"}], "I0001")
+    assert "no person is written without their estimated dates" in str(exc.value)
