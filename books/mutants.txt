@@ -29,7 +29,7 @@ gwt_sweep.py | book['done'] = sorted(set(book['done']).union(nums)) | book['done
 gwt_sweep.py | if outside: | if False: | images outside the book are refused
 gwt_sweep.py | done = [n for n in book.get('done') or [] if args.first <= n <= args.total] | done = [] | starting a book again keeps the images already done
 gwt_sweep.py | until = at + datetime.timedelta(hours=args.hours) | until = at - datetime.timedelta(hours=args.hours) | the pause ends after the hours, not before
-gwt_sweep.py | return f'{args.book}: next batch {",".join(map(str, todo[:args.size]))} ({len(todo)} left)' | return f'{args.book}: next batch {",".join(map(str, todo))} ({len(todo)} left)' | a batch has the size asked for, not the whole book
+gwt_sweep.py |         return todo[:args.size], '' |         return todo, '' | a batch has the size asked for, not the whole book
 gwt_sweep.py | state['pause'] = None | pass | resume lifts the lock
 gwt_sweep.py | if current and datetime.datetime.fromisoformat(current['until']) >= until: | if False: | a shorter pause never shortens a longer one
 gwt_sweep.py | if current and datetime.datetime.fromisoformat(current['until']) >= until: | if current and datetime.datetime.fromisoformat(current['until']) > until: | an equal pause is kept as it is

@@ -220,3 +220,62 @@ def test_a_book_with_a_title_page_but_no_span_is_not_started(tmp_path, capsys):
     printed = out(capsys)
     assert 'not started' in printed, 'a title page alone is not a finished sweep'
     assert 'gwt-sweep start --book B' in printed
+
+
+def _log(tmp_path, rows):
+    """A gwt-books log with the columns a reading lane writes: book, image, date, note, seen, acts, priest, reader."""
+    path = tmp_path / 'libros.tsv'
+    lines = ['\t'.join(('book', 'image', 'date', 'note', 'seen', 'acts', 'priest', 'reader'))]
+    for image, date in rows:
+        lines.append('\t'.join(('B', str(image), date, '', '2026-12-01', '', '', 'reader-1')))
+    path.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+    return path
+
+
+def test_a_target_takes_the_batch_from_the_window_the_dated_views_leave(tmp_path, capsys):
+    """El barrido por rendimiento esperado: primero el tramo donde las vistas ya fechadas dicen que cae la fecha."""
+    run(tmp_path, 'start', '--book', 'B', '--total', '100')
+    log = _log(tmp_path, [(20, '1730-01-01'), (60, '1770-01-01')])
+    run(tmp_path, 'next', '--book', 'B', '--size', '4', '--target', '1750-06-01', '--log', str(log))
+    text = out(capsys)
+    assert 'next batch 21,22,23,24' in text
+    assert 'window for 1750-06-01: 21-59' in text
+    assert '39 pending inside' in text
+
+
+def test_without_a_target_the_batch_still_starts_at_the_first_image(tmp_path, capsys):
+    run(tmp_path, 'start', '--book', 'B', '--total', '100')
+    log = _log(tmp_path, [(20, '1730-01-01'), (60, '1770-01-01')])
+    run(tmp_path, 'next', '--book', 'B', '--size', '3', '--log', str(log))
+    text = out(capsys)
+    assert 'next batch 1,2,3' in text
+    assert 'window' not in text
+
+
+def test_a_target_with_no_dated_view_says_so_and_keeps_the_order(tmp_path, capsys):
+    run(tmp_path, 'start', '--book', 'B', '--total', '30')
+    empty = _log(tmp_path, [])
+    run(tmp_path, 'next', '--book', 'B', '--size', '2', '--target', '1750', '--log', str(empty))
+    text = out(capsys)
+    assert 'next batch 1,2' in text
+    assert 'no window for 1750' in text
+
+
+def test_a_window_with_nothing_pending_falls_back_to_the_order(tmp_path, capsys):
+    run(tmp_path, 'start', '--book', 'B', '--total', '100')
+    log = _log(tmp_path, [(20, '1730-01-01'), (60, '1770-01-01')])
+    run(tmp_path, 'done', '--book', 'B', '--images', '21-59')
+    run(tmp_path, 'next', '--book', 'B', '--size', '3', '--target', '1750-06-01', '--log', str(log))
+    text = out(capsys)
+    assert 'next batch 1,2,3' in text
+    assert 'nothing there is pending' in text
+
+
+def test_a_paused_sweep_gives_no_batch_even_with_a_target(tmp_path):
+    run(tmp_path, 'start', '--book', 'B', '--total', '100')
+    run(tmp_path, 'pause', '--hours', '2', '--reason', 'aviso')
+    log = _log(tmp_path, [(20, '1730-01-01'), (60, '1770-01-01')])
+    with pytest.raises(SystemExit) as e:
+        run(tmp_path, 'next', '--book', 'B', '--target', '1750', '--log', str(log),
+            at=T0 + datetime.timedelta(hours=1))
+    assert 'PAUSED' in str(e.value)

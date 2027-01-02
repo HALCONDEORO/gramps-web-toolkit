@@ -1,0 +1,5 @@
+# Guardas del barrido por rendimiento esperado: sin objetivo manda el orden, con objetivo manda la ventana, y la ventana se nombra.
+gwt_sweep.py |     if not target: |     if False: | sin objetivo el lote va en orden de imagen
+gwt_sweep.py |     zone = B.zone(marks, B.parse_date(target), book['total']) if marks else None |     zone = None | sin ventana se dice y el lote va en orden
+gwt_sweep.py |     if not inside: |     if False: | una ventana sin nada pendiente cae al orden
+gwt_sweep.py |     return inside[:args.size], f'; window for {target}: {lo}-{hi}, {len(inside)} pending inside' |     return todo[:args.size], f'; window for {target}: {lo}-{hi}, {len(inside)} pending inside' | el lote sale de la ventana

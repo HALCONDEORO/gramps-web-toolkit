@@ -1,0 +1,1 @@
+- `gwt-sweep next --target` da el lote por el tramo donde las vistas ya fechadas del libro sitúan la fecha buscada, antes que el resto del libro, y dice de qué ventana sale; sin `--target` el barrido sigue en orden de imagen.
