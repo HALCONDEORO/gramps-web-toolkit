@@ -220,8 +220,12 @@ class Batch(unittest.TestCase):
             with redirect_stdout(out):
                 code = R.main(['estimated-batch', str(dump), '--csv-dir', d])
             self.assertEqual(code, 0)
-            self.assertEqual(json.loads(out.getvalue())['covered'], 1)
-            self.assertIn('X,Birth,1805,child-25,kb', (Path(d) / 'lote-001.csv').read_text())
+            printed = json.loads(out.getvalue())
+            self.assertEqual(printed['covered'], 2)  # the batch dates the missing birth and the missing death
+            self.assertEqual(printed['kinds'], {'birth': 1, 'death': 1})
+            csv = (Path(d) / 'lote-001.csv').read_text()
+            self.assertIn('X,Birth,1805,child-25,kb', csv)
+            self.assertIn('K,Death,1830,last-event,kb', csv)
 
 
 if __name__ == '__main__':

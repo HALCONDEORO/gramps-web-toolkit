@@ -1042,9 +1042,11 @@ def build_parser():
             a.add_argument('--review-birth-years', action='store_true',
                            help='flag historical year-only births with a shared visible citation and compatible death age')
         a.set_defaults(weak_tag=None)
-    b = sub.add_parser('estimated-batch', help='offline batch of estimated birth years for every deceased person without one')
+    b = sub.add_parser('estimated-batch', help='offline batch of estimated birth and death years for every deceased person without one')
     b.add_argument('dump')
     b.add_argument('--min-confidence', default='low')
+    b.add_argument('--vital', default='both', choices=('birth', 'death', 'both'),
+                   help='which year to estimate: birth, death or both (the default)')
     b.add_argument('--csv-dir', help='also write server batches of 40 (cited death up to 1920) here')
     b.set_defaults(weak_tag=None)
     c = sub.add_parser('changes', help='offline notice of what changed between two dumps')
