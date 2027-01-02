@@ -63,6 +63,12 @@ Issue levels are `error` or `warning`. Codes: `bad-entry`, `module-unreachable`,
 `force-include-missing`, `dev-dir-missing`, `project-file-missing`,
 `undeclared-optional`, `bad-interpreter`, `exec-bit-stripped`.
 
+The last line of the human summary counts what the doctor could not check: it
+reads `result: OK` only when nothing is unknown, `result: OK with N unverifiable`
+when unknowns or unprobed extras remain (the line above may say "This is not a
+pass"), and `result: PROBLEMS FOUND` on errors. `--strict` still fails on
+warnings only, so an unknown never fails a run by itself.
+
 An index that is there but cannot be read (another version, larger than 64 MB,
 truncated, unparsable) is reported as `unknown` with the code `index-unreadable`
 and the reason, so the run says the bit was NOT checked instead of looking clean;

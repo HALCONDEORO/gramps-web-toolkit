@@ -12,6 +12,8 @@ PYPROJECT = """
 name = "x"
 [project.scripts]
 t-one = "tone:main"
+[project.optional-dependencies]
+mh = ["playwright>=1.40"]
 [tool.hatch.build.targets.wheel.force-include]
 "b/tone.py" = "tone.py"
 """
@@ -176,6 +178,29 @@ class CheckoutModesTests(unittest.TestCase):
         self.assertTrue(rep["ok"])
         self.assertGreaterEqual(rep["summary"]["unknown"], 1)
         self.assertIn("[unknown] checkout: ", human)
+        self.assertIn("result: OK with 2 unverifiable", human)
+
+    def test_extras_left_unprobed_also_stop_the_line_from_saying_plain_ok(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            build(root, modes=[0o755])
+            rep = d.diagnose(root)
+            human = d.render_human(rep)
+        self.assertTrue(rep["ok"])
+        self.assertEqual(rep["summary"]["unknown"], 0)
+        self.assertGreaterEqual(rep["summary"]["unknown_extras"], 1)
+        self.assertIn("result: OK with 1 unverifiable", human)
+
+    def test_a_clean_tree_still_says_ok(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            build(root, modes=[0o755])
+            rep = d.diagnose(root)
+            rep["extras"] = []
+            rep["summary"]["unknown"] = 0
+            rep["summary"]["unknown_extras"] = 0
+            human = d.render_human(rep)
+        self.assertTrue(human.endswith("result: OK"), human[-40:])
 
     def test_two_entries_with_padding_are_both_read(self):
         with tempfile.TemporaryDirectory() as tmp:

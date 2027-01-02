@@ -821,7 +821,14 @@ def render_human(rep: dict) -> str:
         lines.append(f"  [checkout] {co['note']}")
     for n, t in rep["tools"].get("optional_tools", {}).items():
         lines.append(f"  [tool] {n}: {t['path'] or 'not found'}")
-    lines.append("result: " + ("OK" if rep["ok"] else "PROBLEMS FOUND"))
+    unverifiable = s.get("unknown", 0) + s.get("unknown_extras", 0)
+    if not rep["ok"]:
+        verdict = "PROBLEMS FOUND"
+    elif unverifiable:
+        verdict = f"OK with {unverifiable} unverifiable"
+    else:
+        verdict = "OK"
+    lines.append("result: " + verdict)
     return "\n".join(lines)
 
 
