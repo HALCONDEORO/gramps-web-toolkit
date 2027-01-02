@@ -209,6 +209,9 @@ MARKS = "marks.tsv"  # the positions of every piece, and the distances asked for
 MARKS_COLUMNS = ("piece", "mark", "kind", "x", "y", "src_x", "src_y", "cell_w", "cell_h", "px", "letters")
 BAND = 26  # the strip added under a marked piece for the scale bar: it never covers writing
 BARS = (10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000)  # round lengths a scale bar can carry
+CITE_BAND = 20  # the least a citation strip adds under a piece: 6 of margin and one line of 14
+CITE_LINE = 14  # one line of the citation's own text
+CITE_PAD = 6    # the margin above and below it
 VIEW_WIDTH = 1300  # the width a reader's viewer shows an image at, at most
 
 
@@ -279,7 +282,7 @@ def develop(piece, how):
     return piece
 
 
-def piece_bytes(im, box, how) -> bytes:
+def piece_bytes(im, box, how, cite=None) -> bytes:
     """The bytes of one piece: the recipe applied to the box of im, saved as the JPEG a row records.
 
     `replay` cuts a piece again through this same function, so a piece and its replay cannot differ by the
@@ -287,8 +290,68 @@ def piece_bytes(im, box, how) -> bytes:
     """
     buf = io.BytesIO()
     x, y, w, h = box
-    develop(im.crop((x, y, x + w, y + h)), how).save(buf, "JPEG", quality=92)
+    piece = develop(im.crop((x, y, x + w, y + h)), how)
+    if cite is not None:
+        piece = cited(piece, citation(x, y, w, h, round(piece.width / w, 2),
+                                      (cite or {}).get("cote", ""), (cite or {}).get("ark", "")))
+    piece.save(buf, "JPEG", quality=92)
     return buf.getvalue()
+
+
+def citation(x, y, w, h, k: float, cote: str = "", ark: str = "") -> str:
+    """The line a piece carries so it cannot be separated from the page it came from.
+
+    A crop read out of its folder is a picture of some writing somewhere: without the call number, the ark, the box
+    and K (how many times the pixels were enlarged) it cannot be cited, and a reader who has to go back for them
+    will not. The fields a reader does not have are left out, and the box and K are always there."""
+    parts = []
+    if cote:
+        parts.append(f"cote {cote}")
+    if ark:
+        parts.append(f"ark {ark}")
+    parts.append(f"x,y,w,h {x},{y},{w},{h}")
+    parts.append(f"K {k:g}")
+    return "  ".join(parts)
+
+
+def cite_lines(text: str, width: int) -> list[str]:
+    """The citation broken into the lines a piece of this width can hold.
+
+    A piece 200 px wide cannot carry the whole line, and a line that runs off the edge loses its end, which is the
+    box and the K: exactly what the citation exists for. So the fields are packed into as many lines as they need,
+    measured with the font that draws them, and a field wider than the piece keeps a line to itself rather than
+    pushing the rest off the edge."""
+    from PIL import Image, ImageDraw
+    fields = [f for f in text.split("  ") if f]
+    room = max(1, width - 2 * CITE_PAD)
+    measure = ImageDraw.Draw(Image.new("RGB", (1, 1))).textlength
+    lines, current = [], ""
+    for field in fields:
+        candidate = f"{current}  {field}" if current else field
+        if current and measure(candidate) > room:
+            lines.append(current)
+            current = field
+        else:
+            current = candidate
+    if current:
+        lines.append(current)
+    return lines or [""]
+
+
+def cited(piece, text: str):
+    """The piece with its citation in a band added under it, never over the writing.
+
+    The band grows with the lines the citation needs: the box and the K are on the piece whatever its width."""
+    from PIL import Image, ImageDraw
+    W, H = piece.size
+    lines = cite_lines(text, W)
+    band = CITE_PAD + CITE_LINE * len(lines)
+    out = Image.new("RGB", (W, H + band), "white")
+    out.paste(piece, (0, 0))  # develop() ya convirtio la pagina: aqui no se toca el modo otra vez
+    d = ImageDraw.Draw(out)
+    for i, line in enumerate(lines):
+        d.text((CITE_PAD, H + CITE_PAD // 2 + i * CITE_LINE), line, fill=(0, 0, 0))
+    return out
 
 
 def marks_of(size, cols: int, rows: int) -> list[dict]:
@@ -313,7 +376,7 @@ def bar_length(width: int) -> int:
     return fits[-1] if fits else BARS[0]
 
 
-def marked(piece, cols: int, rows: int):
+def marked(piece, cols: int, rows: int, cite: str | None = None):
     """The piece with its numbered grid and a pixel scale, ready to be cited by position.
 
     The grid has to lie over the ink to be a ruler, so it is drawn thin and translucent and each label sits on its
@@ -344,7 +407,7 @@ def marked(piece, cols: int, rows: int):
     d3.line((x, y - 4, x, y + 4), fill=(0, 0, 0), width=2)
     d3.line((x + n, y - 4, x + n, y + 4), fill=(0, 0, 0), width=2)
     d3.text((x + n + 6, y - 5), f"{n} px", fill=(0, 0, 0))
-    return out
+    return cited(out, cite) if cite else out
 
 
 def distance(marks: list[dict], first: str, second: str, letter_height=None) -> dict:
@@ -395,13 +458,15 @@ def write_marks(folder: Path, fresh: list[dict]) -> Path:
     return path
 
 
-def _mark_one(out: Path, stem: str, im, box, how, cols: int, rows: int, between, letter_height):
+def _mark_one(out: Path, stem: str, im, box, how, cols: int, rows: int, between, letter_height, cite=None):
     """Write the marked copy of one piece and the rows its marks add to the table."""
     from PIL import Image
     x, y, w, h = box
     dev = develop(im.crop((x, y, x + w, y + h)), how)
     marked_path = out / f"{stem}_marks.jpg"
-    marked(dev, cols, rows).save(marked_path, "JPEG", quality=92)
+    text = None if cite is None else citation(x, y, w, h, round(dev.width / w, 2),
+                                             (cite or {}).get("cote", ""), (cite or {}).get("ark", ""))
+    marked(dev, cols, rows, text).save(marked_path, "JPEG", quality=92)
     added = []
     for m in marks_of(dev.size, cols, rows):
         added.append({"piece": stem, "mark": m["mark"], "kind": "mark", "x": m["x"], "y": m["y"],
@@ -442,6 +507,8 @@ def run(args, client=None) -> int:
         if len(pair) != 2 or not all(pair):
             raise SystemExit(f"gwt-fetch crop: --between wants exactly two marks, e.g. P1,P2, got {between!r}")
         between = ",".join(pair)
+    cite = None if getattr(args, "no_cite", False) else {"cote": getattr(args, "cote", "") or "",
+                                                        "ark": getattr(args, "ark", "") or ""}
     dry = bool(getattr(args, "dry_run", False))
     saved = None if dry else getattr(args, "save_recipe", None)
     if saved:
@@ -498,17 +565,18 @@ def run(args, client=None) -> int:
                     continue
                 if store.done(stem, label, url, row.get("manifest_url", "")):
                     if spec:  # a piece cut before this flag existed still gets its ruler
-                        _, added = _mark_one(out, stem, im, box, how, cols, lines, between, letter_height)
+                        _, added = _mark_one(out, stem, im, box, how, cols, lines, between, letter_height, cite)
                         pending.setdefault(out, []).extend(added)
                     continue
-                p = store.write(stem, [piece_bytes(im, (x, y, w, h), how)], "image/jpeg", label, url,
+                p = store.write(stem, [piece_bytes(im, (x, y, w, h), how, cite)], "image/jpeg", label, url,
                                 row.get("manifest_url", ""))
                 record_transform(out, stem, {"file": p.name, "source": src.name, "source_sha256": src_sha,
                                              "box": [x, y, w, h], "rotate": how.get("rotate", 0),
+                                             "cite": cite,
                                              "recipe": {k: how[k] for k in RECIPE_KEYS if k in how}})
                 print(p)
                 if spec:
-                    _, added = _mark_one(out, stem, im, box, how, cols, lines, between, letter_height)
+                    _, added = _mark_one(out, stem, im, box, how, cols, lines, between, letter_height, cite)
                     pending.setdefault(out, []).extend(added)
     if spec and not dry:
         for folder, rows in pending.items():  # una escritura por carpeta, no una por imagen

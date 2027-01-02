@@ -45,7 +45,7 @@ def test_a_recipe_is_saved_and_applied_again(pages, tmp_path):
     assert run(pages[1], "--half", "left", "--recipe", recipe, "--out", out) == 0
     made = next(out.glob("*.jpg"))
     with Image.open(made) as im:
-        assert im.size == (400, 400)
+        assert im.size == (400, 400 + 20)  # la banda de la cita va debajo
     assert pixel(made, (300, 300)) > 200  # the grey paper is stretched to white
 
 

@@ -1034,6 +1034,32 @@ Pieces are named `<original>_box-x-y-w-h.jpg`, `<original>_grid2x3-r1c2.jpg` or 
 A cut that ends at the edge of the image with ink running into it is named: `the left edge of 0001.jpg is the edge of the image and ink runs into it: the text there may be cut by the binding, and the box is not widened to guess the rest`. A page photographed inside its binding loses the first letters of a line, and no crop can put back what the photo never caught; the run says which edge, and the box stays the size it was asked for.
 
 
+### Every piece carries its citation
+
+A crop read out of its folder is a picture of some writing somewhere, and a picture of some writing somewhere is not
+a citation. Every piece is written with a band added under it carrying the line that makes it citable: the call
+number (`--cote`), the ark (`--ark`), the box `x,y,w,h` in the page's own pixels, and **K**, how many times the
+pixels were enlarged (the piece's width over the box's width). The band is added under the piece, never over the
+writing, and the box in the manifest row is unchanged: it is still in the source's pixels.
+
+```
+gwt-fetch crop /tmp/reg/0007.jpg --box 120,300,1600,900 --cote "4 E 057/20" --ark vtaXXXX
+```
+
+`x,y,w,h 120,300,1600,900  K 0.8` is what the band says when the reader has no call number at hand: the box and K
+are always there, because they are the cut's own facts, and the fields a reader does not have are left out rather
+than printed empty.
+
+A narrow piece wraps the citation instead of cutting it: the fields are packed into the lines the piece's width can
+hold, measured with the font that draws them, and the band grows with them (`6` px of margin plus `14` px a line, so
+20 px for a one-line citation). A line that ran off the edge would lose its end, which is the box and the K, and
+those are the part that cannot be missing. The line is also written into `transforms.json` with the rest of the record, so `replay` cuts
+the piece again with the same citation and says whether the same bytes come back.
+
+`--no-cite` writes the plain piece, for a flow that consumes the pixels exactly as they were cut (a montage, a
+comparison of sizes, a fan chart). The default is with the citation, because a piece that has to be traced back by
+hand is a piece that will be cited wrong.
+
 ### `--marks`: the piece with a position grid, a pixel scale, and the distance between two marks
 
 Three readers reading the same clause named three different men, because each one was looking at a different part of it: `pierre`, `nicolas`, `jean`. The name was never the problem; the position was. `--marks COLSxROWS` writes, beside the plain piece, a marked copy (`<piece>_marks.jpg`) with the piece cut into that grid, each cell labelled `P1`, `P2`, `P3`… and a pixel scale in a strip added under it, and it writes `marks.tsv` beside the pieces: one row per mark with the position in the piece's pixels and in the page's own pixels, and the cell it names.
@@ -1053,7 +1079,7 @@ gwt-fetch crop /tmp/reg/0007.jpg --box 120,300,1600,900 --marks 3x2 --between P1
 
 A name is then cited as `P4` and two readers can be shown to be reading the same pixels, or not. `--between P1,P2 --letter-height 30` answers the test that used to be done by eye: `pierre` has six letters and `nicolas` seven, so a gap that measures thirteen letters is not holding either of them, and a gap of eight rules the longer one out. A mark that the piece does not have is refused with the list of the ones it does have.
 
-The plain piece is written exactly as it was before, so a fan chart, a contact sheet or any other flow that consumes the pieces keeps working: the ruler is a second file, never the file. The grid has to lie over the ink to be a ruler, so it is drawn thin and translucent, and each label sits on a translucent box of its own so the writing under it still shows; the scale bar goes in the band added under the piece, where there is no writing to cover. `--between` wants exactly two marks: three are refused before anything is written, and the table is written once per folder instead of once per image. A piece cut before this flag existed still gets its ruler: re-running with `--marks` reads the finished pieces and writes their marked copies. `marks.tsv` is rewritten whole each run, so a second run over the same pieces leaves the same bytes and not the same marks twice.
+The plain piece is written exactly as it was before, so a fan chart, a contact sheet or any other flow that consumes the pieces keeps working: the ruler is a second file, never the file. The marked copy carries both strips — the scale bar and the citation under it — so it is 26 px plus the citation's own band taller than the plain piece; `marks.tsv` measures on the content, never on the strips, and a mark's `x`,`y` are positions in the writing. The grid has to lie over the ink to be a ruler, so it is drawn thin and translucent, and each label sits on a translucent box of its own so the writing under it still shows; the scale bar goes in the band added under the piece, where there is no writing to cover. `--between` wants exactly two marks: three are refused before anything is written, and the table is written once per folder instead of once per image. A piece cut before this flag existed still gets its ruler: re-running with `--marks` reads the finished pieces and writes their marked copies. `marks.tsv` is rewritten whole each run, so a second run over the same pieces leaves the same bytes and not the same marks twice.
 
 ### Both halves, a unit's recipe and the magnification
 

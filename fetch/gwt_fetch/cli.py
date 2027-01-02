@@ -430,6 +430,10 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--from-size", metavar="WxH",
                    help="the --box was measured on an image of this size (a preview); scale it to the real image")
     s.add_argument("--overlap", default="0%", help="with --grid, how far each tile reaches into its neighbours, e.g. 10%%")
+    s.add_argument("--cote", help="the call number the page belongs to, printed on every piece's citation band")
+    s.add_argument("--ark", help="the ark of the page, printed on every piece's citation band")
+    s.add_argument("--no-cite", action="store_true",
+                   help="write the plain piece without the band that carries cote, ark, x,y,w,h and K")
     s.add_argument("--marks", metavar="COLSxROWS",
                    help="also write a marked copy of every piece, with a numbered position grid (P1..Pn) and a "
                         "pixel scale, and marks.tsv beside the pieces: a name is cited by position, not by memory")
