@@ -57,7 +57,7 @@ def measure(p: Path) -> dict:
             "pitch_reason": "measured" if pitch else "no_lines"}
 
 
-def _has_pillow() -> bool:
+def has_pillow() -> bool:
     try:
         import PIL  # noqa: F401
     except Exception:
@@ -96,6 +96,48 @@ def _contrast(image) -> float:
     return max(0.0, (paper - ink) / 255.0)
 
 
+def _flags(measured: dict, target: float) -> dict:
+    """What the numbers say about this crop, each flag named once so the state and the reasons agree."""
+    pitch = measured.get("px_per_line") or 0.0
+    contrast = measured.get("ink_contrast", 1.0)
+    has_pitch = pitch > 0
+    return {"pitch": pitch, "has_pitch": has_pitch, "contrast": contrast,
+            "soft": measured.get("sharpness", 0.0) < quality.BLUR_THRESHOLD,
+            "faint": contrast < quality.CONTRAST_THRESHOLD,
+            # A tilt is read off the rows of ink: with no rows there is nothing to be off level, and a crop of
+            # one line would otherwise be called tilted on a number that means nothing.
+            "tilt": has_pitch and abs(measured.get("skew", 0.0)) >= quality.SKEW_PITCH_MAX,
+            "short": has_pitch and pitch < target}
+
+
+def _reasons(flags: dict) -> list[str]:
+    """The reasons a reader acts on, from a closed list: fetch again sharper, stretch, or re-measure the page."""
+    out = [reason for reason, present in (("blur", flags["soft"]), ("faint", flags["faint"]),
+                                          ("tilt", flags["tilt"])) if present]
+    if not flags["has_pitch"]:
+        out.append("unmeasured")
+    return out
+
+
+def _state(flags: dict, target: float) -> str:
+    """The state of the crop: below three quarters of the floor it is unreadable, below the floor doubtful."""
+    if flags["faint"] and quality.illegible([flags["contrast"]], quality.CONTRAST_THRESHOLD):
+        return ILLEGIBLE
+    if flags["has_pitch"] and flags["pitch"] < target * ILLEGIBLE_SHARE:
+        return ILLEGIBLE
+    if flags["short"] or flags["soft"] or flags["faint"] or flags["tilt"]:
+        return DOUBTFUL
+    return LEGIBLE
+
+
+def _answer(measured: dict, script: str, target: float, floor_source: str, book: str | None, declared: bool,
+            state: str, reasons: list[str]) -> dict:
+    """The verdict as one object: the state, its reasons and the numbers and origins behind both."""
+    return {"version": VERSION, "state": state, "reasons": sorted(set(reasons)), "script": script,
+            "floor": target, "floor_source": floor_source, "book": book, "declared": bool(declared),
+            "measurements": measured}
+
+
 def verdict(measured: dict, script: str = "humanistic", floor: float | None = None,
             declared: bool = False, floor_source: str = "script", book: str | None = None) -> dict:
     """The state of a crop, the reasons behind it, and the numbers it was judged on.
@@ -105,35 +147,11 @@ def verdict(measured: dict, script: str = "humanistic", floor: float | None = No
     measurement. An empty crop is named empty and nothing else, because a plate has no stroke to be soft about."""
     target = floor if floor is not None else SCRIPT_FLOORS.get(script, SCRIPT_FLOORS["humanistic"])
     ink_share = measured.get("ink_share")
-    pitch = measured.get("px_per_line") or 0.0
-    sharpness = measured.get("sharpness", 0.0)
-    contrast = measured.get("ink_contrast", 1.0)
-    skew = measured.get("skew", 0.0)
     if ink_share is not None and ink_share < quality.INK_SHARE_FLOOR:
-        return {"version": VERSION, "state": ILLEGIBLE, "reasons": ["empty"], "script": script,
-                "floor": target, "floor_source": floor_source, "book": book, "declared": bool(declared),
-                "measurements": measured}
-    soft = sharpness < quality.BLUR_THRESHOLD
-    faint = contrast < quality.CONTRAST_THRESHOLD
-    has_pitch = pitch > 0
-    short = has_pitch and pitch < target
-    # A tilt is read off the rows of ink: with no rows there is nothing to be off level, and a crop of one line
-    # would otherwise be called tilted on a number that means nothing.
-    tilt = has_pitch and abs(skew) >= quality.SKEW_PITCH_MAX
-    reasons = [reason for reason, present in (("blur", soft), ("faint", faint), ("tilt", tilt)) if present]
-    if not has_pitch:
-        reasons.append("unmeasured")
-    if faint and quality.illegible([contrast], quality.CONTRAST_THRESHOLD):
-        state = ILLEGIBLE
-    elif has_pitch and pitch < target * ILLEGIBLE_SHARE:
-        state = ILLEGIBLE
-    elif short or soft or faint or tilt:
-        state = DOUBTFUL
-    else:
-        state = LEGIBLE
-    return {"version": VERSION, "state": state, "reasons": sorted(set(reasons)), "script": script,
-            "floor": target, "floor_source": floor_source, "book": book, "declared": bool(declared),
-            "measurements": measured}
+        return _answer(measured, script, target, floor_source, book, declared, ILLEGIBLE, ["empty"])
+    flags = _flags(measured, target)
+    return _answer(measured, script, target, floor_source, book, declared, _state(flags, target),
+                   _reasons(flags))
 
 
 def _resolve_floor(script: str | None, floor: float | None, book: str | None,
@@ -184,7 +202,7 @@ def judge(p: Path, script: str | None = None, floor: float | None = None, box: s
     measurement."""
     if not Path(p).is_file():
         raise SystemExit(f"gwt-fetch doubt: no such file {p}")
-    if not _has_pillow():
+    if not has_pillow():
         raise SystemExit("gwt-fetch doubt: reading an image needs Pillow (pip install 'gramps-web-toolkit[crop]')")
     floor, script, floor_source = _resolve_floor(script, floor, book, calibration)
     crop = _crop(Path(p), box)

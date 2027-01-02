@@ -27,7 +27,7 @@ DEFAULT_STORE = "calibracion.json"  # the file `doubt --book` reads when it is n
 def load(path: str | Path) -> dict:
     """The store, or an empty one. A file that is not a store is refused, not overwritten."""
     try:
-        with open(path, encoding="utf-8") as fh:
+        with open(path, encoding="utf-8") as fh:  # skipcq: PTC-W6004
             data = json.load(fh)
     except FileNotFoundError:
         return {"version": VERSION, "books": {}}
@@ -39,7 +39,7 @@ def load(path: str | Path) -> dict:
 
 
 def save(path: str | Path, data: dict) -> None:
-    with open(path, "w", encoding="utf-8") as fh:
+    with open(path, "w", encoding="utf-8") as fh:  # skipcq: PTC-W6004
         json.dump(data, fh, ensure_ascii=False, indent=2, sort_keys=True)
         fh.write("\n")
 
@@ -76,7 +76,7 @@ def record(path: str | Path, book: str, floor: float | None = None, script: str 
     if sample is not None:
         if not Path(sample).is_file():
             raise SystemExit(f"gwt-fetch calibrate: no such sample {sample}")
-        if not doubt._has_pillow():
+        if not doubt.has_pillow():
             raise SystemExit("gwt-fetch calibrate: measuring a sample needs Pillow "
                              "(pip install 'gramps-web-toolkit[crop]')")
         measured = doubt.measure(Path(sample))
@@ -112,7 +112,7 @@ def table(data: dict) -> list[tuple[str, ...]]:
     """The recorded books as rows, newest record first, for `--list`."""
     cols = ("book", "floor", "script", "source", "first_seen", "recorded")
     rows = []
-    for book, row in data.get("books", {}).items():
+    for row in data.get("books", {}).values():
         rows.append(tuple(str(row.get(c, "")) for c in cols))
     return sorted(rows, key=lambda r: (r[5], r[0]), reverse=True)
 

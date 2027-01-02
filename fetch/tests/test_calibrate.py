@@ -46,7 +46,7 @@ def test_a_sample_without_a_line_pitch_is_refused(tmp_path):
 
 
 def test_the_floor_typed_is_kept_as_typed(tmp_path):
-    data, row = calibrate.record(tmp_path / "c.json", "B-2", floor=24.04, script="printed")
+    _data, row = calibrate.record(tmp_path / "c.json", "B-2", floor=24.04, script="printed")
     assert row["floor"] == 24.0
     assert row["source"] == "flag"
     assert "measured" not in row
@@ -189,7 +189,7 @@ def test_a_script_that_contradicts_the_book_is_refused(tmp_path):
 
 def test_a_sample_without_pillow_is_a_message_not_a_traceback(tmp_path, monkeypatch):
     sample = _sample(tmp_path)
-    monkeypatch.setattr(doubt, "_has_pillow", lambda: False)
+    monkeypatch.setattr(doubt, "has_pillow", lambda: False)
     with pytest.raises(SystemExit) as exc:
         calibrate.record(tmp_path / "c.json", "B-14", sample=str(sample))
     assert "needs Pillow" in str(exc.value)

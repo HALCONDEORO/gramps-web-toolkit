@@ -7,4 +7,4 @@ gwt_fetch/doubt.py |     if floor is not None: |     if False: | el suelo de la 
 gwt_fetch/doubt.py |     return recorded, recorded_script, "book" |     return recorded, recorded_script, "script" | el veredicto dice que el suelo vino del libro
 gwt_fetch/cli.py |                           + (["--book", args.book] if args.book else []) |                           + [] | el despacho reenvia el libro a doubt
 gwt_fetch/doubt.py |         if script and script != recorded_script: |         if False: | una mano que contradice la del libro se rechaza
-gwt_fetch/calibrate.py |         if not doubt._has_pillow(): |         if False: | sin Pillow la muestra se rechaza con su mensaje
+gwt_fetch/calibrate.py |         if not doubt.has_pillow(): |         if False: | sin Pillow la muestra se rechaza con su mensaje
