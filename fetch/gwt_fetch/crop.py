@@ -314,6 +314,20 @@ def citation(x, y, w, h, k: float, cote: str = "", ark: str = "") -> str:
     return "  ".join(parts)
 
 
+def _fit(field: str, room: float, measure) -> str:
+    """A field wider than the piece, cut from the front so that what identifies it stays readable.
+
+    An ark printed as a whole URL is wider than a piece 200 px across, and cutting its end is cutting exactly what a
+    reader would search for: the `vta...` at the end is the ark. So the front goes, an ellipsis says so, and the tail
+    that fits is what is left on the piece."""
+    if measure(field) <= room:
+        return field
+    tail = field
+    while tail and measure("…" + tail) > room:
+        tail = tail[1:]
+    return "…" + tail if tail else "…"
+
+
 def cite_lines(text: str, width: int) -> list[str]:
     """The citation broken into the lines a piece of this width can hold.
 
@@ -325,6 +339,7 @@ def cite_lines(text: str, width: int) -> list[str]:
     fields = [f for f in text.split("  ") if f]
     room = max(1, width - 2 * CITE_PAD)
     measure = ImageDraw.Draw(Image.new("RGB", (1, 1))).textlength
+    fields = [_fit(field, room, measure) for field in fields]
     lines, current = [], ""
     for field in fields:
         candidate = f"{current}  {field}" if current else field
