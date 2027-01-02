@@ -780,7 +780,9 @@ def to_bucket(out, bucket, prefix="", log=print) -> int:
     return rs.put(bucket, files, prefix=prefix, remove=True, log=log) if files else 0
 
 
-def main(argv=None, bucket=None) -> int:
+def main(argv=None, bucket=None) -> int:  # skipcq: PY-R1000 (the dispatch of every subcommand lives here by design)
+    """The dispatcher: every subcommand of gwt-fetch is routed from this one function, which is why it is long.
+    The branches it adds are a routing table, not logic; each subcommand's own decisions live in its module."""
     p = parser()
     args = p.parse_args(argv)
     if args.stop_on_refusal and args.cmd != "iiif":
