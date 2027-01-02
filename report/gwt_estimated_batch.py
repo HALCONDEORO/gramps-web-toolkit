@@ -126,8 +126,8 @@ def person_entry(T, person, vital='birth'):
     chosen = E.first_rule(cands, rules)
     if not chosen:
         return None
-    if vital == 'birth' and not E.known_deceased(T, person, dict(birth=dict(year=chosen[1]))):
-        return None
+    if not E.known_deceased(T, person, dict(birth=dict(year=chosen[1] if vital == 'birth' else None))):
+        return None  # possibly living: no estimate of either year, and the writer would refuse a death in the CSV
     rule, year = chosen
     conf, low, high = RULE_CONFIDENCE[rule]
     act = E.age_with_event(T, person, evidence=evidence) if rule == 'age-in-act' else None

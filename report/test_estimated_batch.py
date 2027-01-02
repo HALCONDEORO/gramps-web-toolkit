@@ -28,6 +28,15 @@ def row_of(t):
 
 
 class Batch(unittest.TestCase):
+    def test_a_possibly_living_person_gets_no_death_estimate(self):
+        # nacido 1990, con una residencia de 2015 y sin defuncion: nadie dice que haya muerto, asi que no se estima
+        t = Tree()
+        t.ev('r', 'Residence', 2015, True)
+        t.ev('b', 'Birth', 1990, True)
+        t.person('x', ['b', 'r'])
+        self.assertIsNone(B.person_entry(t.T, t.T['people']['x'], 'death'))
+
+
     def test_a_burial_gives_a_death_year_and_the_way_says_about(self):
         # la defuncion tambien se estima: un entierro es un acto de muerte, y va como "about" ese ano
         t = Tree()
@@ -40,8 +49,8 @@ class Batch(unittest.TestCase):
     def test_a_death_from_the_last_event_goes_after_it_and_never_from_the_only_act(self):
         t = Tree()
         t.ev('m', 'Marriage', 1850, True)
-        t.ev('bp', 'Baptism', 1820, True)
-        t.person('x', ['m', 'bp'])
+        t.ev('b', 'Birth', 1820, True)  # la puerta de los posibles vivos: un nacimiento de 1820 lo da por difunto
+        t.person('x', ['b', 'm'])
         r = B.person_entry(t.T, t.T['people']['x'], 'death')
         self.assertEqual((r['rule'], r['death_year'], r['way']), ('last-event', 1850, 'after'))
         alone = Tree()
