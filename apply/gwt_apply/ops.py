@@ -2753,47 +2753,59 @@ class Applier:
                 self.wrote = True
         self.attach(op["attach"], "media_list", handle, op.get("rect"))
 
-    def add_note(self, op, marker: str | None = None):
-        """A note on each target; with `marker`, any note on a target that starts with it counts as this one."""
-        text = op["text"]
+    def _note_belongs_here(self, op):
+        """The condition a key's note has to meet: it has to be this op's target's note.
 
+        A key's note belongs to the target it was made for. The same key on another target would hang that person
+        the note another one already has, and the answer would look like success, so the op stops instead of
+        reusing it. On the same target the reuse stands: a note whose text is rewritten as the tree changes (a
+        merge note names the loser) is still that target's note."""
         def fits(row):
-            """A key's note belongs to the target it was made for. The same key on another target would hang that
-            person the note another one already has, and the answer would look like success, so the op stops
-            instead of reusing it. On the same target the reuse stands: a note whose text is rewritten as the tree
-            changes (a merge note names the loser) is still that target's note."""
             for spec in op["attach"]:
                 _, carrier, _label = self.holder(*_parse_target(spec))
                 if row["handle"] in (carrier.get("note_list") or []):
                     return None
-            return ("it is another target's note, and reusing it would hang it here: give this note its own key")
+            return "it is another target's note, and reusing it would hang it here: give this note its own key"
+        return fits
 
-        note = self._existing("Note", op, fits)
+    def _marked_note(self, op, marker: str) -> str | None:
+        """The handle of a note on one of the targets that already starts with `marker`: the mark itself counts as
+        this note, whatever its reason says, and the op skips instead of writing it again."""
+        for spec in op["attach"]:
+            _, carrier, label = self.holder(*_parse_target(spec))
+            for n in self.c.get_many("Note", carrier.get("note_list") or []):
+                found = (n.get("text") or {}).get("string") or ""
+                if found.startswith(marker):
+                    self.keymap[op["key"]] = n["handle"]
+                    self.actions.append(f"skip: {label} already has that mark as Note {self.label(n)}")
+                    return n["handle"]
+        return None
+
+    def _same_text_note(self, op, text: str) -> str | None:
+        """The handle of a note the tree already has with this text on one of the targets, when its type agrees."""
+        for spec in op["attach"]:
+            _, carrier, label = self.holder(*_parse_target(spec))
+            notes = self.c.get_many("Note", carrier.get("note_list") or [])
+            same = [n for n in notes if ((n.get("text") or {}).get("string") or "") == text]
+            found = self._reuse(
+                "Note", same, f"text on {label}",
+                lambda n: [("type", str(n.get("type")).lower() == op["type"].lower(), n.get("type"), op["type"])]
+                if op.get("type") else [],
+                lambda f: "if it is that note, correct it with update_note; if not, give this one its own text")
+            if found is not None:
+                self.keymap[op["key"]] = found["handle"]
+                return found["handle"]
+        return None
+
+    def add_note(self, op, marker: str | None = None):
+        """A note on each target; with `marker`, any note on a target that starts with it counts as this one."""
+        text = op["text"]
+        note = self._existing("Note", op, self._note_belongs_here(op))
         handle = note["handle"] if note else None
+        if handle is None and marker:
+            handle = self._marked_note(op, marker)
         if handle is None:
-            for spec in op["attach"]:
-                cls, ref = _parse_target(spec)
-                _, carrier, label = self.holder(cls, ref)
-                notes = self.c.get_many("Note", carrier.get("note_list") or [])
-                for n in notes:
-                    found = (n.get("text") or {}).get("string") or ""
-                    if marker and found.startswith(marker):  # the mark itself, whatever its reason says
-                        handle = n["handle"]
-                        self.keymap[op["key"]] = handle
-                        self.actions.append(f"skip: {label} already has that mark as Note {self.label(n)}")
-                        break
-                if handle:
-                    break
-                same = [n for n in notes if ((n.get("text") or {}).get("string") or "") == text]
-                found = self._reuse(
-                    "Note", same, f"text on {label}",
-                    lambda n: [("type", str(n.get("type")).lower() == op["type"].lower(), n.get("type"), op["type"])]
-                    if op.get("type") else [],
-                    lambda f: "if it is that note, correct it with update_note; if not, give this one its own text")
-                if found is not None:
-                    handle = found["handle"]
-                    self.keymap[op["key"]] = handle
-                    break
+            handle = self._same_text_note(op, text)
         if handle is None:
             self._check_gramps_id("Note", op)
             handle = stable_handle(op["key"])
